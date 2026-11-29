@@ -44,6 +44,9 @@ export function normalizeExtraction(e: BillExtraction, imagePath: string | null)
     rate = round(amount / e.kwh_consumed, 4);
     if (rate < RATE_BAND_PHP[0] || rate > RATE_BAND_PHP[1])
       warnings.push(`Effective rate ₱${rate.toFixed(2)}/kWh is outside ₱${RATE_BAND_PHP[0]}–${RATE_BAND_PHP[1]} — check kWh and amount.`);
+    const printed = e.printed_rate_php_per_kwh;
+    if (printed != null && printed > 0 && Math.abs(rate - printed) / printed > 0.02)
+      warnings.push(`Computed rate ₱${rate.toFixed(2)}/kWh differs from the printed ₱${printed.toFixed(2)}/kWh — check kWh and amount.`);
   }
 
   let current: BillRow | null = null;
@@ -60,6 +63,9 @@ export function normalizeExtraction(e: BillExtraction, imagePath: string | null)
       image_path: imagePath,
       parsed_raw: e,
     };
+
+  if (e.consumption_history.some((h) => h.approximate))
+    warnings.push('Past months were read from the bill chart, which rounds to the nearest 100 kWh — confirm or replace them with exact bills.');
 
   const seen = new Set(period ? [period] : []);
   const history: BillRow[] = [];

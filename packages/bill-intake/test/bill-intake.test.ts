@@ -13,11 +13,13 @@ const sample: BillExtraction = {
   current_charges_php: 26000,
   total_amount_due_php: 26000,
   generation_charge_php_per_kwh: 7.1,
+  printed_rate_php_per_kwh: 15.55,
+  average_monthly_kwh_12m: null,
   consumption_history: [
-    { month: '2026-10', kwh: 1600 },
-    { month: '2026-11', kwh: 1672 }, // same month as current — skipped
-    { month: '2025-12', kwh: 1500 },
-    { month: 'bad', kwh: 1 },
+    { month: '2026-10', kwh: 1600, approximate: false },
+    { month: '2026-11', kwh: 1672, approximate: false }, // same month as current — skipped
+    { month: '2025-12', kwh: 1500, approximate: false },
+    { month: 'bad', kwh: 1, approximate: false },
   ],
   readability_issues: [],
 };
@@ -35,12 +37,13 @@ describe('normalizeExtraction', () => {
     expect(n.history.every((h) => h.amount_php === null && h.kwh! > 0)).toBe(true);
   });
   it('keeps at most 11 history months (12 with the current bill)', () => {
-    const hist = Array.from({ length: 15 }, (_, i) => ({ month: `2025-${String((i % 12) + 1).padStart(2, '0')}`, kwh: 1000 + i }));
+    const hist = Array.from({ length: 15 }, (_, i) => ({ month: `2025-${String((i % 12) + 1).padStart(2, '0')}`, kwh: 1000 + i, approximate: false }));
     const n = normalizeExtraction({ ...sample, billing_period_end: '2026-11-07', consumption_history: hist }, null);
     expect(n.history.length).toBeLessThanOrEqual(11);
   });
   it('warns when it falls back to total due, when the rate looks wrong, and when it is not a Meralco bill', () => {
     const n = normalizeExtraction({ ...sample, is_meralco_bill: false, current_charges_php: null, total_amount_due_php: 60000 }, null);
+    expect(n.warnings.join(' ')).toMatch(/differs from the printed/);
     expect(n.warnings.join(' ')).toMatch(/Meralco/);
     expect(n.warnings.join(' ')).toMatch(/total amount due/);
     expect(n.warnings.join(' ')).toMatch(/outside/);

@@ -15,6 +15,9 @@ const SYSTEM = `You read Philippine Meralco electricity bills for a solar instal
 Return only what is printed on the bill. Use null for anything not visible; never estimate a number.
 Amounts are in Philippine pesos and kWh, as plain numbers without commas or currency signs.
 Dates are YYYY-MM-DD; history months are YYYY-MM. If several pages or photos are given, they are the same bill.
+current_charges_php is "Charges for this billing period" (not arrears or previous balance).
+For consumption_history, use the monthly consumption chart: take only the 12 most recent months, not the
+previous-year comparison bars. Chart labels such as "1.1k" mean 1100 kWh and are approximate (approximate: true).
 List anything blurry, cut off or uncertain in readability_issues.`;
 
 export class BillRefusedError extends Error {}

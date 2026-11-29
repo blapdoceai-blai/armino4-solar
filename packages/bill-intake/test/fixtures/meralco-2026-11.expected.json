@@ -1,0 +1,30 @@
+{
+  "_note": "Hand-read from a real 2-page Meralco bill (billing period 22 Oct – 21 Nov 2026). Name, account number and address redacted; the photos are NOT in the repo.",
+  "is_meralco_bill": true,
+  "account_number": "REDACTED",
+  "customer_name": "REDACTED",
+  "service_address": "REDACTED, Quezon City",
+  "billing_period_start": "2026-10-22",
+  "billing_period_end": "2026-11-21",
+  "kwh_consumed": 1566,
+  "current_charges_php": 26339.98,
+  "total_amount_due_php": 26339.98,
+  "generation_charge_php_per_kwh": 10.6349,
+  "printed_rate_php_per_kwh": 16.82,
+  "average_monthly_kwh_12m": 1200,
+  "consumption_history": [
+    { "month": "2025-12", "kwh": 889, "approximate": false },
+    { "month": "2026-01", "kwh": 1100, "approximate": true },
+    { "month": "2026-02", "kwh": 1100, "approximate": true },
+    { "month": "2026-03", "kwh": 1100, "approximate": true },
+    { "month": "2026-04", "kwh": 1300, "approximate": true },
+    { "month": "2026-05", "kwh": 1100, "approximate": true },
+    { "month": "2026-06", "kwh": 1800, "approximate": true },
+    { "month": "2026-07", "kwh": 1100, "approximate": true },
+    { "month": "2026-08", "kwh": 1100, "approximate": true },
+    { "month": "2026-09", "kwh": 1400, "approximate": true },
+    { "month": "2026-10", "kwh": 1400, "approximate": true },
+    { "month": "2026-11", "kwh": 1600, "approximate": true }
+  ],
+  "readability_issues": []
+}
