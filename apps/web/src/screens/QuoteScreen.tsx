@@ -1,0 +1,297 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { catalog, optionTotals, paybackYears, quoteOptionFromProject, unresolvedReds } from '@armino4/solar-engine';
+import type { Computed } from '../compute';
+import { peso, peso2, pct } from '../format';
+import { BATTERIES, defaultTerms, PANELS, type ProjectState, type QuoteTermsInput } from '../state';
+import { createQuote, listQuotes, quotePdfUrl, setQuoteStatus, type QuoteRow } from '../cloud/api';
+
+interface Props {
+  p: ProjectState;
+  c: Computed;
+  set: (fn: (p: ProjectState) => ProjectState) => void;
+  goto: (tab: 'checks') => void;
+  /** Absent in the local preview: totals only, no PDF. */
+  cloud?: { db: SupabaseClient; canEdit: boolean; dirty: boolean };
+}
+
+const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
+
+function Num({ label, value, onChange, unit, step = 1 }: { label: string; value: number; onChange: (v: number) => void; unit: string; step?: number }) {
+  return (
+    <label>
+      {label}
+      <div className="with-unit">
+        <input
+          type="number"
+          inputMode="decimal"
+          min={0}
+          step={step}
+          value={Number.isFinite(value) ? value : ''}
+          onChange={(e) => {
+            const v = parseFloat(e.target.value);
+            onChange(Number.isFinite(v) && v >= 0 ? v : 0);
+          }}
+        />
+        <span>{unit}</span>
+      </div>
+    </label>
+  );
+}
+
+export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
+  const t: QuoteTermsInput = p.quoteTerms ?? defaultTerms();
+  const upd = (patch: Partial<QuoteTermsInput>) => set((s) => ({ ...s, quoteTerms: { ...(s.quoteTerms ?? defaultTerms()), ...patch } }));
+  const updW = (k: keyof QuoteTermsInput['warranties'], v: string) => upd({ warranties: { ...t.warranties, [k]: v } });
+
+  const panel = PANELS.find((x) => x.id === p.panelId) ?? catalog.TCL_615;
+  const battery = BATTERIES.find((x) => x.id === p.batteryId) ?? catalog.TIANNENG_16;
+  const terms = { ...t, issuedOn: today() };
+  const rows = c.options.map((v) => {
+    const q = quoteOptionFromProject(
+      { option: v.option, bom: v.bom, savings: v.savings },
+      { designId: '', panel, batteryName: battery.model, overrides: p.overrides },
+    );
+    const totals = optionTotals(q, terms);
+    return { label: v.option.label, totals, saving: v.savings.monthlySavingPhp, blocked: unresolvedReds(q).length > 0 };
+  });
+  const sel = rows.find((r) => r.label === p.selectedOption) ?? rows[0];
+
+  const [quotes, setQuotes] = useState<QuoteRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const [made, setMade] = useState<{ no: string; url: string | null; draft: boolean } | null>(null);
+  const clientId = p.cloud?.clientId;
+
+  const refresh = useCallback(() => {
+    if (cloud && clientId) listQuotes(cloud.db, clientId).then(setQuotes).catch((e: Error) => setErr(e.message));
+  }, [cloud?.db, clientId]);
+  useEffect(refresh, [refresh]);
+
+  const designId = p.cloud?.designIds[p.selectedOption];
+  const blockedReason = !cloud
+    ? 'Sign in and save the client to make the PDF.'
+    : !cloud.canEdit
+      ? 'Your role cannot make quotes.'
+      : !designId
+        ? 'Save the design first.'
+        : cloud.dirty
+          ? 'Save your changes first, so the quote matches the design you see.'
+          : null;
+
+  const make = async () => {
+    if (!cloud || !designId) return;
+    setBusy(true);
+    setErr(null);
+    setMade(null);
+    try {
+      const q = await createQuote(cloud.db, designId, t);
+      const url = await quotePdfUrl(cloud.db, q.pdf_path, `${q.quote_no}.pdf`).catch(() => null);
+      setMade({ no: q.quote_no, url, draft: q.draft });
+      refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const open = async (q: QuoteRow) => {
+    if (!cloud || !q.pdfPath) return;
+    try {
+      window.open(await quotePdfUrl(cloud.db, q.pdfPath, `${q.quoteNo ?? 'quote'}.pdf`), '_blank', 'noopener');
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  const move = async (q: QuoteRow, status: QuoteRow['status']) => {
+    if (!cloud) return;
+    setErr(null);
+    try {
+      await setQuoteStatus(cloud.db, q.id, status);
+      refresh();
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  };
+
+  return (
+    <div className="stack">
+      {sel?.blocked && (
+        <div className="banner fail">
+          {p.selectedOption} has red safety checks. You can make a DRAFT PDF to discuss, but it cannot be marked as sent until the checks are fixed or an
+          engineer overrides them. <a onClick={() => goto('checks')}>See checks</a>
+        </div>
+      )}
+
+      <section className="card">
+        <h2>Quote terms</h2>
+        <div className="grid4">
+          <Num label="Markup on equipment" value={Math.round(t.markupPct * 1000) / 10} onChange={(v) => upd({ markupPct: v / 100 })} unit="%" step={0.5} />
+          <Num label="Installation labour" value={t.laborPhp} onChange={(v) => upd({ laborPhp: v })} unit="₱" step={1000} />
+          <Num label="Permits and processing" value={t.permitsPhp} onChange={(v) => upd({ permitsPhp: v })} unit="₱" step={1000} />
+          <Num label="Contingency" value={Math.round(t.contingencyPct * 1000) / 10} onChange={(v) => upd({ contingencyPct: v / 100 })} unit="%" step={0.5} />
+          <Num label="Valid for" value={t.validityDays} onChange={(v) => upd({ validityDays: Math.max(1, Math.round(v)) })} unit="days" />
+        </div>
+        <p className="muted small">
+          Markup applies to equipment only; contingency applies to equipment, markup, labour and permits. The client sees equipment and markup as one line.
+        </p>
+      </section>
+
+      <section className="card">
+        <h2>Price per option</h2>
+        <div className="table-wrap">
+          <table className="quotes">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th className="num">Equipment (cost)</th>
+                <th className="num">Markup</th>
+                <th className="num">Labour + permits</th>
+                <th className="num">Contingency</th>
+                <th className="num">Client price</th>
+                <th className="num">Saving/month</th>
+                <th className="num">Payback</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((r) => (
+                <tr key={r.label} className={r.label === p.selectedOption ? 'selected' : ''}>
+                  <td>
+                    <button className="link" onClick={() => set((s) => ({ ...s, selectedOption: r.label }))}>
+                      {r.label}
+                    </button>
+                    {r.blocked && <span className="pill fail">red checks</span>}
+                  </td>
+                  <td className="num">{peso(r.totals.equipmentPhp)}</td>
+                  <td className="num">{peso(r.totals.markupPhp)}</td>
+                  <td className="num">{peso(r.totals.laborPhp + r.totals.permitsPhp)}</td>
+                  <td className="num">{peso(r.totals.contingencyPhp)}</td>
+                  <td className="num">
+                    <strong>{peso2(r.totals.totalPhp)}</strong>
+                  </td>
+                  <td className="num">{peso(r.saving)}</td>
+                  <td className="num">{paybackYears(r.totals.totalPhp, r.saving) ?? 'n/a'} y</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+        {sel && (
+          <p className="muted small">
+            Markup and contingency on {p.selectedOption}: {peso(sel.totals.totalPhp - sel.totals.equipmentPhp - sel.totals.laborPhp - sel.totals.permitsPhp)} (
+            {pct((sel.totals.totalPhp - sel.totals.equipmentPhp - sel.totals.laborPhp - sel.totals.permitsPhp) / Math.max(1, sel.totals.totalPhp))} of the
+            price). Payback here is on the client price.
+          </p>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Warranties and notes</h2>
+        <p className="muted small">Leave a warranty blank to print "Per manufacturer's warranty". Only write terms you have from the supplier's warranty card.</p>
+        <div className="grid2">
+          <label>
+            Solar panels
+            <input placeholder="e.g. 12 years product, 30 years output" value={t.warranties.panels ?? ''} onChange={(e) => updW('panels', e.target.value)} />
+          </label>
+          <label>
+            Inverter
+            <input value={t.warranties.inverter ?? ''} onChange={(e) => updW('inverter', e.target.value)} />
+          </label>
+          <label>
+            Battery
+            <input value={t.warranties.battery ?? ''} onChange={(e) => updW('battery', e.target.value)} />
+          </label>
+          <label>
+            Workmanship (yours)
+            <input placeholder="e.g. 2 years on installation" value={t.warranties.workmanship ?? ''} onChange={(e) => updW('workmanship', e.target.value)} />
+          </label>
+        </div>
+        <label>
+          Notes on the quote
+          <textarea placeholder="Payment terms, inclusions, exclusions…" value={t.notes ?? ''} onChange={(e) => upd({ notes: e.target.value })} />
+        </label>
+      </section>
+
+      <section className="card">
+        <div className="row-between">
+          <h2>PDF quote · {p.selectedOption}</h2>
+          <button className="primary" disabled={!!blockedReason || busy} onClick={make}>
+            {busy ? 'Making the PDF…' : sel?.blocked ? 'Make DRAFT PDF' : 'Make PDF quote'}
+          </button>
+        </div>
+        {blockedReason && <p className="muted small">{blockedReason}</p>}
+        {err && <div className="banner fail">{err}</div>}
+        {made && (
+          <div className={`banner ${made.draft ? 'warn' : 'pass'}`}>
+            Quote {made.no} is ready{made.draft ? ' as a DRAFT' : ''}.{' '}
+            {made.url && (
+              <a href={made.url} target="_blank" rel="noopener">
+                Download the PDF
+              </a>
+            )}
+          </div>
+        )}
+        <p className="muted small">The server prices the saved design from its purchasing list, so the PDF matches what was saved, with the prices kept as of today.</p>
+
+        {quotes.length > 0 && (
+          <div className="table-wrap">
+            <table className="quotes">
+              <thead>
+                <tr>
+                  <th>Quote</th>
+                  <th>Option</th>
+                  <th>Date</th>
+                  <th>Valid until</th>
+                  <th className="num">Total</th>
+                  <th>Status</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {quotes.map((q) => (
+                  <tr key={q.id}>
+                    <td>
+                      {q.quoteNo ?? q.id.slice(0, 8)}
+                      {q.draft && <span className="tag">DRAFT PDF</span>}
+                    </td>
+                    <td>{q.option}</td>
+                    <td>{q.issuedOn}</td>
+                    <td>{q.validUntil}</td>
+                    <td className="num">{peso2(q.totalPhp)}</td>
+                    <td>{q.status}</td>
+                    <td>
+                      <div className="row">
+                        {q.pdfPath && (
+                          <button className="ghost small" onClick={() => open(q)}>
+                            PDF
+                          </button>
+                        )}
+                        {cloud?.canEdit && q.status === 'draft' && !q.draft && (
+                          <button className="ghost small" onClick={() => move(q, 'sent')}>
+                            Mark sent
+                          </button>
+                        )}
+                        {cloud?.canEdit && q.status === 'sent' && (
+                          <>
+                            <button className="ghost small" onClick={() => move(q, 'approved')}>
+                              Approved
+                            </button>
+                            <button className="ghost small" onClick={() => move(q, 'rejected')}>
+                              Rejected
+                            </button>
+                          </>
+                        )}
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

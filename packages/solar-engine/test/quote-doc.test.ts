@@ -1,0 +1,71 @@
+import { describe, expect, it } from 'vitest';
+import { buildQuoteDocument, catalog, computeProject, DEFAULT_TERMS, optionTotals, quoteOptionFromProject, type QuoteDocInput } from '../src/index.js';
+import { REV_B_INPUT } from './rev-b.js';
+
+const result = computeProject(REV_B_INPUT);
+const options = result.options.map((po) =>
+  quoteOptionFromProject(po, { designId: `d-${po.option.label}`, panel: catalog.TCL_615, batteryName: catalog.TIANNENG_16.model }),
+);
+const input = (over: Partial<QuoteDocInput> = {}): QuoteDocInput => ({
+  company: { name: 'Test Installer', address: 'Quezon City', contact: '0917 000 0000' },
+  client: { name: 'Reference residence', address: null },
+  monthlyUseKwh: result.consumption.monthlyKwh,
+  monthlyBillPhp: result.consumption.monthlyPhp,
+  assumptions: { ratePhpPerKwh: 16.82, rateDate: '2026-11', peakSunHours: 4.5, derating: 0.8, nightShare: 0.4 },
+  options,
+  selected: 'Better',
+  terms: { ...DEFAULT_TERMS, markupPct: 0.2, laborPhp: 60000, permitsPhp: 15000, contingencyPct: 0.05, issuedOn: '2026-11-29' },
+  quoteNo: 'Q-2026-0001',
+  ...over,
+});
+
+describe('buildQuoteDocument', () => {
+  it('prices the selected option from its purchasing list with markup, labour, permits and contingency', () => {
+    const doc = buildQuoteDocument(input());
+    const equipment = result.options[1]!.bom.totalPhp;
+    const subtotal = equipment * 1.2 + 60000 + 15000;
+    expect(doc.totals.totalPhp).toBeCloseTo(subtotal * 1.05, 1);
+    expect(doc.validUntil).toBe('2026-12-14');
+    // client-facing breakdown folds the markup into equipment and adds up to the total
+    expect(doc.price[0]!.amountPhp).toBeCloseTo(equipment * 1.2, 1);
+    expect(doc.price.reduce((s, p) => s + p.amountPhp, 0)).toBeCloseTo(doc.totals.totalPhp, 1);
+  });
+
+  it('is a draft while a red check has no engineer override', () => {
+    const doc = buildQuoteDocument(input());
+    expect(doc.draft).toBe(true);
+    expect(doc.draftReasons[0]).toMatch(/compatibility list/);
+    expect(doc.summary.every((s) => s.blocked)).toBe(true);
+
+    const overridden = result.options.map((po) =>
+      quoteOptionFromProject(po, {
+        designId: 'x',
+        panel: catalog.TCL_615,
+        batteryName: catalog.TIANNENG_16.model,
+        overrides: { [`${po.option.label}:BATTERY_COMPAT`]: { by: 'Engr. Test, PRC 0000', reason: 'GoodWe PH confirmed in writing', at: '2026-11-29T01:00:00Z' } },
+      }),
+    );
+    const ok = buildQuoteDocument(input({ options: overridden }));
+    expect(ok.draft).toBe(false);
+    expect(ok.overrides).toEqual([expect.objectContaining({ by: 'Engr. Test, PRC 0000', at: '2026-11-29' })]);
+  });
+
+  it('shows all three options with the same terms, and the system, savings, warranties and disclaimers', () => {
+    const doc = buildQuoteDocument(input());
+    expect(doc.summary.map((s) => s.label)).toEqual(['Good', 'Better', 'Best']);
+    expect(doc.summary[1]!.system).toBe('24 × TCL 615 W = 14.76 kWp');
+    expect(doc.summary[2]!.totalPhp).toBeGreaterThan(doc.summary[1]!.totalPhp);
+    expect(doc.summary[1]!.paybackYears).toBeCloseTo(doc.totals.totalPhp / (options[1]!.monthlySavingPhp * 12), 1);
+    expect(doc.equipment[0]).toEqual({ section: 'Solar panels', items: [{ description: expect.stringContaining('TCL'), qty: 24 }] });
+    expect(doc.warranties.find((w) => w.label === 'Workmanship')!.value).toBe('To be confirmed by the installer');
+    expect(doc.disclaimers.join(' ')).toMatch(/licensed PEE/);
+    expect(doc.assumptions[0]).toMatch(/₱16\.82\/kWh \(2026-11\)/);
+    // the price snapshot keeps supplier unit prices and dates for the installer
+    expect(doc.snapshot.lines.find((l) => l.section === 'panels')).toMatchObject({ unitPricePhp: 6500, priceDate: '2026-11-28' });
+  });
+
+  it('optionTotals matches quoteTotals on the purchasing list', () => {
+    const t = optionTotals(options[0]!, input().terms);
+    expect(t.equipmentPhp).toBeCloseTo(result.options[0]!.bom.totalPhp, 2);
+  });
+});

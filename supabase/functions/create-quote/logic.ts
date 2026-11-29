@@ -1,0 +1,179 @@
+// Pure logic for create-quote: validate the request and turn saved rows into the engine's quote input.
+// No I/O here (tested in logic_test.ts).
+import * as engineJs from '../_shared/solar-engine.js';
+import type { QuoteDoc } from './render.ts';
+
+type Json = Record<string, unknown>;
+const isObj = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const LABELS = ['Good', 'Better', 'Best'];
+
+export interface Terms {
+  markupPct: number;
+  laborPhp: number;
+  permitsPhp: number;
+  contingencyPct: number;
+  validityDays: number;
+  issuedOn: string;
+  warranties: { panels?: string; inverter?: string; battery?: string; workmanship?: string };
+  notes?: string;
+}
+
+interface QuoteDocument extends QuoteDoc {
+  totals: { totalPhp: number; equipmentPhp: number; markupPhp: number; laborPhp: number; permitsPhp: number; contingencyPhp: number; validUntil?: string };
+  snapshot: Json;
+}
+interface EngineApi {
+  buildQuoteDocument(input: unknown): QuoteDocument;
+}
+export const engine = engineJs as unknown as EngineApi;
+
+export interface QuoteRequest {
+  designId: string;
+  terms: Terms;
+}
+
+const num = (x: unknown, min: number, max: number) => (typeof x === 'number' && Number.isFinite(x) && x >= min && x <= max ? x : null);
+const text = (x: unknown, max: number) => (typeof x === 'string' ? x.trim().slice(0, max) : undefined);
+
+/** Returns the cleaned request, or an error message for a 400. `today` is YYYY-MM-DD in Manila. */
+export function parseRequest(body: unknown, today: string): QuoteRequest | string {
+  if (!isObj(body)) return 'Body must be a JSON object';
+  if (typeof body.design_id !== 'string' || !UUID.test(body.design_id)) return 'design_id is required';
+  const markupPct = num(body.markup_pct, 0, 5);
+  const contingencyPct = num(body.contingency_pct, 0, 1);
+  const laborPhp = num(body.labor_php, 0, 1e9);
+  const permitsPhp = num(body.permits_php, 0, 1e9);
+  const validityDays = num(body.validity_days, 1, 365);
+  if (markupPct === null) return 'markup_pct must be a fraction between 0 and 5 (0.2 = 20%)';
+  if (contingencyPct === null) return 'contingency_pct must be a fraction between 0 and 1';
+  if (laborPhp === null || permitsPhp === null) return 'labor_php and permits_php must be zero or more';
+  if (validityDays === null || !Number.isInteger(validityDays)) return 'validity_days must be a whole number from 1 to 365';
+  const w = isObj(body.warranties) ? body.warranties : {};
+  return {
+    designId: body.design_id,
+    terms: {
+      markupPct,
+      contingencyPct,
+      laborPhp,
+      permitsPhp,
+      validityDays,
+      issuedOn: today,
+      warranties: { panels: text(w.panels, 120), inverter: text(w.inverter, 120), battery: text(w.battery, 120), workmanship: text(w.workmanship, 120) },
+      notes: text(body.notes, 1500),
+    },
+  };
+}
+
+/** Manila calendar date (UTC+8, no DST). */
+export const manilaToday = (now = new Date()) => new Date(now.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
+
+export interface QuoteRows {
+  company: { name: string; brand_name: string | null; address: string | null; contact: string | null };
+  client: { name: string; address: string | null; contact: string | null };
+  /** The selected design and its saved siblings (same client and site, not archived). */
+  designs: {
+    id: string;
+    option_label: string;
+    assumptions: Json;
+    results: Json | null;
+    inverter_id: string | null;
+    battery_id: string | null;
+    battery_count: number;
+  }[];
+  arrays: { design_id: string; panel_id: string; count: number }[];
+  items: { id: string; brand: string; model: string; specs: Json }[];
+  lines: { design_id: string; description: string; section: string; qty: number | string; unit_price: number | string | null; price_date: string | null; supplier_name: string | null; sort_order: number }[];
+  checks: { design_id: string; check_code: string; status: 'pass' | 'warn' | 'fail'; message: string; overridden_by: string | null; override_reason: string | null; overridden_at: string | null }[];
+  people: { user_id: string; full_name: string | null; prc_license: string | null }[];
+}
+
+const n = (x: unknown) => (x == null ? 0 : Number(x));
+const at = (o: unknown, ...path: string[]): unknown => path.reduce<unknown>((v, k) => (isObj(v) ? v[k] : undefined), o);
+
+export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, quoteNo: string): Json | string {
+  const sel = rows.designs.find((d) => d.id === selectedId);
+  if (!sel) return 'Design not found';
+  if (!sel.results) return 'This design has no saved results. Save the design again.';
+  const item = (id: string | null) => rows.items.find((i) => i.id === id);
+  const person = (id: string) => {
+    const p = rows.people.find((x) => x.user_id === id);
+    return p ? [p.full_name, p.prc_license && `PRC ${p.prc_license}`].filter(Boolean).join(', ') || 'Engineer' : 'Engineer';
+  };
+
+  // One saved design per option label: the selected one, plus the latest of each other label (rows come newest first).
+  const chosen = new Map<string, QuoteRows['designs'][number]>([[sel.option_label, sel]]);
+  for (const d of rows.designs) if (!chosen.has(d.option_label) && d.results) chosen.set(d.option_label, d);
+  const designs = [...chosen.values()].sort((a, b) => LABELS.indexOf(a.option_label) - LABELS.indexOf(b.option_label));
+
+  const options = designs.map((d) => {
+    const r = d.results as Json;
+    const arrays = rows.arrays.filter((a) => a.design_id === d.id);
+    const panel = item(arrays[0]?.panel_id ?? null);
+    const watts = n(panel?.specs?.watts);
+    const inv = item(d.inverter_id);
+    const bat = item(d.battery_id);
+    return {
+      label: d.option_label,
+      designId: d.id,
+      panelName: panel ? `${panel.brand} ${watts} W` : 'Panel',
+      panelWatts: watts,
+      panels: arrays.reduce((s, a) => s + a.count, 0),
+      kWp: n(at(r, 'production', 'kWp')),
+      inverterName: inv?.model ?? 'Inverter',
+      batteryName: bat?.model ?? null,
+      batteryCount: d.battery_count,
+      batteryKwh: n(at(r, 'batteryKwh')),
+      dailyKwh: n(at(r, 'production', 'dailyKwh')),
+      monthlyKwh: n(at(r, 'production', 'monthlyKwh')),
+      offset: n(at(r, 'offset')),
+      nightShareCovered: n(at(r, 'night', 'nightShareCovered')),
+      runsOutAt: (at(r, 'night', 'runsOutAt') as string | null) ?? null,
+      lastsNight: at(r, 'night', 'lastsNight') === true,
+      monthlySavingPhp: n(at(r, 'savings', 'monthlySavingPhp')),
+      billCoverage: n(at(r, 'savings', 'billCoverage')),
+      lines: rows.lines
+        .filter((l) => l.design_id === d.id)
+        .sort((a, b) => a.sort_order - b.sort_order)
+        .map((l) => ({
+          description: l.description,
+          section: l.section,
+          qty: n(l.qty),
+          unitPricePhp: l.unit_price == null ? null : n(l.unit_price),
+          supplier: l.supplier_name,
+          priceDate: l.price_date,
+        })),
+      checks: rows.checks
+        .filter((c) => c.design_id === d.id)
+        .map((c) => ({
+          code: c.check_code,
+          status: c.status,
+          message: c.message,
+          override: c.overridden_by ? { by: person(c.overridden_by), reason: c.override_reason ?? '', at: c.overridden_at ?? '' } : undefined,
+        })),
+    };
+  });
+
+  const a = sel.assumptions;
+  const consumption = at(sel.results, 'consumption') as Json | undefined;
+  return {
+    company: { name: rows.company.brand_name || rows.company.name, address: rows.company.address, contact: rows.company.contact },
+    client: rows.client,
+    monthlyUseKwh: n(consumption?.monthlyKwh),
+    monthlyBillPhp: n(consumption?.monthlyPhp),
+    assumptions: {
+      ratePhpPerKwh: n(a.ratePhpPerKwh),
+      rateDate: String(a.rateDate ?? ''),
+      peakSunHours: n(a.peakSunHours),
+      derating: n(a.derating),
+      nightShare: n(a.nightShare),
+    },
+    options,
+    selected: sel.option_label,
+    terms,
+    quoteNo,
+  };
+}
+
+/** Q-YYMMDD-XXXX from the issue date and the quote id: unique without a counter. */
+export const quoteNumber = (issuedOn: string, quoteId: string) => `Q-${issuedOn.slice(2).replaceAll('-', '')}-${quoteId.slice(0, 4).toUpperCase()}`;

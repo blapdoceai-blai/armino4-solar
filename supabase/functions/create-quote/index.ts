@@ -1,0 +1,142 @@
+// Supabase Edge Function: create-quote
+// POST { design_id, markup_pct, labor_php, permits_php, contingency_pct, validity_days, warranties?, notes? }
+// Prices the saved design from its stored purchasing list (never from numbers sent by the browser),
+// renders the client PDF, stores it in quote-pdfs/<company_id>/<quote_id>.pdf and records the quote
+// with a snapshot of the prices used. A design with an un-overridden red check gets a DRAFT PDF;
+// the database refuses to mark such a quote as sent.
+// SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
+
+import { createClient } from '@supabase/supabase-js';
+import { engine, manilaToday, parseRequest, quoteInput, quoteNumber, type QuoteRows } from './logic.ts';
+import { renderQuotePdf } from './render.ts';
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+};
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } });
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
+  if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
+  const auth = req.headers.get('Authorization');
+  if (!auth) return json({ error: 'Sign in first' }, 401);
+
+  const url = Deno.env.get('SUPABASE_URL')!;
+  const db = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
+  const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
+
+  const { data: userData, error: userErr } = await db.auth.getUser();
+  if (userErr || !userData.user) return json({ error: 'Sign in first' }, 401);
+  const userId = userData.user.id;
+
+  let raw: unknown;
+  try {
+    raw = await req.json();
+  } catch {
+    return json({ error: 'Body must be JSON' }, 400);
+  }
+  const r = parseRequest(raw, manilaToday());
+  if (typeof r === 'string') return json({ error: r }, 400);
+
+  const { data: profile } = await db.from('profiles').select('company_id, role').eq('user_id', userId).maybeSingle();
+  if (!profile) return json({ error: 'No company profile for this user' }, 403);
+  if (!['owner', 'engineer', 'sales'].includes(profile.role)) return json({ error: 'Your role cannot make quotes' }, 403);
+
+  // Everything is read with the caller's JWT, so RLS keeps it inside their company.
+  const { data: sel, error: selErr } = await db.from('designs').select('id, client_id, site_id').eq('id', r.designId).maybeSingle();
+  if (selErr) return json({ error: selErr.message }, 500);
+  if (!sel) return json({ error: 'Design not found. Save the design again.' }, 404);
+
+  const designCols = 'id, option_label, assumptions, results, inverter_id, battery_id, battery_count';
+  let siblings = db.from('designs').select(designCols).eq('client_id', sel.client_id).neq('status', 'archived');
+  siblings = sel.site_id ? siblings.eq('site_id', sel.site_id) : siblings.is('site_id', null);
+  const [selected, others, company, client] = await Promise.all([
+    db.from('designs').select(designCols).eq('id', sel.id).single(),
+    siblings.order('created_at', { ascending: false }),
+    db.from('companies').select('name, brand_name, address, contact').eq('id', profile.company_id).single(),
+    db.from('clients').select('name, address, contact').eq('id', sel.client_id).single(),
+  ]);
+  const err1 = selected.error ?? others.error ?? company.error ?? client.error;
+  if (err1) return json({ error: err1.message }, 500);
+  const designs = [selected.data, ...(others.data ?? []).filter((d) => d.id !== sel.id)];
+  const ids = designs.map((d) => d.id);
+
+  const [arrays, lines, checks, people] = await Promise.all([
+    db.from('design_arrays').select('design_id, panel_id, count').in('design_id', ids),
+    db.from('bom_lines').select('description, section, qty, unit_price, price_date, sort_order, boms!inner(design_id), suppliers(name)').in('boms.design_id', ids),
+    db.from('design_checks').select('design_id, check_code, status, message, overridden_by, override_reason, overridden_at').in('design_id', ids),
+    db.from('profiles').select('user_id, full_name, prc_license'),
+  ]);
+  const err2 = arrays.error ?? lines.error ?? checks.error ?? people.error;
+  if (err2) return json({ error: err2.message }, 500);
+  const itemIds = [...new Set([...designs.flatMap((d) => [d.inverter_id, d.battery_id]), ...(arrays.data ?? []).map((a) => a.panel_id)].filter(Boolean))];
+  const items = await db.from('catalog_items').select('id, brand, model, specs').in('id', itemIds);
+  if (items.error) return json({ error: items.error.message }, 500);
+
+  const rows: QuoteRows = {
+    company: company.data,
+    client: client.data,
+    designs,
+    arrays: arrays.data ?? [],
+    items: items.data ?? [],
+    lines: (lines.data ?? []).map((l) => {
+      const bom = l.boms as unknown as { design_id: string };
+      const sup = l.suppliers as unknown as { name: string } | null;
+      return { ...l, design_id: bom.design_id, supplier_name: sup?.name ?? null };
+    }),
+    checks: checks.data ?? [],
+    people: people.data ?? [],
+  };
+
+  const quoteId = crypto.randomUUID();
+  const quoteNo = quoteNumber(r.terms.issuedOn, quoteId);
+  const input = quoteInput(sel.id, rows, r.terms, quoteNo);
+  if (typeof input === 'string') return json({ error: input }, 422);
+  let doc;
+  try {
+    doc = engine.buildQuoteDocument(input);
+  } catch (e) {
+    return json({ error: e instanceof Error ? e.message : String(e) }, 422);
+  }
+  const pdf = await renderQuotePdf(doc);
+
+  const path = `${profile.company_id}/${quoteId}.pdf`;
+  const up = await admin.storage.from('quote-pdfs').upload(path, pdf, { contentType: 'application/pdf', upsert: false });
+  if (up.error) return json({ error: `Could not store the PDF: ${up.error.message}` }, 500);
+
+  const ins = await admin.from('quotes').insert({
+    id: quoteId,
+    company_id: profile.company_id,
+    design_id: sel.id,
+    quote_no: quoteNo,
+    markup_pct: r.terms.markupPct,
+    labor_php: r.terms.laborPhp,
+    permits_php: r.terms.permitsPhp,
+    contingency_pct: r.terms.contingencyPct,
+    total_php: doc.totals.totalPhp,
+    price_snapshot: { ...doc.snapshot, quoteNo, draft: doc.draft },
+    issued_on: r.terms.issuedOn,
+    valid_until: doc.validUntil,
+    pdf_path: path,
+    status: 'draft',
+    created_by: userId,
+  });
+  if (ins.error) {
+    await admin.storage.from('quote-pdfs').remove([path]);
+    return json({ error: ins.error.message }, 400);
+  }
+
+  // The browser opens the PDF with its own signed link (storage RLS lets staff read their company's folder).
+  return json({
+    quote_id: quoteId,
+    quote_no: quoteNo,
+    total_php: doc.totals.totalPhp,
+    valid_until: doc.validUntil,
+    draft: doc.draft,
+    draft_reasons: doc.draftReasons,
+    pdf_path: path,
+  });
+});

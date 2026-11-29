@@ -99,3 +99,14 @@ table.bom input { width: 100%; }
 .client.current { border-color: var(--accent); }
 .save-state { font-size: 13px; }
 .danger { color: var(--fail); }
+
+/* Quote tab */
+.grid4 { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 12px; }
+.small { font-size: 13px; }
+p.small { margin: 8px 0 0; }
+table.quotes { width: 100%; border-collapse: collapse; font-size: 14px; min-width: 640px; }
+table.quotes th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px; border-bottom: 1px solid var(--line); }
+table.quotes td { padding: 6px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+table.quotes .num { text-align: right; white-space: nowrap; }
+table.quotes tr.selected td { background: var(--pass-bg); }
+table.quotes .pill { margin-left: 6px; }

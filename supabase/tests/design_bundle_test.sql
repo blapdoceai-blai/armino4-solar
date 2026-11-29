@@ -99,3 +99,17 @@ select public.t_expect_error($$select public.start_company('Second', null)$$, 's
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000002', false);
 select public.t_expect_error($$select public.start_company('Hijack', null)$$, 'existing member starting a company');
 reset role;
+
+-- quotes are written by the create-quote function (migration 6); the browser may only change status
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000003', false);
+select public.t_expect_error($$insert into public.quotes (design_id, total_php) select id, 1 from public.designs where option_label = 'Better'$$, 'browser inserting a quote');
+select public.t_expect_error($$update public.quotes set total_php = 1$$, 'browser changing a quote total');
+select public.t_expect_error($$update public.quotes set status = 'sent'$$, 'sending a quote whose design has a red check');
+update public.quotes set status = 'expired';
+select public.t_expect((select status from public.quotes limit 1) = 'expired', 'browser can move a quote status');
+reset role;
+-- (as postgres; on Supabase the function writes with the service role)
+insert into public.quotes (company_id, design_id, quote_no, total_php, status)
+  select company_id, id, 'Q-261129-AAAA', 100, 'draft' from public.designs where option_label = 'Better';
+select public.t_expect_error($$insert into public.quotes (company_id, design_id, quote_no) select company_id, id, 'Q-261129-AAAA' from public.designs where option_label = 'Better'$$, 'duplicate quote number in a company');

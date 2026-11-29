@@ -5,7 +5,7 @@
  */
 import { DEFAULT_ASSUMPTIONS, type BomLine } from '@armino4/solar-engine';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { referenceProject, type CloudLink, type Override, type ProjectState, type SurfaceInput } from '../state';
+import { referenceProject, type CloudLink, type Override, type ProjectState, type QuoteTermsInput, type SurfaceInput } from '../state';
 
 export type Role = 'owner' | 'engineer' | 'sales' | 'crew' | 'client';
 
@@ -66,6 +66,17 @@ async function billAverageKwh(db: SupabaseClient, clientId: string): Promise<num
     .map((b) => (b.kwh != null ? Number(b.kwh) : b.amount_php != null && b.rate ? Number(b.amount_php) / Number(b.rate) : null))
     .filter((x): x is number => x != null && x > 0);
   return kwh.length ? Math.round((kwh.reduce((a, b) => a + b, 0) / kwh.length) * 10) / 10 : null;
+}
+
+/** Error text from a failed functions.invoke (the function's own { error } when it sent one). */
+async function invokeError(error: { message: string }): Promise<string> {
+  try {
+    const body = await (error as { context?: Response }).context?.json();
+    if (body?.error) return body.error as string;
+  } catch {
+    /* keep the generic message */
+  }
+  return error.message;
 }
 
 /** Opens a client: site, surfaces, the latest saved inputs and any engineer overrides. */
@@ -199,16 +210,7 @@ export async function saveProject(db: SupabaseClient, p: ProjectState): Promise<
       bom_extra: p.bomExtra,
     },
   });
-  if (error) {
-    let msg = error.message;
-    try {
-      const body = await (error as { context?: Response }).context?.json();
-      if (body?.error) msg = body.error;
-    } catch {
-      /* keep the generic message */
-    }
-    throw new Error(msg);
-  }
+  if (error) throw new Error(await invokeError(error));
   for (const id of removed) await db.from('surfaces').delete().eq('id', id); // ignore "still referenced"
   return { ...link, designIds: (data as { design_ids: Record<string, string> }).design_ids, savedInputs: inputsKey(p) };
 }
@@ -232,4 +234,78 @@ export async function loadCompatibility(db: SupabaseClient): Promise<{ inverterI
     const batteryId = key(r.battery_id);
     return inverterId && batteryId ? [{ inverterId, batteryId }] : [];
   });
+}
+
+export interface QuoteRow {
+  id: string;
+  quoteNo: string | null;
+  option: string;
+  status: 'draft' | 'sent' | 'approved' | 'rejected' | 'expired';
+  totalPhp: number;
+  issuedOn: string | null;
+  validUntil: string | null;
+  pdfPath: string | null;
+  draft: boolean;
+}
+
+export interface CreatedQuote {
+  quote_id: string;
+  quote_no: string;
+  total_php: number;
+  valid_until: string;
+  draft: boolean;
+  draft_reasons: string[];
+  pdf_path: string;
+}
+
+/** The server prices the saved design, renders the PDF and records the quote. */
+export async function createQuote(db: SupabaseClient, designId: string, t: QuoteTermsInput): Promise<CreatedQuote> {
+  const { data, error } = await db.functions.invoke('create-quote', {
+    body: {
+      design_id: designId,
+      markup_pct: t.markupPct,
+      labor_php: t.laborPhp,
+      permits_php: t.permitsPhp,
+      contingency_pct: t.contingencyPct,
+      validity_days: t.validityDays,
+      warranties: t.warranties,
+      notes: t.notes ?? '',
+    },
+  });
+  if (error) throw new Error(await invokeError(error));
+  return data as CreatedQuote;
+}
+
+export async function listQuotes(db: SupabaseClient, clientId: string): Promise<QuoteRow[]> {
+  const rows = must(
+    await db
+      .from('quotes')
+      .select('id, quote_no, status, total_php, issued_on, valid_until, pdf_path, price_snapshot, created_at, designs!inner(option_label, client_id)')
+      .eq('designs.client_id', clientId)
+      .order('created_at', { ascending: false }),
+  );
+  return rows.map((r) => ({
+    id: r.id,
+    quoteNo: r.quote_no,
+    option: (r.designs as unknown as { option_label: string }).option_label,
+    status: r.status,
+    totalPhp: Number(r.total_php ?? 0),
+    issuedOn: r.issued_on,
+    validUntil: r.valid_until,
+    pdfPath: r.pdf_path,
+    draft: (r.price_snapshot as { draft?: boolean } | null)?.draft === true,
+  }));
+}
+
+/** A one-hour download link for a stored quote PDF. */
+export async function quotePdfUrl(db: SupabaseClient, path: string, fileName: string): Promise<string> {
+  const { data, error } = await db.storage.from('quote-pdfs').createSignedUrl(path, 3600, { download: fileName });
+  if (error || !data) throw new Error(error?.message ?? 'Could not open the PDF');
+  return data.signedUrl;
+}
+
+/** Moves a quote along. The database refuses "sent" or "approved" while the design has a red check. */
+export async function setQuoteStatus(db: SupabaseClient, id: string, status: QuoteRow['status']): Promise<void> {
+  const rows = must(await db.from('quotes').update({ status }).eq('id', id).select('id'));
+  if (!rows.length) throw new Error('Quote not found');
 }

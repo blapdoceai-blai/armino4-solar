@@ -10,14 +10,16 @@ import { SizingScreen } from './screens/SizingScreen';
 import { ChecksScreen, type OverridePolicy } from './screens/ChecksScreen';
 import { BomScreen } from './screens/BomScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
+import { QuoteScreen } from './screens/QuoteScreen';
 
-type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom';
+type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
   { id: 'sizing', name: 'Sizing' },
   { id: 'checks', name: 'Safety checks' },
   { id: 'bom', name: 'Purchasing list' },
+  { id: 'quote', name: 'Quote' },
 ];
 
 export function App() {
@@ -63,7 +65,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       const draft = loadCloudDraft(clientId);
       // Unsaved edits made on this device win, but ids and overrides always come from the database.
       const next = draft && inputsKey(draft) !== fromDb.cloud!.savedInputs ? { ...draft, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
-      setP(next);
+      setP(draft?.quoteTerms ? { ...next, quoteTerms: draft.quoteTerms } : next);
       setSaveState({ kind: 'idle' });
       setTab(next.surfaces.length ? 'sizing' : 'setup');
     } catch (e) {
@@ -192,6 +194,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
         {p && c && tab === 'checks' && (v ? <ChecksScreen v={v} policy={policy} /> : <Empty error={c.error} />)}
         {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} /> : <Empty error={c.error} />)}
+        {p && c && tab === 'quote' &&
+          (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty } : undefined} /> : <Empty error={c.error} />)}
       </main>
       <footer className="muted">
         {cloud

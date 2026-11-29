@@ -1,6 +1,8 @@
 import {
   catalog,
   DEFAULT_ASSUMPTIONS,
+  DEFAULT_TERMS,
+  type QuoteTerms,
   type Assumptions,
   type BomLine,
   type Direction,
@@ -45,8 +47,13 @@ export interface ProjectState {
   bomEdits: Record<string, { qty?: number; unitPricePhp?: number | null }>;
   /** Extra lines the installer added, per option. */
   bomExtra: Record<string, BomLine[]>;
+  /** Quote terms (markup, labour, permits, contingency, validity, warranties). Not part of the design. */
+  quoteTerms?: QuoteTermsInput;
   cloud?: CloudLink;
 }
+
+export type QuoteTermsInput = Omit<QuoteTerms, 'issuedOn'>;
+export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranties: {} });
 
 export const PANELS = [catalog.TCL_615];
 export const INVERTERS = [catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];
