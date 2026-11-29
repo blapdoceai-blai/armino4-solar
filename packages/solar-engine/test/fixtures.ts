@@ -2,7 +2,8 @@
 import { catalog, withAssumptions, type Surface } from '../src/index.js';
 import type { PanelRow } from '../src/mounting.js';
 
-export const A = withAssumptions(); // doc 02 §1 defaults: ₱15.55, 4.5 h, 0.80, 40% night, 90% DoD, 95% eff, ×1.02 cold
+// Doc 04 was designed at ₱15.55/kWh; keep that as the fixed test input even though the app default is now ₱16.82.
+export const A = withAssumptions({ ratePhpPerKwh: 15.55 }); // other doc 02 §1 defaults: 4.5 h, 0.80, 40% night, 90% DoD, 95% eff, ×1.02 cold
 
 export const BILL_PHP = 26_000;
 

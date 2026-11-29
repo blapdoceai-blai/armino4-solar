@@ -1,8 +1,11 @@
 import type { Assumptions, Direction, SurfaceType } from './types.js';
 
-/** Doc 02 §1 defaults (Metro Manila). Rate dated Nov 2026 — re-check monthly. */
+/**
+ * Doc 02 §1 defaults (Metro Manila). Rate ₱16.82/kWh is from a real residential Meralco bill,
+ * billing period 22 Oct – 21 Nov 2026 (changed from doc 02's ₱15.55 on 2026-11-29). Re-check monthly.
+ */
 export const DEFAULT_ASSUMPTIONS: Assumptions = {
-  ratePhpPerKwh: 15.55,
+  ratePhpPerKwh: 16.82,
   rateDate: '2026-11',
   daysPerMonth: 30,
   peakSunHours: 4.5,
