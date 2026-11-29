@@ -10,4 +10,5 @@ export * from './bom.js';
 export * from './savings.js';
 export * from './quote.js';
 export * from './sizing.js';
+export * from './bom-builder.js';
 export * as catalog from './catalog/primetech-2026-11-28.js';
