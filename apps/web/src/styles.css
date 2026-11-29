@@ -46,9 +46,9 @@ button.danger { color: var(--fail); }
 button.small { padding: 4px 8px; font-size: 13px; }
 button.link { border: 0; padding: 0; background: none; color: var(--accent); text-decoration: underline; font-size: inherit; }
 .surfaces { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
-.surface { display: grid; grid-template-columns: 1.4fr repeat(5, 1fr) auto; gap: 8px; align-items: end; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
+.surface { display: grid; grid-template-columns: minmax(0, 1.4fr) repeat(5, minmax(0, 1fr)) auto; gap: 8px; align-items: end; padding: 8px; border: 1px solid var(--line); border-radius: 8px; }
 .surface-name { font-weight: 600; }
-@media (max-width: 800px) { .surface { grid-template-columns: 1fr 1fr; } .surface-name { grid-column: 1 / -1; } }
+@media (max-width: 800px) { .surface { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .surface-name { grid-column: 1 / -1; } }
 .facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
 .fact { display: flex; flex-direction: column; }
 .fact strong { font-size: 20px; }
@@ -119,3 +119,7 @@ table.quotes .pill { margin-left: 6px; }
 .bill-summary { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
 table.bills input { width: 100px; text-align: right; }
 table.bills tr.unconfirmed td { background: var(--warn-bg); }
+
+/* Phone width: form controls shrink to their grid cell instead of pushing it wider. */
+.surface > *, .surface label { min-width: 0; }
+.surface input, .surface select { width: 100%; min-width: 0; box-sizing: border-box; }
