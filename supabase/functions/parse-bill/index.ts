@@ -32,7 +32,8 @@ const MAX_FILES = 4;
 const MAX_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-const anthropic = new Anthropic({ apiKey: Deno.env.get('ANTHROPIC_API_KEY') });
+const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -70,6 +71,9 @@ Deno.serve(async (req) => {
     if (!mediaType) return json({ error: `${path}: use JPG, PNG, WEBP, GIF or PDF` }, 415);
     files.push({ base64: encodeBase64(new Uint8Array(await blob.arrayBuffer())), mediaType });
   }
+
+  if (!anthropic)
+    return json({ error: 'The bill reader is not set up yet (no ANTHROPIC_API_KEY secret on this project).', manual_entry: true }, 503);
 
   let extraction;
   try {
