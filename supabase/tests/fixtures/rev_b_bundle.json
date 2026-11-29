@@ -1,0 +1,1537 @@
+{
+  "client_id": "c0000000-0000-0000-0000-00000000000a",
+  "site_id": "5e000000-0000-0000-0000-000000000001",
+  "engine_version": "0.2.0",
+  "designs": [
+    {
+      "option_label": "Good",
+      "assumptions": {
+        "ratePhpPerKwh": 16.82,
+        "rateDate": "2026-11",
+        "daysPerMonth": 30,
+        "peakSunHours": 4.5,
+        "derating": 0.8,
+        "nightShare": 0.4,
+        "batteryDoD": 0.9,
+        "chargeEfficiency": 0.95,
+        "coldVocFactor": 1.02,
+        "hotCellTempC": 70,
+        "mpptMinMargin": 0.1,
+        "targetOffsetGood": 0.8,
+        "targetOffsetBetter": 1,
+        "targetOffsetBest": 1,
+        "brownoutReserveKwh": 3,
+        "mountingSparesPct": 0.1
+      },
+      "inverter_key": "goodwe-gw12k-es-c10",
+      "battery_key": "tianneng-16kwh",
+      "battery_count": 1,
+      "results": {
+        "consumption": {
+          "monthlyKwh": 1566,
+          "dailyKwh": 52.2,
+          "nightKwh": 20.880000000000003,
+          "dayKwh": 31.32,
+          "monthlyPhp": 26340.12
+        },
+        "production": {
+          "panels": 19,
+          "kWp": 11.685,
+          "dailyKwh": 42.066,
+          "monthlyKwh": 1261.98,
+          "bySurface": [
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000001",
+              "panels": 16,
+              "dailyKwh": 35.424
+            },
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000002",
+              "panels": 3,
+              "dailyKwh": 6.642
+            }
+          ]
+        },
+        "offset": 0.8058620689655173,
+        "surplusKwh": 10.746000000000002,
+        "batteryKwh": 16,
+        "batteryFillsOnAverageDay": false,
+        "night": {
+          "usableKwh": 10.208700000000002,
+          "nightShareCovered": 0.48892241379310347,
+          "hoursCovered": 5.867068965517242,
+          "runsOutAt": "23:52",
+          "lastsNight": false
+        },
+        "socAt6pm": 0.7380437500000001,
+        "limitedBySite": false,
+        "unstrung": [],
+        "savings": {
+          "directKwhPerDay": 31.32,
+          "shiftedKwhPerDay": 10.208700000000002,
+          "selfConsumedKwhPerDay": 41.5287,
+          "wastedKwhPerDay": 0,
+          "monthlySavingPhp": 20955.38202,
+          "billCoverage": 0.7955689655172413,
+          "paybackYears": 1.4154677131801898
+        },
+        "bomTotalPhp": 355940,
+        "bomSectionTotals": {
+          "panels": 123500,
+          "inverter": 86000,
+          "battery": 110000,
+          "mounting": 22220,
+          "dc": 14220
+        }
+      },
+      "arrays": [
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "panel_key": "tcl-615",
+          "count": 16
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000002",
+          "panel_key": "tcl-615",
+          "count": 3
+        }
+      ],
+      "strings": [
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "mppt": 1,
+          "input": 1,
+          "series_count": 8,
+          "parallel_count": 1,
+          "voc": 401.5,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "mppt": 1,
+          "input": 2,
+          "series_count": 8,
+          "parallel_count": 1,
+          "voc": 401.5,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000002",
+          "mppt": 2,
+          "input": 1,
+          "series_count": 3,
+          "parallel_count": 1,
+          "voc": 150.6,
+          "isc": 15.6
+        }
+      ],
+      "checks": [
+        {
+          "check_code": "PHASE",
+          "status": "pass",
+          "value": "single",
+          "limit": "single",
+          "message": "Inverter is single-phase, matches supply."
+        },
+        {
+          "check_code": "BATTERY_CLASS",
+          "status": "pass",
+          "value": "LV (51.2 V)",
+          "limit": "LV",
+          "message": "Battery voltage class matches (LV)."
+        },
+        {
+          "check_code": "BATTERY_VOLTAGE",
+          "status": "pass",
+          "value": "51.2",
+          "limit": "40–60 V",
+          "message": "Battery 51.2 V is inside the inverter's battery range."
+        },
+        {
+          "check_code": "BATTERY_COMPAT",
+          "status": "fail",
+          "value": "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+          "limit": "inverter compatibility list",
+          "message": "Tianneng 16 kWh (314 Ah) 51.2 V IP20 is not confirmed on the GoodWe ES Uniq 12 kW (GW12K-ES-C10) compatibility list — get written confirmation."
+        },
+        {
+          "check_code": "BRAND_PANEL",
+          "status": "pass",
+          "value": "TCL",
+          "limit": null,
+          "message": "TCL is BNEF Tier 1."
+        },
+        {
+          "check_code": "PV_MAX_INPUT",
+          "status": "pass",
+          "value": "11.7",
+          "limit": "24",
+          "message": "PV 11.7 kWp vs inverter max 24 kWp (ratio 0.97×)."
+        },
+        {
+          "check_code": "VOC_COLD_MPPT1",
+          "status": "pass",
+          "value": "401.5",
+          "limit": "560",
+          "message": "MPPT 1: cold Voc 401.5 V vs limit 560 V (standby threshold)."
+        },
+        {
+          "check_code": "VMP_HOT_MPPT1",
+          "status": "pass",
+          "value": "290.8",
+          "limit": "60–550 V",
+          "message": "MPPT 1: hot Vmp 290.8 V vs MPPT window 60–550 V."
+        },
+        {
+          "check_code": "ISC_MPPT1",
+          "status": "pass",
+          "value": "31.2",
+          "limit": "48",
+          "message": "MPPT 1: 2 string(s), Isc 31.2 A vs max 48 A."
+        },
+        {
+          "check_code": "IMP_MPPT1",
+          "status": "pass",
+          "value": "29.4",
+          "limit": "32",
+          "message": "MPPT 1: operating current 29.4 A vs max input 32 A."
+        },
+        {
+          "check_code": "VOC_COLD_MPPT2",
+          "status": "pass",
+          "value": "150.6",
+          "limit": "560",
+          "message": "MPPT 2: cold Voc 150.6 V vs limit 560 V (standby threshold)."
+        },
+        {
+          "check_code": "VMP_HOT_MPPT2",
+          "status": "pass",
+          "value": "109",
+          "limit": "60–550 V",
+          "message": "MPPT 2: hot Vmp 109 V vs MPPT window 60–550 V."
+        },
+        {
+          "check_code": "ISC_MPPT2",
+          "status": "pass",
+          "value": "15.6",
+          "limit": "48",
+          "message": "MPPT 2: 1 string(s), Isc 15.6 A vs max 48 A."
+        },
+        {
+          "check_code": "IMP_MPPT2",
+          "status": "pass",
+          "value": "14.7",
+          "limit": "32",
+          "message": "MPPT 2: operating current 14.7 A vs max input 32 A."
+        }
+      ],
+      "bom_lines": [
+        {
+          "item_key": "tcl-615",
+          "description": "TCL 615 W panel",
+          "section": "panels",
+          "qty": 19,
+          "unit_price": 6500,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 0
+        },
+        {
+          "item_key": "goodwe-gw12k-es-c10",
+          "description": "GoodWe ES Uniq 12 kW (GW12K-ES-C10)",
+          "section": "inverter",
+          "qty": 1,
+          "unit_price": 86000,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 1
+        },
+        {
+          "item_key": "tianneng-16kwh",
+          "description": "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": 110000,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 2
+        },
+        {
+          "item_key": "goomax-rail-2400",
+          "description": "GOOMAX PV rail 2.4 m",
+          "section": "mounting",
+          "qty": 22,
+          "unit_price": 665,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 3
+        },
+        {
+          "item_key": "goomax-splice",
+          "description": "GOOMAX rail connector splicing kit",
+          "section": "mounting",
+          "qty": 15,
+          "unit_price": 55,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 4
+        },
+        {
+          "item_key": "goomax-lfoot-tek75",
+          "description": "GOOMAX L-foot with 75 mm Tek screw",
+          "section": "mounting",
+          "qty": 42,
+          "unit_price": 75,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 5
+        },
+        {
+          "item_key": "goomax-mid-30",
+          "description": "GOOMAX mid clamp 30 mm",
+          "section": "mounting",
+          "qty": 33,
+          "unit_price": 50,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 6
+        },
+        {
+          "item_key": "goomax-end-30",
+          "description": "GOOMAX end clamp 30 mm",
+          "section": "mounting",
+          "qty": 18,
+          "unit_price": 50,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 7
+        },
+        {
+          "item_key": "goomax-ground-lug",
+          "description": "GOOMAX grounding lug",
+          "section": "mounting",
+          "qty": 8,
+          "unit_price": 30,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 8
+        },
+        {
+          "item_key": "goomax-earth-clip",
+          "description": "GOOMAX earthing clip",
+          "section": "mounting",
+          "qty": 33,
+          "unit_price": 25,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 9
+        },
+        {
+          "item_key": "leader-dc6-red-100m",
+          "description": "DC cable LEADER 6 mm² red, 100 m",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": 6600,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 10
+        },
+        {
+          "item_key": "leader-dc6-black-100m",
+          "description": "DC cable LEADER 6 mm² black, 100 m",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": 6600,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 11
+        },
+        {
+          "item_key": "mc4-6mm-pair",
+          "description": "MC4 connector 6 mm² (pair)",
+          "section": "dc",
+          "qty": 12,
+          "unit_price": 85,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 12
+        },
+        {
+          "item_key": null,
+          "description": "gPV string fuse 25 A, 1000 V DC, with holder",
+          "section": "protection",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 13
+        },
+        {
+          "item_key": null,
+          "description": "DC isolator 1000 V, ≥ 32 A, 2-pole",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 14
+        },
+        {
+          "item_key": null,
+          "description": "DC SPD Type 2, Ucpv ≥ 482 V, Imax 40 kA",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 15
+        },
+        {
+          "item_key": null,
+          "description": "Battery cable 70 mm² flexible copper (≈ 250 A), red + black, < 2 m each, equal lengths — m",
+          "section": "protection",
+          "qty": 4,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 16
+        },
+        {
+          "item_key": null,
+          "description": "DC MCCB 2-pole 250 A at inverter",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 17
+        },
+        {
+          "item_key": null,
+          "description": "Class T / NH fuse 200 A with holder, per battery",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 18
+        },
+        {
+          "item_key": null,
+          "description": "MCB 63 A 2-pole (grid and load ports)",
+          "section": "ac",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 19
+        },
+        {
+          "item_key": null,
+          "description": "THHN 14 mm² (L + N) — m",
+          "section": "ac",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 20
+        },
+        {
+          "item_key": null,
+          "description": "THHN 8.0 mm² green (equipment ground) — m",
+          "section": "earthing",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 21
+        },
+        {
+          "item_key": null,
+          "description": "Grounding rod 16 mm × 2.4 m",
+          "section": "earthing",
+          "qty": 3,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
+        },
+        {
+          "item_key": null,
+          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart) — m",
+          "section": "earthing",
+          "qty": 10,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 23
+        }
+      ]
+    },
+    {
+      "option_label": "Better",
+      "assumptions": {
+        "ratePhpPerKwh": 16.82,
+        "rateDate": "2026-11",
+        "daysPerMonth": 30,
+        "peakSunHours": 4.5,
+        "derating": 0.8,
+        "nightShare": 0.4,
+        "batteryDoD": 0.9,
+        "chargeEfficiency": 0.95,
+        "coldVocFactor": 1.02,
+        "hotCellTempC": 70,
+        "mpptMinMargin": 0.1,
+        "targetOffsetGood": 0.8,
+        "targetOffsetBetter": 1,
+        "targetOffsetBest": 1,
+        "brownoutReserveKwh": 3,
+        "mountingSparesPct": 0.1
+      },
+      "inverter_key": "goodwe-gw12k-es-c10",
+      "battery_key": "tianneng-16kwh",
+      "battery_count": 1,
+      "results": {
+        "consumption": {
+          "monthlyKwh": 1566,
+          "dailyKwh": 52.2,
+          "nightKwh": 20.880000000000003,
+          "dayKwh": 31.32,
+          "monthlyPhp": 26340.12
+        },
+        "production": {
+          "panels": 24,
+          "kWp": 14.76,
+          "dailyKwh": 53.136,
+          "monthlyKwh": 1594.0800000000002,
+          "bySurface": [
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000001",
+              "panels": 16,
+              "dailyKwh": 35.424
+            },
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000002",
+              "panels": 4,
+              "dailyKwh": 8.856
+            },
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000003",
+              "panels": 4,
+              "dailyKwh": 8.856
+            }
+          ]
+        },
+        "offset": 1.0179310344827588,
+        "surplusKwh": 21.816000000000003,
+        "batteryKwh": 16,
+        "batteryFillsOnAverageDay": true,
+        "night": {
+          "usableKwh": 14.4,
+          "nightShareCovered": 0.689655172413793,
+          "hoursCovered": 8.275862068965516,
+          "runsOutAt": "02:17",
+          "lastsNight": false
+        },
+        "socAt6pm": 1,
+        "limitedBySite": false,
+        "unstrung": [],
+        "savings": {
+          "directKwhPerDay": 31.32,
+          "shiftedKwhPerDay": 14.4,
+          "selfConsumedKwhPerDay": 45.72,
+          "wastedKwhPerDay": 6.658105263157896,
+          "monthlySavingPhp": 23070.312,
+          "billCoverage": 0.8758620689655172,
+          "paybackYears": 1.4208917792991558
+        },
+        "bomTotalPhp": 393365,
+        "bomSectionTotals": {
+          "panels": 156000,
+          "inverter": 86000,
+          "battery": 110000,
+          "mounting": 26805,
+          "dc": 14560
+        }
+      },
+      "arrays": [
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "panel_key": "tcl-615",
+          "count": 16
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000002",
+          "panel_key": "tcl-615",
+          "count": 4
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000003",
+          "panel_key": "tcl-615",
+          "count": 4
+        }
+      ],
+      "strings": [
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "mppt": 1,
+          "input": 1,
+          "series_count": 8,
+          "parallel_count": 1,
+          "voc": 401.5,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "mppt": 1,
+          "input": 2,
+          "series_count": 8,
+          "parallel_count": 1,
+          "voc": 401.5,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000002",
+          "mppt": 2,
+          "input": 1,
+          "series_count": 4,
+          "parallel_count": 1,
+          "voc": 200.7,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000003",
+          "mppt": 2,
+          "input": 2,
+          "series_count": 4,
+          "parallel_count": 1,
+          "voc": 200.7,
+          "isc": 15.6
+        }
+      ],
+      "checks": [
+        {
+          "check_code": "PHASE",
+          "status": "pass",
+          "value": "single",
+          "limit": "single",
+          "message": "Inverter is single-phase, matches supply."
+        },
+        {
+          "check_code": "BATTERY_CLASS",
+          "status": "pass",
+          "value": "LV (51.2 V)",
+          "limit": "LV",
+          "message": "Battery voltage class matches (LV)."
+        },
+        {
+          "check_code": "BATTERY_VOLTAGE",
+          "status": "pass",
+          "value": "51.2",
+          "limit": "40–60 V",
+          "message": "Battery 51.2 V is inside the inverter's battery range."
+        },
+        {
+          "check_code": "BATTERY_COMPAT",
+          "status": "fail",
+          "value": "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+          "limit": "inverter compatibility list",
+          "message": "Tianneng 16 kWh (314 Ah) 51.2 V IP20 is not confirmed on the GoodWe ES Uniq 12 kW (GW12K-ES-C10) compatibility list — get written confirmation."
+        },
+        {
+          "check_code": "BRAND_PANEL",
+          "status": "pass",
+          "value": "TCL",
+          "limit": null,
+          "message": "TCL is BNEF Tier 1."
+        },
+        {
+          "check_code": "PV_MAX_INPUT",
+          "status": "pass",
+          "value": "14.8",
+          "limit": "24",
+          "message": "PV 14.8 kWp vs inverter max 24 kWp (ratio 1.23×)."
+        },
+        {
+          "check_code": "VOC_COLD_MPPT1",
+          "status": "pass",
+          "value": "401.5",
+          "limit": "560",
+          "message": "MPPT 1: cold Voc 401.5 V vs limit 560 V (standby threshold)."
+        },
+        {
+          "check_code": "VMP_HOT_MPPT1",
+          "status": "pass",
+          "value": "290.8",
+          "limit": "60–550 V",
+          "message": "MPPT 1: hot Vmp 290.8 V vs MPPT window 60–550 V."
+        },
+        {
+          "check_code": "ISC_MPPT1",
+          "status": "pass",
+          "value": "31.2",
+          "limit": "48",
+          "message": "MPPT 1: 2 string(s), Isc 31.2 A vs max 48 A."
+        },
+        {
+          "check_code": "IMP_MPPT1",
+          "status": "pass",
+          "value": "29.4",
+          "limit": "32",
+          "message": "MPPT 1: operating current 29.4 A vs max input 32 A."
+        },
+        {
+          "check_code": "VOC_COLD_MPPT2",
+          "status": "pass",
+          "value": "200.7",
+          "limit": "560",
+          "message": "MPPT 2: cold Voc 200.7 V vs limit 560 V (standby threshold)."
+        },
+        {
+          "check_code": "VMP_HOT_MPPT2",
+          "status": "pass",
+          "value": "145.4",
+          "limit": "60–550 V",
+          "message": "MPPT 2: hot Vmp 145.4 V vs MPPT window 60–550 V."
+        },
+        {
+          "check_code": "ISC_MPPT2",
+          "status": "pass",
+          "value": "31.2",
+          "limit": "48",
+          "message": "MPPT 2: 2 string(s), Isc 31.2 A vs max 48 A."
+        },
+        {
+          "check_code": "IMP_MPPT2",
+          "status": "pass",
+          "value": "29.4",
+          "limit": "32",
+          "message": "MPPT 2: operating current 29.4 A vs max input 32 A."
+        },
+        {
+          "check_code": "ORIENTATION_MPPT2",
+          "status": "warn",
+          "value": "Roof 2 + Carport",
+          "limit": null,
+          "message": "MPPT 2 shares Roof 2, Carport — confirm they face the same direction."
+        }
+      ],
+      "bom_lines": [
+        {
+          "item_key": "tcl-615",
+          "description": "TCL 615 W panel",
+          "section": "panels",
+          "qty": 24,
+          "unit_price": 6500,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 0
+        },
+        {
+          "item_key": "goodwe-gw12k-es-c10",
+          "description": "GoodWe ES Uniq 12 kW (GW12K-ES-C10)",
+          "section": "inverter",
+          "qty": 1,
+          "unit_price": 86000,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 1
+        },
+        {
+          "item_key": "tianneng-16kwh",
+          "description": "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": 110000,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 2
+        },
+        {
+          "item_key": "goomax-rail-2400",
+          "description": "GOOMAX PV rail 2.4 m",
+          "section": "mounting",
+          "qty": 26,
+          "unit_price": 665,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 3
+        },
+        {
+          "item_key": "goomax-splice",
+          "description": "GOOMAX rail connector splicing kit",
+          "section": "mounting",
+          "qty": 18,
+          "unit_price": 55,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 4
+        },
+        {
+          "item_key": "goomax-lfoot-tek75",
+          "description": "GOOMAX L-foot with 75 mm Tek screw",
+          "section": "mounting",
+          "qty": 53,
+          "unit_price": 75,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 5
+        },
+        {
+          "item_key": "goomax-mid-30",
+          "description": "GOOMAX mid clamp 30 mm",
+          "section": "mounting",
+          "qty": 42,
+          "unit_price": 50,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 6
+        },
+        {
+          "item_key": "goomax-end-30",
+          "description": "GOOMAX end clamp 30 mm",
+          "section": "mounting",
+          "qty": 22,
+          "unit_price": 50,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 7
+        },
+        {
+          "item_key": "goomax-ground-lug",
+          "description": "GOOMAX grounding lug",
+          "section": "mounting",
+          "qty": 10,
+          "unit_price": 30,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 8
+        },
+        {
+          "item_key": "goomax-earth-clip",
+          "description": "GOOMAX earthing clip",
+          "section": "mounting",
+          "qty": 42,
+          "unit_price": 25,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 9
+        },
+        {
+          "item_key": "leader-dc6-red-100m",
+          "description": "DC cable LEADER 6 mm² red, 100 m",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": 6600,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 10
+        },
+        {
+          "item_key": "leader-dc6-black-100m",
+          "description": "DC cable LEADER 6 mm² black, 100 m",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": 6600,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 11
+        },
+        {
+          "item_key": "mc4-6mm-pair",
+          "description": "MC4 connector 6 mm² (pair)",
+          "section": "dc",
+          "qty": 16,
+          "unit_price": 85,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 12
+        },
+        {
+          "item_key": null,
+          "description": "gPV string fuse 25 A, 1000 V DC, with holder",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 13
+        },
+        {
+          "item_key": null,
+          "description": "DC isolator 1000 V, ≥ 32 A, 2-pole",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 14
+        },
+        {
+          "item_key": null,
+          "description": "DC SPD Type 2, Ucpv ≥ 482 V, Imax 40 kA",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 15
+        },
+        {
+          "item_key": null,
+          "description": "Battery cable 70 mm² flexible copper (≈ 250 A), red + black, < 2 m each, equal lengths — m",
+          "section": "protection",
+          "qty": 4,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 16
+        },
+        {
+          "item_key": null,
+          "description": "DC MCCB 2-pole 250 A at inverter",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 17
+        },
+        {
+          "item_key": null,
+          "description": "Class T / NH fuse 200 A with holder, per battery",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 18
+        },
+        {
+          "item_key": null,
+          "description": "MCB 63 A 2-pole (grid and load ports)",
+          "section": "ac",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 19
+        },
+        {
+          "item_key": null,
+          "description": "THHN 14 mm² (L + N) — m",
+          "section": "ac",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 20
+        },
+        {
+          "item_key": null,
+          "description": "THHN 8.0 mm² green (equipment ground) — m",
+          "section": "earthing",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 21
+        },
+        {
+          "item_key": null,
+          "description": "Grounding rod 16 mm × 2.4 m",
+          "section": "earthing",
+          "qty": 3,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
+        },
+        {
+          "item_key": null,
+          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart) — m",
+          "section": "earthing",
+          "qty": 10,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 23
+        }
+      ]
+    },
+    {
+      "option_label": "Best",
+      "assumptions": {
+        "ratePhpPerKwh": 16.82,
+        "rateDate": "2026-11",
+        "daysPerMonth": 30,
+        "peakSunHours": 4.5,
+        "derating": 0.8,
+        "nightShare": 0.4,
+        "batteryDoD": 0.9,
+        "chargeEfficiency": 0.95,
+        "coldVocFactor": 1.02,
+        "hotCellTempC": 70,
+        "mpptMinMargin": 0.1,
+        "targetOffsetGood": 0.8,
+        "targetOffsetBetter": 1,
+        "targetOffsetBest": 1,
+        "brownoutReserveKwh": 3,
+        "mountingSparesPct": 0.1
+      },
+      "inverter_key": "goodwe-gw12k-es-c10",
+      "battery_key": "tianneng-16kwh",
+      "battery_count": 2,
+      "results": {
+        "consumption": {
+          "monthlyKwh": 1566,
+          "dailyKwh": 52.2,
+          "nightKwh": 20.880000000000003,
+          "dayKwh": 31.32,
+          "monthlyPhp": 26340.12
+        },
+        "production": {
+          "panels": 24,
+          "kWp": 14.76,
+          "dailyKwh": 53.136,
+          "monthlyKwh": 1594.0800000000002,
+          "bySurface": [
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000001",
+              "panels": 16,
+              "dailyKwh": 35.424
+            },
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000002",
+              "panels": 4,
+              "dailyKwh": 8.856
+            },
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000003",
+              "panels": 4,
+              "dailyKwh": 8.856
+            }
+          ]
+        },
+        "offset": 1.0179310344827588,
+        "surplusKwh": 21.816000000000003,
+        "batteryKwh": 32,
+        "batteryFillsOnAverageDay": false,
+        "night": {
+          "usableKwh": 20.7252,
+          "nightShareCovered": 0.9925862068965516,
+          "hoursCovered": 11.91103448275862,
+          "runsOutAt": "05:55",
+          "lastsNight": false
+        },
+        "socAt6pm": 0.7476625,
+        "limitedBySite": true,
+        "unstrung": [],
+        "savings": {
+          "directKwhPerDay": 31.32,
+          "shiftedKwhPerDay": 20.7252,
+          "selfConsumedKwhPerDay": 52.0452,
+          "wastedKwhPerDay": 0,
+          "monthlySavingPhp": 26262.00792,
+          "billCoverage": 0.9970344827586206,
+          "paybackYears": 1.5972534720541405
+        },
+        "bomTotalPhp": 503365,
+        "bomSectionTotals": {
+          "panels": 156000,
+          "inverter": 86000,
+          "battery": 220000,
+          "mounting": 26805,
+          "dc": 14560
+        }
+      },
+      "arrays": [
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "panel_key": "tcl-615",
+          "count": 16
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000002",
+          "panel_key": "tcl-615",
+          "count": 4
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000003",
+          "panel_key": "tcl-615",
+          "count": 4
+        }
+      ],
+      "strings": [
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "mppt": 1,
+          "input": 1,
+          "series_count": 8,
+          "parallel_count": 1,
+          "voc": 401.5,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "mppt": 1,
+          "input": 2,
+          "series_count": 8,
+          "parallel_count": 1,
+          "voc": 401.5,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000002",
+          "mppt": 2,
+          "input": 1,
+          "series_count": 4,
+          "parallel_count": 1,
+          "voc": 200.7,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000003",
+          "mppt": 2,
+          "input": 2,
+          "series_count": 4,
+          "parallel_count": 1,
+          "voc": 200.7,
+          "isc": 15.6
+        }
+      ],
+      "checks": [
+        {
+          "check_code": "PHASE",
+          "status": "pass",
+          "value": "single",
+          "limit": "single",
+          "message": "Inverter is single-phase, matches supply."
+        },
+        {
+          "check_code": "BATTERY_CLASS",
+          "status": "pass",
+          "value": "LV (51.2 V)",
+          "limit": "LV",
+          "message": "Battery voltage class matches (LV)."
+        },
+        {
+          "check_code": "BATTERY_VOLTAGE",
+          "status": "pass",
+          "value": "51.2",
+          "limit": "40–60 V",
+          "message": "Battery 51.2 V is inside the inverter's battery range."
+        },
+        {
+          "check_code": "BATTERY_COMPAT",
+          "status": "fail",
+          "value": "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+          "limit": "inverter compatibility list",
+          "message": "Tianneng 16 kWh (314 Ah) 51.2 V IP20 is not confirmed on the GoodWe ES Uniq 12 kW (GW12K-ES-C10) compatibility list — get written confirmation for 2 in parallel."
+        },
+        {
+          "check_code": "BRAND_PANEL",
+          "status": "pass",
+          "value": "TCL",
+          "limit": null,
+          "message": "TCL is BNEF Tier 1."
+        },
+        {
+          "check_code": "PV_MAX_INPUT",
+          "status": "pass",
+          "value": "14.8",
+          "limit": "24",
+          "message": "PV 14.8 kWp vs inverter max 24 kWp (ratio 1.23×)."
+        },
+        {
+          "check_code": "VOC_COLD_MPPT1",
+          "status": "pass",
+          "value": "401.5",
+          "limit": "560",
+          "message": "MPPT 1: cold Voc 401.5 V vs limit 560 V (standby threshold)."
+        },
+        {
+          "check_code": "VMP_HOT_MPPT1",
+          "status": "pass",
+          "value": "290.8",
+          "limit": "60–550 V",
+          "message": "MPPT 1: hot Vmp 290.8 V vs MPPT window 60–550 V."
+        },
+        {
+          "check_code": "ISC_MPPT1",
+          "status": "pass",
+          "value": "31.2",
+          "limit": "48",
+          "message": "MPPT 1: 2 string(s), Isc 31.2 A vs max 48 A."
+        },
+        {
+          "check_code": "IMP_MPPT1",
+          "status": "pass",
+          "value": "29.4",
+          "limit": "32",
+          "message": "MPPT 1: operating current 29.4 A vs max input 32 A."
+        },
+        {
+          "check_code": "VOC_COLD_MPPT2",
+          "status": "pass",
+          "value": "200.7",
+          "limit": "560",
+          "message": "MPPT 2: cold Voc 200.7 V vs limit 560 V (standby threshold)."
+        },
+        {
+          "check_code": "VMP_HOT_MPPT2",
+          "status": "pass",
+          "value": "145.4",
+          "limit": "60–550 V",
+          "message": "MPPT 2: hot Vmp 145.4 V vs MPPT window 60–550 V."
+        },
+        {
+          "check_code": "ISC_MPPT2",
+          "status": "pass",
+          "value": "31.2",
+          "limit": "48",
+          "message": "MPPT 2: 2 string(s), Isc 31.2 A vs max 48 A."
+        },
+        {
+          "check_code": "IMP_MPPT2",
+          "status": "pass",
+          "value": "29.4",
+          "limit": "32",
+          "message": "MPPT 2: operating current 29.4 A vs max input 32 A."
+        },
+        {
+          "check_code": "ORIENTATION_MPPT2",
+          "status": "warn",
+          "value": "Roof 2 + Carport",
+          "limit": null,
+          "message": "MPPT 2 shares Roof 2, Carport — confirm they face the same direction."
+        }
+      ],
+      "bom_lines": [
+        {
+          "item_key": "tcl-615",
+          "description": "TCL 615 W panel",
+          "section": "panels",
+          "qty": 24,
+          "unit_price": 6500,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 0
+        },
+        {
+          "item_key": "goodwe-gw12k-es-c10",
+          "description": "GoodWe ES Uniq 12 kW (GW12K-ES-C10)",
+          "section": "inverter",
+          "qty": 1,
+          "unit_price": 86000,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 1
+        },
+        {
+          "item_key": "tianneng-16kwh",
+          "description": "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+          "section": "battery",
+          "qty": 2,
+          "unit_price": 110000,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 2
+        },
+        {
+          "item_key": "goomax-rail-2400",
+          "description": "GOOMAX PV rail 2.4 m",
+          "section": "mounting",
+          "qty": 26,
+          "unit_price": 665,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 3
+        },
+        {
+          "item_key": "goomax-splice",
+          "description": "GOOMAX rail connector splicing kit",
+          "section": "mounting",
+          "qty": 18,
+          "unit_price": 55,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 4
+        },
+        {
+          "item_key": "goomax-lfoot-tek75",
+          "description": "GOOMAX L-foot with 75 mm Tek screw",
+          "section": "mounting",
+          "qty": 53,
+          "unit_price": 75,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 5
+        },
+        {
+          "item_key": "goomax-mid-30",
+          "description": "GOOMAX mid clamp 30 mm",
+          "section": "mounting",
+          "qty": 42,
+          "unit_price": 50,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 6
+        },
+        {
+          "item_key": "goomax-end-30",
+          "description": "GOOMAX end clamp 30 mm",
+          "section": "mounting",
+          "qty": 22,
+          "unit_price": 50,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 7
+        },
+        {
+          "item_key": "goomax-ground-lug",
+          "description": "GOOMAX grounding lug",
+          "section": "mounting",
+          "qty": 10,
+          "unit_price": 30,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 8
+        },
+        {
+          "item_key": "goomax-earth-clip",
+          "description": "GOOMAX earthing clip",
+          "section": "mounting",
+          "qty": 42,
+          "unit_price": 25,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 9
+        },
+        {
+          "item_key": "leader-dc6-red-100m",
+          "description": "DC cable LEADER 6 mm² red, 100 m",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": 6600,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 10
+        },
+        {
+          "item_key": "leader-dc6-black-100m",
+          "description": "DC cable LEADER 6 mm² black, 100 m",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": 6600,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 11
+        },
+        {
+          "item_key": "mc4-6mm-pair",
+          "description": "MC4 connector 6 mm² (pair)",
+          "section": "dc",
+          "qty": 16,
+          "unit_price": 85,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 12
+        },
+        {
+          "item_key": null,
+          "description": "gPV string fuse 25 A, 1000 V DC, with holder",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 13
+        },
+        {
+          "item_key": null,
+          "description": "DC isolator 1000 V, ≥ 32 A, 2-pole",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 14
+        },
+        {
+          "item_key": null,
+          "description": "DC SPD Type 2, Ucpv ≥ 482 V, Imax 40 kA",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 15
+        },
+        {
+          "item_key": null,
+          "description": "Battery cable 70 mm² flexible copper (≈ 250 A), red + black, < 2 m each, equal lengths — m",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 16
+        },
+        {
+          "item_key": null,
+          "description": "DC MCCB 2-pole 250 A at inverter",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 17
+        },
+        {
+          "item_key": null,
+          "description": "Class T / NH fuse 200 A with holder, per battery",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 18
+        },
+        {
+          "item_key": null,
+          "description": "Busbar 400 A for parallel battery packs",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 19
+        },
+        {
+          "item_key": null,
+          "description": "MCB 63 A 2-pole (grid and load ports)",
+          "section": "ac",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 20
+        },
+        {
+          "item_key": null,
+          "description": "THHN 14 mm² (L + N) — m",
+          "section": "ac",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 21
+        },
+        {
+          "item_key": null,
+          "description": "THHN 8.0 mm² green (equipment ground) — m",
+          "section": "earthing",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
+        },
+        {
+          "item_key": null,
+          "description": "Grounding rod 16 mm × 2.4 m",
+          "section": "earthing",
+          "qty": 3,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 23
+        },
+        {
+          "item_key": null,
+          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart) — m",
+          "section": "earthing",
+          "qty": 10,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 24
+        }
+      ]
+    }
+  ]
+}

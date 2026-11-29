@@ -168,21 +168,22 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
     if (m.strings.length > 1 && lengths.size > 1)
       push({ code: `PARALLEL_LENGTH_MPPT${m.mppt}`, status: 'fail', value: [...lengths].join('/'), message: `MPPT ${m.mppt}: parallel strings have different lengths.` });
     const surf = m.surfaceIds.map((id) => c.surfaces.find((s) => s.id === id)).filter((x): x is Surface => !!x);
+    const names = m.surfaceIds.map((id) => c.surfaces.find((s) => s.id === id)?.name ?? id);
     const known = new Set(surf.filter((s) => s.direction !== 'unknown').map((s) => s.direction));
     const factors = new Set(surf.map((s) => s.orientationFactor));
     if (known.size > 1 || factors.size > 1)
       push({
         code: `ORIENTATION_MPPT${m.mppt}`,
         status: 'fail',
-        value: m.surfaceIds.join(' + '),
-        message: `MPPT ${m.mppt} mixes surfaces with different orientation (${m.surfaceIds.join(', ')}). Doc 02: different directions → different MPPTs.`,
+        value: names.join(' + '),
+        message: `MPPT ${m.mppt} mixes surfaces with different orientation (${names.join(', ')}). Doc 02: different directions → different MPPTs.`,
       });
     else if (surf.length > 1 && surf.some((s) => s.direction === 'unknown'))
       push({
         code: `ORIENTATION_MPPT${m.mppt}`,
         status: 'warn',
-        value: m.surfaceIds.join(' + '),
-        message: `MPPT ${m.mppt} shares ${m.surfaceIds.join(', ')} — confirm they face the same direction.`,
+        value: names.join(' + '),
+        message: `MPPT ${m.mppt} shares ${names.join(', ')} — confirm they face the same direction.`,
       });
   }
 

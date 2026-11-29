@@ -1,17 +1,26 @@
 {
   "name": "@armino4/solar-engine",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "ARMINO4 Solar Edition calculation engine: consumption, sizing, safety checks, battery, mounting BOM, quote and savings (doc 02), tested against the doc 04 reference project.",
   "type": "module",
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
-  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
-  "files": ["dist"],
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
   "scripts": {
     "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "gen:seed": "esbuild scripts/gen-catalog-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-seed.mjs --log-level=warning && node node_modules/.cache/gen-seed.mjs ../../supabase/migrations/20261129000004_seed_primetech_catalog.sql",
+    "bundle:edge": "esbuild src/index.ts --bundle --format=esm --target=es2022 --legal-comments=none --banner:js='// GENERATED from packages/solar-engine by `npm run bundle:edge -w @armino4/solar-engine`. Do not edit.' --outfile=../../supabase/functions/_shared/solar-engine.js"
   },
   "license": "UNLICENSED",
   "private": true,

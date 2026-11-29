@@ -1,9 +1,12 @@
-# Schema tests
+# Database tests
 
-`run.sh` starts a throwaway Postgres 16, loads small stand-ins for Supabase's `auth` and `storage` schemas (`supabase_stubs.sql`), applies `../migrations`, and runs `rls_test.sql` as different users (owner, sales, engineer, crew, client portal, another company).
+`run.sh` starts a throwaway Postgres 16 and loads small stand-ins for Supabase's `auth` and `storage` schemas (`supabase_stubs.sql`). It applies `../migrations` once into a template database. Then it runs each `*_test.sql` file in its own fresh copy:
+
+- `rls_test.sql`: row-level security as different users (owner, sales, engineer, crew, client portal, another company).
+- `design_bundle_test.sql`: designs can only be written by the server through `save_design_bundle`. It also checks that overrides carry over on a re-save, quoted designs are archived, cross-company saves are refused, the catalog seed is present and `start_company` works.
 
 ```
 bash supabase/tests/run.sh          # needs postgres 16 binaries; run as a non-root user
 ```
 
-With the Supabase CLI you can also run `supabase db reset` locally and then `psql -f supabase/tests/rls_test.sql`.
+`fixtures/rev_b_bundle.json` is written by the engine test (`packages/solar-engine/test/project.test.ts`), so the SQL test and the engine always agree. If the engine output changes on purpose, run `npx vitest run -u` in `packages/solar-engine`.

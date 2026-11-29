@@ -1,0 +1,87 @@
+// deno test supabase/functions/save-design/logic_test.ts
+// Rows shaped like the seeded database give the same bundle as the engine test fixture.
+import { designBundle, engine, parseRequest, type DbRows, type SaveRequest } from './logic.ts';
+
+const fixture = JSON.parse(await Deno.readTextFile(new URL('../../tests/fixtures/rev_b_bundle.json', import.meta.url)));
+const eng = engine as unknown as { catalog: Record<string, any> };
+const cat = eng.catalog;
+
+function assert(cond: unknown, msg: string): asserts cond {
+  if (!cond) throw new Error(msg);
+}
+
+const items: DbRows['items'] = [cat.TCL_615, cat.GOODWE_ES_UNIQ_12K, cat.GOODWE_GW12K_ET, cat.TIANNENG_16, cat.TIANNENG_5].map((s, i) => ({
+  id: `00000000-0000-0000-0000-00000000000${i}`,
+  company_id: null,
+  type: i === 0 ? 'panel' : i < 3 ? 'inverter' : 'battery',
+  brand: s.brand,
+  model: s.model,
+  engine_key: s.id,
+  specs: s,
+  avoid: false,
+}));
+for (const p of cat.PRICES) {
+  if (!items.some((it) => it.engine_key === p.itemId)) {
+    items.push({ id: `p-${p.itemId}`, company_id: null, type: 'other', brand: '', model: p.description, engine_key: p.itemId, specs: {}, avoid: false });
+  }
+}
+const idOf = (key: string) => items.find((it) => it.engine_key === key)!.id;
+const rows: DbRows = {
+  client: { supply_phase: 'single' },
+  surfaces: [
+    { id: '5f000000-0000-0000-0000-000000000001', name: 'Roof 1', type: 'roof', direction: 'unknown', orientation_factor: '1.000', max_panels: 16, panels_per_row: 7 },
+    { id: '5f000000-0000-0000-0000-000000000002', name: 'Roof 2', type: 'roof', direction: 'unknown', orientation_factor: '1.000', max_panels: 4, panels_per_row: 4 },
+    { id: '5f000000-0000-0000-0000-000000000003', name: 'Carport', type: 'carport', direction: 'unknown', orientation_factor: '1.000', max_panels: 4, panels_per_row: 4 },
+  ],
+  items,
+  prices: cat.PRICES.map((p: any) => ({
+    catalog_item_id: idOf(p.itemId),
+    price_php: String(p.unitPricePhp),
+    price_date: p.priceDate,
+    valid_until: p.validUntil ?? null,
+    supplier_name: p.supplier,
+    company_id: null,
+  })),
+  compatibility: [],
+};
+const body = {
+  client_id: 'c0000000-0000-0000-0000-00000000000a',
+  site_id: '5e000000-0000-0000-0000-000000000001',
+  monthly_kwh: 1566,
+  panel_id: 'tcl-615',
+  battery_id: 'tianneng-16kwh',
+  assumptions: { ...(engine.DEFAULT_ASSUMPTIONS as object), evil: 'x', ratePhpPerKwh: -5 },
+};
+
+Deno.test('rejects bad requests', () => {
+  assert(typeof parseRequest(null) === 'string', 'null body');
+  assert(typeof parseRequest({ ...body, client_id: 'nope' }) === 'string', 'bad uuid');
+  assert(typeof parseRequest({ ...body, monthly_kwh: -1 }) === 'string', 'negative kWh');
+});
+
+Deno.test('drops unknown and out-of-range assumptions', () => {
+  const r = parseRequest(body) as SaveRequest;
+  assert(!('evil' in r.assumptions), 'unknown key kept');
+  assert(r.assumptions.ratePhpPerKwh === (engine.DEFAULT_ASSUMPTIONS as any).ratePhpPerKwh, 'negative rate kept');
+});
+
+Deno.test('database rows give the same designs as the engine fixture', () => {
+  const b = designBundle(parseRequest(body) as SaveRequest, rows);
+  assert(typeof b !== 'string', String(b));
+  assert(JSON.stringify(b.designs.map((d) => d.checks)) === JSON.stringify(fixture.designs.map((d: any) => d.checks)), 'checks differ');
+  assert(JSON.stringify(b.designs.map((d) => d.strings)) === JSON.stringify(fixture.designs.map((d: any) => d.strings)), 'strings differ');
+  assert(JSON.stringify(b.designs.map((d) => d.bom_lines)) === JSON.stringify(fixture.designs.map((d: any) => d.bom_lines)), 'BOM differs');
+});
+
+Deno.test('a compatibility row clears BATTERY_COMPAT', () => {
+  const b = designBundle(parseRequest(body) as SaveRequest, { ...rows, compatibility: [{ inverter_id: idOf('goodwe-gw12k-es-c10'), battery_id: idOf('tianneng-16kwh') }] });
+  assert(typeof b !== 'string', String(b));
+  for (const d of b.designs) {
+    const c = (d.checks as any[]).find((x) => x.check_code === 'BATTERY_COMPAT');
+    assert(c.status === 'pass', `${d.option_label} still ${c.status}`);
+  }
+});
+
+Deno.test('unknown panel is refused', () => {
+  assert(designBundle({ ...(parseRequest(body) as SaveRequest), panelId: 'no-such-panel' }, rows) === 'Unknown panel', 'accepted');
+});
