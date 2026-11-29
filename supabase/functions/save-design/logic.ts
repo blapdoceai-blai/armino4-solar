@@ -1,0 +1,207 @@
+// Pure logic for save-design: validate the request, turn database rows into engine inputs,
+// run the engine and shape the bundle for public.save_design_bundle. No I/O here (tested in logic_test.ts).
+
+// Generated bundle of packages/solar-engine (npm run bundle:edge -w @armino4/solar-engine).
+import * as engineJs from '../_shared/solar-engine.js';
+
+// The bundle is plain JS; these are the parts used here (types live in packages/solar-engine/src).
+interface EngineApi {
+  DEFAULT_ASSUMPTIONS: Record<string, unknown>;
+  catalog: { AVOID_BRANDS: string[]; PRICES: { itemId: string; description: string }[] };
+  computeProject(input: unknown): { engineVersion: string };
+  toDesignBundle(
+    result: unknown,
+    ctx: { clientId: string; siteId: string; panel: unknown; batteryId: string; knownItemIds: (id: string) => boolean },
+  ): DesignBundle;
+}
+export const engine = engineJs as unknown as EngineApi;
+
+export type Json = Record<string, unknown>;
+export interface DesignBundle {
+  client_id: string;
+  site_id: string;
+  engine_version: string;
+  designs: Json[];
+}
+
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const SECTIONS = ['panels', 'inverter', 'battery', 'mounting', 'dc', 'protection', 'ac', 'earthing', 'other'];
+const LABELS = ['Good', 'Better', 'Best'];
+
+export const isObj = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
+const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
+
+export interface SaveRequest {
+  clientId: string;
+  siteId: string;
+  monthlyKwh: number;
+  panelId: string;
+  batteryId: string;
+  assumptions: Json;
+  bomEdits: Record<string, { qty?: number; unitPricePhp?: number | null }>;
+  bomExtra: Record<string, Json[]>;
+}
+
+/** Returns the cleaned request, or an error message for a 400. */
+export function parseRequest(body: unknown): SaveRequest | string {
+  if (!isObj(body)) return 'Body must be a JSON object';
+  const clientId = typeof body.client_id === 'string' && UUID.test(body.client_id) ? body.client_id : null;
+  const siteId = typeof body.site_id === 'string' && UUID.test(body.site_id) ? body.site_id : null;
+  if (!clientId || !siteId) return 'client_id and site_id are required';
+  const monthlyKwh = num(body.monthly_kwh);
+  if (monthlyKwh === null || monthlyKwh <= 0 || monthlyKwh > 1e6) return 'monthly_kwh must be a positive number';
+  if (typeof body.panel_id !== 'string' || typeof body.battery_id !== 'string') return 'panel_id and battery_id are required';
+  return {
+    clientId,
+    siteId,
+    monthlyKwh,
+    panelId: body.panel_id,
+    batteryId: body.battery_id,
+    assumptions: cleanAssumptions(body.assumptions),
+    bomEdits: cleanEdits(body.bom_edits),
+    bomExtra: cleanExtra(body.bom_extra),
+  };
+}
+
+/** Only known assumption keys, numbers within sane bounds; anything else falls back to the default. */
+export function cleanAssumptions(raw: unknown): Json {
+  const d = engine.DEFAULT_ASSUMPTIONS;
+  const out: Json = { ...d };
+  if (!isObj(raw)) return out;
+  for (const [k, v] of Object.entries(d)) {
+    if (typeof v === 'number') {
+      const n = num(raw[k]);
+      if (n !== null && n >= 0 && n < 1e6) out[k] = n;
+    } else if (typeof v === 'string' && typeof raw[k] === 'string') out[k] = String(raw[k]).slice(0, 40);
+  }
+  return out;
+}
+
+function cleanEdits(raw: unknown): SaveRequest['bomEdits'] {
+  const out: SaveRequest['bomEdits'] = {};
+  if (!isObj(raw)) return out;
+  for (const [k, v] of Object.entries(raw).slice(0, 500)) {
+    if (!isObj(v) || !LABELS.includes(k.split(':')[0]!)) continue;
+    const e: { qty?: number; unitPricePhp?: number | null } = {};
+    const q = num(v.qty);
+    if (q !== null && q >= 0) e.qty = q;
+    if (v.unitPricePhp === null) e.unitPricePhp = null;
+    const p = num(v.unitPricePhp);
+    if (p !== null && p >= 0) e.unitPricePhp = p;
+    out[k] = e;
+  }
+  return out;
+}
+
+function cleanExtra(raw: unknown): SaveRequest['bomExtra'] {
+  const out: SaveRequest['bomExtra'] = {};
+  if (!isObj(raw)) return out;
+  for (const label of LABELS) {
+    const lines = Array.isArray(raw[label]) ? (raw[label] as unknown[]).slice(0, 100) : [];
+    out[label] = lines.filter(isObj).flatMap((l) => {
+      const qty = num(l.qty);
+      const description = typeof l.description === 'string' ? l.description.trim().slice(0, 200) : '';
+      if (!description || qty === null || qty < 0) return [];
+      const price = num(l.unitPricePhp);
+      return [{
+        itemId: `extra-${crypto.randomUUID()}`,
+        description,
+        section: SECTIONS.includes(String(l.section)) ? l.section : 'other',
+        qty,
+        unitPricePhp: price !== null && price >= 0 ? price : null,
+        supplier: typeof l.supplier === 'string' ? l.supplier.slice(0, 100) : null,
+        source: 'manual',
+        priceDate: typeof l.priceDate === 'string' ? l.priceDate.slice(0, 10) : undefined,
+      }];
+    });
+  }
+  return out;
+}
+
+export interface DbRows {
+  client: { supply_phase: string };
+  surfaces: { id: string; name: string; type: string; direction: string; orientation_factor: number | string; max_panels: number | null; panels_per_row: number }[];
+  items: { id: string; company_id: string | null; type: string; brand: string; model?: string; engine_key: string | null; specs: unknown; avoid: boolean }[];
+  prices: { catalog_item_id: string; price_php: number | string; price_date: string; valid_until: string | null; supplier_name: string; company_id: string | null }[];
+  compatibility: { inverter_id: string; battery_id: string }[];
+}
+
+/** Runs the engine on database rows. Returns the bundle to store, or an error message for a 400/422. */
+export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | string {
+  if (!rows.surfaces.length) return 'Add at least one surface to the site first';
+
+  // Company rows win over shared rows with the same engine id.
+  const byKey = new Map<string, DbRows['items'][number]>();
+  for (const it of [...rows.items].sort((a, b) => (a.company_id ? 1 : 0) - (b.company_id ? 1 : 0))) {
+    if (it.engine_key) byKey.set(it.engine_key, it);
+  }
+  const keyOfId = new Map<string, string>();
+  for (const it of rows.items) if (it.engine_key) keyOfId.set(it.id, it.engine_key);
+  const hasSpecs = (it: { specs: unknown } | undefined) => !!it && isObj(it.specs) && Object.keys(it.specs).length > 0;
+  const specOf = (key: string, type: string) => {
+    const it = byKey.get(key);
+    return it && it.type === type && hasSpecs(it) ? (it.specs as Json) : null;
+  };
+  const panel = specOf(req.panelId, 'panel');
+  const battery = specOf(req.batteryId, 'battery');
+  if (!panel) return 'Unknown panel';
+  if (!battery) return 'Unknown battery';
+  const inverters = [...byKey.values()].filter((it) => it.type === 'inverter' && hasSpecs(it)).map((it) => it.specs);
+  const avoidBrands = [...new Set([...engine.catalog.AVOID_BRANDS, ...rows.items.filter((it) => it.avoid).map((it) => it.brand)])];
+
+  // Newest price per item; on the same date a company price beats the shared list.
+  const sorted = [...rows.prices].sort((a, b) => b.price_date.localeCompare(a.price_date) || (a.company_id ? -1 : 0) - (b.company_id ? -1 : 0));
+  const seen = new Set<string>();
+  const prices = sorted.flatMap((p) => {
+    const key = keyOfId.get(p.catalog_item_id);
+    if (!key || seen.has(key)) return [];
+    seen.add(key);
+    const description = engine.catalog.PRICES.find((x) => x.itemId === key)?.description ?? byKey.get(key)?.model ?? key;
+    return [{ itemId: key, description, unitPricePhp: Number(p.price_php), supplier: p.supplier_name, priceDate: p.price_date, validUntil: p.valid_until ?? undefined }];
+  });
+
+  const input = {
+    monthlyKwh: req.monthlyKwh,
+    supplyPhase: rows.client.supply_phase,
+    assumptions: req.assumptions,
+    surfaces: rows.surfaces.map((s) => ({
+      id: s.id,
+      name: s.name,
+      type: s.type,
+      direction: s.direction,
+      orientationFactor: Number(s.orientation_factor),
+      maxPanels: s.max_panels ?? 0,
+      panelsPerRow: s.panels_per_row,
+    })),
+    panel,
+    battery,
+    inverters,
+    prices,
+    avoidBrands,
+    compatibility: rows.compatibility.flatMap((c) => {
+      const inverterId = keyOfId.get(c.inverter_id);
+      const batteryId = keyOfId.get(c.battery_id);
+      return inverterId && batteryId ? [{ inverterId, batteryId }] : [];
+    }),
+    bomEdits: req.bomEdits,
+    bomExtra: req.bomExtra,
+  };
+
+  let result;
+  try {
+    result = engine.computeProject(input);
+  } catch (e) {
+    return `Sizing failed: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  const bundle = engine.toDesignBundle(result, {
+    clientId: req.clientId,
+    siteId: req.siteId,
+    panel,
+    batteryId: req.batteryId,
+    knownItemIds: (id) => byKey.has(id),
+  });
+  // Keep the screen inputs with each design so the project reopens exactly as saved.
+  const inputs = { monthly_kwh: req.monthlyKwh, panel_id: req.panelId, battery_id: req.batteryId, bom_edits: req.bomEdits, bom_extra: req.bomExtra };
+  for (const d of bundle.designs) d.results = { ...(d.results as Json), inputs };
+  return bundle;
+}

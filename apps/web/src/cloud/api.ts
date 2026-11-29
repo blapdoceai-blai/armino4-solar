@@ -1,0 +1,235 @@
+/**
+ * Supabase wiring for the screens. Reads go straight to the tables (RLS scopes them to the
+ * user's company). Designs and checks are saved only through the save-design function, which
+ * re-runs the engine on the server; the browser writes clients, sites, surfaces and overrides.
+ */
+import { DEFAULT_ASSUMPTIONS, type BomLine } from '@armino4/solar-engine';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { referenceProject, type CloudLink, type Override, type ProjectState, type SurfaceInput } from '../state';
+
+export type Role = 'owner' | 'engineer' | 'sales' | 'crew' | 'client';
+
+export interface Profile {
+  userId: string;
+  companyId: string;
+  companyName: string;
+  role: Role;
+  fullName: string | null;
+}
+
+export interface ClientRow {
+  id: string;
+  name: string;
+  address: string | null;
+  supply_phase: 'single' | 'three';
+  updated_at: string;
+}
+
+/** Data of a query that must return something (a list, or a single row). */
+const must = <T>(r: { data: T; error: { message: string } | null }): NonNullable<T> => {
+  if (r.error) throw new Error(r.error.message);
+  if (r.data == null) throw new Error('Not found');
+  return r.data as NonNullable<T>;
+};
+/** Data of a maybeSingle() query: the row or null. */
+const maybe = <T>(r: { data: T; error: { message: string } | null }): T => {
+  if (r.error) throw new Error(r.error.message);
+  return r.data;
+};
+
+export async function getProfile(db: SupabaseClient): Promise<Profile | null> {
+  const { data: u } = await db.auth.getUser();
+  if (!u.user) return null;
+  const p = maybe(await db.from('profiles').select('user_id, company_id, role, full_name').eq('user_id', u.user.id).maybeSingle());
+  if (!p) return null;
+  const c = maybe(await db.from('companies').select('name').eq('id', p.company_id).maybeSingle());
+  return { userId: p.user_id, companyId: p.company_id, companyName: c?.name ?? '', role: p.role, fullName: p.full_name };
+}
+
+export async function startCompany(db: SupabaseClient, name: string, fullName: string): Promise<void> {
+  maybe(await db.rpc('start_company', { p_name: name, p_full_name: fullName }));
+}
+
+export async function listClients(db: SupabaseClient): Promise<ClientRow[]> {
+  return must(await db.from('clients').select('id, name, address, supply_phase, updated_at').order('updated_at', { ascending: false }));
+}
+
+export async function createClient(db: SupabaseClient, name: string, address: string): Promise<string> {
+  const row = must(await db.from('clients').insert({ name, address: address || null }).select('id').single());
+  return row.id as string;
+}
+
+/** Average of the last 12 bills on file (kWh, or ₱ ÷ the bill's rate). Null when there are none. */
+async function billAverageKwh(db: SupabaseClient, clientId: string): Promise<number | null> {
+  const bills = must(await db.from('bills').select('kwh, amount_php, rate').eq('client_id', clientId).order('period', { ascending: false }).limit(12));
+  const kwh = bills
+    .map((b) => (b.kwh != null ? Number(b.kwh) : b.amount_php != null && b.rate ? Number(b.amount_php) / Number(b.rate) : null))
+    .filter((x): x is number => x != null && x > 0);
+  return kwh.length ? Math.round((kwh.reduce((a, b) => a + b, 0) / kwh.length) * 10) / 10 : null;
+}
+
+/** Opens a client: site, surfaces, the latest saved inputs and any engineer overrides. */
+export async function openClient(db: SupabaseClient, clientId: string): Promise<ProjectState> {
+  const client = must(await db.from('clients').select('id, name, supply_phase').eq('id', clientId).single());
+  let site = maybe(await db.from('sites').select('id').eq('client_id', clientId).order('created_at').limit(1).maybeSingle());
+  if (!site) site = must(await db.from('sites').insert({ client_id: clientId, name: 'Main site' }).select('id').single());
+  const surfaces = must(
+    await db
+      .from('surfaces')
+      .select('id, name, type, direction, orientation_factor, max_panels, panels_per_row')
+      .eq('site_id', site.id)
+      .gt('max_panels', 0)
+      .order('created_at')
+      .order('name'),
+  );
+  const designs = must(
+    await db
+      .from('designs')
+      .select('id, option_label, assumptions, results, created_at')
+      .eq('client_id', clientId)
+      .eq('site_id', site.id)
+      .neq('status', 'archived')
+      .order('created_at', { ascending: false }),
+  );
+  const latest = new Map<string, (typeof designs)[number]>();
+  for (const d of designs) if (!latest.has(d.option_label)) latest.set(d.option_label, d);
+  const designIds = Object.fromEntries([...latest].map(([label, d]) => [label, d.id as string]));
+
+  const overrides: Record<string, Override> = {};
+  if (latest.size) {
+    const rows = must(
+      await db
+        .from('design_checks')
+        .select('design_id, check_code, overridden_by, override_reason, overridden_at')
+        .in('design_id', Object.values(designIds))
+        .not('overridden_by', 'is', null),
+    );
+    const people = must(await db.from('profiles').select('user_id, full_name, prc_license'));
+    const nameOf = (id: string) => {
+      const p = people.find((x) => x.user_id === id);
+      return p ? [p.full_name, p.prc_license && `PRC ${p.prc_license}`].filter(Boolean).join(', ') || 'Engineer' : 'Engineer';
+    };
+    for (const r of rows) {
+      const label = [...latest].find(([, d]) => d.id === r.design_id)?.[0];
+      if (label) overrides[`${label}:${r.check_code}`] = { by: nameOf(r.overridden_by), reason: r.override_reason, at: r.overridden_at };
+    }
+  }
+
+  const any = latest.get('Better') ?? latest.values().next().value;
+  const inputs = (any?.results as { inputs?: Record<string, unknown> } | null)?.inputs;
+  const ref = referenceProject();
+  const state: ProjectState = {
+    ...ref,
+    clientName: client.name,
+    supplyPhase: client.supply_phase,
+    monthlyKwh: typeof inputs?.monthly_kwh === 'number' ? inputs.monthly_kwh : (await billAverageKwh(db, clientId)) ?? 0,
+    assumptions: { ...DEFAULT_ASSUMPTIONS, ...((any?.assumptions as object) ?? {}) },
+    surfaces: surfaces.map(
+      (s): SurfaceInput => ({
+        id: s.id,
+        name: s.name,
+        type: s.type,
+        direction: s.direction,
+        orientationFactor: Number(s.orientation_factor),
+        maxPanels: s.max_panels ?? 0,
+        panelsPerRow: s.panels_per_row,
+      }),
+    ),
+    panelId: typeof inputs?.panel_id === 'string' ? inputs.panel_id : ref.panelId,
+    batteryId: typeof inputs?.battery_id === 'string' ? inputs.battery_id : ref.batteryId,
+    overrides,
+    bomEdits: (inputs?.bom_edits as ProjectState['bomEdits']) ?? {},
+    bomExtra: (inputs?.bom_extra as Record<string, BomLine[]>) ?? {},
+    cloud: { clientId, siteId: site.id, designIds, savedInputs: '' },
+  };
+  state.cloud!.savedInputs = latest.size ? inputsKey(state) : '';
+  return state;
+}
+
+/** Everything the server design depends on; when this changes, the saved design is out of date. */
+export function inputsKey(p: ProjectState): string {
+  const surfaces = [...p.surfaces].sort((a, b) => a.id.localeCompare(b.id));
+  const extra = Object.fromEntries(Object.entries(p.bomExtra).filter(([, lines]) => lines.length > 0).sort(([a], [b]) => a.localeCompare(b)));
+  const edits = Object.fromEntries(Object.entries(p.bomEdits).sort(([a], [b]) => a.localeCompare(b)));
+  return JSON.stringify([p.clientName, p.supplyPhase, p.monthlyKwh, p.assumptions, surfaces, p.panelId, p.batteryId, edits, extra]);
+}
+
+export interface SaveResult {
+  designIds: Record<string, string>;
+}
+
+/** Saves client, surfaces and inputs, then has the server size and store Good/Better/Best. */
+export async function saveProject(db: SupabaseClient, p: ProjectState): Promise<CloudLink> {
+  const link = p.cloud;
+  if (!link) throw new Error('Open or create a client first');
+  maybe(await db.from('clients').update({ name: p.clientName, supply_phase: p.supplyPhase }).eq('id', link.clientId));
+
+  const existing = must(await db.from('surfaces').select('id').eq('site_id', link.siteId));
+  const keep = new Set(p.surfaces.map((s) => s.id));
+  const removed = existing.map((s) => s.id as string).filter((id) => !keep.has(id));
+  if (p.surfaces.length) {
+    maybe(
+      await db.from('surfaces').upsert(
+        p.surfaces.map((s) => ({
+          id: s.id,
+          site_id: link.siteId,
+          name: s.name,
+          type: s.type,
+          direction: s.direction,
+          orientation_factor: s.orientationFactor,
+          max_panels: s.maxPanels,
+          panels_per_row: s.panelsPerRow,
+        })),
+      ),
+    );
+  }
+  // A removed surface may still be referenced by an archived (quoted) design: retire it first so
+  // the engine ignores it, then delete it if nothing points at it any more.
+  if (removed.length) maybe(await db.from('surfaces').update({ max_panels: 0 }).in('id', removed));
+
+  const { data, error } = await db.functions.invoke('save-design', {
+    body: {
+      client_id: link.clientId,
+      site_id: link.siteId,
+      monthly_kwh: p.monthlyKwh,
+      panel_id: p.panelId,
+      battery_id: p.batteryId,
+      assumptions: p.assumptions,
+      bom_edits: p.bomEdits,
+      bom_extra: p.bomExtra,
+    },
+  });
+  if (error) {
+    let msg = error.message;
+    try {
+      const body = await (error as { context?: Response }).context?.json();
+      if (body?.error) msg = body.error;
+    } catch {
+      /* keep the generic message */
+    }
+    throw new Error(msg);
+  }
+  for (const id of removed) await db.from('surfaces').delete().eq('id', id); // ignore "still referenced"
+  return { ...link, designIds: (data as { design_ids: Record<string, string> }).design_ids, savedInputs: inputsKey(p) };
+}
+
+/** Engineer override on a saved check. The database trigger records who and when, and refuses non-engineers. */
+export async function setOverride(db: SupabaseClient, designId: string, checkCode: string, reason: string | null): Promise<void> {
+  const { data: u } = await db.auth.getUser();
+  const patch = reason ? { overridden_by: u.user?.id, override_reason: reason } : { overridden_by: null, override_reason: null, overridden_at: null };
+  const rows = must(await db.from('design_checks').update(patch).eq('design_id', designId).eq('check_code', checkCode).select('id'));
+  if (!rows.length) throw new Error('Check not found. Save the design again and retry.');
+}
+
+/** Written inverter–battery confirmations, as engine ids, so the live preview matches the server. */
+export async function loadCompatibility(db: SupabaseClient): Promise<{ inverterId: string; batteryId: string }[]> {
+  const rows = must(await db.from('compatibility').select('inverter_id, battery_id'));
+  if (!rows.length) return [];
+  const items = must(await db.from('catalog_items').select('id, engine_key').in('id', rows.flatMap((r) => [r.inverter_id, r.battery_id])));
+  const key = (id: string) => items.find((i) => i.id === id)?.engine_key as string | undefined;
+  return rows.flatMap((r) => {
+    const inverterId = key(r.inverter_id);
+    const batteryId = key(r.battery_id);
+    return inverterId && batteryId ? [{ inverterId, batteryId }] : [];
+  });
+}

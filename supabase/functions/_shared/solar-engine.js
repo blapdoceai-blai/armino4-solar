@@ -1,0 +1,1042 @@
+// GENERATED from packages/solar-engine by `npm run bundle:edge -w @armino4/solar-engine`. Do not edit.
+var __defProp = Object.defineProperty;
+var __export = (target, all) => {
+  for (var name in all)
+    __defProp(target, name, { get: all[name], enumerable: true });
+};
+
+// src/assumptions.ts
+var DEFAULT_ASSUMPTIONS = {
+  ratePhpPerKwh: 16.82,
+  rateDate: "2026-11",
+  daysPerMonth: 30,
+  peakSunHours: 4.5,
+  derating: 0.8,
+  nightShare: 0.4,
+  batteryDoD: 0.9,
+  chargeEfficiency: 0.95,
+  coldVocFactor: 1.02,
+  hotCellTempC: 70,
+  mpptMinMargin: 0.1,
+  targetOffsetGood: 0.8,
+  targetOffsetBetter: 1,
+  targetOffsetBest: 1,
+  brownoutReserveKwh: 3,
+  mountingSparesPct: 0.1
+};
+function withAssumptions(overrides = {}) {
+  return { ...DEFAULT_ASSUMPTIONS, ...overrides };
+}
+function specificYield(a) {
+  return a.peakSunHours * a.derating;
+}
+function defaultOrientationFactor(type, direction) {
+  if (type !== "wall") return 1;
+  if (direction === "N" || direction === "NE" || direction === "NW") return 0.3;
+  return 0.5;
+}
+
+// src/consumption.ts
+function consumptionFromMonthlyKwh(monthlyKwh, a) {
+  const dailyKwh = monthlyKwh / a.daysPerMonth;
+  const nightKwh = dailyKwh * a.nightShare;
+  return {
+    monthlyKwh,
+    dailyKwh,
+    nightKwh,
+    dayKwh: dailyKwh - nightKwh,
+    monthlyPhp: monthlyKwh * a.ratePhpPerKwh
+  };
+}
+function consumptionFromBillPhp(billPhp, a) {
+  if (!(a.ratePhpPerKwh > 0)) throw new Error("Rate must be > 0");
+  return consumptionFromMonthlyKwh(billPhp / a.ratePhpPerKwh, a);
+}
+function consumptionFromBills(bills, a) {
+  const recent = bills.slice(-12);
+  if (recent.length === 0) throw new Error("At least one bill is required");
+  const kwhs = recent.map((b) => {
+    if (b.kwh != null) return b.kwh;
+    if (b.amountPhp != null) return b.amountPhp / a.ratePhpPerKwh;
+    throw new Error(`Bill ${b.period} has neither kWh nor amount`);
+  });
+  const avg = kwhs.reduce((s, x) => s + x, 0) / kwhs.length;
+  return consumptionFromMonthlyKwh(avg, a);
+}
+
+// src/production.ts
+function minimumKwp(dailyKwh, a) {
+  return dailyKwh / specificYield(a);
+}
+function panelsForKwp(kwp, panel) {
+  return Math.ceil(kwp * 1e3 / panel.watts - 1e-9);
+}
+function production(arrays, surfaces, panel, a) {
+  const y = specificYield(a);
+  const bySurface = arrays.map((arr) => {
+    const s = surfaces.find((x) => x.id === arr.surfaceId);
+    if (!s) throw new Error(`Unknown surface ${arr.surfaceId}`);
+    return {
+      surfaceId: arr.surfaceId,
+      panels: arr.panels,
+      dailyKwh: arr.panels * panel.watts / 1e3 * y * s.orientationFactor
+    };
+  });
+  const panels = bySurface.reduce((s, x) => s + x.panels, 0);
+  const dailyKwh = bySurface.reduce((s, x) => s + x.dailyKwh, 0);
+  return {
+    panels,
+    kWp: panels * panel.watts / 1e3,
+    dailyKwh,
+    monthlyKwh: dailyKwh * a.daysPerMonth,
+    bySurface
+  };
+}
+function offset(prodMonthlyKwh, usageMonthlyKwh) {
+  return prodMonthlyKwh / usageMonthlyKwh;
+}
+function surplus(prodDailyKwh, dayLoadKwh) {
+  return Math.max(0, prodDailyKwh - dayLoadKwh);
+}
+
+// src/strings.ts
+function designDcLimitV(inv) {
+  return inv.standbyDcV != null ? Math.min(inv.maxDcV, inv.standbyDcV) : inv.maxDcV;
+}
+function stringVocCold(series, panel, a) {
+  return series * panel.vocV * a.coldVocFactor;
+}
+function hotVmpFactor(panel, a) {
+  const coeff = panel.tempCoeffVmpPct ?? panel.tempCoeffPmaxPct ?? -0.3;
+  return 1 + coeff / 100 * (a.hotCellTempC - 25);
+}
+function stringVmpHot(series, panel, a) {
+  return series * panel.vmpV * hotVmpFactor(panel, a);
+}
+function maxSeries(panel, inv, a) {
+  return Math.floor((designDcLimitV(inv) - 1e-9) / (panel.vocV * a.coldVocFactor));
+}
+function minSeries(panel, inv, a) {
+  const need = inv.mpptRangeV[0] * (1 + a.mpptMinMargin);
+  return Math.max(1, Math.ceil(need / (panel.vmpV * hotVmpFactor(panel, a))));
+}
+function summariseMppts(strings, panel, a) {
+  const mppts = [...new Set(strings.map((s) => s.mppt))].sort((x, y) => x - y);
+  return mppts.map((m) => {
+    const ss = strings.filter((s) => s.mppt === m);
+    const inputs = [...new Set(ss.map((s) => s.input))].sort((x, y) => x - y);
+    return {
+      mppt: m,
+      strings: ss,
+      vocColdV: Math.max(...ss.map((s) => stringVocCold(s.series, panel, a))),
+      vmpHotV: Math.min(...ss.map((s) => stringVmpHot(s.series, panel, a))),
+      iscTotalA: ss.length * panel.iscA,
+      impTotalA: ss.length * panel.impA,
+      perInput: inputs.map((i) => {
+        const n = ss.filter((s) => s.input === i).length;
+        return { input: i, strings: n, iscA: n * panel.iscA, impA: n * panel.impA };
+      }),
+      surfaceIds: [...new Set(ss.map((s) => s.surfaceId))]
+    };
+  });
+}
+function sameOrientation(x, y) {
+  if (x.orientationFactor !== y.orientationFactor) return false;
+  return x.direction === y.direction || x.direction === "unknown" || y.direction === "unknown";
+}
+function equalSplits(n, nMin, nMax) {
+  const out = [];
+  for (let k = 1; k <= n; k++) if (n % k === 0 && n / k >= nMin && n / k <= nMax) out.push({ k, len: n / k });
+  return out;
+}
+var StringAllocator = class {
+  constructor(panel, inv, a) {
+    this.panel = panel;
+    this.inv = inv;
+    this.a = a;
+    this.nMin = minSeries(panel, inv, a);
+    this.nMax = maxSeries(panel, inv, a);
+    this.slots = Array.from({ length: inv.mpptCount }, (_, i) => ({ mppt: i + 1, surfaces: [], len: null, used: 0 }));
+  }
+  nMin;
+  nMax;
+  slots;
+  strings = [];
+  /** Where n panels of this surface could go, or null. Does not commit. */
+  fit(surface, n) {
+    for (const { k, len } of equalSplits(n, this.nMin, this.nMax)) {
+      const empty = this.slots.find((s) => s.used === 0 && k <= this.inv.inputsPerMppt);
+      if (empty) return { mppt: empty.mppt, k, len };
+      const shared = this.slots.find(
+        (s) => s.len === len && s.used + k <= this.inv.inputsPerMppt && s.surfaces.every((x) => sameOrientation(x, surface))
+      );
+      if (shared) return { mppt: shared.mppt, k, len };
+    }
+    return null;
+  }
+  place(surface, n) {
+    const f = this.fit(surface, n);
+    if (!f) return false;
+    const slot = this.slots[f.mppt - 1];
+    for (let i = 0; i < f.k; i++) {
+      slot.used += 1;
+      this.strings.push({ surfaceId: surface.id, series: f.len, mppt: f.mppt, input: slot.used });
+    }
+    slot.len = f.len;
+    slot.surfaces.push(surface);
+    return true;
+  }
+};
+function proposeStrings(arrays, surfaces, panel, inv, a) {
+  const alloc = new StringAllocator(panel, inv, a);
+  const unstrung = [];
+  const ordered = [...arrays].filter((x) => x.panels > 0).map((x) => ({ ...x, s: surfaces.find((s) => s.id === x.surfaceId) })).sort((x, y) => y.panels * (y.s?.orientationFactor ?? 0) - x.panels * (x.s?.orientationFactor ?? 0));
+  for (const arr of ordered) {
+    if (!arr.s) throw new Error(`Unknown surface ${arr.surfaceId}`);
+    if (!alloc.place(arr.s, arr.panels)) unstrung.push({ surfaceId: arr.surfaceId, panels: arr.panels });
+  }
+  return { strings: alloc.strings, unstrung };
+}
+
+// src/checks.ts
+var r1 = (x) => Math.round(x * 10) / 10;
+function runSafetyChecks(c) {
+  const { panel, inverter: inv, assumptions: a } = c;
+  const out = [];
+  const push = (r) => out.push(r);
+  push(
+    inv.phase === c.supplyPhase ? { code: "PHASE", status: "pass", value: inv.phase, limit: c.supplyPhase, message: `Inverter is ${inv.phase}-phase, matches supply.` } : {
+      code: "PHASE",
+      status: "fail",
+      value: inv.phase,
+      limit: c.supplyPhase,
+      message: `${inv.model} is ${inv.phase}-phase but the supply is ${c.supplyPhase}-phase.`
+    }
+  );
+  if (c.battery) {
+    const b = c.battery;
+    const bClass = b.nominalV <= 60 ? "LV" : "HV";
+    if (!inv.batteryClass) {
+      push({ code: "BATTERY_CLASS", status: "fail", value: bClass, limit: "none", message: `${inv.model} is grid-tie only \u2014 it cannot run a battery.` });
+    } else if (inv.batteryClass !== bClass) {
+      push({
+        code: "BATTERY_CLASS",
+        status: "fail",
+        value: `${bClass} (${b.nominalV} V)`,
+        limit: inv.batteryClass,
+        message: `${inv.model} needs a ${inv.batteryClass} battery; ${b.model} is ${bClass} ${b.nominalV} V.`
+      });
+    } else {
+      push({ code: "BATTERY_CLASS", status: "pass", value: `${bClass} (${b.nominalV} V)`, limit: inv.batteryClass, message: `Battery voltage class matches (${bClass}).` });
+    }
+    if (inv.batteryVoltageRangeV) {
+      const [lo, hi] = inv.batteryVoltageRangeV;
+      const ok = b.nominalV >= lo && b.nominalV <= hi;
+      push({
+        code: "BATTERY_VOLTAGE",
+        status: ok ? "pass" : "fail",
+        value: b.nominalV,
+        limit: `${lo}\u2013${hi} V`,
+        message: ok ? `Battery ${b.nominalV} V is inside the inverter's battery range.` : `Battery ${b.nominalV} V is outside ${lo}\u2013${hi} V.`
+      });
+    }
+    const listed = inv.compatibleBatteryIds.includes(b.id);
+    push({
+      code: "BATTERY_COMPAT",
+      status: listed ? "pass" : "fail",
+      value: b.model,
+      limit: "inverter compatibility list",
+      message: listed ? `${b.model} is on the ${inv.model} compatibility list.` : `${b.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
+    });
+    if (!b.knownBrand) push({ code: "BRAND_BATTERY", status: "warn", value: b.brand, message: `Battery brand ${b.brand} is unknown \u2014 verify PH warranty support.` });
+  }
+  const avoid = (c.avoidBrands ?? []).map((x) => x.toLowerCase());
+  if (avoid.includes(panel.brand.toLowerCase()))
+    push({ code: "BRAND_PANEL", status: "fail", value: panel.brand, message: `${panel.brand} is on the avoid list \u2014 don't use for client systems.` });
+  else if (!panel.tier1)
+    push({ code: "BRAND_PANEL", status: "warn", value: panel.brand, message: `${panel.brand} ${panel.model} is not marked BNEF Tier 1 \u2014 verify.` });
+  else push({ code: "BRAND_PANEL", status: "pass", value: panel.brand, message: `${panel.brand} is BNEF Tier 1.` });
+  if (!inv.tier1OrKnownBrand) push({ code: "BRAND_INVERTER", status: "warn", value: inv.brand, message: `Inverter brand ${inv.brand} is unknown \u2014 verify PH warranty support.` });
+  const kwp = c.totalPanels * panel.watts / 1e3;
+  push({
+    code: "PV_MAX_INPUT",
+    status: kwp <= inv.maxPvKwp ? "pass" : "fail",
+    value: r1(kwp),
+    limit: inv.maxPvKwp,
+    message: `PV ${r1(kwp)} kWp vs inverter max ${inv.maxPvKwp} kWp (ratio ${(kwp / inv.acKw).toFixed(2)}\xD7).`
+  });
+  const strung = c.strings.reduce((s, x) => s + x.series, 0);
+  if (strung !== c.totalPanels)
+    push({ code: "STRINGS_COMPLETE", status: "fail", value: strung, limit: c.totalPanels, message: `${c.totalPanels - strung} panel(s) not on any string.` });
+  const limitV = designDcLimitV(inv);
+  for (const m of summariseMppts(c.strings, panel, a)) {
+    if (m.mppt > inv.mpptCount)
+      push({ code: "MPPT_EXISTS", status: "fail", value: m.mppt, limit: inv.mpptCount, message: `MPPT ${m.mppt} does not exist on ${inv.model}.` });
+    push({
+      code: `VOC_COLD_MPPT${m.mppt}`,
+      status: m.vocColdV < limitV ? "pass" : "fail",
+      value: r1(m.vocColdV),
+      limit: limitV,
+      message: `MPPT ${m.mppt}: cold Voc ${r1(m.vocColdV)} V vs limit ${limitV} V${inv.standbyDcV ? " (standby threshold)" : ""}.`
+    });
+    const vmpMinNeeded = inv.mpptRangeV[0] * (1 + a.mpptMinMargin);
+    push({
+      code: `VMP_HOT_MPPT${m.mppt}`,
+      status: m.vmpHotV >= vmpMinNeeded ? "pass" : m.vmpHotV >= inv.mpptRangeV[0] ? "warn" : "fail",
+      value: r1(m.vmpHotV),
+      limit: `${inv.mpptRangeV[0]}\u2013${inv.mpptRangeV[1]} V`,
+      message: `MPPT ${m.mppt}: hot Vmp ${r1(m.vmpHotV)} V vs MPPT window ${inv.mpptRangeV[0]}\u2013${inv.mpptRangeV[1]} V.`
+    });
+    const maxVmpStc = Math.max(...m.strings.map((s) => s.series * panel.vmpV));
+    if (maxVmpStc > inv.mpptRangeV[1])
+      push({ code: `VMP_HIGH_MPPT${m.mppt}`, status: "fail", value: r1(maxVmpStc), limit: inv.mpptRangeV[1], message: `MPPT ${m.mppt}: Vmp ${r1(maxVmpStc)} V above MPPT max.` });
+    push({
+      code: `ISC_MPPT${m.mppt}`,
+      status: m.iscTotalA <= inv.maxIscPerMpptA ? "pass" : "fail",
+      value: r1(m.iscTotalA),
+      limit: inv.maxIscPerMpptA,
+      message: `MPPT ${m.mppt}: ${m.strings.length} string(s), Isc ${r1(m.iscTotalA)} A vs max ${inv.maxIscPerMpptA} A.`
+    });
+    push({
+      code: `IMP_MPPT${m.mppt}`,
+      status: m.impTotalA <= inv.maxInputCurrentPerMpptA ? "pass" : "warn",
+      value: r1(m.impTotalA),
+      limit: inv.maxInputCurrentPerMpptA,
+      message: `MPPT ${m.mppt}: operating current ${r1(m.impTotalA)} A vs max input ${inv.maxInputCurrentPerMpptA} A${m.impTotalA > inv.maxInputCurrentPerMpptA ? " (clipped)" : ""}.`
+    });
+    for (const p2 of m.perInput) {
+      if (p2.input > inv.inputsPerMppt)
+        push({ code: `INPUT_EXISTS_MPPT${m.mppt}`, status: "fail", value: p2.input, limit: inv.inputsPerMppt, message: `MPPT ${m.mppt} has only ${inv.inputsPerMppt} input(s).` });
+      if (inv.maxInputCurrentPerInputA != null && p2.impA > inv.maxInputCurrentPerInputA)
+        push({
+          code: `INPUT_CURRENT_MPPT${m.mppt}_IN${p2.input}`,
+          status: "fail",
+          value: r1(p2.impA),
+          limit: inv.maxInputCurrentPerInputA,
+          message: `MPPT ${m.mppt} input ${p2.input}: ${p2.strings} strings paralleled = ${r1(p2.impA)} A on a ${inv.maxInputCurrentPerInputA} A input \u2014 put each string on its own input.`
+        });
+    }
+    const lengths = new Set(m.strings.map((s) => s.series));
+    if (m.strings.length > 1 && lengths.size > 1)
+      push({ code: `PARALLEL_LENGTH_MPPT${m.mppt}`, status: "fail", value: [...lengths].join("/"), message: `MPPT ${m.mppt}: parallel strings have different lengths.` });
+    const surf = m.surfaceIds.map((id) => c.surfaces.find((s) => s.id === id)).filter((x) => !!x);
+    const names = m.surfaceIds.map((id) => c.surfaces.find((s) => s.id === id)?.name ?? id);
+    const known = new Set(surf.filter((s) => s.direction !== "unknown").map((s) => s.direction));
+    const factors = new Set(surf.map((s) => s.orientationFactor));
+    if (known.size > 1 || factors.size > 1)
+      push({
+        code: `ORIENTATION_MPPT${m.mppt}`,
+        status: "fail",
+        value: names.join(" + "),
+        message: `MPPT ${m.mppt} mixes surfaces with different orientation (${names.join(", ")}). Doc 02: different directions \u2192 different MPPTs.`
+      });
+    else if (surf.length > 1 && surf.some((s) => s.direction === "unknown"))
+      push({
+        code: `ORIENTATION_MPPT${m.mppt}`,
+        status: "warn",
+        value: names.join(" + "),
+        message: `MPPT ${m.mppt} shares ${names.join(", ")} \u2014 confirm they face the same direction.`
+      });
+  }
+  const longest = Math.max(0, ...c.strings.map((s) => s.series));
+  if (longest > 0 && stringVocCold(longest, panel, a) >= limitV)
+    push({ code: "STRING_TOO_LONG", status: "fail", value: longest, message: `A ${longest}-panel string exceeds the inverter DC limit.` });
+  return out;
+}
+function blockingFailures(results) {
+  return results.filter((r) => r.status === "fail");
+}
+
+// src/battery.ts
+function batteryKwhForTarget(targetKwh, a) {
+  return targetKwh / (a.batteryDoD * a.chargeEfficiency);
+}
+function batteryCapBySurplus(surplusKwh, a) {
+  return surplusKwh * a.chargeEfficiency / a.batteryDoD;
+}
+function clock(startHour, hours) {
+  const totalMin = Math.round((startHour + hours) * 60) % (24 * 60);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}`;
+}
+function nightCoverage(p2) {
+  const cutoff = 1 - p2.assumptions.batteryDoD;
+  const usableKwh = Math.max(0, p2.capacityKwh * (p2.socAt6pm - cutoff));
+  const perHour = p2.nightLoadKwh / 12;
+  const hoursCovered = perHour > 0 ? usableKwh / perHour : Infinity;
+  const lastsNight = hoursCovered >= 12;
+  return {
+    usableKwh,
+    nightShareCovered: Math.min(1, usableKwh / p2.nightLoadKwh),
+    hoursCovered,
+    runsOutAt: lastsNight ? null : clock(18, hoursCovered),
+    lastsNight
+  };
+}
+function secondBattery(p2) {
+  const a = p2.assumptions;
+  const into = p2.surplusKwh * a.chargeEfficiency;
+  const one = p2.unitKwh * a.batteryDoD;
+  const cap = p2.capAtNightNeed ? p2.nightNeedKwh : Infinity;
+  const extra = Math.max(0, Math.min(into, 2 * one, cap) - Math.min(into, one, cap));
+  const monthlySavingPhp = extra * a.ratePhpPerKwh * a.daysPerMonth;
+  const paybackYears = monthlySavingPhp > 0 ? p2.unitPricePhp / (monthlySavingPhp * 12) : Infinity;
+  const verdict = paybackYears <= 2.5 ? "worth it" : paybackYears <= 4 ? "borderline" : "not worth it";
+  return {
+    extraShiftedKwhPerDay: extra,
+    monthlySavingPhp,
+    paybackYears,
+    verdict,
+    firstFills: into > one,
+    firstRunsOut: p2.nightNeedKwh > one
+  };
+}
+
+// src/mounting.ts
+var DEFAULT_MOUNTING = {
+  railLengthMm: 2400,
+  gapMm: 20,
+  lFootSpacingMm: 1200,
+  tekScrewsPerLFoot: 2,
+  sparesPct: 0.1
+};
+function rowLengthMm(row, panel, gapMm) {
+  const across = row.orientation === "portrait" ? panel.widthMm : panel.lengthMm;
+  return row.panels * across + (row.panels - 1) * gapMm;
+}
+function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
+  let rails = 0;
+  let splices = 0;
+  let lFeet = 0;
+  let mid = 0;
+  let end = 0;
+  const lengths = [];
+  for (const row of rows) {
+    if (row.panels <= 0) continue;
+    const L = rowLengthMm(row, panel, opt.gapMm);
+    lengths.push(L);
+    const railsPerRun = Math.ceil(L / opt.railLengthMm - 1e-9);
+    rails += 2 * railsPerRun;
+    splices += 2 * (railsPerRun - 1);
+    lFeet += 2 * Math.ceil(L / opt.lFootSpacingMm - 1e-9);
+    mid += 2 * (row.panels - 1);
+    end += 4;
+  }
+  const railRuns = 2 * lengths.length;
+  const base = {
+    rails,
+    splices,
+    lFeet,
+    tekScrews: lFeet * opt.tekScrewsPerLFoot,
+    midClamps: mid,
+    endClamps: end,
+    groundingLugs: railRuns,
+    earthingClips: mid,
+    railRuns
+  };
+  const sp = (n) => n + Math.round(n * opt.sparesPct);
+  const lFeetS = sp(lFeet);
+  return {
+    rails,
+    splices: sp(splices),
+    lFeet: lFeetS,
+    tekScrews: lFeetS * opt.tekScrewsPerLFoot,
+    midClamps: sp(mid),
+    endClamps: sp(end),
+    groundingLugs: railRuns,
+    earthingClips: sp(mid),
+    railRuns,
+    base,
+    rowLengthsMm: lengths
+  };
+}
+function rowsFromArrays(arrays, perRow = 7) {
+  const rows = [];
+  for (const a of arrays) {
+    let left = a.panels;
+    const nRows = Math.ceil(left / perRow);
+    for (let r = 0; r < nRows; r++) {
+      const n = Math.ceil(left / (nRows - r));
+      rows.push({ surfaceId: a.surfaceId, panels: n, orientation: "portrait" });
+      left -= n;
+    }
+  }
+  return rows;
+}
+
+// src/bom.ts
+function priceLine(itemId, qty, section, prices, source = "engine") {
+  const p2 = prices.find((x) => x.itemId === itemId);
+  return {
+    itemId,
+    description: p2?.description ?? itemId,
+    section,
+    qty,
+    unitPricePhp: p2?.unitPricePhp ?? null,
+    supplier: p2?.supplier ?? null,
+    source,
+    priceDate: p2?.priceDate
+  };
+}
+function totalBom(lines) {
+  const sectionTotals = {};
+  const bySupplier = {};
+  let totalPhp = 0;
+  for (const l of lines) {
+    if (l.unitPricePhp == null || l.qty === 0) continue;
+    const amt = l.qty * l.unitPricePhp;
+    sectionTotals[l.section] = (sectionTotals[l.section] ?? 0) + amt;
+    const sup = l.supplier ?? "unknown";
+    bySupplier[sup] = (bySupplier[sup] ?? 0) + amt;
+    totalPhp += amt;
+  }
+  return { lines, sectionTotals, bySupplier, totalPhp, unpricedLines: lines.filter((l) => l.unitPricePhp == null) };
+}
+
+// src/savings.ts
+function savings(p2) {
+  const a = p2.assumptions;
+  const direct = Math.min(p2.productionKwhPerDay, p2.dayLoadKwh);
+  const surplus2 = Math.max(0, p2.productionKwhPerDay - p2.dayLoadKwh);
+  const shifted = Math.min(surplus2 * a.chargeEfficiency, p2.batteryKwh * a.batteryDoD, p2.nightLoadKwh);
+  const self = direct + shifted;
+  const monthlySavingPhp = self * a.ratePhpPerKwh * a.daysPerMonth;
+  const usage = p2.dayLoadKwh + p2.nightLoadKwh;
+  return {
+    directKwhPerDay: direct,
+    shiftedKwhPerDay: shifted,
+    selfConsumedKwhPerDay: self,
+    wastedKwhPerDay: Math.max(0, surplus2 - shifted / a.chargeEfficiency),
+    monthlySavingPhp,
+    billCoverage: usage > 0 ? self / usage : 0,
+    paybackYears: monthlySavingPhp > 0 ? p2.installedCostPhp / (monthlySavingPhp * 12) : Infinity
+  };
+}
+
+// src/quote.ts
+var round2 = (x) => Math.round(x * 100) / 100;
+function quoteTotals(q) {
+  const markupPhp = q.equipmentPhp * q.markupPct;
+  const subtotalPhp = q.equipmentPhp + markupPhp + q.laborPhp + q.permitsPhp;
+  const contingencyPhp = subtotalPhp * q.contingencyPct;
+  let validUntil;
+  if (q.issuedOn && q.validityDays != null) {
+    const d = /* @__PURE__ */ new Date(q.issuedOn + "T00:00:00Z");
+    d.setUTCDate(d.getUTCDate() + q.validityDays);
+    validUntil = d.toISOString().slice(0, 10);
+  }
+  return {
+    equipmentPhp: round2(q.equipmentPhp),
+    markupPhp: round2(markupPhp),
+    laborPhp: round2(q.laborPhp),
+    permitsPhp: round2(q.permitsPhp),
+    subtotalPhp: round2(subtotalPhp),
+    contingencyPhp: round2(contingencyPhp),
+    totalPhp: round2(subtotalPhp + contingencyPhp),
+    validUntil
+  };
+}
+var PEE_DISCLAIMER = "Prepared for review \u2014 must be signed and sealed by a licensed PEE before permit submission.";
+
+// src/sizing.ts
+function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
+  const alloc = new StringAllocator(panel, inv, a);
+  const perPanel = panel.watts / 1e3 * specificYield(a);
+  const ordered = [...surfaces].sort((x, y) => y.orientationFactor - x.orientationFactor || y.maxPanels - x.maxPanels);
+  const arrays = [];
+  let remaining = targetDailyKwh;
+  for (const s of ordered) {
+    if (remaining <= 1e-9) break;
+    const options = [];
+    for (let n2 = 1; n2 <= s.maxPanels; n2++) if (alloc.fit(s, n2)) options.push(n2);
+    if (options.length === 0) continue;
+    const need = Math.ceil(remaining / (perPanel * s.orientationFactor) - 1e-9);
+    const n = options.find((x) => x >= need) ?? options[options.length - 1];
+    alloc.place(s, n);
+    arrays.push({ surfaceId: s.id, panels: n });
+    remaining -= n * perPanel * s.orientationFactor;
+  }
+  return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
+}
+function pickInverter(kwp, input) {
+  const fits = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (input.battery.nominalV <= 60 ? "LV" : "HV")).sort((x, y) => x.acKw - y.acKw);
+  const ok = fits.find((i) => i.maxPvKwp >= kwp && kwp / i.acKw <= i.maxPvKwp / i.acKw);
+  const chosen = ok ?? fits[fits.length - 1] ?? input.inverters[0];
+  if (!chosen) throw new Error("No inverter candidates");
+  return chosen;
+}
+function buildOption(label, targetOffset, input) {
+  const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
+  const provisional = pickInverter(Infinity, input);
+  let { arrays, limitedBySite } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
+  let prod = production(arrays, surfaces, panel, a);
+  let sur = surplus(prod.dailyKwh, c.dayKwh);
+  const unit = battery.kwh;
+  let batteryCount;
+  if (label === "Good") batteryCount = 1;
+  else if (label === "Better") {
+    const want = Math.min(batteryKwhForTarget(c.nightKwh, a), batteryCapBySurplus(sur, a));
+    batteryCount = Math.max(1, Math.round(want / unit));
+  } else {
+    const want = batteryKwhForTarget(c.nightKwh, a) + a.brownoutReserveKwh / a.batteryDoD;
+    batteryCount = Math.max(1, Math.ceil(want / unit - 1e-9));
+    const needDaily = c.dayKwh + batteryCount * unit * a.batteryDoD / a.chargeEfficiency;
+    if (needDaily > prod.dailyKwh) {
+      const r = fillSurfaces(needDaily, surfaces, panel, provisional, a);
+      arrays = r.arrays;
+      limitedBySite = limitedBySite || r.limitedBySite;
+      prod = production(arrays, surfaces, panel, a);
+      sur = surplus(prod.dailyKwh, c.dayKwh);
+    }
+  }
+  const batteryKwh = batteryCount * unit;
+  const inverter = pickInverter(prod.kWp, input);
+  const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
+  const cutoff = 1 - a.batteryDoD;
+  const socAt6pm = Math.min(1, cutoff + sur * a.chargeEfficiency / batteryKwh);
+  const checks = runSafetyChecks({
+    supplyPhase: input.supplyPhase,
+    panel,
+    inverter,
+    battery,
+    batteryCount,
+    strings,
+    surfaces,
+    totalPanels: prod.panels,
+    assumptions: a,
+    avoidBrands: input.avoidBrands
+  });
+  return {
+    label,
+    targetOffset,
+    arrays,
+    production: prod,
+    offset: offset(prod.monthlyKwh, c.monthlyKwh),
+    surplusKwh: sur,
+    inverter,
+    batteryCount,
+    batteryKwh,
+    batteryFillsOnAverageDay: batteryKwh <= batteryCapBySurplus(sur, a) + 1e-9,
+    strings,
+    unstrung,
+    night: nightCoverage({ capacityKwh: batteryKwh, socAt6pm, nightLoadKwh: c.nightKwh, assumptions: a }),
+    socAt6pm,
+    checks,
+    limitedBySite,
+    assumptions: a
+  };
+}
+function sizeOptions(input) {
+  const a = input.assumptions;
+  return [
+    buildOption("Good", a.targetOffsetGood, input),
+    buildOption("Better", a.targetOffsetBetter, input),
+    buildOption("Best", a.targetOffsetBest, input)
+  ];
+}
+
+// src/bom-builder.ts
+var BOM_ITEMS = {
+  rail: "goomax-rail-2400",
+  lFoot: "goomax-lfoot-tek75",
+  midClamp: "goomax-mid-30",
+  endClamp: "goomax-end-30",
+  splice: "goomax-splice",
+  lug: "goomax-ground-lug",
+  clip: "goomax-earth-clip",
+  dc6Red: "leader-dc6-red-100m",
+  dc6Black: "leader-dc6-black-100m",
+  mc4: "mc4-6mm-pair"
+};
+var STANDARD_FUSES_A = [10, 12, 15, 16, 20, 25, 30, 32];
+function stringFuseA(panel) {
+  const min = 1.56 * panel.iscA;
+  const f = STANDARD_FUSES_A.find((x) => x >= min);
+  if (f == null) return null;
+  if (panel.maxSeriesFuseA != null && f > panel.maxSeriesFuseA) return null;
+  return f;
+}
+function batteryCableMm2(inverterKw) {
+  const currentA = inverterKw * 1e3 / 48;
+  const table = [
+    [125, 35],
+    [160, 50],
+    [255, 70],
+    [300, 95],
+    [350, 120]
+  ];
+  const mm2 = table.find(([a]) => currentA <= a)?.[1] ?? 150;
+  return { currentA, mm2 };
+}
+function buildBom(i) {
+  const p2 = i.prices;
+  const lines = [];
+  const add = (l) => {
+    if (l.qty > 0) lines.push(l);
+  };
+  const elsewhere = (itemId, description, qty, section) => ({
+    itemId,
+    description,
+    section,
+    qty,
+    unitPricePhp: null,
+    supplier: null,
+    source: "engine"
+  });
+  add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${i.panel.brand} ${i.panel.watts} W panel` });
+  add({ ...priceLine(i.inverter.id, 1, "inverter", p2), description: i.inverter.model });
+  if (i.battery) add({ ...priceLine(i.battery.id, i.batteryCount, "battery", p2), description: i.battery.model });
+  const m = mountingQuantities(i.rows, i.panel, i.mounting ?? DEFAULT_MOUNTING);
+  add(priceLine(BOM_ITEMS.rail, m.rails, "mounting", p2));
+  add(priceLine(BOM_ITEMS.splice, m.splices, "mounting", p2));
+  add(priceLine(BOM_ITEMS.lFoot, m.lFeet, "mounting", p2));
+  add(priceLine(BOM_ITEMS.midClamp, m.midClamps, "mounting", p2));
+  add(priceLine(BOM_ITEMS.endClamp, m.endClamps, "mounting", p2));
+  add(priceLine(BOM_ITEMS.lug, m.groundingLugs, "mounting", p2));
+  add(priceLine(BOM_ITEMS.clip, m.earthingClips, "mounting", p2));
+  const nStrings = i.strings.length;
+  const runM = i.pvRunPerStringM ?? 25;
+  const rolls = Math.ceil(nStrings * runM / 100);
+  add(priceLine(BOM_ITEMS.dc6Red, rolls, "dc", p2));
+  add(priceLine(BOM_ITEMS.dc6Black, rolls, "dc", p2));
+  add(priceLine(BOM_ITEMS.mc4, 4 * nStrings, "dc", p2));
+  const mppts = new Set(i.strings.map((s) => s.mppt)).size;
+  const maxVoc = Math.max(0, ...i.strings.map((s) => stringVocCold(s.series, i.panel, i.assumptions)));
+  const fuse = stringFuseA(i.panel);
+  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection"));
+  add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
+  add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${Math.ceil(1.2 * maxVoc)} V, Imax 40 kA`, mppts, "protection"));
+  if (i.battery && i.batteryCount > 0) {
+    const cable = batteryCableMm2(i.inverter.acKw);
+    add(elsewhere("battery-cable", `Battery cable ${cable.mm2} mm\xB2 flexible copper (\u2248 ${Math.round(cable.currentA)} A), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection"));
+    add(elsewhere("battery-mccb", "DC MCCB 2-pole 250 A at inverter", 1, "protection"));
+    add(elsewhere("battery-fuse", "Class T / NH fuse 200 A with holder, per battery", i.batteryCount, "protection"));
+    if (i.batteryCount > 1) add(elsewhere("battery-busbar", "Busbar 400 A for parallel battery packs", 1, "protection"));
+  }
+  add(elsewhere("ac-mcb-63", "MCB 63 A 2-pole (grid and load ports)", 2, "ac"));
+  add(elsewhere("thhn-14", "THHN 14 mm\xB2 (L + N) \u2014 m", 20, "ac"));
+  add(elsewhere("thhn-8-green", "THHN 8.0 mm\xB2 green (equipment ground) \u2014 m", 20, "earthing"));
+  add(elsewhere("ground-rod", "Grounding rod 16 mm \xD7 2.4 m", 3, "earthing"));
+  add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods \u2265 2.4 m apart) \u2014 m", 10, "earthing"));
+  return totalBom(lines);
+}
+
+// src/catalog/primetech-2026-11-28.ts
+var primetech_2026_11_28_exports = {};
+__export(primetech_2026_11_28_exports, {
+  AVOID_BRANDS: () => AVOID_BRANDS,
+  GOODWE_ES_UNIQ_12K: () => GOODWE_ES_UNIQ_12K,
+  GOODWE_GW12K_ET: () => GOODWE_GW12K_ET,
+  ITEM: () => ITEM,
+  PRICES: () => PRICES,
+  PRICE_DATE: () => PRICE_DATE,
+  SUPPLIER: () => SUPPLIER,
+  TCL_615: () => TCL_615,
+  TIANNENG_16: () => TIANNENG_16,
+  TIANNENG_5: () => TIANNENG_5
+});
+var SUPPLIER = "Prime Tech Philippines";
+var PRICE_DATE = "2026-11-28";
+var MAIN_VALID = "2026-12-27";
+var ACC_VALID = "2026-12-17";
+var TCL_615 = {
+  id: "tcl-615",
+  brand: "TCL",
+  model: "TCL-MI615-DT210RP-66NS 615 W N-type TOPCon bifacial",
+  watts: 615,
+  vocV: 49.2,
+  vmpV: 41.8,
+  iscA: 15.6,
+  impA: 14.72,
+  tempCoeffVocPct: -0.25,
+  tempCoeffPmaxPct: -0.29,
+  maxSeriesFuseA: 30,
+  lengthMm: 2413,
+  // TCL catalogue; doc 02 §7 / doc 04 use 2,384 — confirm with Prime Tech datasheet
+  widthMm: 1134,
+  tier1: true
+};
+var GOODWE_ES_UNIQ_12K = {
+  id: "goodwe-gw12k-es-c10",
+  brand: "GoodWe",
+  model: "GoodWe ES Uniq 12 kW (GW12K-ES-C10)",
+  phase: "single",
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  acKw: 12,
+  mpptCount: 2,
+  inputsPerMppt: 2,
+  mpptRangeV: [60, 550],
+  maxDcV: 600,
+  standbyDcV: 560,
+  maxInputCurrentPerMpptA: 32,
+  maxIscPerMpptA: 48,
+  maxInputCurrentPerInputA: 16,
+  maxPvKwp: 24,
+  compatibleBatteryIds: [],
+  // Tianneng not confirmed in writing (doc 04 open item 2)
+  tier1OrKnownBrand: true
+};
+var GOODWE_GW12K_ET = {
+  id: "goodwe-gw12k-et",
+  brand: "GoodWe",
+  model: "GoodWe GW12K-ET",
+  phase: "three",
+  batteryClass: "HV",
+  acKw: 12,
+  mpptCount: 2,
+  inputsPerMppt: 2,
+  mpptRangeV: [200, 850],
+  maxDcV: 1e3,
+  maxInputCurrentPerMpptA: 25,
+  maxIscPerMpptA: 32,
+  maxPvKwp: 18,
+  compatibleBatteryIds: [],
+  tier1OrKnownBrand: true
+};
+var TIANNENG_16 = {
+  id: "tianneng-16kwh",
+  brand: "Tianneng",
+  model: "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+  nominalV: 51.2,
+  ah: 314,
+  kwh: 16,
+  ip: "IP20",
+  knownBrand: true
+};
+var TIANNENG_5 = {
+  id: "tianneng-5kwh",
+  brand: "Tianneng",
+  model: "Tianneng 5 kWh (100 Ah) 51.2 V IP20",
+  nominalV: 51.2,
+  ah: 100,
+  kwh: 5,
+  ip: "IP20",
+  knownBrand: true
+};
+var AVOID_BRANDS = ["Ipvisola", "Hosun"];
+var p = (itemId, description, unitPricePhp, validUntil) => ({
+  itemId,
+  description,
+  unitPricePhp,
+  supplier: SUPPLIER,
+  priceDate: PRICE_DATE,
+  validUntil
+});
+var ITEM = {
+  panelTcl615: "tcl-615",
+  inverterEsUniq12: "goodwe-gw12k-es-c10",
+  battery16: "tianneng-16kwh",
+  battery5: "tianneng-5kwh",
+  rail: "goomax-rail-2400",
+  lFoot: "goomax-lfoot-tek75",
+  midClamp: "goomax-mid-30",
+  endClamp: "goomax-end-30",
+  splice: "goomax-splice",
+  lug: "goomax-ground-lug",
+  clip: "goomax-earth-clip",
+  dc6Red: "leader-dc6-red-100m",
+  dc6Black: "leader-dc6-black-100m",
+  dc4Red: "leader-dc4-red-100m",
+  dc4Black: "leader-dc4-black-100m",
+  mc4: "mc4-6mm-pair"
+};
+var PRICES = [
+  p(ITEM.panelTcl615, "TCL Solar 615 W N-type TOPCon bifacial", 6500, MAIN_VALID),
+  p("ae-meteor-620", "AE Meteor 620 Wp N-type bifacial", 6700, MAIN_VALID),
+  p("dah-640", "DAH 640 W bifacial", 6500, MAIN_VALID),
+  p("goodwe-hybrid-6k", "GoodWe hybrid 6 kW", 50800, MAIN_VALID),
+  p("goodwe-hybrid-8k", "GoodWe hybrid 8 kW", 73400, MAIN_VALID),
+  p("goodwe-hybrid-10k", "GoodWe hybrid 10 kW", 82e3, MAIN_VALID),
+  p(ITEM.inverterEsUniq12, "GoodWe hybrid 12 kW (confirm: ES Uniq GW12K-ES-C10)", 86e3, MAIN_VALID),
+  p(ITEM.battery5, "Tianneng 5 kWh (100 Ah) 51.2 V IP20", 5e4, MAIN_VALID),
+  p(ITEM.battery16, "Tianneng 16 kWh (314 Ah) 51.2 V IP20", 11e4, MAIN_VALID),
+  p("foxess-5.76", "FoxESS 5.76 kWh (100 Ah) IP65", 67e3, MAIN_VALID),
+  p("foxess-11.52", "FoxESS 11.52 kWh (200 Ah) IP65", 115e3, MAIN_VALID),
+  p(ITEM.rail, "GOOMAX PV rail 2.4 m", 665, ACC_VALID),
+  p(ITEM.lFoot, "GOOMAX L-foot with 75 mm Tek screw", 75, ACC_VALID),
+  p(ITEM.midClamp, "GOOMAX mid clamp 30 mm", 50, ACC_VALID),
+  p(ITEM.endClamp, "GOOMAX end clamp 30 mm", 50, ACC_VALID),
+  p(ITEM.splice, "GOOMAX rail connector splicing kit", 55, ACC_VALID),
+  p(ITEM.lug, "GOOMAX grounding lug", 30, ACC_VALID),
+  p(ITEM.clip, "GOOMAX earthing clip", 25, ACC_VALID),
+  p(ITEM.dc4Red, "DC cable LEADER 4 mm\xB2 red, 100 m", 4600, ACC_VALID),
+  p(ITEM.dc4Black, "DC cable LEADER 4 mm\xB2 black, 100 m", 4600, ACC_VALID),
+  p(ITEM.dc6Red, "DC cable LEADER 6 mm\xB2 red, 100 m", 6600, ACC_VALID),
+  p(ITEM.dc6Black, "DC cable LEADER 6 mm\xB2 black, 100 m", 6600, ACC_VALID),
+  p("dc4-twin-100m", "DC cable 4 mm\xB2 twin-core, 100 m", 9100, ACC_VALID),
+  p("dc6-twin-100m", "DC cable 6 mm\xB2 twin-core, 100 m", 13400, ACC_VALID),
+  p(ITEM.mc4, "MC4 connector 6 mm\xB2 (pair)", 85, ACC_VALID),
+  p("hanger-m10-200", "Hanger bolt M10 200 mm", 75, ACC_VALID),
+  p("hanger-m10-250", "Hanger bolt M10 250 mm", 80, ACC_VALID)
+];
+
+// src/project.ts
+var ENGINE_VERSION = "0.2.0";
+function withCompatibility(inverters, compat = []) {
+  return inverters.map((inv) => {
+    const extra = compat.filter((c) => c.inverterId === inv.id).map((c) => c.batteryId);
+    if (!extra.length) return inv;
+    return { ...inv, compatibleBatteryIds: [.../* @__PURE__ */ new Set([...inv.compatibleBatteryIds, ...extra])] };
+  });
+}
+function computeProject(i) {
+  const a = i.assumptions;
+  const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
+  const options = sizeOptions({
+    consumption,
+    surfaces: i.surfaces,
+    panel: i.panel,
+    inverters: withCompatibility(i.inverters, i.compatibility),
+    battery: i.battery,
+    supplyPhase: i.supplyPhase,
+    assumptions: a,
+    avoidBrands: i.avoidBrands
+  });
+  const result = options.map((option) => {
+    const rows = option.arrays.flatMap((arr) => {
+      const s = i.surfaces.find((x) => x.id === arr.surfaceId);
+      return rowsFromArrays([arr], s?.panelsPerRow ?? 7);
+    });
+    const engineBom = buildBom({
+      panel: i.panel,
+      inverter: option.inverter,
+      battery: i.battery,
+      batteryCount: option.batteryCount,
+      totalPanels: option.production.panels,
+      strings: option.strings,
+      rows,
+      prices: i.prices,
+      assumptions: a
+    });
+    const lines = engineBom.lines.map((l) => {
+      const e = i.bomEdits?.[`${option.label}:${l.itemId}`];
+      if (!e) return l;
+      return {
+        ...l,
+        qty: e.qty ?? l.qty,
+        unitPricePhp: e.unitPricePhp !== void 0 ? e.unitPricePhp : l.unitPricePhp,
+        source: "manual"
+      };
+    });
+    const bom = totalBom([...lines, ...i.bomExtra?.[option.label] ?? []]);
+    const sv = savings({
+      productionKwhPerDay: option.production.dailyKwh,
+      dayLoadKwh: consumption.dayKwh,
+      nightLoadKwh: consumption.nightKwh,
+      batteryKwh: option.batteryKwh,
+      installedCostPhp: bom.totalPhp,
+      assumptions: a
+    });
+    return { option, bom, savings: sv };
+  });
+  return { consumption, options: result, engineVersion: ENGINE_VERSION };
+}
+
+// src/persist.ts
+var str = (x) => x === void 0 || x === null ? null : String(x);
+var r12 = (x) => Math.round(x * 10) / 10;
+var r2 = (x) => Math.round(x * 100) / 100;
+function toDesignBundle(r, ctx) {
+  return {
+    client_id: ctx.clientId,
+    site_id: ctx.siteId,
+    engine_version: r.engineVersion,
+    designs: r.options.map(({ option: o, bom, savings: savings2 }) => ({
+      option_label: o.label,
+      assumptions: o.assumptions,
+      inverter_key: o.inverter.id,
+      battery_key: o.batteryCount > 0 ? ctx.batteryId : null,
+      battery_count: o.batteryCount,
+      results: {
+        consumption: r.consumption,
+        production: o.production,
+        offset: o.offset,
+        surplusKwh: o.surplusKwh,
+        batteryKwh: o.batteryKwh,
+        batteryFillsOnAverageDay: o.batteryFillsOnAverageDay,
+        night: o.night,
+        socAt6pm: o.socAt6pm,
+        limitedBySite: o.limitedBySite,
+        unstrung: o.unstrung,
+        savings: savings2,
+        bomTotalPhp: bom.totalPhp,
+        bomSectionTotals: bom.sectionTotals
+      },
+      arrays: o.arrays.filter((a) => a.panels > 0).map((a) => ({ surface_id: a.surfaceId, panel_key: ctx.panel.id, count: a.panels })),
+      strings: o.strings.map((s) => ({
+        surface_id: s.surfaceId,
+        mppt: s.mppt,
+        input: s.input,
+        series_count: s.series,
+        parallel_count: 1,
+        voc: r12(stringVocCold(s.series, ctx.panel, o.assumptions)),
+        isc: r2(ctx.panel.iscA)
+      })),
+      checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
+      bom_lines: bom.lines.map((l, i) => ({
+        item_key: ctx.knownItemIds(l.itemId) ? l.itemId : null,
+        description: l.description,
+        section: l.section,
+        qty: l.qty,
+        unit_price: l.unitPricePhp,
+        supplier_name: l.supplier,
+        price_date: l.priceDate ?? null,
+        source: l.source,
+        sort_order: i
+      }))
+    }))
+  };
+}
+export {
+  BOM_ITEMS,
+  DEFAULT_ASSUMPTIONS,
+  DEFAULT_MOUNTING,
+  ENGINE_VERSION,
+  PEE_DISCLAIMER,
+  StringAllocator,
+  batteryCableMm2,
+  batteryCapBySurplus,
+  batteryKwhForTarget,
+  blockingFailures,
+  buildBom,
+  primetech_2026_11_28_exports as catalog,
+  computeProject,
+  consumptionFromBillPhp,
+  consumptionFromBills,
+  consumptionFromMonthlyKwh,
+  defaultOrientationFactor,
+  designDcLimitV,
+  equalSplits,
+  fillSurfaces,
+  hotVmpFactor,
+  maxSeries,
+  minSeries,
+  minimumKwp,
+  mountingQuantities,
+  nightCoverage,
+  offset,
+  panelsForKwp,
+  priceLine,
+  production,
+  proposeStrings,
+  quoteTotals,
+  rowLengthMm,
+  rowsFromArrays,
+  runSafetyChecks,
+  sameOrientation,
+  savings,
+  secondBattery,
+  sizeOptions,
+  specificYield,
+  stringFuseA,
+  stringVmpHot,
+  stringVocCold,
+  summariseMppts,
+  surplus,
+  toDesignBundle,
+  totalBom,
+  withAssumptions,
+  withCompatibility
+};

@@ -1,13 +1,19 @@
 import { useEffect, useMemo, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import { compute } from './compute';
-import { loadProject, referenceProject, saveProject, type ProjectState } from './state';
+import { clearCloudDraft, loadCloudDraft, loadProject, referenceProject, saveProject, type Override, type ProjectState } from './state';
+import { supabase } from './cloud/supabase';
+import { AuthGate } from './cloud/AuthGate';
+import { inputsKey, loadCompatibility, openClient, saveProject as saveToCloud, setOverride, type Profile } from './cloud/api';
 import { SetupScreen } from './screens/SetupScreen';
 import { SizingScreen } from './screens/SizingScreen';
-import { ChecksScreen } from './screens/ChecksScreen';
+import { ChecksScreen, type OverridePolicy } from './screens/ChecksScreen';
 import { BomScreen } from './screens/BomScreen';
+import { ClientsScreen } from './screens/ClientsScreen';
 
-type Tab = 'setup' | 'sizing' | 'checks' | 'bom';
+type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom';
 const TABS: { id: Tab; name: string }[] = [
+  { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
   { id: 'sizing', name: 'Sizing' },
   { id: 'checks', name: 'Safety checks' },
@@ -15,22 +21,122 @@ const TABS: { id: Tab; name: string }[] = [
 ];
 
 export function App() {
-  const [p, setP] = useState<ProjectState>(loadProject);
-  const [tab, setTab] = useState<Tab>('sizing');
-  useEffect(() => saveProject(p), [p]);
-  const c = useMemo(() => compute(p), [p]);
-  const v = c.options.find((o) => o.option.label === p.selectedOption) ?? c.options[0];
-  const set = (fn: (s: ProjectState) => ProjectState) => setP(fn);
+  if (!supabase) return <Workspace />;
+  const db = supabase;
+  return <AuthGate db={db}>{(profile, signOut) => <Workspace cloud={{ db, profile, signOut }} />}</AuthGate>;
+}
+
+interface CloudProps {
+  db: SupabaseClient;
+  profile: Profile;
+  signOut: () => void;
+}
+
+type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'error'; message: string };
+
+function Workspace({ cloud }: { cloud?: CloudProps }) {
+  const [p, setP] = useState<ProjectState | null>(() => (cloud ? null : loadProject()));
+  const [tab, setTab] = useState<Tab>(cloud ? 'clients' : 'sizing');
+  const [compat, setCompat] = useState<{ inverterId: string; batteryId: string }[]>([]);
+  const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
+  const [opening, setOpening] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (p) saveProject(p);
+  }, [p]);
+  useEffect(() => {
+    if (cloud) loadCompatibility(cloud.db).then(setCompat).catch(() => setCompat([]));
+  }, [cloud?.db]);
+
+  const c = useMemo(() => (p ? compute(p, compat) : null), [p, compat]);
+  const v = c && p ? (c.options.find((o) => o.option.label === p.selectedOption) ?? c.options[0]) : undefined;
+  const set = (fn: (s: ProjectState) => ProjectState) => setP((s) => (s ? fn(s) : s));
+  const dirty = !!p?.cloud && inputsKey(p) !== p.cloud.savedInputs;
+  const canEdit = !cloud || ['owner', 'engineer', 'sales'].includes(cloud.profile.role);
+  const isEngineer = !cloud || ['owner', 'engineer'].includes(cloud.profile.role);
+
+  const open = async (clientId: string) => {
+    if (!cloud) return;
+    setOpening(clientId);
+    try {
+      const fromDb = await openClient(cloud.db, clientId);
+      const draft = loadCloudDraft(clientId);
+      // Unsaved edits made on this device win, but ids and overrides always come from the database.
+      const next = draft && inputsKey(draft) !== fromDb.cloud!.savedInputs ? { ...draft, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
+      setP(next);
+      setSaveState({ kind: 'idle' });
+      setTab(next.surfaces.length ? 'sizing' : 'setup');
+    } catch (e) {
+      setSaveState({ kind: 'error', message: (e as Error).message });
+    } finally {
+      setOpening(null);
+    }
+  };
+
+  const save = async () => {
+    if (!cloud || !p) return;
+    setSaveState({ kind: 'saving' });
+    try {
+      const link = await saveToCloud(cloud.db, p);
+      clearCloudDraft();
+      // Reload so overrides that carried over (or were dropped because a value changed) show as stored.
+      const fresh = await openClient(cloud.db, link.clientId);
+      setP((s) => (s ? { ...s, cloud: { ...link, savedInputs: inputsKey(s) }, overrides: fresh.overrides } : s));
+      setSaveState({ kind: 'idle' });
+    } catch (e) {
+      setSaveState({ kind: 'error', message: (e as Error).message });
+    }
+  };
+
+  const policy: OverridePolicy = cloud
+    ? {
+        blockedReason: !isEngineer
+          ? 'Only an engineer or the owner can override.'
+          : !p?.cloud?.designIds[p.selectedOption]
+            ? 'Save the design first.'
+            : dirty
+              ? 'Save your changes first, so the override applies to the design you see.'
+              : null,
+        engineerName: cloud.profile.fullName ?? 'Engineer',
+        apply: async (key: string, o: Override | null) => {
+          const [label, code] = key.split(':') as [string, string];
+          const designId = p?.cloud?.designIds[label];
+          if (!designId) throw new Error('Save the design first.');
+          await setOverride(cloud.db, designId, code, o?.reason ?? null);
+          set((s) => {
+            const overrides = { ...s.overrides };
+            if (o) overrides[key] = o;
+            else delete overrides[key];
+            return { ...s, overrides };
+          });
+        },
+      }
+    : {
+        blockedReason: null,
+        engineerName: null,
+        apply: async (key: string, o: Override | null) =>
+          set((s) => {
+            const overrides = { ...s.overrides };
+            if (o) overrides[key] = o;
+            else delete overrides[key];
+            return { ...s, overrides };
+          }),
+      };
+
+  const tabs = TABS.filter((t) => (cloud ? true : t.id !== 'clients')).filter((t) => t.id === 'clients' || p);
 
   return (
     <div className="app">
       <header>
         <div>
           <h1>ARMINO4 Solar Edition</h1>
-          <span className="muted">{p.clientName || 'Untitled project'}</span>
+          <span className="muted">
+            {cloud ? `${cloud.profile.companyName} · ` : ''}
+            {p ? p.clientName || 'Untitled project' : 'Open or create a client'}
+          </span>
         </div>
         <div className="row">
-          {c.options.length > 0 && (
+          {c && p && c.options.length > 0 && (
             <select aria-label="Option" value={p.selectedOption} onChange={(e) => set((s) => ({ ...s, selectedOption: e.target.value as ProjectState['selectedOption'] }))}>
               {c.options.map((o) => (
                 <option key={o.option.label} value={o.option.label}>
@@ -40,18 +146,35 @@ export function App() {
               ))}
             </select>
           )}
-          <button
-            className="ghost small"
-            onClick={() => {
-              if (window.confirm('Reset to the reference project? Your changes on this device will be lost.')) setP(referenceProject());
-            }}
-          >
-            Reset
-          </button>
+          {cloud && p?.cloud && canEdit && (
+            <>
+              <span className={`save-state ${saveState.kind === 'error' ? 'danger' : 'muted'}`}>
+                {saveState.kind === 'saving' ? 'Saving…' : saveState.kind === 'error' ? 'Not saved' : dirty || !Object.keys(p.cloud.designIds).length ? 'Unsaved changes' : 'Saved'}
+              </span>
+              <button className="primary small" disabled={saveState.kind === 'saving' || (!dirty && Object.keys(p.cloud.designIds).length > 0)} onClick={save}>
+                Save
+              </button>
+            </>
+          )}
+          {cloud ? (
+            <button className="ghost small" onClick={cloud.signOut}>
+              Sign out
+            </button>
+          ) : (
+            <button
+              className="ghost small"
+              onClick={() => {
+                if (window.confirm('Reset to the reference project? Your changes on this device will be lost.')) setP(referenceProject());
+              }}
+            >
+              Reset
+            </button>
+          )}
         </div>
       </header>
+      {saveState.kind === 'error' && <div className="banner fail">{saveState.message}</div>}
       <nav role="tablist">
-        {TABS.map((t) => (
+        {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
             {t.name}
             {t.id === 'checks' && v?.blocked ? <span className="dot fail" aria-label="red checks" /> : null}
@@ -59,13 +182,22 @@ export function App() {
         ))}
       </nav>
       <main>
-        {tab === 'setup' && <SetupScreen p={p} set={set} />}
-        {tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
-        {tab === 'checks' && (v ? <ChecksScreen p={p} v={v} set={set} /> : <Empty error={c.error} />)}
-        {tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} /> : <Empty error={c.error} />)}
+        {tab === 'clients' && cloud && (
+          <>
+            {opening && <p className="muted">Opening…</p>}
+            <ClientsScreen db={cloud.db} currentId={p?.cloud?.clientId} open={open} canEdit={canEdit} />
+          </>
+        )}
+        {p && c && tab === 'setup' && <SetupScreen p={p} set={set} />}
+        {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
+        {p && c && tab === 'checks' && (v ? <ChecksScreen v={v} policy={policy} /> : <Empty error={c.error} />)}
+        {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} /> : <Empty error={c.error} />)}
       </main>
       <footer className="muted">
-        Phase 1 preview. Saved on this device only. Catalog and prices: Prime Tech Philippines, 28 Nov 2026. Designs are for review and must be checked by a licensed PEE.
+        {cloud
+          ? 'Designs are sized again on the server when you save; the saved checks are the ones that count for the quote.'
+          : 'Local preview: saved on this device only.'}{' '}
+        Catalog and prices: Prime Tech Philippines, 28 Nov 2026. Designs are for review and must be checked by a licensed PEE.
       </footer>
     </div>
   );

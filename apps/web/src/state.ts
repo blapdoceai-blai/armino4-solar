@@ -19,6 +19,16 @@ export interface Override {
   at: string;
 }
 
+/** Link to the saved client in Supabase (absent in the local preview). */
+export interface CloudLink {
+  clientId: string;
+  siteId: string;
+  /** Saved design id per option label. */
+  designIds: Record<string, string>;
+  /** inputsKey() at the last save; differs from the current one when there are unsaved changes. */
+  savedInputs: string;
+}
+
 export interface ProjectState {
   clientName: string;
   supplyPhase: SupplyPhase;
@@ -35,6 +45,7 @@ export interface ProjectState {
   bomEdits: Record<string, { qty?: number; unitPricePhp?: number | null }>;
   /** Extra lines the installer added, per option. */
   bomExtra: Record<string, BomLine[]>;
+  cloud?: CloudLink;
 }
 
 export const PANELS = [catalog.TCL_615];
@@ -66,6 +77,7 @@ export function referenceProject(): ProjectState {
 }
 
 const KEY = 'armino4-solar:project:v1';
+const CLOUD_KEY = 'armino4-solar:cloud-draft:v1';
 
 export function loadProject(): ProjectState {
   try {
@@ -79,13 +91,33 @@ export function loadProject(): ProjectState {
 
 export function saveProject(p: ProjectState): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify(p));
+    if (p.cloud) localStorage.setItem(CLOUD_KEY, JSON.stringify(p));
+    else localStorage.setItem(KEY, JSON.stringify(p));
   } catch {
     /* storage unavailable */
   }
 }
 
-let nextId = 1;
+/** Unsaved edits to a cloud client survive a page reload on this device. */
+export function loadCloudDraft(clientId: string): ProjectState | null {
+  try {
+    const raw = localStorage.getItem(CLOUD_KEY);
+    const p = raw ? (JSON.parse(raw) as ProjectState) : null;
+    return p?.cloud?.clientId === clientId ? p : null;
+  } catch {
+    return null;
+  }
+}
+
+export function clearCloudDraft(): void {
+  try {
+    localStorage.removeItem(CLOUD_KEY);
+  } catch {
+    /* storage unavailable */
+  }
+}
+
+/** UUIDs so a surface keeps its id when it is saved to the database. */
 export function newSurfaceId(): string {
-  return `s${Date.now().toString(36)}${nextId++}`;
+  return crypto.randomUUID();
 }

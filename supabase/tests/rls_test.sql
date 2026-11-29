@@ -19,6 +19,8 @@ end $$;
 grant execute on function public.t_expect_error(text, text), public.t_expect(boolean, text) to authenticated;
 
 -- ---------------------------------------------------------------- fixtures (as postgres, bypassing RLS)
+-- Start from an empty catalog so the counts below don't depend on the seed migration.
+delete from public.supplier_prices; delete from public.catalog_items; delete from public.suppliers;
 insert into public.companies (id, name) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'Installer A'),
   ('bbbbbbbb-0000-0000-0000-000000000000', 'Installer B');
@@ -79,8 +81,8 @@ insert into public.supplier_prices (catalog_item_id, supplier_id, price_php, pri
 select public.t_expect((select price_php from public.latest_prices where catalog_item_id = '11111111-0000-0000-0000-000000000000') = 6500, 'company price row visible through latest_prices');
 select public.t_expect_error($$update public.design_checks set overridden_by = auth.uid(), override_reason = 'Client accepts the risk in writing' where check_code = 'BATTERY_COMPAT'$$, 'sales overriding a safety check');
 select public.t_expect_error($$update public.design_checks set status = 'pass' where check_code = 'BATTERY_COMPAT'$$, 'sales turning a red check green');
-delete from public.design_checks where check_code = 'BATTERY_COMPAT';
-select public.t_expect((select count(*) from public.design_checks where check_code = 'BATTERY_COMPAT') = 1, 'sales cannot delete a red check');
+select public.t_expect_error($$delete from public.design_checks where check_code = 'BATTERY_COMPAT'$$, 'sales deleting a red check');
+select public.t_expect((select count(*) from public.design_checks where check_code = 'BATTERY_COMPAT') = 1, 'red check still there');
 select public.t_expect_error($$update public.quotes set status = 'sent' where id = 'f0000000-0000-0000-0000-00000000000a'$$, 'sending a quote with a red check');
 select public.t_expect_error($$insert into public.compatibility (inverter_id, battery_id, verified_by, verified_on) values ('33333333-0000-0000-0000-000000000000', '44444444-0000-0000-0000-000000000000', 'me', '2026-11-29')$$, 'sales signing off compatibility');
 insert into storage.objects (bucket_id, name) values ('bill-images', 'aaaaaaaa-0000-0000-0000-000000000000/bill-oct.jpg');
