@@ -5,6 +5,7 @@
  */
 import { DEFAULT_ASSUMPTIONS, type BomLine } from '@armino4/solar-engine';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ratesFromRow, ratesToRow, type CompanyRates } from '../quote-terms';
 import { referenceProject, type CloudLink, type Override, type ProjectState, type QuoteTermsInput, type SurfaceInput } from '../state';
 
 export type Role = 'owner' | 'engineer' | 'sales' | 'crew' | 'client';
@@ -258,6 +259,18 @@ export interface CreatedQuote {
   pdf_path: string;
 }
 
+/** The company's standard labour and permit prices. */
+export async function getQuoteRates(db: SupabaseClient, companyId: string): Promise<CompanyRates> {
+  const row = maybe(await db.from('companies').select('quote_rates').eq('id', companyId).maybeSingle());
+  return ratesFromRow(row?.quote_rates);
+}
+
+/** Owners only (RLS); returns false when the row was not updated. */
+export async function saveQuoteRates(db: SupabaseClient, companyId: string, r: CompanyRates): Promise<boolean> {
+  const rows = maybe(await db.from('companies').update({ quote_rates: ratesToRow(r) }).eq('id', companyId).select('id'));
+  return (rows ?? []).length > 0;
+}
+
 /** The server prices the saved design, renders the PDF and records the quote. */
 export async function createQuote(db: SupabaseClient, designId: string, t: QuoteTermsInput): Promise<CreatedQuote> {
   const { data, error } = await db.functions.invoke('create-quote', {
@@ -265,6 +278,7 @@ export async function createQuote(db: SupabaseClient, designId: string, t: Quote
       design_id: designId,
       markup_pct: t.markupPct,
       labor_php: t.laborPhp,
+      ...(t.laborRates ? { labor_rates: { per_kwp_php: t.laborRates.perKwpPhp, fixed_php: t.laborRates.fixedPhp } } : {}),
       permits_php: t.permitsPhp,
       contingency_pct: t.contingencyPct,
       validity_days: t.validityDays,

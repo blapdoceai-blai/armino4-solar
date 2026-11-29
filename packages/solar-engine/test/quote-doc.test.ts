@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQuoteDocument, catalog, computeProject, DEFAULT_TERMS, optionTotals, quoteOptionFromProject, type QuoteDocInput } from '../src/index.js';
+import { buildQuoteDocument, catalog, computeProject, DEFAULT_TERMS, optionLaborPhp, optionTotals, quoteOptionFromProject, standardLaborPhp, type QuoteDocInput } from '../src/index.js';
 import { REV_B_INPUT } from './rev-b.js';
 
 const result = computeProject(REV_B_INPUT);
@@ -67,5 +67,20 @@ describe('buildQuoteDocument', () => {
   it('optionTotals matches quoteTotals on the purchasing list', () => {
     const t = optionTotals(options[0]!, input().terms);
     expect(t.equipmentPhp).toBeCloseTo(result.options[0]!.bom.totalPhp, 2);
+  });
+
+  it('standard labour follows each option\'s kWp, rounded up to ₱100, and a typed price wins when no rates are set', () => {
+    expect(standardLaborPhp({ perKwpPhp: 5000, fixedPhp: 10000 }, 14.76)).toBe(83800);
+    expect(standardLaborPhp({ perKwpPhp: 0, fixedPhp: 0 }, 10)).toBe(0);
+    const rates = { perKwpPhp: 5000, fixedPhp: 10000 };
+    const doc = buildQuoteDocument(input({ terms: { ...input().terms, laborPhp: 1, laborRates: rates } }));
+    for (const s of doc.summary) {
+      const o = options.find((x) => x.label === s.label)!;
+      const t = optionTotals(o, { ...input().terms, laborRates: rates });
+      expect(t.laborPhp).toBe(standardLaborPhp(rates, o.kWp));
+      expect(s.totalPhp).toBeCloseTo(t.totalPhp, 2);
+    }
+    expect(doc.snapshot.terms.laborRates).toEqual(rates);
+    expect(optionLaborPhp(options[0]!, { laborPhp: 42000 })).toBe(42000);
   });
 });

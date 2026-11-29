@@ -131,3 +131,17 @@ select public.t_expect((select count(*) from storage.objects) = 0, 'owner B cann
 update public.clients set name = 'hijack' where company_id = 'aaaaaaaa-0000-0000-0000-000000000000';
 reset role;
 select public.t_expect(not exists (select 1 from public.clients where name = 'hijack'), 'owner B cannot update A''s clients');
+
+-- ---------------------------------------------------------------- standard quote rates (migration 7)
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000002', false);
+update public.companies set quote_rates = '{"labor_per_kwp_php": 1}' where id = 'aaaaaaaa-0000-0000-0000-000000000000';
+select public.t_expect((select quote_rates = '{}' from public.companies), 'sales cannot change standard rates');
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000001', false);
+update public.companies set quote_rates = '{"labor_per_kwp_php": 5000, "labor_fixed_php": 10000, "permits_php": 15000}' where id = 'aaaaaaaa-0000-0000-0000-000000000000';
+select public.t_expect((select (quote_rates->>'labor_per_kwp_php')::numeric = 5000 from public.companies), 'owner sets standard rates');
+select public.t_expect_error($$update public.companies set quote_rates = '[]' where id = 'aaaaaaaa-0000-0000-0000-000000000000'$$, 'rates must be an object');
+select set_config('request.jwt.claim.sub', 'b0000000-0000-0000-0000-000000000001', false);
+update public.companies set quote_rates = '{}' where id = 'aaaaaaaa-0000-0000-0000-000000000000';
+reset role;
+select public.t_expect((select (quote_rates->>'labor_per_kwp_php')::numeric = 5000 from public.companies where id = 'aaaaaaaa-0000-0000-0000-000000000000'), 'owner B cannot change A''s rates');

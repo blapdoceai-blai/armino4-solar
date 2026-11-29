@@ -4,7 +4,8 @@ import { catalog, optionTotals, paybackYears, quoteOptionFromProject, unresolved
 import type { Computed } from '../compute';
 import { peso, peso2, pct } from '../format';
 import { BATTERIES, defaultTerms, PANELS, type ProjectState, type QuoteTermsInput } from '../state';
-import { createQuote, listQuotes, quotePdfUrl, setQuoteStatus, type QuoteRow } from '../cloud/api';
+import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
+import { effectiveTerms, hasLaborRates, laborBasis, laborFor, NO_RATES, type CompanyRates } from '../quote-terms';
 
 interface Props {
   p: ProjectState;
@@ -12,7 +13,7 @@ interface Props {
   set: (fn: (p: ProjectState) => ProjectState) => void;
   goto: (tab: 'checks') => void;
   /** Absent in the local preview: totals only, no PDF. */
-  cloud?: { db: SupabaseClient; canEdit: boolean; dirty: boolean };
+  cloud?: { db: SupabaseClient; canEdit: boolean; dirty: boolean; companyId: string; isOwner: boolean };
 }
 
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
@@ -46,14 +47,16 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
 
   const panel = PANELS.find((x) => x.id === p.panelId) ?? catalog.TCL_615;
   const battery = BATTERIES.find((x) => x.id === p.batteryId) ?? catalog.TIANNENG_16;
-  const terms = { ...t, issuedOn: today() };
+  const [rates, setRates] = useState<CompanyRates | null>(null);
+  const eff = effectiveTerms(t, rates);
+  const terms = { ...eff, issuedOn: today() };
   const rows = c.options.map((v) => {
     const q = quoteOptionFromProject(
       { option: v.option, bom: v.bom, savings: v.savings },
       { designId: '', panel, batteryName: battery.model, overrides: p.overrides },
     );
     const totals = optionTotals(q, terms);
-    return { label: v.option.label, totals, saving: v.savings.monthlySavingPhp, blocked: unresolvedReds(q).length > 0 };
+    return { label: v.option.label, kWp: q.kWp, totals, saving: v.savings.monthlySavingPhp, blocked: unresolvedReds(q).length > 0 };
   });
   const sel = rows.find((r) => r.label === p.selectedOption) ?? rows[0];
 
@@ -62,6 +65,10 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const [err, setErr] = useState<string | null>(null);
   const [made, setMade] = useState<{ no: string; url: string | null; draft: boolean } | null>(null);
   const clientId = p.cloud?.clientId;
+
+  useEffect(() => {
+    if (cloud) getQuoteRates(cloud.db, cloud.companyId).then(setRates).catch((e: Error) => setErr(e.message));
+  }, [cloud?.db, cloud?.companyId]);
 
   const refresh = useCallback(() => {
     if (cloud && clientId) listQuotes(cloud.db, clientId).then(setQuotes).catch((e: Error) => setErr(e.message));
@@ -85,7 +92,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
     setErr(null);
     setMade(null);
     try {
-      const q = await createQuote(cloud.db, designId, t);
+      const q = await createQuote(cloud.db, designId, eff);
       const url = await quotePdfUrl(cloud.db, q.pdf_path, `${q.quote_no}.pdf`).catch(() => null);
       setMade({ no: q.quote_no, url, draft: q.draft });
       refresh();
@@ -129,15 +136,50 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
         <h2>Quote terms</h2>
         <div className="grid4">
           <Num label="Markup on equipment" value={Math.round(t.markupPct * 1000) / 10} onChange={(v) => upd({ markupPct: v / 100 })} unit="%" step={0.5} />
-          <Num label="Installation labour" value={t.laborPhp} onChange={(v) => upd({ laborPhp: v })} unit="₱" step={1000} />
-          <Num label="Permits and processing" value={t.permitsPhp} onChange={(v) => upd({ permitsPhp: v })} unit="₱" step={1000} />
+          <Num
+            label={`Installation labour · ${p.selectedOption}`}
+            value={sel ? laborFor(sel.kWp, eff) : eff.laborPhp}
+            onChange={(v) => upd({ laborPhp: v, laborManual: true })}
+            unit="₱"
+            step={1000}
+          />
+          <Num label="Permits and processing" value={eff.permitsPhp} onChange={(v) => upd({ permitsPhp: v, permitsManual: true })} unit="₱" step={1000} />
           <Num label="Contingency" value={Math.round(t.contingencyPct * 1000) / 10} onChange={(v) => upd({ contingencyPct: v / 100 })} unit="%" step={0.5} />
           <Num label="Valid for" value={t.validityDays} onChange={(v) => upd({ validityDays: Math.max(1, Math.round(v)) })} unit="days" />
         </div>
+        {rates && (
+          <div className="muted small terms-source">
+            {!hasLaborRates(rates) ? (
+              <p>Labour: no standard rate set yet. Type it here, or set your standard prices below so every quote starts with them.</p>
+            ) : t.laborManual ? (
+              <p>
+                Labour: typed for this quote, same for every option.{' '}
+                <button className="link" onClick={() => upd({ laborManual: false })}>
+                  Use the standard rate
+                </button>
+              </p>
+            ) : (
+              <p>Labour: standard rate, {sel ? laborBasis(rates, sel.kWp) : ''}. Each option uses its own size. Type a price to change it for this quote.</p>
+            )}
+            {rates.permitsPhp > 0 &&
+              (t.permitsManual ? (
+                <p>
+                  Permits: typed for this quote.{' '}
+                  <button className="link" onClick={() => upd({ permitsManual: false })}>
+                    Use the standard ₱{rates.permitsPhp.toLocaleString('en-PH')}
+                  </button>
+                </p>
+              ) : (
+                <p>Permits: your standard price.</p>
+              ))}
+          </div>
+        )}
         <p className="muted small">
           Markup applies to equipment only; contingency applies to equipment, markup, labour and permits. The client sees equipment and markup as one line.
         </p>
       </section>
+
+      {cloud && rates && <RatesCard rates={rates} cloud={cloud} onSaved={setRates} />}
 
       <section className="card">
         <h2>Price per option</h2>
@@ -293,5 +335,55 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
         )}
       </section>
     </div>
+  );
+}
+
+function RatesCard({
+  rates,
+  cloud,
+  onSaved,
+}: {
+  rates: CompanyRates;
+  cloud: { db: SupabaseClient; companyId: string; isOwner: boolean };
+  onSaved: (r: CompanyRates) => void;
+}) {
+  const [r, setR] = useState(rates);
+  const [msg, setMsg] = useState<string | null>(null);
+  useEffect(() => setR(rates), [rates]);
+  const changed = r.laborPerKwpPhp !== rates.laborPerKwpPhp || r.laborFixedPhp !== rates.laborFixedPhp || r.permitsPhp !== rates.permitsPhp;
+  const save = async () => {
+    setMsg(null);
+    const next = { ...r, updatedOn: today() };
+    try {
+      if (!(await saveQuoteRates(cloud.db, cloud.companyId, next))) throw new Error('Only the owner can change the standard prices.');
+      onSaved(next);
+      setMsg('Saved. New quotes start with these.');
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
+  return (
+    <section className="card">
+      <div className="row-between">
+        <h2>Your standard prices</h2>
+        {cloud.isOwner && (
+          <button className="ghost small" disabled={!changed} onClick={save}>
+            Save standard prices
+          </button>
+        )}
+      </div>
+      <div className="grid4">
+        <Num label="Labour per kWp" value={r.laborPerKwpPhp} onChange={(v) => setR({ ...r, laborPerKwpPhp: v })} unit="₱/kWp" step={500} />
+        <Num label="Labour fixed per job" value={r.laborFixedPhp} onChange={(v) => setR({ ...r, laborFixedPhp: v })} unit="₱" step={1000} />
+        <Num label="Permits and processing" value={r.permitsPhp} onChange={(v) => setR({ ...r, permitsPhp: v })} unit="₱" step={1000} />
+      </div>
+      <p className="muted small">
+        Labour = per kWp × the option's kWp + the fixed fee (mobilisation, inverter and battery setup, testing), rounded up to ₱100. These prefill
+        every quote for your company and stay editable on each quote.
+        {rates.updatedOn ? ` Last set ${rates.updatedOn}.` : ' Not set yet.'}
+        {!cloud.isOwner && ' Only the owner can change them.'}
+      </p>
+      {msg && <p className="small">{msg}</p>}
+    </section>
   );
 }

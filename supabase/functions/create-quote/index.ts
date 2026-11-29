@@ -1,5 +1,5 @@
 // Supabase Edge Function: create-quote
-// POST { design_id, markup_pct, labor_php, permits_php, contingency_pct, validity_days, warranties?, notes? }
+// POST { design_id, markup_pct, labor_php, labor_rates?: { per_kwp_php, fixed_php }, permits_php, contingency_pct, validity_days, warranties?, notes? }
 // Prices the saved design from its stored purchasing list (never from numbers sent by the browser),
 // renders the client PDF, stores it in quote-pdfs/<company_id>/<quote_id>.pdf and records the quote
 // with a snapshot of the prices used. A design with an un-overridden red check gets a DRAFT PDF;
@@ -113,7 +113,7 @@ Deno.serve(async (req) => {
     design_id: sel.id,
     quote_no: quoteNo,
     markup_pct: r.terms.markupPct,
-    labor_php: r.terms.laborPhp,
+    labor_php: doc.totals.laborPhp, // the selected option's labour (standard rates follow its kWp)
     permits_php: r.terms.permitsPhp,
     contingency_pct: r.terms.contingencyPct,
     total_php: doc.totals.totalPhp,

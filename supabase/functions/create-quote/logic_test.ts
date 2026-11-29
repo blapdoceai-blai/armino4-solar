@@ -15,6 +15,11 @@ Deno.test('parseRequest validates terms', () => {
   assertEquals(parseRequest({ ...body, markup_pct: 20 }, '2026-11-29'), 'markup_pct must be a fraction between 0 and 5 (0.2 = 20%)');
   assertEquals(parseRequest({ ...body, design_id: 'x' }, '2026-11-29'), 'design_id is required');
   assertEquals(parseRequest({ ...body, validity_days: 2.5 }, '2026-11-29'), 'validity_days must be a whole number from 1 to 365');
+  assertEquals(r.terms.laborRates, undefined);
+  const s = parseRequest({ ...body, labor_rates: { per_kwp_php: 5000, fixed_php: 10000 } }, '2026-11-29');
+  assert(typeof s !== 'string');
+  assertEquals(s.terms.laborRates, { perKwpPhp: 5000, fixedPhp: 10000 });
+  assertEquals(parseRequest({ ...body, labor_rates: { per_kwp_php: -1, fixed_php: 0 } }, '2026-11-29'), 'labor_rates needs per_kwp_php and fixed_php, zero or more');
 });
 
 Deno.test('manilaToday and quote numbers', () => {

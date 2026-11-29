@@ -2,7 +2,7 @@
 
 Makes the client's PDF quotation for one saved design (doc 07 screen 8).
 
-- **Input** (POST, signed-in owner/engineer/sales): `design_id`, `markup_pct` (0.2 = 20%), `labor_php`, `permits_php`, `contingency_pct`, `validity_days`, optional `warranties { panels, inverter, battery, workmanship }` and `notes`.
+- **Input** (POST, signed-in owner/engineer/sales): `design_id`, `markup_pct` (0.2 = 20%), `labor_php`, optional `labor_rates { per_kwp_php, fixed_php }` (then each option's labour = per kWp × its kWp + fixed, rounded up to ₱100, and `labor_php` is ignored), `permits_php`, `contingency_pct`, `validity_days`, optional `warranties { panels, inverter, battery, workmanship }` and `notes`.
 - **Prices come from the database**, not the browser: the saved purchasing list of the design (and of its Good/Better/Best siblings for the comparison table). The quote row keeps a `price_snapshot` with every unit price, supplier and price date.
 - **Red safety checks**: a design with an un-overridden red check gets a PDF marked DRAFT, and the database refuses to mark that quote as sent (`guard_quote_send`). Engineer overrides are printed with name, date and reason.
 - **Output**: `quotes` row (status `draft`), PDF at `quote-pdfs/<company_id>/<quote_id>.pdf`; returns `quote_id`, `quote_no`, `total_php`, `valid_until`, `draft`, `pdf_path`. The app opens the PDF with a signed link.
