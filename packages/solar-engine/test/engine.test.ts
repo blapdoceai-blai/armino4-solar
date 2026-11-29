@@ -38,7 +38,9 @@ const checks = (strings: StringDef[], totalPanels: number, inverter = GOODWE_ES_
 const status = (r: ReturnType<typeof checks>, code: string) => r.find((x) => x.code === code)?.status;
 
 describe('assumptions', () => {
-  it('defaults match doc 02 §1 and are overridable', () => {
+  it('defaults: rate ₱16.82 (Nov 2026 bill), other values per doc 02 §1, all overridable', () => {
+    expect(withAssumptions().ratePhpPerKwh).toBe(16.82);
+    expect(withAssumptions().rateDate).toBe('2026-11');
     expect(A.ratePhpPerKwh).toBe(15.55);
     expect(A.peakSunHours * A.derating).toBeCloseTo(3.6);
     expect(withAssumptions({ nightShare: 0.5 }).nightShare).toBe(0.5);
