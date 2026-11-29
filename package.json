@@ -1,9 +1,13 @@
 {
   "name": "armino4-solar",
   "private": true,
-  "workspaces": ["packages/*"],
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
   "scripts": {
-    "test": "npm test --workspaces",
-    "build": "npm run build --workspaces"
+    "test": "npm test --workspaces --if-present",
+    "build": "npm run build --workspaces --if-present",
+    "dev": "npm run dev -w @armino4/web"
   }
 }

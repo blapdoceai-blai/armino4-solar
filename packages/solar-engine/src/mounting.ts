@@ -90,3 +90,18 @@ export function mountingQuantities(rows: PanelRow[], panel: PanelSpec, opt: Moun
     rowLengthsMm: lengths,
   };
 }
+
+/** Phase 1 lite: lay each surface's panels out in portrait rows of at most `perRow` panels. */
+export function rowsFromArrays(arrays: { surfaceId: string; panels: number }[], perRow = 7): PanelRow[] {
+  const rows: PanelRow[] = [];
+  for (const a of arrays) {
+    let left = a.panels;
+    const nRows = Math.ceil(left / perRow);
+    for (let r = 0; r < nRows; r++) {
+      const n = Math.ceil(left / (nRows - r));
+      rows.push({ surfaceId: a.surfaceId, panels: n, orientation: 'portrait' });
+      left -= n;
+    }
+  }
+  return rows;
+}

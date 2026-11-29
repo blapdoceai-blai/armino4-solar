@@ -1,0 +1,126 @@
+import type { Computed } from '../compute';
+import { clock12, num, peso, peso2, pct } from '../format';
+import { BATTERIES, PANELS, type ProjectState } from '../state';
+
+interface Props {
+  p: ProjectState;
+  c: Computed;
+  set: (fn: (p: ProjectState) => ProjectState) => void;
+  goto: (tab: 'setup' | 'checks' | 'bom') => void;
+}
+
+export function SizingScreen({ p, c, set, goto }: Props) {
+  const a = p.assumptions;
+  const cons = c.consumption;
+  const panel = PANELS.find((x) => x.id === p.panelId) ?? PANELS[0]!;
+  const battery = BATTERIES.find((x) => x.id === p.batteryId) ?? BATTERIES[0]!;
+  return (
+    <div className="stack">
+      <section className="card">
+        <h2>Household use</h2>
+        <div className="facts">
+          <Fact label="Monthly" value={`${num(cons.monthlyKwh, 0)} kWh`} sub={peso(cons.monthlyPhp)} />
+          <Fact label="Daily" value={`${num(cons.dailyKwh)} kWh`} sub={`÷ ${a.daysPerMonth} days`} />
+          <Fact label="Daytime" value={`${num(cons.dayKwh)} kWh`} sub={`${pct(1 - a.nightShare)} of daily`} />
+          <Fact label="Night (6 pm–6 am)" value={`${num(cons.nightKwh)} kWh`} sub={`${pct(a.nightShare)} of daily`} />
+        </div>
+        <small>
+          Rate {peso2(a.ratePhpPerKwh)}/kWh ({a.rateDate}) · yield {num(a.peakSunHours * a.derating, 2)} kWh/kWp/day.{' '}
+          <button className="link" onClick={() => goto('setup')}>
+            Change assumptions
+          </button>
+        </small>
+      </section>
+
+      {c.error && <div className="banner fail">Sizing failed: {c.error}</div>}
+
+      <div className="options">
+        {c.options.map((v) => {
+          const o = v.option;
+          const fails = v.checks.filter((x) => x.blocking).length;
+          const warns = v.checks.filter((x) => x.status === 'warn').length;
+          const selected = p.selectedOption === o.label;
+          return (
+            <section key={o.label} className={`card option${selected ? ' selected' : ''}`}>
+              <div className="row-between">
+                <h2>{o.label}</h2>
+                <span className={`pill ${fails ? 'fail' : warns ? 'warn' : 'pass'}`}>
+                  {fails ? `${fails} red` : warns ? `${warns} to review` : 'All checks pass'}
+                </span>
+              </div>
+              <p className="muted">Target {pct(o.targetOffset)} of the bill{o.label === 'Best' ? ` + ${a.brownoutReserveKwh} kWh brownout reserve` : ''}</p>
+              <dl>
+                <dt>Panels</dt>
+                <dd>
+                  {o.production.panels} × {panel.brand} {panel.watts} W = {num(o.production.kWp, 2)} kWp
+                </dd>
+                <dt>Where</dt>
+                <dd>
+                  {o.arrays
+                    .filter((x) => x.panels > 0)
+                    .map((x) => `${p.surfaces.find((s) => s.id === x.surfaceId)?.name ?? x.surfaceId} ${x.panels}`)
+                    .join(' · ')}
+                </dd>
+                <dt>Production</dt>
+                <dd>
+                  {num(o.production.dailyKwh)} kWh/day · {num(o.production.monthlyKwh, 0)} kWh/month
+                </dd>
+                <dt>Offset</dt>
+                <dd>{pct(o.offset)} of use</dd>
+                <dt>Inverter</dt>
+                <dd>
+                  {o.inverter.model}
+                </dd>
+                <dt>Strings</dt>
+                <dd>{o.strings.length ? o.strings.map((s) => `${s.series}S on MPPT${s.mppt}/${s.input}`).join(', ') : 'none'}</dd>
+                <dt>Battery</dt>
+                <dd>
+                  {o.batteryCount} × {battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}
+                </dd>
+                <dt>Night</dt>
+                <dd>
+                  Covers {pct(o.night.nightShareCovered)} · {o.night.lastsNight ? 'lasts the night' : `runs out ≈ ${clock12(o.night.runsOutAt)}`}
+                </dd>
+                <dt>Equipment cost</dt>
+                <dd>{peso(v.bom.totalPhp)}{v.bom.unpricedLines.length ? ` + ${v.bom.unpricedLines.length} items bought elsewhere` : ''}</dd>
+                <dt>Saving</dt>
+                <dd>
+                  {peso(v.savings.monthlySavingPhp)}/month · covers {pct(v.savings.billCoverage)} of the bill
+                </dd>
+                <dt>Payback</dt>
+                <dd>{Number.isFinite(v.savings.paybackYears) ? `${num(v.savings.paybackYears)} years on equipment` : 'n/a'}</dd>
+              </dl>
+              {o.limitedBySite && <p className="note warn">The surfaces are full before the target was reached.</p>}
+              {o.unstrung.some((u) => u.panels > 0) && <p className="note warn">Some panels could not be strung on this inverter and were left out.</p>}
+              <div className="row">
+                <button className={selected ? 'primary' : ''} onClick={() => set((s) => ({ ...s, selectedOption: o.label }))}>
+                  {selected ? 'Selected' : 'Select'}
+                </button>
+                <button className="ghost" onClick={() => { set((s) => ({ ...s, selectedOption: o.label })); goto('checks'); }}>
+                  Checks
+                </button>
+                <button className="ghost" onClick={() => { set((s) => ({ ...s, selectedOption: o.label })); goto('bom'); }}>
+                  Purchasing list
+                </button>
+              </div>
+            </section>
+          );
+        })}
+      </div>
+      <small className="muted">
+        Saving = energy used straight from the panels plus what the battery shifts to the night, times the rate (zero export, no net metering). Payback here is on
+        equipment cost only; labour, permits and markup come in the quote.
+      </small>
+    </div>
+  );
+}
+
+function Fact({ label, value, sub }: { label: string; value: string; sub?: string }) {
+  return (
+    <div className="fact">
+      <span className="muted">{label}</span>
+      <strong>{value}</strong>
+      {sub && <small>{sub}</small>}
+    </div>
+  );
+}
