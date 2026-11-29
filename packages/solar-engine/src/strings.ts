@@ -1,0 +1,152 @@
+import type { Assumptions, InverterSpec, PanelSpec, StringDef, Surface } from './types.js';
+
+/** Design DC voltage limit = min(max DC V, standby V). */
+export function designDcLimitV(inv: InverterSpec): number {
+  return inv.standbyDcV != null ? Math.min(inv.maxDcV, inv.standbyDcV) : inv.maxDcV;
+}
+
+export function stringVocCold(series: number, panel: PanelSpec, a: Assumptions): number {
+  return series * panel.vocV * a.coldVocFactor;
+}
+
+export function hotVmpFactor(panel: PanelSpec, a: Assumptions): number {
+  const coeff = panel.tempCoeffVmpPct ?? panel.tempCoeffPmaxPct ?? -0.3;
+  return 1 + (coeff / 100) * (a.hotCellTempC - 25);
+}
+
+export function stringVmpHot(series: number, panel: PanelSpec, a: Assumptions): number {
+  return series * panel.vmpV * hotVmpFactor(panel, a);
+}
+
+/** Largest series count whose cold Voc stays under the design limit (doc 02 §4). */
+export function maxSeries(panel: PanelSpec, inv: InverterSpec, a: Assumptions): number {
+  return Math.floor((designDcLimitV(inv) - 1e-9) / (panel.vocV * a.coldVocFactor));
+}
+
+/** Smallest series count whose hot Vmp clears MPPT min with margin. */
+export function minSeries(panel: PanelSpec, inv: InverterSpec, a: Assumptions): number {
+  const need = inv.mpptRangeV[0] * (1 + a.mpptMinMargin);
+  return Math.max(1, Math.ceil(need / (panel.vmpV * hotVmpFactor(panel, a))));
+}
+
+export interface MpptSummary {
+  mppt: number;
+  strings: StringDef[];
+  vocColdV: number; // highest string on this MPPT
+  vmpHotV: number; // lowest string on this MPPT
+  iscTotalA: number;
+  impTotalA: number;
+  perInput: { input: number; strings: number; iscA: number; impA: number }[];
+  surfaceIds: string[];
+}
+
+export function summariseMppts(strings: StringDef[], panel: PanelSpec, a: Assumptions): MpptSummary[] {
+  const mppts = [...new Set(strings.map((s) => s.mppt))].sort((x, y) => x - y);
+  return mppts.map((m) => {
+    const ss = strings.filter((s) => s.mppt === m);
+    const inputs = [...new Set(ss.map((s) => s.input))].sort((x, y) => x - y);
+    return {
+      mppt: m,
+      strings: ss,
+      vocColdV: Math.max(...ss.map((s) => stringVocCold(s.series, panel, a))),
+      vmpHotV: Math.min(...ss.map((s) => stringVmpHot(s.series, panel, a))),
+      iscTotalA: ss.length * panel.iscA,
+      impTotalA: ss.length * panel.impA,
+      perInput: inputs.map((i) => {
+        const n = ss.filter((s) => s.input === i).length;
+        return { input: i, strings: n, iscA: n * panel.iscA, impA: n * panel.impA };
+      }),
+      surfaceIds: [...new Set(ss.map((s) => s.surfaceId))],
+    };
+  });
+}
+
+/** Two surfaces may share an MPPT only with the same orientation factor and the same (or not-yet-known) direction. */
+export function sameOrientation(x: Surface, y: Surface): boolean {
+  if (x.orientationFactor !== y.orientationFactor) return false;
+  return x.direction === y.direction || x.direction === 'unknown' || y.direction === 'unknown';
+}
+
+/** Ways to split n panels into k equal strings within [nMin, nMax], fewest strings first. */
+export function equalSplits(n: number, nMin: number, nMax: number): { k: number; len: number }[] {
+  const out: { k: number; len: number }[] = [];
+  for (let k = 1; k <= n; k++) if (n % k === 0 && n / k >= nMin && n / k <= nMax) out.push({ k, len: n / k });
+  return out;
+}
+
+interface MpptSlot {
+  mppt: number;
+  surfaces: Surface[];
+  len: number | null;
+  used: number;
+}
+
+/**
+ * Allocates strings to MPPT inputs following doc 02 §4:
+ * equal-length strings, one string per input (no combiner paralleling),
+ * a surface shares an MPPT only with a same-orientation surface and the same string length.
+ */
+export class StringAllocator {
+  readonly nMin: number;
+  readonly nMax: number;
+  private slots: MpptSlot[];
+  readonly strings: StringDef[] = [];
+
+  constructor(
+    private panel: PanelSpec,
+    private inv: InverterSpec,
+    private a: Assumptions,
+  ) {
+    this.nMin = minSeries(panel, inv, a);
+    this.nMax = maxSeries(panel, inv, a);
+    this.slots = Array.from({ length: inv.mpptCount }, (_, i) => ({ mppt: i + 1, surfaces: [], len: null, used: 0 }));
+  }
+
+  /** Where n panels of this surface could go, or null. Does not commit. */
+  fit(surface: Surface, n: number): { mppt: number; k: number; len: number } | null {
+    for (const { k, len } of equalSplits(n, this.nMin, this.nMax)) {
+      // prefer an empty MPPT, then a compatible partly-used one
+      const empty = this.slots.find((s) => s.used === 0 && k <= this.inv.inputsPerMppt);
+      if (empty) return { mppt: empty.mppt, k, len };
+      const shared = this.slots.find(
+        (s) => s.len === len && s.used + k <= this.inv.inputsPerMppt && s.surfaces.every((x) => sameOrientation(x, surface)),
+      );
+      if (shared) return { mppt: shared.mppt, k, len };
+    }
+    return null;
+  }
+
+  place(surface: Surface, n: number): boolean {
+    const f = this.fit(surface, n);
+    if (!f) return false;
+    const slot = this.slots[f.mppt - 1]!;
+    for (let i = 0; i < f.k; i++) {
+      slot.used += 1;
+      this.strings.push({ surfaceId: surface.id, series: f.len, mppt: f.mppt, input: slot.used });
+    }
+    slot.len = f.len;
+    slot.surfaces.push(surface);
+    return true;
+  }
+}
+
+/** Proposes strings for fixed panel counts. Panels that cannot be strung validly are returned as `unstrung`. */
+export function proposeStrings(
+  arrays: { surfaceId: string; panels: number }[],
+  surfaces: Surface[],
+  panel: PanelSpec,
+  inv: InverterSpec,
+  a: Assumptions,
+): { strings: StringDef[]; unstrung: { surfaceId: string; panels: number }[] } {
+  const alloc = new StringAllocator(panel, inv, a);
+  const unstrung: { surfaceId: string; panels: number }[] = [];
+  const ordered = [...arrays]
+    .filter((x) => x.panels > 0)
+    .map((x) => ({ ...x, s: surfaces.find((s) => s.id === x.surfaceId) }))
+    .sort((x, y) => y.panels * (y.s?.orientationFactor ?? 0) - x.panels * (x.s?.orientationFactor ?? 0));
+  for (const arr of ordered) {
+    if (!arr.s) throw new Error(`Unknown surface ${arr.surfaceId}`);
+    if (!alloc.place(arr.s, arr.panels)) unstrung.push({ surfaceId: arr.surfaceId, panels: arr.panels });
+  }
+  return { strings: alloc.strings, unstrung };
+}

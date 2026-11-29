@@ -1,0 +1,22 @@
+{
+  "name": "@armino4/solar-engine",
+  "version": "0.1.0",
+  "description": "ARMINO4 Solar Edition calculation engine: consumption, sizing, safety checks, battery, mounting BOM, quote and savings (doc 02), tested against the doc 04 reference project.",
+  "type": "module",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "exports": { ".": { "types": "./dist/index.d.ts", "import": "./dist/index.js" } },
+  "files": ["dist"],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "license": "UNLICENSED",
+  "private": true,
+  "devDependencies": {
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  }
+}

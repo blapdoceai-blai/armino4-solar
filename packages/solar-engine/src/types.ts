@@ -1,0 +1,143 @@
+/**
+ * Shared types for the ARMINO4 Solar Edition engine.
+ * Units: kWh, kW, W, V, A, mm, PHP. Percent-like values are fractions (0.4 = 40%).
+ */
+
+export type SupplyPhase = 'single' | 'three';
+export type BatteryClass = 'LV' | 'HV';
+export type SurfaceType = 'roof' | 'wall' | 'carport';
+export type Direction = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW' | 'flat' | 'unknown';
+
+/** Every default from doc 02 §1. All user-editable; store with every design. */
+export interface Assumptions {
+  /** Meralco residential rate, PHP/kWh. */
+  ratePhpPerKwh: number;
+  /** Date the rate was looked up (ISO). Shown next to every number that uses it. */
+  rateDate: string;
+  daysPerMonth: number;
+  peakSunHours: number;
+  /** System derating (heat, wiring, inverter, soiling). */
+  derating: number;
+  /** Share of daily usage between 6 pm and 6 am. */
+  nightShare: number;
+  /** Battery usable depth of discharge. */
+  batteryDoD: number;
+  /** Battery charging efficiency. */
+  chargeEfficiency: number;
+  /** Cold-weather Voc multiplier (doc 02: 1.01–1.02). */
+  coldVocFactor: number;
+  /** Hot cell temperature used for hot-Vmp check, °C. */
+  hotCellTempC: number;
+  /** Required margin above MPPT minimum at hot Vmp (0.1 = 10%). */
+  mpptMinMargin: number;
+  /** Target offsets for Good / Better / Best. */
+  targetOffsetGood: number;
+  targetOffsetBetter: number;
+  targetOffsetBest: number;
+  /** Brownout reserve added to the Best option battery, kWh usable. */
+  brownoutReserveKwh: number;
+  /** Mounting spares on small parts (doc 02 §8: 5–10%). */
+  mountingSparesPct: number;
+}
+
+export interface PanelSpec {
+  id: string;
+  brand: string;
+  model: string;
+  watts: number;
+  vocV: number;
+  vmpV: number;
+  iscA: number;
+  impA: number;
+  /** %/°C, negative (e.g. -0.25). */
+  tempCoeffVocPct?: number;
+  /** %/°C, negative. Falls back to tempCoeffPmaxPct, then -0.30. */
+  tempCoeffVmpPct?: number;
+  tempCoeffPmaxPct?: number;
+  maxSeriesFuseA?: number;
+  lengthMm: number;
+  widthMm: number;
+  tier1: boolean;
+}
+
+export interface InverterSpec {
+  id: string;
+  brand: string;
+  model: string;
+  phase: SupplyPhase;
+  /** Hybrid inverters carry a battery class; grid-tie only => undefined. */
+  batteryClass?: BatteryClass;
+  batteryVoltageRangeV?: [number, number];
+  acKw: number;
+  mpptCount: number;
+  /** String inputs per MPPT. */
+  inputsPerMppt: number;
+  mpptRangeV: [number, number];
+  maxDcV: number;
+  /** Voltage at which the inverter goes to standby (GoodWe ES Uniq: 560 V). Design limit = min(maxDcV, standbyDcV). */
+  standbyDcV?: number;
+  /** Max operating input current per MPPT, A. */
+  maxInputCurrentPerMpptA: number;
+  /** Max short-circuit current per MPPT, A. */
+  maxIscPerMpptA: number;
+  /** Max operating current per string input, A (GoodWe ES Uniq: 16 A). */
+  maxInputCurrentPerInputA?: number;
+  /** Max PV array size, kWp. */
+  maxPvKwp: number;
+  /** Battery catalog ids confirmed compatible in writing. */
+  compatibleBatteryIds: string[];
+  tier1OrKnownBrand: boolean;
+}
+
+export interface BatterySpec {
+  id: string;
+  brand: string;
+  model: string;
+  nominalV: number;
+  ah: number;
+  kwh: number;
+  maxChargeA?: number;
+  maxDischargeA?: number;
+  ip?: string;
+  knownBrand: boolean;
+}
+
+export interface Surface {
+  id: string;
+  name: string;
+  type: SurfaceType;
+  direction: Direction;
+  /** Production factor vs. an ideal roof panel (doc 02 §1: W/E wall 0.5, N wall 0.3). */
+  orientationFactor: number;
+  /** Max panels that fit (Phase 1 lite: entered; Phase 2: polygon fit). */
+  maxPanels: number;
+}
+
+export interface ArrayOnSurface {
+  surfaceId: string;
+  panels: number;
+}
+
+/** One series string, landed on a specific MPPT and input. */
+export interface StringDef {
+  surfaceId: string;
+  series: number;
+  mppt: number; // 1-based
+  input: number; // 1-based input on that MPPT; several strings on one input = paralleled in a combiner
+}
+
+export interface Bill {
+  period: string;
+  kwh?: number;
+  amountPhp?: number;
+}
+
+export type CheckStatus = 'pass' | 'warn' | 'fail';
+
+export interface CheckResult {
+  code: string;
+  status: CheckStatus;
+  value?: number | string;
+  limit?: number | string;
+  message: string;
+}

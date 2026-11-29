@@ -1,0 +1,98 @@
+import type { Assumptions } from './types.js';
+
+/** Doc 02 §6: battery kWh = night target ÷ (DoD × efficiency). */
+export function batteryKwhForTarget(targetKwh: number, a: Assumptions): number {
+  return targetKwh / (a.batteryDoD * a.chargeEfficiency);
+}
+
+/** Doc 02 §6: a battery bigger than surplus × efficiency won't fill. Returns max useful nameplate kWh. */
+export function batteryCapBySurplus(surplusKwh: number, a: Assumptions): number {
+  return (surplusKwh * a.chargeEfficiency) / a.batteryDoD;
+}
+
+export interface NightCoverage {
+  usableKwh: number;
+  nightShareCovered: number;
+  hoursCovered: number;
+  /** "HH:MM" 24-h clock, or null if it lasts the whole 12-h night. */
+  runsOutAt: string | null;
+  lastsNight: boolean;
+}
+
+function clock(startHour: number, hours: number): string {
+  const totalMin = Math.round((startHour + hours) * 60) % (24 * 60);
+  const h = Math.floor(totalMin / 60);
+  const m = totalMin % 60;
+  return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+}
+
+/**
+ * Doc 02 §6: usable tonight = capacity × (SOC at 6 pm − cut-off);
+ * hours = usable ÷ (night need ÷ 12); runs out at 6 pm + hours.
+ */
+export function nightCoverage(p: {
+  capacityKwh: number;
+  socAt6pm: number;
+  nightLoadKwh: number;
+  assumptions: Assumptions;
+}): NightCoverage {
+  const cutoff = 1 - p.assumptions.batteryDoD;
+  const usableKwh = Math.max(0, p.capacityKwh * (p.socAt6pm - cutoff));
+  const perHour = p.nightLoadKwh / 12;
+  const hoursCovered = perHour > 0 ? usableKwh / perHour : Infinity;
+  const lastsNight = hoursCovered >= 12;
+  return {
+    usableKwh,
+    nightShareCovered: Math.min(1, usableKwh / p.nightLoadKwh),
+    hoursCovered,
+    runsOutAt: lastsNight ? null : clock(18, hoursCovered),
+    lastsNight,
+  };
+}
+
+export type Verdict = 'worth it' | 'borderline' | 'not worth it';
+
+export interface SecondBatteryResult {
+  extraShiftedKwhPerDay: number;
+  monthlySavingPhp: number;
+  paybackYears: number;
+  verdict: Verdict;
+  /** On most days the first battery fills (surplus × eff > cap × DoD). */
+  firstFills: boolean;
+  /** The first battery still runs out before morning (night need > cap × DoD). */
+  firstRunsOut: boolean;
+}
+
+/**
+ * Doc 02 §6, exactly as written:
+ * extra = min(surplus × eff, 2 × cap × DoD) − min(surplus × eff, cap × DoD)
+ * payback = price ÷ (extra × rate × 30 × 12). ≤ 2.5 yr worth it; 2.5–4 borderline; > 4 not.
+ *
+ * Note: the doc formula does not cap the shifted energy at the night need. Set
+ * `capAtNightNeed` to also limit it (more conservative); default false to match doc 04.
+ */
+export function secondBattery(p: {
+  surplusKwh: number;
+  unitKwh: number;
+  unitPricePhp: number;
+  nightNeedKwh: number;
+  assumptions: Assumptions;
+  capAtNightNeed?: boolean;
+}): SecondBatteryResult {
+  const a = p.assumptions;
+  const into = p.surplusKwh * a.chargeEfficiency;
+  const one = p.unitKwh * a.batteryDoD;
+  const cap = p.capAtNightNeed ? p.nightNeedKwh : Infinity;
+  const extra = Math.max(0, Math.min(into, 2 * one, cap) - Math.min(into, one, cap));
+  const monthlySavingPhp = extra * a.ratePhpPerKwh * a.daysPerMonth;
+  const paybackYears = monthlySavingPhp > 0 ? p.unitPricePhp / (monthlySavingPhp * 12) : Infinity;
+  const verdict: Verdict = paybackYears <= 2.5 ? 'worth it' : paybackYears <= 4 ? 'borderline' : 'not worth it';
+  return {
+    extraShiftedKwhPerDay: extra,
+    monthlySavingPhp,
+    paybackYears,
+    verdict,
+    firstFills: into > one,
+    firstRunsOut: p.nightNeedKwh > one,
+  };
+}

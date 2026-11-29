@@ -1,0 +1,168 @@
+import { specificYield } from './assumptions.js';
+import { batteryCapBySurplus, batteryKwhForTarget, nightCoverage, type NightCoverage } from './battery.js';
+import { runSafetyChecks } from './checks.js';
+import type { Consumption } from './consumption.js';
+import { offset, production, surplus, type Production } from './production.js';
+import { proposeStrings, StringAllocator } from './strings.js';
+import type {
+  ArrayOnSurface,
+  Assumptions,
+  BatterySpec,
+  CheckResult,
+  InverterSpec,
+  PanelSpec,
+  StringDef,
+  Surface,
+  SupplyPhase,
+} from './types.js';
+
+export type OptionLabel = 'Good' | 'Better' | 'Best';
+
+export interface SizingInput {
+  consumption: Consumption;
+  surfaces: Surface[];
+  panel: PanelSpec;
+  inverters: InverterSpec[];
+  battery: BatterySpec;
+  supplyPhase: SupplyPhase;
+  assumptions: Assumptions;
+  avoidBrands?: string[];
+}
+
+export interface DesignOption {
+  label: OptionLabel;
+  targetOffset: number;
+  arrays: ArrayOnSurface[];
+  production: Production;
+  offset: number;
+  surplusKwh: number;
+  inverter: InverterSpec;
+  batteryCount: number;
+  batteryKwh: number;
+  /** Battery bigger than surplus × eff ÷ DoD won't fill on an average day. */
+  batteryFillsOnAverageDay: boolean;
+  strings: StringDef[];
+  unstrung: ArrayOnSurface[];
+  night: NightCoverage;
+  socAt6pm: number;
+  checks: CheckResult[];
+  /** The siteless max was hit before the target. */
+  limitedBySite: boolean;
+  assumptions: Assumptions;
+}
+
+/**
+ * Fill surfaces best-orientation first, in counts that can be strung validly on the inverter
+ * (equal strings, one per input, orientation rules), until daily production ≥ target.
+ */
+export function fillSurfaces(
+  targetDailyKwh: number,
+  surfaces: Surface[],
+  panel: PanelSpec,
+  inv: InverterSpec,
+  a: Assumptions,
+): { arrays: ArrayOnSurface[]; strings: StringDef[]; limitedBySite: boolean } {
+  const alloc = new StringAllocator(panel, inv, a);
+  const perPanel = (panel.watts / 1000) * specificYield(a);
+  const ordered = [...surfaces].sort((x, y) => y.orientationFactor - x.orientationFactor || y.maxPanels - x.maxPanels);
+  const arrays: ArrayOnSurface[] = [];
+  let remaining = targetDailyKwh;
+  for (const s of ordered) {
+    if (remaining <= 1e-9) break;
+    const options: number[] = [];
+    for (let n = 1; n <= s.maxPanels; n++) if (alloc.fit(s, n)) options.push(n);
+    if (options.length === 0) continue;
+    const need = Math.ceil(remaining / (perPanel * s.orientationFactor) - 1e-9);
+    const n = options.find((x) => x >= need) ?? options[options.length - 1]!;
+    alloc.place(s, n);
+    arrays.push({ surfaceId: s.id, panels: n });
+    remaining -= n * perPanel * s.orientationFactor;
+  }
+  return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
+}
+
+function pickInverter(kwp: number, input: SizingInput): InverterSpec {
+  const fits = input.inverters
+    .filter((i) => i.phase === input.supplyPhase && i.batteryClass != null)
+    .filter((i) => i.batteryClass === (input.battery.nominalV <= 60 ? 'LV' : 'HV'))
+    .sort((x, y) => x.acKw - y.acKw);
+  const ok = fits.find((i) => i.maxPvKwp >= kwp && kwp / i.acKw <= i.maxPvKwp / i.acKw);
+  const chosen = ok ?? fits[fits.length - 1] ?? input.inverters[0];
+  if (!chosen) throw new Error('No inverter candidates');
+  return chosen;
+}
+
+function buildOption(label: OptionLabel, targetOffset: number, input: SizingInput): DesignOption {
+  const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
+  // First pass with the largest suitable inverter to get string rules, then pick the real inverter.
+  const provisional = pickInverter(Infinity, input);
+  let { arrays, limitedBySite } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
+  let prod = production(arrays, surfaces, panel, a);
+  let sur = surplus(prod.dailyKwh, c.dayKwh);
+
+  const unit = battery.kwh;
+  let batteryCount: number;
+  if (label === 'Good') batteryCount = 1;
+  else if (label === 'Better') {
+    const want = Math.min(batteryKwhForTarget(c.nightKwh, a), batteryCapBySurplus(sur, a));
+    batteryCount = Math.max(1, Math.round(want / unit));
+  } else {
+    const want = batteryKwhForTarget(c.nightKwh, a) + a.brownoutReserveKwh / a.batteryDoD;
+    batteryCount = Math.max(1, Math.ceil(want / unit - 1e-9));
+    // Best: add panels (within site) so the battery can fill.
+    const needDaily = c.dayKwh + (batteryCount * unit * a.batteryDoD) / a.chargeEfficiency;
+    if (needDaily > prod.dailyKwh) {
+      const r = fillSurfaces(needDaily, surfaces, panel, provisional, a);
+      arrays = r.arrays;
+      limitedBySite = limitedBySite || r.limitedBySite;
+      prod = production(arrays, surfaces, panel, a);
+      sur = surplus(prod.dailyKwh, c.dayKwh);
+    }
+  }
+  const batteryKwh = batteryCount * unit;
+  const inverter = pickInverter(prod.kWp, input);
+  const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
+  const cutoff = 1 - a.batteryDoD;
+  const socAt6pm = Math.min(1, cutoff + (sur * a.chargeEfficiency) / batteryKwh);
+  const checks = runSafetyChecks({
+    supplyPhase: input.supplyPhase,
+    panel,
+    inverter,
+    battery,
+    batteryCount,
+    strings,
+    surfaces,
+    totalPanels: prod.panels,
+    assumptions: a,
+    avoidBrands: input.avoidBrands,
+  });
+  return {
+    label,
+    targetOffset,
+    arrays,
+    production: prod,
+    offset: offset(prod.monthlyKwh, c.monthlyKwh),
+    surplusKwh: sur,
+    inverter,
+    batteryCount,
+    batteryKwh,
+    batteryFillsOnAverageDay: batteryKwh <= batteryCapBySurplus(sur, a) + 1e-9,
+    strings,
+    unstrung,
+    night: nightCoverage({ capacityKwh: batteryKwh, socAt6pm, nightLoadKwh: c.nightKwh, assumptions: a }),
+    socAt6pm,
+    checks,
+    limitedBySite,
+    assumptions: a,
+  };
+}
+
+/** Doc 07 screen 4: Good (~80%, 1 battery), Better (~100%, battery to surplus), Best (100% + full night + brownout reserve). */
+export function sizeOptions(input: SizingInput): DesignOption[] {
+  const a = input.assumptions;
+  return [
+    buildOption('Good', a.targetOffsetGood, input),
+    buildOption('Better', a.targetOffsetBetter, input),
+    buildOption('Best', a.targetOffsetBest, input),
+  ];
+}

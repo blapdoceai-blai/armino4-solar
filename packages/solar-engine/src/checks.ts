@@ -1,0 +1,199 @@
+import { designDcLimitV, stringVocCold, summariseMppts } from './strings.js';
+import type {
+  Assumptions,
+  BatterySpec,
+  CheckResult,
+  InverterSpec,
+  PanelSpec,
+  StringDef,
+  Surface,
+  SupplyPhase,
+} from './types.js';
+
+export interface CheckInput {
+  supplyPhase: SupplyPhase;
+  panel: PanelSpec;
+  inverter: InverterSpec;
+  battery?: BatterySpec;
+  batteryCount?: number;
+  strings: StringDef[];
+  surfaces: Surface[];
+  totalPanels: number;
+  assumptions: Assumptions;
+  /** Brands to flag (doc 03 "avoid or verify"). */
+  avoidBrands?: string[];
+}
+
+const r1 = (x: number) => Math.round(x * 10) / 10;
+
+/**
+ * Doc 02 §4–6 and project rule 1. Every design must run these.
+ * `fail` blocks the quote until fixed or overridden by an engineer with a reason.
+ */
+export function runSafetyChecks(c: CheckInput): CheckResult[] {
+  const { panel, inverter: inv, assumptions: a } = c;
+  const out: CheckResult[] = [];
+  const push = (r: CheckResult) => out.push(r);
+
+  // Phase
+  push(
+    inv.phase === c.supplyPhase
+      ? { code: 'PHASE', status: 'pass', value: inv.phase, limit: c.supplyPhase, message: `Inverter is ${inv.phase}-phase, matches supply.` }
+      : {
+          code: 'PHASE',
+          status: 'fail',
+          value: inv.phase,
+          limit: c.supplyPhase,
+          message: `${inv.model} is ${inv.phase}-phase but the supply is ${c.supplyPhase}-phase.`,
+        },
+  );
+
+  // Battery class / voltage / compatibility
+  if (c.battery) {
+    const b = c.battery;
+    const bClass = b.nominalV <= 60 ? 'LV' : 'HV';
+    if (!inv.batteryClass) {
+      push({ code: 'BATTERY_CLASS', status: 'fail', value: bClass, limit: 'none', message: `${inv.model} is grid-tie only — it cannot run a battery.` });
+    } else if (inv.batteryClass !== bClass) {
+      push({
+        code: 'BATTERY_CLASS',
+        status: 'fail',
+        value: `${bClass} (${b.nominalV} V)`,
+        limit: inv.batteryClass,
+        message: `${inv.model} needs a ${inv.batteryClass} battery; ${b.model} is ${bClass} ${b.nominalV} V.`,
+      });
+    } else {
+      push({ code: 'BATTERY_CLASS', status: 'pass', value: `${bClass} (${b.nominalV} V)`, limit: inv.batteryClass, message: `Battery voltage class matches (${bClass}).` });
+    }
+    if (inv.batteryVoltageRangeV) {
+      const [lo, hi] = inv.batteryVoltageRangeV;
+      const ok = b.nominalV >= lo && b.nominalV <= hi;
+      push({
+        code: 'BATTERY_VOLTAGE',
+        status: ok ? 'pass' : 'fail',
+        value: b.nominalV,
+        limit: `${lo}–${hi} V`,
+        message: ok ? `Battery ${b.nominalV} V is inside the inverter's battery range.` : `Battery ${b.nominalV} V is outside ${lo}–${hi} V.`,
+      });
+    }
+    const listed = inv.compatibleBatteryIds.includes(b.id);
+    push({
+      code: 'BATTERY_COMPAT',
+      status: listed ? 'pass' : 'fail',
+      value: b.model,
+      limit: 'inverter compatibility list',
+      message: listed
+        ? `${b.model} is on the ${inv.model} compatibility list.`
+        : `${b.model} is not confirmed on the ${inv.model} compatibility list — get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ''}.`,
+    });
+    if (!b.knownBrand) push({ code: 'BRAND_BATTERY', status: 'warn', value: b.brand, message: `Battery brand ${b.brand} is unknown — verify PH warranty support.` });
+  }
+
+  // Brand flags
+  const avoid = (c.avoidBrands ?? []).map((x) => x.toLowerCase());
+  if (avoid.includes(panel.brand.toLowerCase()))
+    push({ code: 'BRAND_PANEL', status: 'fail', value: panel.brand, message: `${panel.brand} is on the avoid list — don't use for client systems.` });
+  else if (!panel.tier1)
+    push({ code: 'BRAND_PANEL', status: 'warn', value: panel.brand, message: `${panel.brand} ${panel.model} is not marked BNEF Tier 1 — verify.` });
+  else push({ code: 'BRAND_PANEL', status: 'pass', value: panel.brand, message: `${panel.brand} is BNEF Tier 1.` });
+  if (!inv.tier1OrKnownBrand) push({ code: 'BRAND_INVERTER', status: 'warn', value: inv.brand, message: `Inverter brand ${inv.brand} is unknown — verify PH warranty support.` });
+
+  // PV-to-inverter
+  const kwp = (c.totalPanels * panel.watts) / 1000;
+  push({
+    code: 'PV_MAX_INPUT',
+    status: kwp <= inv.maxPvKwp ? 'pass' : 'fail',
+    value: r1(kwp),
+    limit: inv.maxPvKwp,
+    message: `PV ${r1(kwp)} kWp vs inverter max ${inv.maxPvKwp} kWp (ratio ${(kwp / inv.acKw).toFixed(2)}×).`,
+  });
+
+  // All panels strung?
+  const strung = c.strings.reduce((s, x) => s + x.series, 0);
+  if (strung !== c.totalPanels)
+    push({ code: 'STRINGS_COMPLETE', status: 'fail', value: strung, limit: c.totalPanels, message: `${c.totalPanels - strung} panel(s) not on any string.` });
+
+  // Per-string / per-MPPT
+  const limitV = designDcLimitV(inv);
+  for (const m of summariseMppts(c.strings, panel, a)) {
+    if (m.mppt > inv.mpptCount)
+      push({ code: 'MPPT_EXISTS', status: 'fail', value: m.mppt, limit: inv.mpptCount, message: `MPPT ${m.mppt} does not exist on ${inv.model}.` });
+
+    push({
+      code: `VOC_COLD_MPPT${m.mppt}`,
+      status: m.vocColdV < limitV ? 'pass' : 'fail',
+      value: r1(m.vocColdV),
+      limit: limitV,
+      message: `MPPT ${m.mppt}: cold Voc ${r1(m.vocColdV)} V vs limit ${limitV} V${inv.standbyDcV ? ' (standby threshold)' : ''}.`,
+    });
+    const vmpMinNeeded = inv.mpptRangeV[0] * (1 + a.mpptMinMargin);
+    push({
+      code: `VMP_HOT_MPPT${m.mppt}`,
+      status: m.vmpHotV >= vmpMinNeeded ? 'pass' : m.vmpHotV >= inv.mpptRangeV[0] ? 'warn' : 'fail',
+      value: r1(m.vmpHotV),
+      limit: `${inv.mpptRangeV[0]}–${inv.mpptRangeV[1]} V`,
+      message: `MPPT ${m.mppt}: hot Vmp ${r1(m.vmpHotV)} V vs MPPT window ${inv.mpptRangeV[0]}–${inv.mpptRangeV[1]} V.`,
+    });
+    const maxVmpStc = Math.max(...m.strings.map((s) => s.series * panel.vmpV));
+    if (maxVmpStc > inv.mpptRangeV[1])
+      push({ code: `VMP_HIGH_MPPT${m.mppt}`, status: 'fail', value: r1(maxVmpStc), limit: inv.mpptRangeV[1], message: `MPPT ${m.mppt}: Vmp ${r1(maxVmpStc)} V above MPPT max.` });
+
+    push({
+      code: `ISC_MPPT${m.mppt}`,
+      status: m.iscTotalA <= inv.maxIscPerMpptA ? 'pass' : 'fail',
+      value: r1(m.iscTotalA),
+      limit: inv.maxIscPerMpptA,
+      message: `MPPT ${m.mppt}: ${m.strings.length} string(s), Isc ${r1(m.iscTotalA)} A vs max ${inv.maxIscPerMpptA} A.`,
+    });
+    push({
+      code: `IMP_MPPT${m.mppt}`,
+      status: m.impTotalA <= inv.maxInputCurrentPerMpptA ? 'pass' : 'warn',
+      value: r1(m.impTotalA),
+      limit: inv.maxInputCurrentPerMpptA,
+      message: `MPPT ${m.mppt}: operating current ${r1(m.impTotalA)} A vs max input ${inv.maxInputCurrentPerMpptA} A${m.impTotalA > inv.maxInputCurrentPerMpptA ? ' (clipped)' : ''}.`,
+    });
+    for (const p of m.perInput) {
+      if (p.input > inv.inputsPerMppt)
+        push({ code: `INPUT_EXISTS_MPPT${m.mppt}`, status: 'fail', value: p.input, limit: inv.inputsPerMppt, message: `MPPT ${m.mppt} has only ${inv.inputsPerMppt} input(s).` });
+      if (inv.maxInputCurrentPerInputA != null && p.impA > inv.maxInputCurrentPerInputA)
+        push({
+          code: `INPUT_CURRENT_MPPT${m.mppt}_IN${p.input}`,
+          status: 'fail',
+          value: r1(p.impA),
+          limit: inv.maxInputCurrentPerInputA,
+          message: `MPPT ${m.mppt} input ${p.input}: ${p.strings} strings paralleled = ${r1(p.impA)} A on a ${inv.maxInputCurrentPerInputA} A input — put each string on its own input.`,
+        });
+    }
+    const lengths = new Set(m.strings.map((s) => s.series));
+    if (m.strings.length > 1 && lengths.size > 1)
+      push({ code: `PARALLEL_LENGTH_MPPT${m.mppt}`, status: 'fail', value: [...lengths].join('/'), message: `MPPT ${m.mppt}: parallel strings have different lengths.` });
+    const surf = m.surfaceIds.map((id) => c.surfaces.find((s) => s.id === id)).filter((x): x is Surface => !!x);
+    const known = new Set(surf.filter((s) => s.direction !== 'unknown').map((s) => s.direction));
+    const factors = new Set(surf.map((s) => s.orientationFactor));
+    if (known.size > 1 || factors.size > 1)
+      push({
+        code: `ORIENTATION_MPPT${m.mppt}`,
+        status: 'fail',
+        value: m.surfaceIds.join(' + '),
+        message: `MPPT ${m.mppt} mixes surfaces with different orientation (${m.surfaceIds.join(', ')}). Doc 02: different directions → different MPPTs.`,
+      });
+    else if (surf.length > 1 && surf.some((s) => s.direction === 'unknown'))
+      push({
+        code: `ORIENTATION_MPPT${m.mppt}`,
+        status: 'warn',
+        value: m.surfaceIds.join(' + '),
+        message: `MPPT ${m.mppt} shares ${m.surfaceIds.join(', ')} — confirm they face the same direction.`,
+      });
+  }
+
+  // Never series everything
+  const longest = Math.max(0, ...c.strings.map((s) => s.series));
+  if (longest > 0 && stringVocCold(longest, panel, a) >= limitV)
+    push({ code: 'STRING_TOO_LONG', status: 'fail', value: longest, message: `A ${longest}-panel string exceeds the inverter DC limit.` });
+
+  return out;
+}
+
+export function blockingFailures(results: CheckResult[]): CheckResult[] {
+  return results.filter((r) => r.status === 'fail');
+}
