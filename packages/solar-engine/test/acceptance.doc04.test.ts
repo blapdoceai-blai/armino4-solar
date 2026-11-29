@@ -21,8 +21,8 @@ import {
   ARRAYS_24,
   ARRAYS_28,
   BILL_PHP,
-  DOC02_LV_HYBRID,
-  DOC04_PANEL,
+  INVERTER,
+  PANEL,
   PURCHASED_28,
   ROWS_28,
   STRINGS_24_DOC04,
@@ -34,8 +34,8 @@ const within2pct = (actual: number, expected: number) => {
 };
 
 const c = consumptionFromBillPhp(BILL_PHP, A);
-const p24 = production(ARRAYS_24, SURFACES, DOC04_PANEL, A);
-const p28 = production(ARRAYS_28, SURFACES, DOC04_PANEL, A);
+const p24 = production(ARRAYS_24, SURFACES, PANEL, A);
+const p28 = production(ARRAYS_28, SURFACES, PANEL, A);
 const { ITEM, PRICES, TIANNENG_16, GOODWE_GW12K_ET } = catalog;
 
 describe('doc 04 acceptance — consumption', () => {
@@ -66,22 +66,23 @@ describe('doc 04 acceptance — energy balance', () => {
   });
 });
 
-describe('doc 04 acceptance — strings', () => {
-  const mppts = summariseMppts(STRINGS_24_DOC04, DOC04_PANEL, A);
-  it('8 × 615 W ≈ 443 V cold Voc, under 500 V', () => {
-    within2pct(mppts[0]!.vocColdV, 443);
+describe('doc 04 acceptance — strings (real TCL 615 W datasheet, per Billy 2026-11-29)', () => {
+  // Doc 04 lists ≈ 443 V / 28.6 A, which came from a panel with Voc ≈ 54.3 V, Isc 14.3 A.
+  // With the TCL datasheet: 8 × 49.2 V × 1.02 = 401.5 V; 2 strings × 15.6 A = 31.2 A.
+  const mppts = summariseMppts(STRINGS_24_DOC04, PANEL, A);
+  it('8 × TCL 615 W ≈ 401.5 V cold Voc — under 500 V and under the ES Uniq 560 V standby limit', () => {
+    within2pct(mppts[0]!.vocColdV, 401.5);
     expect(mppts[0]!.vocColdV).toBeLessThan(500);
   });
-  it('2 parallel strings ≈ 28.6 A Isc; MPPT 2 (4 + 4) ≈ 222 V', () => {
-    within2pct(mppts[0]!.iscTotalA, 28.6);
-    within2pct(mppts[1]!.vocColdV, 222);
-    within2pct(mppts[1]!.iscTotalA, 28.6);
+  it('2 strings ≈ 31.2 A Isc; MPPT 2 (4 + 4) ≈ 200.7 V', () => {
+    within2pct(mppts[0]!.iscTotalA, 31.2);
+    within2pct(mppts[1]!.vocColdV, 200.7);
   });
-  it('the cold-Voc and Isc checks pass on the doc 02 example inverter (500 V, 29 A)', () => {
+  it('on the GoodWe ES Uniq 12 kW: cold Voc and Isc per MPPT (48 A) pass', () => {
     const r = runSafetyChecks({
       supplyPhase: 'single',
-      panel: DOC04_PANEL,
-      inverter: DOC02_LV_HYBRID,
+      panel: PANEL,
+      inverter: INVERTER,
       strings: STRINGS_24_DOC04,
       surfaces: SURFACES,
       totalPanels: 24,
@@ -92,13 +93,16 @@ describe('doc 04 acceptance — strings', () => {
     expect(status('ISC_MPPT1')).toBe('pass');
     expect(status('ISC_MPPT2')).toBe('pass');
   });
+  it('31.2 A would fail the doc 02 example limit of 29 A per MPPT', () => {
+    expect(mppts[0]!.iscTotalA).toBeGreaterThan(29);
+  });
 });
 
 describe('doc 04 acceptance — wrong inverter flagged', () => {
   it('GW12K-ET is flagged as wrong for a single-phase home with a 48 V LV battery', () => {
     const r = runSafetyChecks({
       supplyPhase: 'single',
-      panel: DOC04_PANEL,
+      panel: PANEL,
       inverter: GOODWE_GW12K_ET,
       battery: TIANNENG_16,
       batteryCount: 2,
@@ -174,7 +178,7 @@ describe('doc 04 acceptance — Prime Tech BOM for 28 panels = ₱550,340 (Nov 2
   });
 
   it('engine-computed mounting quantities (doc 02 §8) price within ±2% of ₱550,340', () => {
-    const m = mountingQuantities(ROWS_28, DOC04_PANEL);
+    const m = mountingQuantities(ROWS_28, PANEL);
     const bom = totalBom([
       ...main,
       priceLine(ITEM.rail, m.rails, 'mounting', PRICES),

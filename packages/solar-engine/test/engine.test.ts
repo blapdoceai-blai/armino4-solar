@@ -17,7 +17,7 @@ import {
   withAssumptions,
   type StringDef,
 } from '../src/index.js';
-import { A, DOC04_PANEL, ROWS_28, STRINGS_24_DOC04, SURFACES } from './fixtures.js';
+import { A, PANEL, ROWS_28, STRINGS_24_DOC04, SURFACES } from './fixtures.js';
 
 const { TCL_615, GOODWE_ES_UNIQ_12K, GOODWE_GW12K_ET, TIANNENG_16, AVOID_BRANDS } = catalog;
 const c = consumptionFromBillPhp(26_000, A);
@@ -204,16 +204,17 @@ describe('Good / Better / Best on the reference site', () => {
   });
 });
 
-describe('mounting (doc 02 §8) for the 28-panel layout', () => {
-  const m = mountingQuantities(ROWS_28, DOC04_PANEL);
-  it('base quantities from the rules', () => {
-    expect(m.base).toMatchObject({ rails: 34, splices: 20, lFeet: 62, midClamps: 42, endClamps: 28, groundingLugs: 14, earthingClips: 42 });
+describe('mounting (doc 02 §8) for the 28-panel layout, TCL 2,413 mm panel', () => {
+  const m = mountingQuantities(ROWS_28, PANEL);
+  it('a landscape TCL panel (2,413 mm) is longer than one 2.4 m rail', () => {
+    expect(m.rowLengthsMm).toEqual([8058, 8058, 4846, 3442, 2413, 4596, 4596]);
   });
-  it('with 10% spares on small parts it matches the purchase list on rails, splices, mid clamps, lugs and clips', () => {
-    expect(m).toMatchObject({ rails: 34, splices: 22, midClamps: 46, groundingLugs: 14, earthingClips: 46 });
-    expect(m.lFeet).toBe(68); // purchase list: 66
-    expect(m.endClamps).toBe(31); // purchase list: 32
-    expect(m.tekScrews).toBe(136);
+  it('base quantities from the rules', () => {
+    expect(m.base).toMatchObject({ rails: 38, splices: 24, lFeet: 66, midClamps: 42, endClamps: 28, groundingLugs: 14, earthingClips: 42 });
+  });
+  it('with 10% spares on small parts', () => {
+    // Prime Tech purchase list (doc 04): 34 rails, 22 splices, 66 L-feet, 46 mid, 32 end, 14 lugs, 46 clips
+    expect(m).toMatchObject({ rails: 38, splices: 26, lFeet: 73, midClamps: 46, endClamps: 31, groundingLugs: 14, earthingClips: 46, tekScrews: 146 });
   });
 });
 

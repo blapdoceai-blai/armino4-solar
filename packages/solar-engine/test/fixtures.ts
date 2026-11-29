@@ -1,5 +1,5 @@
 /** Doc 04 reference project (Billy residence) as engine inputs. */
-import { catalog, withAssumptions, type InverterSpec, type PanelSpec, type Surface } from '../src/index.js';
+import { catalog, withAssumptions, type Surface } from '../src/index.js';
 import type { PanelRow } from '../src/mounting.js';
 
 export const A = withAssumptions(); // doc 02 §1 defaults: ₱15.55, 4.5 h, 0.80, 40% night, 90% DoD, 95% eff, ×1.02 cold
@@ -7,32 +7,11 @@ export const A = withAssumptions(); // doc 02 §1 defaults: ₱15.55, 4.5 h, 0.8
 export const BILL_PHP = 26_000;
 
 /**
- * Panel implied by doc 04's string table: 8 × Voc × 1.02 ≈ 443 V → Voc ≈ 54.3 V; 2 strings ≈ 28.6 A → Isc 14.3 A
- * (doc 02 §4 uses the same 14.3 A). This is NOT the TCL 615 W datasheet (49.2 V / 15.6 A).
+ * Billy, 2026-11-29: use the real TCL 615 W datasheet (Voc 49.2 V, Isc 15.6 A, 2,413 mm), not the
+ * values implied by doc 04's string table (≈ 54.3 V / 14.3 A).
  */
-export const DOC04_PANEL: PanelSpec = {
-  ...catalog.TCL_615,
-  id: 'doc04-implied-615',
-  vocV: 54.3,
-  iscA: 14.3,
-  vmpV: 45.5,
-  impA: 13.5,
-  lengthMm: 2384, // doc 02 §7 / doc 04
-};
-
-/** Generic 48 V LV hybrid with the doc 02 §4 example limits (500 V max DC, 125–500 V MPPT, 29 A Isc/MPPT). */
-export const DOC02_LV_HYBRID: InverterSpec = {
-  ...catalog.GOODWE_ES_UNIQ_12K,
-  id: 'doc02-generic-lv-12k',
-  model: 'Generic 12 kW LV hybrid (doc 02 example limits)',
-  mpptRangeV: [125, 500],
-  maxDcV: 500,
-  standbyDcV: undefined,
-  maxIscPerMpptA: 29,
-  maxInputCurrentPerMpptA: 29,
-  maxInputCurrentPerInputA: undefined,
-  maxPvKwp: 18,
-};
+export const PANEL = catalog.TCL_615;
+export const INVERTER = catalog.GOODWE_ES_UNIQ_12K;
 
 export const SURFACES: Surface[] = [
   { id: 'roof1', name: 'Roof 1', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 16 },
