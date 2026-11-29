@@ -540,6 +540,7 @@ function quoteTotals(q) {
 var PEE_DISCLAIMER = "Prepared for review \u2014 must be signed and sealed by a licensed PEE before permit submission.";
 
 // src/quote-doc.ts
+var standardLaborPhp = (r, kWp) => Math.ceil((r.perKwpPhp * kWp + r.fixedPhp) / 100) * 100;
 var DEFAULT_TERMS = {
   markupPct: 0.2,
   laborPhp: 0,
@@ -567,11 +568,12 @@ var to12h = (hhmm) => {
   return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
 var equipmentCostPhp = (o) => r2(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
+var optionLaborPhp = (o, t) => t.laborRates ? standardLaborPhp(t.laborRates, o.kWp) : t.laborPhp;
 function optionTotals(o, t) {
   return quoteTotals({
     equipmentPhp: equipmentCostPhp(o),
     markupPct: t.markupPct,
-    laborPhp: t.laborPhp,
+    laborPhp: optionLaborPhp(o, t),
     permitsPhp: t.permitsPhp,
     contingencyPct: t.contingencyPct,
     validityDays: t.validityDays,
@@ -1181,6 +1183,7 @@ export {
   mountingQuantities,
   nightCoverage,
   offset,
+  optionLaborPhp,
   optionTotals,
   panelsForKwp,
   paybackYears,
@@ -1197,6 +1200,7 @@ export {
   secondBattery,
   sizeOptions,
   specificYield,
+  standardLaborPhp,
   stringFuseA,
   stringVmpHot,
   stringVocCold,

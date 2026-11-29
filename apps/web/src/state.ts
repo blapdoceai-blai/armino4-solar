@@ -52,7 +52,12 @@ export interface ProjectState {
   cloud?: CloudLink;
 }
 
-export type QuoteTermsInput = Omit<QuoteTerms, 'issuedOn'>;
+export type QuoteTermsInput = Omit<QuoteTerms, 'issuedOn'> & {
+  /** The installer typed a labour price for this quote; otherwise the company's standard rates apply. */
+  laborManual?: boolean;
+  /** Same for permits. */
+  permitsManual?: boolean;
+};
 export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranties: {} });
 
 export const PANELS = [catalog.TCL_615];

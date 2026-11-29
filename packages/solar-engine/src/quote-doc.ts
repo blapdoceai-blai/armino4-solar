@@ -7,9 +7,24 @@
 import type { OptionLabel } from './sizing.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
 
+/**
+ * The installer's standard labour price. Labour for an option = perKwpPhp × the option's kWp + fixedPhp.
+ * Set once per company; no PH figure is built in (doc 07 gives none), so it starts at zero.
+ */
+export interface LaborRates {
+  perKwpPhp: number; // installation per kWp of panels
+  fixedPhp: number; // per job: mobilisation, inverter and battery setup, testing
+}
+
+/** Standard labour for a system of this size, rounded up to the next ₱100. */
+export const standardLaborPhp = (r: LaborRates, kWp: number) => Math.ceil((r.perKwpPhp * kWp + r.fixedPhp) / 100) * 100;
+
 export interface QuoteTerms {
   markupPct: number; // 0.25 = 25 % on equipment
+  /** Used for every option when laborRates is absent (the installer typed a price). */
   laborPhp: number;
+  /** When set, each option's labour follows the standard rates and laborPhp is ignored. */
+  laborRates?: LaborRates;
   permitsPhp: number;
   contingencyPct: number;
   validityDays: number;
@@ -143,11 +158,15 @@ const to12h = (hhmm: string) => {
 
 export const equipmentCostPhp = (o: QuoteOptionInput) => r2(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
 
+/** Labour on one option: standard rates by kWp, or the single price the installer typed. */
+export const optionLaborPhp = (o: Pick<QuoteOptionInput, 'kWp'>, t: Pick<QuoteTerms, 'laborPhp' | 'laborRates'>) =>
+  t.laborRates ? standardLaborPhp(t.laborRates, o.kWp) : t.laborPhp;
+
 export function optionTotals(o: QuoteOptionInput, t: QuoteTerms): QuoteTotals {
   return quoteTotals({
     equipmentPhp: equipmentCostPhp(o),
     markupPct: t.markupPct,
-    laborPhp: t.laborPhp,
+    laborPhp: optionLaborPhp(o, t),
     permitsPhp: t.permitsPhp,
     contingencyPct: t.contingencyPct,
     validityDays: t.validityDays,
