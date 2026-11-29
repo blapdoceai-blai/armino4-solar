@@ -11,6 +11,7 @@ import { ChecksScreen, type OverridePolicy } from './screens/ChecksScreen';
 import { BomScreen } from './screens/BomScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
 import { QuoteScreen } from './screens/QuoteScreen';
+import { BillsCard } from './screens/BillsCard';
 
 type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote';
 const TABS: { id: Tab; name: string }[] = [
@@ -190,7 +191,14 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             <ClientsScreen db={cloud.db} currentId={p?.cloud?.clientId} open={open} canEdit={canEdit} />
           </>
         )}
-        {p && c && tab === 'setup' && <SetupScreen p={p} set={set} />}
+        {p && c && tab === 'setup' && (
+          <div className="stack">
+            {cloud && p.cloud && (
+              <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} />
+            )}
+            <SetupScreen p={p} set={set} />
+          </div>
+        )}
         {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
         {p && c && tab === 'checks' && (v ? <ChecksScreen v={v} policy={policy} /> : <Empty error={c.error} />)}
         {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} /> : <Empty error={c.error} />)}

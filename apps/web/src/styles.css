@@ -110,3 +110,12 @@ table.quotes td { padding: 6px; border-bottom: 1px solid var(--line); vertical-a
 table.quotes .num { text-align: right; white-space: nowrap; }
 table.quotes tr.selected td { background: var(--pass-bg); }
 table.quotes .pill { margin-left: 6px; }
+
+/* Bills */
+.bill-upload { margin: 8px 0; }
+.bill-add { margin-top: 8px; }
+.bill-add input { width: 130px; }
+.bill-notes { margin: 8px 0; padding-left: 24px; }
+.bill-summary { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--line); }
+table.bills input { width: 100px; text-align: right; }
+table.bills tr.unconfirmed td { background: var(--warn-bg); }
