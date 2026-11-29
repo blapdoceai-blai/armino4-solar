@@ -1,0 +1,117 @@
+import { assert, assertEquals, assertMatch } from 'jsr:@std/assert@1';
+import * as engineJs from '../_shared/solar-engine.js';
+import { engine, manilaToday, parseRequest, quoteInput, quoteNumber, type QuoteRows } from './logic.ts';
+import { renderQuotePdf } from './render.ts';
+
+// deno-lint-ignore no-explicit-any
+const E = engineJs as any;
+const ID = '11111111-2222-3333-4444-555555555555';
+const body = { design_id: ID, markup_pct: 0.2, labor_php: 60000, permits_php: 15000, contingency_pct: 0.05, validity_days: 15 };
+
+Deno.test('parseRequest validates terms', () => {
+  const r = parseRequest(body, '2026-11-29');
+  assert(typeof r !== 'string');
+  assertEquals(r.terms.issuedOn, '2026-11-29');
+  assertEquals(parseRequest({ ...body, markup_pct: 20 }, '2026-11-29'), 'markup_pct must be a fraction between 0 and 5 (0.2 = 20%)');
+  assertEquals(parseRequest({ ...body, design_id: 'x' }, '2026-11-29'), 'design_id is required');
+  assertEquals(parseRequest({ ...body, validity_days: 2.5 }, '2026-11-29'), 'validity_days must be a whole number from 1 to 365');
+});
+
+Deno.test('manilaToday and quote numbers', () => {
+  assertEquals(manilaToday(new Date('2026-11-29T17:30:00Z')), '2026-11-30');
+  assertEquals(quoteNumber('2026-11-29', 'ab12cd34-0000'), 'Q-261129-AB12');
+});
+
+// Saved rows shaped like the database, from the Rev B engine run.
+function revBRows(): { rows: QuoteRows; ids: Record<string, string> } {
+  const input = {
+    monthlyKwh: 1566,
+    supplyPhase: 'single',
+    assumptions: { ...E.DEFAULT_ASSUMPTIONS },
+    surfaces: [
+      { id: 's1', name: 'Roof 1', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 16, panelsPerRow: 7 },
+      { id: 's2', name: 'Roof 2', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 4, panelsPerRow: 4 },
+      { id: 's3', name: 'Carport', type: 'carport', direction: 'unknown', orientationFactor: 1, maxPanels: 4, panelsPerRow: 4 },
+    ],
+    panel: E.catalog.TCL_615,
+    battery: E.catalog.TIANNENG_16,
+    inverters: [E.catalog.GOODWE_ES_UNIQ_12K, E.catalog.GOODWE_GW12K_ET],
+    prices: E.catalog.PRICES,
+    avoidBrands: E.catalog.AVOID_BRANDS,
+  };
+  const bundle = E.toDesignBundle(E.computeProject(input), {
+    clientId: 'c',
+    siteId: 's',
+    panel: E.catalog.TCL_615,
+    batteryId: 'tianneng-16kwh',
+    knownItemIds: () => true,
+  });
+  const ids: Record<string, string> = {};
+  const rows: QuoteRows = {
+    company: { name: 'Test Installer Co', brand_name: null, address: 'Quezon City', contact: '0917 000 0000' },
+    client: { name: 'Reference residence', address: 'Las Piñas City', contact: null },
+    designs: [],
+    arrays: [],
+    items: [
+      { id: 'p', brand: 'TCL', model: E.catalog.TCL_615.model, specs: E.catalog.TCL_615 },
+      { id: 'i', brand: 'GoodWe', model: E.catalog.GOODWE_ES_UNIQ_12K.model, specs: {} },
+      { id: 'b', brand: 'Tianneng', model: E.catalog.TIANNENG_16.model, specs: {} },
+    ],
+    lines: [],
+    checks: [],
+    people: [{ user_id: 'u1', full_name: 'Engr. Test', prc_license: '0000' }],
+  };
+  // deno-lint-ignore no-explicit-any
+  bundle.designs.forEach((d: any, k: number) => {
+    const id = `d${k}`;
+    ids[d.option_label] = id;
+    rows.designs.push({ id, option_label: d.option_label, assumptions: d.assumptions, results: d.results, inverter_id: 'i', battery_id: d.battery_key ? 'b' : null, battery_count: d.battery_count });
+    // deno-lint-ignore no-explicit-any
+    for (const a of d.arrays) rows.arrays.push({ design_id: id, panel_id: 'p', count: a.count });
+    // deno-lint-ignore no-explicit-any
+    for (const l of d.bom_lines) rows.lines.push({ design_id: id, description: l.description, section: l.section, qty: String(l.qty), unit_price: l.unit_price == null ? null : String(l.unit_price), price_date: l.price_date, supplier_name: l.supplier_name, sort_order: l.sort_order });
+    // deno-lint-ignore no-explicit-any
+    for (const c of d.checks) rows.checks.push({ design_id: id, check_code: c.check_code, status: c.status, message: c.message, overridden_by: null, override_reason: null, overridden_at: null });
+  });
+  return { rows, ids };
+}
+
+const terms = () => {
+  const r = parseRequest(body, '2026-11-29');
+  if (typeof r === 'string') throw new Error(r);
+  return r.terms;
+};
+
+Deno.test('saved rows become a quote: Better priced, all three options compared, draft while red', () => {
+  const { rows, ids } = revBRows();
+  const input = quoteInput(ids.Better!, rows, terms(), 'Q-261129-TEST');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  assertEquals(doc.summary.map((s) => s.label), ['Good', 'Better', 'Best']);
+  assertEquals(doc.summary[1]!.system, '24 × TCL 615 W = 14.76 kWp');
+  assert(doc.draft);
+  assertEquals(doc.validUntil, '2026-12-14');
+  const equipment = rows.lines.filter((l) => l.design_id === ids.Better).reduce((s, l) => s + Number(l.unit_price ?? 0) * Number(l.qty), 0);
+  assert(Math.abs(doc.totals.totalPhp - ((equipment * 1.2 + 75000) * 1.05)) < 0.02);
+});
+
+Deno.test('an engineer override clears the draft and is printed with the name', () => {
+  const { rows, ids } = revBRows();
+  for (const c of rows.checks) if (c.status === 'fail') Object.assign(c, { overridden_by: 'u1', override_reason: 'GoodWe PH confirmed in writing', overridden_at: '2026-11-29T02:00:00Z' });
+  const input = quoteInput(ids.Better!, rows, terms(), 'Q-261129-TEST');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  assertEquals(doc.draft, false);
+  assertEquals(doc.overrides[0]!.by, 'Engr. Test, PRC 0000');
+});
+
+Deno.test('renders an A4 PDF with the peso sign', async () => {
+  const { rows, ids } = revBRows();
+  const input = quoteInput(ids.Better!, rows, { ...terms(), warranties: { workmanship: '2 years on installation' }, notes: 'Includes delivery within Metro Manila.' }, 'Q-261129-TEST');
+  assert(typeof input !== 'string');
+  const bytes = await renderQuotePdf(engine.buildQuoteDocument(input));
+  assertMatch(new TextDecoder().decode(bytes.slice(0, 5)), /%PDF-/);
+  assert(bytes.length > 20_000);
+  const out = Deno.env.get('QUOTE_PDF_OUT');
+  if (out) await Deno.writeFile(out, bytes);
+});

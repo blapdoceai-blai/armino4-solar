@@ -381,12 +381,12 @@ function secondBattery(p2) {
   const cap = p2.capAtNightNeed ? p2.nightNeedKwh : Infinity;
   const extra = Math.max(0, Math.min(into, 2 * one, cap) - Math.min(into, one, cap));
   const monthlySavingPhp = extra * a.ratePhpPerKwh * a.daysPerMonth;
-  const paybackYears = monthlySavingPhp > 0 ? p2.unitPricePhp / (monthlySavingPhp * 12) : Infinity;
-  const verdict = paybackYears <= 2.5 ? "worth it" : paybackYears <= 4 ? "borderline" : "not worth it";
+  const paybackYears2 = monthlySavingPhp > 0 ? p2.unitPricePhp / (monthlySavingPhp * 12) : Infinity;
+  const verdict = paybackYears2 <= 2.5 ? "worth it" : paybackYears2 <= 4 ? "borderline" : "not worth it";
   return {
     extraShiftedKwhPerDay: extra,
     monthlySavingPhp,
-    paybackYears,
+    paybackYears: paybackYears2,
     verdict,
     firstFills: into > one,
     firstRunsOut: p2.nightNeedKwh > one
@@ -538,6 +538,167 @@ function quoteTotals(q) {
   };
 }
 var PEE_DISCLAIMER = "Prepared for review \u2014 must be signed and sealed by a licensed PEE before permit submission.";
+
+// src/quote-doc.ts
+var DEFAULT_TERMS = {
+  markupPct: 0.2,
+  laborPhp: 0,
+  permitsPhp: 0,
+  contingencyPct: 0.05,
+  validityDays: 15,
+  warranties: {}
+};
+var SECTION_NAMES = {
+  panels: "Solar panels",
+  inverter: "Inverter",
+  battery: "Battery",
+  mounting: "Mounting",
+  dc: "DC cables and connectors",
+  protection: "Protection",
+  ac: "AC side",
+  earthing: "Earthing",
+  other: "Other"
+};
+var peso = (x) => "\u20B1" + x.toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+var pct = (x) => `${Math.round(x * 100)}%`;
+var r2 = (x) => Math.round(x * 100) / 100;
+var to12h = (hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+};
+var equipmentCostPhp = (o) => r2(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
+function optionTotals(o, t) {
+  return quoteTotals({
+    equipmentPhp: equipmentCostPhp(o),
+    markupPct: t.markupPct,
+    laborPhp: t.laborPhp,
+    permitsPhp: t.permitsPhp,
+    contingencyPct: t.contingencyPct,
+    validityDays: t.validityDays,
+    issuedOn: t.issuedOn
+  });
+}
+var paybackYears = (totalPhp, monthlySavingPhp) => monthlySavingPhp > 0 ? Math.round(totalPhp / (monthlySavingPhp * 12) * 10) / 10 : null;
+var unresolvedReds = (o) => o.checks.filter((c) => c.status === "fail" && !c.override);
+var systemLine = (o) => `${o.panels} \xD7 ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
+var batteryLine = (o) => o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} \xD7 ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : "None";
+var nightLine = (o) => o.batteryCount === 0 ? "No battery" : o.lastsNight ? "Whole night (6 pm to 6 am) on an average day" : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ""}`;
+function buildQuoteDocument(i) {
+  const t = i.terms;
+  const sel = i.options.find((o) => o.label === i.selected);
+  if (!sel) throw new Error(`Option ${i.selected} is not saved`);
+  const totals = optionTotals(sel, t);
+  const reds = unresolvedReds(sel);
+  const sections = /* @__PURE__ */ new Map();
+  for (const l of sel.lines) {
+    if (l.qty <= 0) continue;
+    const name = SECTION_NAMES[l.section] ?? l.section;
+    if (!sections.has(name)) sections.set(name, []);
+    sections.get(name).push({ description: l.description, qty: l.qty });
+  }
+  const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
+  const w = t.warranties;
+  const manuf = "Per manufacturer's warranty";
+  return {
+    quoteNo: i.quoteNo,
+    issuedOn: t.issuedOn,
+    validUntil: totals.validUntil ?? t.issuedOn,
+    company: i.company,
+    client: i.client,
+    selected: sel.label,
+    draft: reds.length > 0,
+    draftReasons: reds.map((c) => c.message),
+    summary: i.options.map((o) => {
+      const ot = optionTotals(o, t);
+      return {
+        label: o.label,
+        system: systemLine(o),
+        battery: batteryLine(o),
+        offset: o.offset,
+        monthlySavingPhp: o.monthlySavingPhp,
+        totalPhp: ot.totalPhp,
+        paybackYears: paybackYears(ot.totalPhp, o.monthlySavingPhp),
+        blocked: unresolvedReds(o).length > 0
+      };
+    }),
+    system: [
+      { label: "Solar panels", value: systemLine(sel) },
+      { label: "Inverter", value: sel.inverterName },
+      { label: "Battery", value: batteryLine(sel) },
+      { label: "Expected production", value: `${sel.dailyKwh.toFixed(1)} kWh/day, about ${Math.round(sel.monthlyKwh).toLocaleString("en-PH")} kWh/month` },
+      { label: "Share of your use", value: pct(sel.offset) },
+      { label: "Night coverage", value: nightLine(sel) }
+    ],
+    equipment: [...sections].map(([section, items]) => ({ section, items })),
+    price: [
+      { label: "Equipment and materials", amountPhp: r2(totals.equipmentPhp + totals.markupPhp) },
+      { label: "Installation labour", amountPhp: totals.laborPhp },
+      { label: "Permits and processing", amountPhp: totals.permitsPhp },
+      { label: "Contingency", amountPhp: totals.contingencyPhp }
+    ].filter((p2) => p2.amountPhp > 0 || p2.label === "Equipment and materials"),
+    totals,
+    savings: [
+      { label: "Current bill", value: `${peso(i.monthlyBillPhp)}/month (${Math.round(i.monthlyUseKwh).toLocaleString("en-PH")} kWh)` },
+      { label: "Estimated saving", value: `${peso(sel.monthlySavingPhp)}/month, ${peso(sel.monthlySavingPhp * 12)}/year` },
+      { label: "Share of the bill covered", value: pct(sel.billCoverage) },
+      {
+        label: "Simple payback",
+        value: paybackYears(totals.totalPhp, sel.monthlySavingPhp) != null ? `${paybackYears(totals.totalPhp, sel.monthlySavingPhp)} years on the total price` : "n/a"
+      }
+    ],
+    overrides: sel.checks.filter((c) => c.status === "fail" && c.override).map((c) => ({ message: c.message, by: c.override.by, reason: c.override.reason, at: c.override.at.slice(0, 10) })),
+    warranties: [
+      { label: "Solar panels", value: w.panels?.trim() || manuf },
+      { label: "Inverter", value: w.inverter?.trim() || manuf },
+      { label: "Battery", value: w.battery?.trim() || manuf },
+      { label: "Workmanship", value: w.workmanship?.trim() || "To be confirmed by the installer" }
+    ],
+    assumptions: [
+      `Meralco rate \u20B1${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
+      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. Zero export: savings count only energy used on site, no net metering.`,
+      `Equipment prices as of ${[...new Set(sel.lines.map((l) => l.priceDate).filter(Boolean))].sort().pop() ?? i.terms.issuedOn}.${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ""}`
+    ],
+    notes: t.notes?.trim() || null,
+    disclaimers: [
+      "Production and savings are estimates from the assumptions above; actual results depend on weather, shading and how the household uses power.",
+      "Final design is subject to a site survey. " + PEE_DISCLAIMER,
+      "Prices are valid until the date shown at the top of this quotation and may change after that."
+    ],
+    snapshot: { designId: sel.designId, terms: t, totals, lines: sel.lines }
+  };
+}
+function quoteOptionFromProject(po, ctx) {
+  const o = po.option;
+  return {
+    label: o.label,
+    designId: ctx.designId,
+    panelName: `${ctx.panel.brand} ${ctx.panel.watts} W`,
+    panelWatts: ctx.panel.watts,
+    panels: o.production.panels,
+    kWp: o.production.kWp,
+    inverterName: o.inverter.model,
+    batteryName: ctx.batteryName,
+    batteryCount: o.batteryCount,
+    batteryKwh: o.batteryKwh,
+    dailyKwh: o.production.dailyKwh,
+    monthlyKwh: o.production.monthlyKwh,
+    offset: o.offset,
+    nightShareCovered: o.night.nightShareCovered,
+    runsOutAt: o.night.runsOutAt,
+    lastsNight: o.night.lastsNight,
+    monthlySavingPhp: po.savings.monthlySavingPhp,
+    billCoverage: po.savings.billCoverage,
+    lines: po.bom.lines.map((l) => ({
+      description: l.description,
+      section: l.section,
+      qty: l.qty,
+      unitPricePhp: l.unitPricePhp,
+      supplier: l.supplier ?? null,
+      priceDate: l.priceDate ?? null
+    })),
+    checks: o.checks.map((c) => ({ code: c.code, status: c.status, message: c.message, override: ctx.overrides?.[`${o.label}:${c.code}`] }))
+  };
+}
 
 // src/sizing.ts
 function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
@@ -937,7 +1098,7 @@ function computeProject(i) {
 // src/persist.ts
 var str = (x) => x === void 0 || x === null ? null : String(x);
 var r12 = (x) => Math.round(x * 10) / 10;
-var r2 = (x) => Math.round(x * 100) / 100;
+var r22 = (x) => Math.round(x * 100) / 100;
 function toDesignBundle(r, ctx) {
   return {
     client_id: ctx.clientId,
@@ -972,7 +1133,7 @@ function toDesignBundle(r, ctx) {
         series_count: s.series,
         parallel_count: 1,
         voc: r12(stringVocCold(s.series, ctx.panel, o.assumptions)),
-        isc: r2(ctx.panel.iscA)
+        isc: r22(ctx.panel.iscA)
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
       bom_lines: bom.lines.map((l, i) => ({
@@ -993,6 +1154,7 @@ export {
   BOM_ITEMS,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_MOUNTING,
+  DEFAULT_TERMS,
   ENGINE_VERSION,
   PEE_DISCLAIMER,
   StringAllocator,
@@ -1001,6 +1163,7 @@ export {
   batteryKwhForTarget,
   blockingFailures,
   buildBom,
+  buildQuoteDocument,
   primetech_2026_11_28_exports as catalog,
   computeProject,
   consumptionFromBillPhp,
@@ -1009,6 +1172,7 @@ export {
   defaultOrientationFactor,
   designDcLimitV,
   equalSplits,
+  equipmentCostPhp,
   fillSurfaces,
   hotVmpFactor,
   maxSeries,
@@ -1017,10 +1181,13 @@ export {
   mountingQuantities,
   nightCoverage,
   offset,
+  optionTotals,
   panelsForKwp,
+  paybackYears,
   priceLine,
   production,
   proposeStrings,
+  quoteOptionFromProject,
   quoteTotals,
   rowLengthMm,
   rowsFromArrays,
@@ -1037,6 +1204,7 @@ export {
   surplus,
   toDesignBundle,
   totalBom,
+  unresolvedReds,
   withAssumptions,
   withCompatibility
 };
