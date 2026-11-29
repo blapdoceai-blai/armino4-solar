@@ -1,0 +1,75 @@
+import type { BillExtraction } from './schema.ts';
+
+/** A row ready for public.bills (company_id/client_id are added by the caller). */
+export interface BillRow {
+  period: string; // YYYY-MM-01
+  kwh: number | null;
+  amount_php: number | null;
+  rate: number | null;
+  parsed_by: 'claude';
+  confirmed: false;
+  image_path: string | null;
+  parsed_raw: unknown;
+}
+
+export interface Normalized {
+  current: BillRow | null;
+  history: BillRow[];
+  warnings: string[];
+}
+
+/** Plausible Meralco effective residential rate band, ₱/kWh (Nov 2026 ≈ ₱15.55). Outside it, ask the user to check. */
+export const RATE_BAND_PHP: [number, number] = [8, 25];
+
+const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
+
+/** The billing month is the month the service period ends in. */
+export function billingMonth(e: BillExtraction): string | null {
+  const d = e.billing_period_end ?? e.billing_period_start;
+  if (!d || !/^\d{4}-\d{2}-\d{2}$/.test(d)) return null;
+  return `${d.slice(0, 7)}-01`;
+}
+
+export function normalizeExtraction(e: BillExtraction, imagePath: string | null): Normalized {
+  const warnings: string[] = [...e.readability_issues];
+  if (!e.is_meralco_bill) warnings.push('This does not look like a Meralco bill — check the upload.');
+
+  const period = billingMonth(e);
+  const amount = e.current_charges_php ?? e.total_amount_due_php;
+  if (e.current_charges_php == null && e.total_amount_due_php != null)
+    warnings.push('Current charges not found; used total amount due, which may include arrears.');
+
+  let rate: number | null = null;
+  if (e.kwh_consumed && e.kwh_consumed > 0 && amount != null) {
+    rate = round(amount / e.kwh_consumed, 4);
+    if (rate < RATE_BAND_PHP[0] || rate > RATE_BAND_PHP[1])
+      warnings.push(`Effective rate ₱${rate.toFixed(2)}/kWh is outside ₱${RATE_BAND_PHP[0]}–${RATE_BAND_PHP[1]} — check kWh and amount.`);
+  }
+
+  let current: BillRow | null = null;
+  if (!period) warnings.push('Billing period not found — enter the month manually.');
+  else if (e.kwh_consumed == null && amount == null) warnings.push('Neither kWh nor amount found — enter them manually.');
+  else
+    current = {
+      period,
+      kwh: e.kwh_consumed,
+      amount_php: amount,
+      rate,
+      parsed_by: 'claude',
+      confirmed: false,
+      image_path: imagePath,
+      parsed_raw: e,
+    };
+
+  const seen = new Set(period ? [period] : []);
+  const history: BillRow[] = [];
+  for (const h of e.consumption_history) {
+    if (!/^\d{4}-\d{2}$/.test(h.month) || !(h.kwh >= 0)) continue;
+    const p = `${h.month}-01`;
+    if (seen.has(p)) continue;
+    seen.add(p);
+    history.push({ period: p, kwh: h.kwh, amount_php: null, rate: null, parsed_by: 'claude', confirmed: false, image_path: imagePath, parsed_raw: { source: 'consumption_history', ...h } });
+  }
+  history.sort((a, b) => a.period.localeCompare(b.period));
+  return { current, history: history.slice(-11), warnings };
+}
