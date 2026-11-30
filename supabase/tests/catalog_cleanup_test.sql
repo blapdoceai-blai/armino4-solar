@@ -5,3 +5,7 @@ do $$ begin
   if not exists (select 1 from public.catalog_items where company_id is null and engine_key = 'goodwe-hybrid-6k' and specs <> '{}'::jsonb) then raise exception 'FAIL GoodWe 6 kW has specs'; end if;
   raise notice 'ok   GoodWe 6 kW has specs';
 end $$;
+do $$ begin
+  if (select count(*) from public.catalog_items where company_id is null and engine_key like 'deye-sun-%') <> 3 then raise exception 'FAIL Deye hybrids added (migration 16)'; end if;
+  raise notice 'ok   Deye hybrids added (migration 16)';
+end $$;

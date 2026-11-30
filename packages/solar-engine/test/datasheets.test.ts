@@ -67,3 +67,20 @@ describe('GoodWe ES Uniq 6 kW datasheet of 2026-11-30', async () => {
     expect(sql).toContain(JSON.stringify(g));
   });
 });
+
+describe('Deye SG05LP1 datasheet of 2026-11-30', async () => {
+  const { DEYE_INVERTERS, SOURCES: S } = await import('../src/catalog/deye-2026-11-30.js');
+  const { readFileSync } = await import('node:fs');
+  it('has the 6, 8 and 10 kW values', () => {
+    expect(DEYE_INVERTERS.map((x) => [x.acKw, x.inputsPerMppt, x.maxInputCurrentPerMpptA, x.maxIscPerMpptA, x.maxPvKwp])).toEqual([
+      [6, 1, 18, 27, 12],
+      [8, 2, 32, 48, 16],
+      [10, 2, 32, 48, 20],
+    ]);
+    for (const x of DEYE_INVERTERS) expect([x.mpptRangeV, x.maxDcV, S[x.id] != null]).toEqual([[150, 425], 500, true]);
+  });
+  it('migration 16 matches the specs', () => {
+    const sql = readFileSync(new URL('../../../supabase/migrations/20261130000016_deye_hybrids.sql', import.meta.url), 'utf8');
+    for (const x of DEYE_INVERTERS) expect(sql).toContain(JSON.stringify(x));
+  });
+});
