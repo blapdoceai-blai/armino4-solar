@@ -793,12 +793,22 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   }
   return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
 }
+function candidates(input) {
+  return input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (input.battery.nominalV <= 60 ? "LV" : "HV")).sort((x, y) => x.acKw - y.acKw);
+}
 function pickInverter(kwp, input) {
-  const fits = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (input.battery.nominalV <= 60 ? "LV" : "HV")).sort((x, y) => x.acKw - y.acKw);
-  const ok = fits.find((i) => i.maxPvKwp >= kwp && kwp / i.acKw <= i.maxPvKwp / i.acKw);
+  const fits = candidates(input);
+  const ok = fits.find((i) => i.maxPvKwp >= kwp);
   const chosen = ok ?? fits[fits.length - 1] ?? input.inverters[0];
   if (!chosen) throw new Error("No inverter candidates");
   return chosen;
+}
+function pickInverterForArrays(kwp, arrays, input) {
+  const fallback = pickInverter(Infinity, input);
+  for (const inv of candidates(input).filter((i) => i.maxPvKwp >= kwp)) {
+    if (proposeStrings(arrays, input.surfaces, input.panel, inv, input.assumptions).unstrung.length === 0) return inv;
+  }
+  return fallback;
 }
 function buildOption(label, targetOffset, input) {
   const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
@@ -825,7 +835,7 @@ function buildOption(label, targetOffset, input) {
     }
   }
   const batteryKwh = batteryCount * unit;
-  const inverter = pickInverter(prod.kWp, input);
+  const inverter = pickInverterForArrays(prod.kWp, arrays, input);
   const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
   const cutoff = 1 - a.batteryDoD;
   const socAt6pm = Math.min(1, cutoff + sur * a.chargeEfficiency / batteryKwh);
@@ -1151,7 +1161,13 @@ var OFFERS = [
   sp("goomax-splice", "SOEASY rail connector", 43),
   sp("goomax-ground-lug", "SOEASY grounding lug", 38),
   sp("goomax-earth-clip", "SOEASY grounding clip", 8),
+  // Panels with datasheet values since 2026-11-30 (datasheets-2026-11-30.ts)
+  sp("trina-vertex-n-610-635", "Trina Vertex N TSM-NEG19RC.20 610\u2013635 W (wattage not stated)", 5800),
+  sp("ja-625", "JA Solar 625 W", 6e3),
   // 1SOLARMAN
+  sm("jinko-tiger-neo-565", "JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)", 5400),
+  sm("astronergy-n7-625", "Astronergy N7 625 W N-type bifacial (by the pallet of 36)", 5400),
+  sm("astronergy-n7-630", "Astronergy N7 630 W N-type bifacial (by the pallet of 36)", 5900),
   sm("dah-640", "DAH 640 W N-type bifacial (by the pallet of 37)", 5900),
   sm("leader-dc6-red-100m", "DC cable LEADER 6 mm\xB2 red DC1500V, 100 m", 7200),
   sm("leader-dc6-black-100m", "DC cable LEADER 6 mm\xB2 black DC1500V, 100 m", 7200),
@@ -1165,6 +1181,135 @@ var OFFERS = [
   sm("battery-mccb", "Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P", 3900),
   sm("ac-mcb-63", "Suntree 63A AC MCB 2P SCB8-63-AC400V2P", 540)
 ];
+
+// src/catalog/datasheets-2026-11-30.ts
+var datasheets_2026_11_30_exports = {};
+__export(datasheets_2026_11_30_exports, {
+  AE_METEOR_620: () => AE_METEOR_620,
+  ASTRONERGY_N7_625: () => ASTRONERGY_N7_625,
+  ASTRONERGY_N7_630: () => ASTRONERGY_N7_630,
+  DATASHEET_INVERTERS: () => DATASHEET_INVERTERS,
+  DATASHEET_PANELS: () => DATASHEET_PANELS,
+  GOODWE_ES_UNIQ_10K: () => GOODWE_ES_UNIQ_10K,
+  GOODWE_ES_UNIQ_8K: () => GOODWE_ES_UNIQ_8K,
+  JA_625: () => JA_625,
+  JINKO_TIGER_NEO_565: () => JINKO_TIGER_NEO_565,
+  SOURCES: () => SOURCES,
+  TRINA_VERTEX_N_610: () => TRINA_VERTEX_N_610
+});
+var AE_METEOR_620 = {
+  id: "ae-meteor-620",
+  brand: "AE Solar",
+  model: "AE Meteor CMER-132BDS 620 W N-type TOPCon bifacial",
+  watts: 620,
+  vocV: 49.6,
+  vmpV: 41.4,
+  iscA: 16.03,
+  impA: 14.98,
+  tempCoeffVocPct: -0.24,
+  tempCoeffPmaxPct: -0.29,
+  maxSeriesFuseA: 30,
+  lengthMm: 2382,
+  widthMm: 1133,
+  tier1: false
+};
+var TRINA_VERTEX_N_610 = {
+  id: "trina-vertex-n-610-635",
+  brand: "Trina Solar",
+  model: "Trina Vertex N TSM-NEG19RC.20 610\u2013635 W bifacial (designed as 610 W)",
+  watts: 610,
+  vocV: 49.1,
+  vmpV: 39.79,
+  iscA: 16.44,
+  impA: 15.33,
+  tempCoeffVocPct: -0.24,
+  tempCoeffPmaxPct: -0.29,
+  maxSeriesFuseA: 35,
+  lengthMm: 2382,
+  widthMm: 1134,
+  tier1: true
+};
+var JA_625 = {
+  id: "ja-625",
+  brand: "JA Solar",
+  model: "JA Solar JAM66D45-625/LB N-type bifacial",
+  watts: 625,
+  vocV: 48.7,
+  vmpV: 40.45,
+  iscA: 16.15,
+  impA: 15.45,
+  tempCoeffVocPct: -0.25,
+  tempCoeffPmaxPct: -0.29,
+  maxSeriesFuseA: 35,
+  lengthMm: 2382,
+  widthMm: 1134,
+  tier1: true
+};
+var astro = { brand: "Astronergy", tempCoeffVocPct: -0.25, tempCoeffPmaxPct: -0.29, maxSeriesFuseA: 35, lengthMm: 2382, widthMm: 1134, tier1: true };
+var ASTRONERGY_N7_625 = { ...astro, id: "astronergy-n7-625", model: "Astronergy ASTRO N7 CHSM66RN(DG)/F-BH 625 W bifacial", watts: 625, vocV: 49.19, vmpV: 41.69, iscA: 16.19, impA: 14.99 };
+var ASTRONERGY_N7_630 = { ...astro, id: "astronergy-n7-630", model: "Astronergy ASTRO N7 CHSM66RN(DG)/F-BH 630 W bifacial", watts: 630, vocV: 49.34, vmpV: 41.82, iscA: 16.27, impA: 15.07 };
+var JINKO_TIGER_NEO_565 = {
+  id: "jinko-tiger-neo-565",
+  brand: "JinKo",
+  model: "JinKo Tiger Neo JKM565N-72HL4-(V) 565 W N-type mono-facial",
+  watts: 565,
+  vocV: 50.6,
+  vmpV: 41.92,
+  iscA: 14.23,
+  impA: 13.48,
+  tempCoeffVocPct: -0.25,
+  tempCoeffPmaxPct: -0.29,
+  maxSeriesFuseA: 25,
+  lengthMm: 2278,
+  widthMm: 1134,
+  tier1: true
+};
+var DATASHEET_PANELS = [AE_METEOR_620, TRINA_VERTEX_N_610, JA_625, ASTRONERGY_N7_625, ASTRONERGY_N7_630, JINKO_TIGER_NEO_565];
+var esUniq = {
+  brand: "GoodWe",
+  phase: "single",
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  mpptCount: 2,
+  mpptRangeV: [60, 550],
+  maxDcV: 600,
+  standbyDcV: 560,
+  maxInputCurrentPerInputA: 16,
+  compatibleBatteryIds: [],
+  tier1OrKnownBrand: true
+};
+var GOODWE_ES_UNIQ_8K = {
+  ...esUniq,
+  id: "goodwe-hybrid-8k",
+  model: "GoodWe ES Uniq 8 kW (GW8000-ES-C10, model to confirm)",
+  acKw: 8,
+  inputsPerMppt: 1,
+  // really 2 + 1: entered as the smaller MPPT
+  maxInputCurrentPerMpptA: 16,
+  maxIscPerMpptA: 24,
+  maxPvKwp: 16
+};
+var GOODWE_ES_UNIQ_10K = {
+  ...esUniq,
+  id: "goodwe-hybrid-10k",
+  model: "GoodWe ES Uniq 10 kW (GW10K-ES-C10, model to confirm)",
+  acKw: 10,
+  inputsPerMppt: 2,
+  maxInputCurrentPerMpptA: 32,
+  maxIscPerMpptA: 48,
+  maxPvKwp: 20
+};
+var DATASHEET_INVERTERS = [GOODWE_ES_UNIQ_8K, GOODWE_ES_UNIQ_10K];
+var SOURCES = {
+  "ae-meteor-620": "AE Solar datasheet AE CMER-132BDS Ver. 24.11.1, read 2026-11-30",
+  "trina-vertex-n-610-635": "Trina datasheet TSM-NEG19RC.20 TSM_AUS_EN_2025_C, read 2026-11-30",
+  "ja-625": "JA Solar datasheet JAM66D45 LB Global-EN-20250707C, read 2026-11-30",
+  "astronergy-n7-625": "Astronergy datasheet ASTRO N7 CHSM66RN(DG)/F-BH 202508, read 2026-11-30",
+  "astronergy-n7-630": "Astronergy datasheet ASTRO N7 CHSM66RN(DG)/F-BH 202508, read 2026-11-30",
+  "jinko-tiger-neo-565": "JinKo datasheet JKM565-585N-72HL4-(V) F4 (reseller copy), read 2026-11-30",
+  "goodwe-hybrid-8k": "GoodWe ES Uniq datasheet GW8000-ES-C10, read 2026-11-30 (model to confirm with Prime Tech)",
+  "goodwe-hybrid-10k": "GoodWe ES Uniq datasheet GW10K-ES-C10, read 2026-11-30 (model to confirm with Prime Tech)"
+};
 
 // src/project.ts
 var ENGINE_VERSION = "0.2.0";
@@ -1382,6 +1527,7 @@ export {
   consumptionFromBillPhp,
   consumptionFromBills,
   consumptionFromMonthlyKwh,
+  datasheets_2026_11_30_exports as datasheets,
   defaultOrientationFactor,
   designDcLimitV,
   dyness_2026_11_29_exports as dyness,

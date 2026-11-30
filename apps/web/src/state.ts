@@ -2,6 +2,7 @@ import {
   catalog,
   dyness,
   offers,
+  datasheets,
   pickPrices,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_TERMS,
@@ -75,8 +76,8 @@ export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranti
  */
 export const PRICES = pickPrices([...catalog.PRICES, ...offers.OFFERS]);
 
-export const PANELS = [catalog.TCL_615];
-export const INVERTERS = [catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];
+export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS];
+export const INVERTERS = [...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];
 export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES];
 
 /**
@@ -84,8 +85,8 @@ export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYN
  * cannot run on them. Shown greyed out in the pickers until their datasheets are added.
  */
 export const NEEDS_DATASHEET: Record<'panel' | 'inverter' | 'battery', string[]> = {
-  panel: ['ae-meteor-620', 'dah-640'],
-  inverter: ['goodwe-hybrid-6k', 'goodwe-hybrid-8k', 'goodwe-hybrid-10k'],
+  panel: ['dah-640'],
+  inverter: ['goodwe-hybrid-6k'],
   battery: ['foxess-5.76', 'foxess-11.52'],
 };
 

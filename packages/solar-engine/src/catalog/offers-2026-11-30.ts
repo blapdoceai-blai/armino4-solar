@@ -32,7 +32,13 @@ export const OFFERS: PriceEntry[] = [
   sp('goomax-splice', 'SOEASY rail connector', 43),
   sp('goomax-ground-lug', 'SOEASY grounding lug', 38),
   sp('goomax-earth-clip', 'SOEASY grounding clip', 8),
+  // Panels with datasheet values since 2026-11-30 (datasheets-2026-11-30.ts)
+  sp('trina-vertex-n-610-635', 'Trina Vertex N TSM-NEG19RC.20 610–635 W (wattage not stated)', 5800),
+  sp('ja-625', 'JA Solar 625 W', 6000),
   // 1SOLARMAN
+  sm('jinko-tiger-neo-565', 'JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)', 5400),
+  sm('astronergy-n7-625', 'Astronergy N7 625 W N-type bifacial (by the pallet of 36)', 5400),
+  sm('astronergy-n7-630', 'Astronergy N7 630 W N-type bifacial (by the pallet of 36)', 5900),
   sm('dah-640', 'DAH 640 W N-type bifacial (by the pallet of 37)', 5900),
   sm('leader-dc6-red-100m', 'DC cable LEADER 6 mm² red DC1500V, 100 m', 7200),
   sm('leader-dc6-black-100m', 'DC cable LEADER 6 mm² black DC1500V, 100 m', 7200),

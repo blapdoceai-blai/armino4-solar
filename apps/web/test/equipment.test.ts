@@ -7,7 +7,8 @@ describe('equipment recommendation', () => {
   it('a new project follows the recommendation', () => {
     const e = equipment(referenceProject());
     expect(e.panelAuto && e.batteryAuto).toBe(true);
-    expect(e.panel.id).toBe('tcl-615');
+    // Lowest ₱/W among Tier 1 panels with a price (1SOLARMAN pallet price, 2026-11-30).
+    expect(e.panel.id).toBe('astronergy-n7-625');
     // Dyness lists GoodWe (yellow) and beats Tianneng (red) even without a price.
     expect(e.battery.brand).toBe('Dyness');
     expect(e.batteryAlternatives).toEqual([]);

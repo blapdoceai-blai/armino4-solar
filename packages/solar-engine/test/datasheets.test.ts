@@ -1,0 +1,22 @@
+import { describe, expect, it } from 'vitest';
+import { DATASHEET_INVERTERS, DATASHEET_PANELS, SOURCES } from '../src/catalog/datasheets-2026-11-30.js';
+import { OFFERS } from '../src/catalog/offers-2026-11-30.js';
+
+describe('datasheet specs of 2026-11-30', () => {
+  it.each(DATASHEET_PANELS.map((p) => [p.id, p] as const))('%s is self-consistent', (_id, p) => {
+    // Vmp × Imp is Pmax within 1 % (Trina is designed as 610 W with the 610 W Vmp/Imp).
+    expect(Math.abs(p.vmpV * p.impA - p.watts) / p.watts).toBeLessThan(0.01);
+    expect(p.vocV).toBeGreaterThan(p.vmpV);
+    expect(p.iscA).toBeGreaterThan(p.impA);
+    expect(p.maxSeriesFuseA).toBeGreaterThan(p.iscA * 1.56);
+  });
+  it('every spec names its source and has a price', () => {
+    for (const x of [...DATASHEET_PANELS, ...DATASHEET_INVERTERS]) expect(SOURCES[x.id]).toBeTruthy();
+    const priced = new Set(OFFERS.map((o) => o.itemId));
+    for (const p of DATASHEET_PANELS.filter((x) => x.id !== 'ae-meteor-620')) expect(priced.has(p.id)).toBe(true);
+  });
+  it('GoodWe 8 kW is entered at its smaller MPPT', () => {
+    const g8 = DATASHEET_INVERTERS.find((x) => x.id === 'goodwe-hybrid-8k')!;
+    expect([g8.inputsPerMppt, g8.maxInputCurrentPerMpptA, g8.maxIscPerMpptA]).toEqual([1, 16, 24]);
+  });
+});
