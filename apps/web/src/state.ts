@@ -92,7 +92,7 @@ export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYN
 export const NEEDS_DATASHEET: Record<'panel' | 'inverter' | 'battery', string[]> = {
   panel: [],
   inverter: [],
-  battery: ['foxess-5.76', 'foxess-11.52'],
+  battery: [],
 };
 
 export const SURFACE_TYPES: SurfaceType[] = ['roof', 'wall', 'carport'];

@@ -133,8 +133,7 @@ export const PRICES: PriceEntry[] = [
   p(ITEM.inverterEsUniq12, 'GoodWe hybrid 12 kW (confirm: ES Uniq GW12K-ES-C10)', 86000, MAIN_VALID),
   p(ITEM.battery5, 'Tianneng 5 kWh (100 Ah) 51.2 V IP20', 50000, MAIN_VALID),
   p(ITEM.battery16, 'Tianneng 16 kWh (314 Ah) 51.2 V IP20', 110000, MAIN_VALID),
-  p('foxess-5.76', 'FoxESS 5.76 kWh (100 Ah) IP65', 67000, MAIN_VALID),
-  p('foxess-11.52', 'FoxESS 11.52 kWh (200 Ah) IP65', 115000, MAIN_VALID),
+  // FoxESS 5.76 / 11.52 kWh removed 2026-11-30 at Billy's request: high-voltage (192 V) EP6, no inverter in the app fits (migration 15).
   p(ITEM.rail, 'GOOMAX PV rail 2.4 m', 665, ACC_VALID),
   p(ITEM.lFoot, 'GOOMAX L-foot with 75 mm Tek screw', 75, ACC_VALID),
   p(ITEM.midClamp, 'GOOMAX mid clamp 30 mm', 50, ACC_VALID),
