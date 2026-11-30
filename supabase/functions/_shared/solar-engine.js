@@ -177,11 +177,21 @@ var StringAllocator = class {
     const cap = this.inv.inputsPerMppt;
     const compatible = (s, len) => s.used === 0 || s.len === len && s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface));
     const splits = equalSplits(n, this.nMin, this.nMax);
+    const clipped = (k, used = 0) => (used + k) * this.panel.impA > this.inv.maxInputCurrentPerMpptA;
+    const perMppt = Math.floor(this.inv.maxInputCurrentPerMpptA / this.panel.impA);
+    let fallback = null;
     for (const { k, len } of splits) {
       const empty = this.slots.find((s) => s.used === 0 && k <= cap);
-      if (empty) return { len, parts: [{ mppt: empty.mppt, k }] };
+      if (empty) {
+        if (!clipped(k)) return { len, parts: [{ mppt: empty.mppt, k }] };
+        fallback ??= { len, parts: [{ mppt: empty.mppt, k }] };
+        continue;
+      }
       const shared = this.slots.find((s) => s.len === len && s.used + k <= cap && s.surfaces.every((x) => sameOrientation(x, surface)));
-      if (shared) return { len, parts: [{ mppt: shared.mppt, k }] };
+      if (shared) {
+        if (!clipped(k, shared.used)) return { len, parts: [{ mppt: shared.mppt, k }] };
+        fallback ??= { len, parts: [{ mppt: shared.mppt, k }] };
+      }
     }
     for (const { k, len } of splits) {
       const parts = [];
@@ -190,15 +200,15 @@ var StringAllocator = class {
       for (const s of order) {
         if (left === 0) break;
         if (!compatible(s, len)) continue;
-        const take = Math.min(left, cap - s.used);
+        const take = Math.min(left, cap - s.used, fallback ? Math.max(1, perMppt - s.used) : cap);
         if (take > 0) {
           parts.push({ mppt: s.mppt, k: take });
           left -= take;
         }
       }
-      if (left === 0 && parts.length > 1) return { len, parts };
+      if (left === 0 && parts.length > 1 && (!fallback || parts.every((x) => !clipped(x.k, this.slots[x.mppt - 1].used)))) return { len, parts };
     }
-    return null;
+    return fallback;
   }
   place(surface, n) {
     const f = this.fit(surface, n);
@@ -482,7 +492,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     end += 4;
   }
   const railRuns = 2 * lengths.length;
-  const base3 = {
+  const base4 = {
     rails,
     splices,
     lFeet,
@@ -505,7 +515,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     groundingLugs: railRuns,
     earthingClips: sp2(mid),
     railRuns,
-    base: base3,
+    base: base4,
     rowLengthsMm: lengths
   };
 }
@@ -1519,6 +1529,36 @@ var DEYE_INVERTERS = [DEYE_6K, DEYE_8K, DEYE_10K];
 var SRC = "Deye datasheet SUN-3.6-10K-SG05LP1-EU-AM2-P 2026-09-11 (PDF from Billy 2026-11-30)";
 var SOURCES5 = Object.fromEntries(DEYE_INVERTERS.map((x) => [x.id, SRC]));
 
+// src/catalog/deye-sg01lp1-2026-11-30.ts
+var deye_sg01lp1_2026_11_30_exports = {};
+__export(deye_sg01lp1_2026_11_30_exports, {
+  DEYE_12K: () => DEYE_12K,
+  DEYE_14K: () => DEYE_14K,
+  DEYE_16K: () => DEYE_16K,
+  DEYE_SG01LP1_INVERTERS: () => DEYE_SG01LP1_INVERTERS,
+  SOURCES: () => SOURCES6
+});
+var base3 = {
+  brand: "Deye",
+  phase: "single",
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  mpptCount: 3,
+  inputsPerMppt: 2,
+  mpptRangeV: [150, 425],
+  maxDcV: 500,
+  maxInputCurrentPerMpptA: 26,
+  maxIscPerMpptA: 44,
+  compatibleBatteryIds: [],
+  tier1OrKnownBrand: true
+};
+var DEYE_12K = { ...base3, id: "deye-sun-12k-sg01lp1", model: "Deye SUN-12K-SG01LP1-EU 12 kW", acKw: 12, maxPvKwp: 15.6 };
+var DEYE_14K = { ...base3, id: "deye-sun-14k-sg01lp1", model: "Deye SUN-14K-SG01LP1-EU 14 kW", acKw: 14, maxPvKwp: 18.2 };
+var DEYE_16K = { ...base3, id: "deye-sun-16k-sg01lp1", model: "Deye SUN-16K-SG01LP1-EU 16 kW", acKw: 16, maxPvKwp: 20.8 };
+var DEYE_SG01LP1_INVERTERS = [DEYE_12K, DEYE_14K, DEYE_16K];
+var SRC2 = "Deye datasheet SUN-12/14/16K-SG01LP1-EU 2024-04-16 (PDF from Billy 2026-11-30)";
+var SOURCES6 = Object.fromEntries(DEYE_SG01LP1_INVERTERS.map((x) => [x.id, SRC2]));
+
 // src/catalog/ph-warranty.ts
 var PH_WARRANTY = {
   tcl: { status: "unknown" },
@@ -1815,6 +1855,7 @@ export {
   defaultOrientationFactor,
   designDcLimitV,
   deye_2026_11_30_exports as deye,
+  deye_sg01lp1_2026_11_30_exports as deye12,
   dyness_2026_11_29_exports as dyness,
   equalSplits,
   equipmentCostPhp,

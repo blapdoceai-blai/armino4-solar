@@ -84,3 +84,20 @@ describe('Deye SG05LP1 datasheet of 2026-11-30', async () => {
     for (const x of DEYE_INVERTERS) expect(sql).toContain(JSON.stringify(x));
   });
 });
+
+describe('Deye SG01LP1 12-16 kW datasheet of 2024-04-16 (from Billy 2026-11-30)', async () => {
+  const { DEYE_SG01LP1_INVERTERS, SOURCES: S } = await import('../src/catalog/deye-sg01lp1-2026-11-30.js');
+  const { readFileSync } = await import('node:fs');
+  it('has the 12, 14 and 16 kW values', () => {
+    expect(DEYE_SG01LP1_INVERTERS.map((x) => [x.acKw, x.mpptCount, x.inputsPerMppt, x.maxInputCurrentPerMpptA, x.maxIscPerMpptA, x.maxPvKwp])).toEqual([
+      [12, 3, 2, 26, 44, 15.6],
+      [14, 3, 2, 26, 44, 18.2],
+      [16, 3, 2, 26, 44, 20.8],
+    ]);
+    for (const x of DEYE_SG01LP1_INVERTERS) expect([x.mpptRangeV, x.maxDcV, x.batteryVoltageRangeV, S[x.id] != null]).toEqual([[150, 425], 500, [40, 60], true]);
+  });
+  it('migration 18 matches the specs', () => {
+    const sql = readFileSync(new URL('../../../supabase/migrations/20261130000018_deye_12_16k.sql', import.meta.url), 'utf8');
+    for (const x of DEYE_SG01LP1_INVERTERS) expect(sql).toContain(JSON.stringify(x));
+  });
+});

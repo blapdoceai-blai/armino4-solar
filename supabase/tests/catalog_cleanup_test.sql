@@ -6,6 +6,10 @@ do $$ begin
   raise notice 'ok   GoodWe 6 kW has specs';
 end $$;
 do $$ begin
-  if (select count(*) from public.catalog_items where company_id is null and engine_key like 'deye-sun-%') <> 3 then raise exception 'FAIL Deye hybrids added (migration 16)'; end if;
+  if (select count(*) from public.catalog_items where company_id is null and engine_key like 'deye-sun-%-sg05lp1') <> 3 then raise exception 'FAIL Deye hybrids added (migration 16)'; end if;
   raise notice 'ok   Deye hybrids added (migration 16)';
+end $$;
+do $$ begin
+  if (select count(*) from public.catalog_items where company_id is null and engine_key like 'deye-sun-1_k-sg01lp1' and (specs->>'mpptCount')::int = 3) <> 3 then raise exception 'FAIL Deye 12-16 kW hybrids added (migration 18)'; end if;
+  raise notice 'ok   Deye 12-16 kW hybrids added (migration 18)';
 end $$;

@@ -291,3 +291,12 @@ describe('essential-loads backup checks', async () => {
     expect(backupChecks(inv, old as typeof A)[0]!.value).toBe(3);
   });
 });
+
+describe('MPPT current spreading (2026-11-30)', () => {
+  it('spreads strings over free MPPTs instead of clipping on one (Deye 12K, 26 A per MPPT)', async () => {
+    const { deye12 } = await import('../src/index.js');
+    const { strings, unstrung } = proposeStrings([{ surfaceId: SURFACES[0]!.id, panels: 16 }], SURFACES, PANEL, deye12.DEYE_12K, A);
+    expect(unstrung).toEqual([]);
+    expect(strings.map((s) => [s.mppt, s.series])).toEqual([[1, 8], [2, 8]]);
+  });
+});

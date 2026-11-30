@@ -112,12 +112,24 @@ export class StringAllocator {
     const compatible = (s: MpptSlot, len: number) =>
       s.used === 0 || (s.len === len && s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface)));
     const splits = equalSplits(n, this.nMin, this.nMax);
+    // Strings that together exceed one MPPT's operating current would be clipped there; spread them
+    // over free MPPTs instead when the inverter has them (Deye SG01LP1: 3 × 26 A, 2026-11-30).
+    const clipped = (k: number, used = 0) => (used + k) * this.panel.impA > this.inv.maxInputCurrentPerMpptA;
+    const perMppt = Math.floor(this.inv.maxInputCurrentPerMpptA / this.panel.impA);
+    let fallback: { len: number; parts: { mppt: number; k: number }[] } | null = null;
     for (const { k, len } of splits) {
       // prefer an empty MPPT, then a compatible partly-used one
       const empty = this.slots.find((s) => s.used === 0 && k <= cap);
-      if (empty) return { len, parts: [{ mppt: empty.mppt, k }] };
+      if (empty) {
+        if (!clipped(k)) return { len, parts: [{ mppt: empty.mppt, k }] };
+        fallback ??= { len, parts: [{ mppt: empty.mppt, k }] };
+        continue;
+      }
       const shared = this.slots.find((s) => s.len === len && s.used + k <= cap && s.surfaces.every((x) => sameOrientation(x, surface)));
-      if (shared) return { len, parts: [{ mppt: shared.mppt, k }] };
+      if (shared) {
+        if (!clipped(k, shared.used)) return { len, parts: [{ mppt: shared.mppt, k }] };
+        fallback ??= { len, parts: [{ mppt: shared.mppt, k }] };
+      }
     }
     for (const { k, len } of splits) {
       const parts: { mppt: number; k: number }[] = [];
@@ -126,15 +138,15 @@ export class StringAllocator {
       for (const s of order) {
         if (left === 0) break;
         if (!compatible(s, len)) continue;
-        const take = Math.min(left, cap - s.used);
+        const take = Math.min(left, cap - s.used, fallback ? Math.max(1, perMppt - s.used) : cap);
         if (take > 0) {
           parts.push({ mppt: s.mppt, k: take });
           left -= take;
         }
       }
-      if (left === 0 && parts.length > 1) return { len, parts };
+      if (left === 0 && parts.length > 1 && (!fallback || parts.every((x) => !clipped(x.k, this.slots[x.mppt - 1]!.used)))) return { len, parts };
     }
-    return null;
+    return fallback;
   }
 
   place(surface: Surface, n: number): boolean {
