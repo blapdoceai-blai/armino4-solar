@@ -13,6 +13,7 @@ import { BomScreen } from './screens/BomScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
 import { QuoteScreen } from './screens/QuoteScreen';
 import { BillsCard } from './screens/BillsCard';
+import { priceSourcesText } from './price-sources';
 
 type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote';
 const TABS: { id: Tab; name: string }[] = [
@@ -249,7 +250,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {cloud
           ? 'Designs are sized again on the server when you save; the saved checks are the ones that count for the quote.'
           : 'Local preview: saved on this device only.'}{' '}
-        Catalog and prices: Prime Tech Philippines, 28 Nov 2026. Designs are for review and must be checked by a licensed PEE.
+        {priceSourcesText()} Designs are for review and must be checked by a licensed PEE.
       </footer>
     </div>
   );

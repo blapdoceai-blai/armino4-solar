@@ -155,6 +155,12 @@ export class StringAllocator {
     return fallback;
   }
 
+  /** An MPPT is free, or one already holds only panels facing the same way and has an input left. */
+  hasRoomFor(surface: Surface): boolean {
+    const cap = this.inv.inputsPerMppt;
+    return this.slots.some((s) => s.used === 0 || (s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface))));
+  }
+
   place(surface: Surface, n: number): boolean {
     const f = this.fit(surface, n);
     if (!f) return false;
