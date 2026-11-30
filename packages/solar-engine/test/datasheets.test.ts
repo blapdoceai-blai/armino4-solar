@@ -101,3 +101,15 @@ describe('Deye SG01LP1 12-16 kW datasheet of 2024-04-16 (from Billy 2026-11-30)'
     for (const x of DEYE_SG01LP1_INVERTERS) expect(sql).toContain(JSON.stringify(x));
   });
 });
+
+describe('JinKo Tiger Neo 590 W datasheet (from Billy 2026-11-30)', async () => {
+  const { JINKO_TIGER_NEO_590: j, SOURCES: S } = await import('../src/catalog/jinko-590-2026-11-30.js');
+  const { readFileSync } = await import('node:fs');
+  it('has the 590 W STC values', () => {
+    expect([j.watts, j.vmpV, j.impA, j.vocV, j.iscA, j.tempCoeffVocPct, j.maxSeriesFuseA, j.lengthMm, j.widthMm, S[j.id] != null]).toEqual([590, 43.71, 13.5, 52.63, 14.13, -0.25, 25, 2278, 1134, true]);
+  });
+  it('migration 19 matches the specs', () => {
+    const sql = readFileSync(new URL('../../../supabase/migrations/20261130000019_jinko_590.sql', import.meta.url), 'utf8');
+    expect(sql).toContain(JSON.stringify(j));
+  });
+});

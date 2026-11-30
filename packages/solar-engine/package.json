@@ -27,7 +27,8 @@
     "gen:dah": "esbuild scripts/gen-dah-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-dah.mjs --log-level=warning && node node_modules/.cache/gen-dah.mjs ../../supabase/migrations/20261130000013_dah_specs.sql",
     "gen:goodwe6k": "esbuild scripts/gen-goodwe6k-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-goodwe6k.mjs --log-level=warning && node node_modules/.cache/gen-goodwe6k.mjs ../../supabase/migrations/20261130000014_goodwe_6k_specs.sql",
     "gen:deye": "esbuild scripts/gen-deye-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-deye.mjs --log-level=warning && node node_modules/.cache/gen-deye.mjs ../../supabase/migrations/20261130000016_deye_hybrids.sql",
-    "gen:deye12": "esbuild scripts/gen-deye-sg01lp1-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-deye12.mjs --log-level=warning && node node_modules/.cache/gen-deye12.mjs ../../supabase/migrations/20261130000018_deye_12_16k.sql"
+    "gen:deye12": "esbuild scripts/gen-deye-sg01lp1-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-deye12.mjs --log-level=warning && node node_modules/.cache/gen-deye12.mjs ../../supabase/migrations/20261130000018_deye_12_16k.sql",
+    "gen:jinko590": "esbuild scripts/gen-jinko590-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-jinko590.mjs --log-level=warning && node node_modules/.cache/gen-jinko590.mjs ../../supabase/migrations/20261130000019_jinko_590.sql"
   },
   "license": "UNLICENSED",
   "private": true,
