@@ -1,6 +1,8 @@
 import {
   catalog,
   dyness,
+  offers,
+  pickPrices,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_TERMS,
   type QuoteTerms,
@@ -64,6 +66,12 @@ export type QuoteTermsInput = Omit<QuoteTerms, 'issuedOn'> & {
   permitsManual?: boolean;
 };
 export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranties: {} });
+
+/**
+ * The price per item the app uses: the cheapest of Prime Tech and the 2026-11-30 supplier lists,
+ * VAT-adjusted, mounting as one supplier's set (Billy, 2026-11-30). The server picks the same way.
+ */
+export const PRICES = pickPrices([...catalog.PRICES, ...offers.OFFERS]);
 
 export const PANELS = [catalog.TCL_615];
 export const INVERTERS = [catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];

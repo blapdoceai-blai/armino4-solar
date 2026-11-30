@@ -97,3 +97,27 @@ Deno.test('a fixed inverter is used and stored; an unknown one is refused', () =
   }
   assert(designBundle({ ...req, inverterId: 'no-such-inverter' }, rows) === 'Unknown inverter', 'accepted');
 });
+
+Deno.test('the cheapest supplier per item is used; mounting as one set; a company price wins', () => {
+  const rail = idOf('goomax-rail-2400');
+  const cheaper = [
+    ...rows.prices,
+    ...['goomax-rail-2400', 'goomax-lfoot-tek75', 'goomax-mid-30', 'goomax-end-30', 'goomax-splice', 'goomax-ground-lug', 'goomax-earth-clip'].map((k) => ({
+      catalog_item_id: idOf(k), price_php: '1', price_date: '2026-11-30', valid_until: null, supplier_name: 'Other', company_id: null, description: `OTHER ${k}`,
+    })),
+    { catalog_item_id: idOf('leader-dc6-red-100m'), price_php: '99999', price_date: '2026-12-01', valid_until: null, supplier_name: 'Newer but dearer', company_id: null },
+  ];
+  const b = designBundle(parseRequest(body) as SaveRequest, { ...rows, prices: cheaper }) as any;
+  assert(typeof b !== 'string', String(b));
+  const lines = b.designs[1].bom_lines as any[];
+  const railLine = lines.find((l) => String(l.description).startsWith('OTHER goomax-rail'));
+  assert(railLine && Number(railLine.unit_price) === 1, 'cheaper rail not used');
+  const dc6 = lines.find((l) => String(l.description).includes('6 mm² red'));
+  assert(dc6 && Number(dc6.unit_price) === 6600, `dearer newer cable used: ${dc6?.unit_price}`);
+  const own = designBundle(parseRequest(body) as SaveRequest, {
+    ...rows,
+    prices: [...cheaper, { catalog_item_id: rail, price_php: '700', price_date: '2026-01-01', valid_until: null, supplier_name: 'Our stock', company_id: 'co' }],
+  }) as any;
+  const ownRail = (own.designs[1].bom_lines as any[]).find((l) => Number(l.unit_price) === 700);
+  assert(ownRail, 'company price ignored');
+});
