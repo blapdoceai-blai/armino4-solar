@@ -103,6 +103,11 @@ export function SizingScreen({ p, c, set, goto }: Props) {
               </dl>
               {o.limitedBySite && <p className="note warn">The surfaces are full before the bill target: this option uses the panels that fit.</p>}
               {o.unstrung.some((u) => u.panels > 0) && <p className="note warn">Some panels could not be strung on this inverter and were left out.</p>}
+              {(o.skippedSurfaces ?? []).map((sk) => (
+                <p key={sk.surfaceId} className="note warn">
+                  {p.surfaces.find((s) => s.id === sk.surfaceId)?.name ?? sk.surfaceId} is left out: its panels can't be wired to this inverter. The reason is under Project &amp; assumptions, below the wiring.
+                </p>
+              ))}
               <div className="row">
                 <button className={selected ? 'primary' : ''} onClick={() => set((s) => ({ ...s, selectedOption: o.label }))}>
                   {selected ? 'Selected' : 'Select'}

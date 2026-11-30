@@ -3,7 +3,7 @@ import { batteryCapBySurplus, batteryKwhForTarget, nightCoverage, type NightCove
 import { runSafetyChecks } from './checks.js';
 import type { Consumption } from './consumption.js';
 import { offset, production, surplus, type Production } from './production.js';
-import { proposeStrings, StringAllocator } from './strings.js';
+import { proposeStrings, StringAllocator, stringVmpHot } from './strings.js';
 import type {
   ArrayOnSurface,
   Assumptions,
@@ -31,6 +31,24 @@ export interface SizingInput {
   inverterPrices?: Record<string, number>;
 }
 
+/**
+ * A surface the sizing wanted but could not use on this inverter (Billy 2026-11-30: say why on
+ * screen instead of leaving it out silently).
+ * - too-short: its most panels in series stay below the inverter's MPPT minimum on a hot day.
+ * - inputs-full: every MPPT already holds panels facing another way, or has no input left.
+ */
+export interface SkippedSurface {
+  surfaceId: string;
+  reasons: ('too-short' | 'inputs-full')[];
+  inverterModel: string;
+  /** Fewest panels in series that clear the MPPT minimum (with margin) on a hot day. */
+  minSeries: number;
+  /** Hot-day voltage of the surface's most panels in one string, V. */
+  hotVmpV: number;
+  /** Inverter MPPT minimum, V. */
+  mpptMinV: number;
+}
+
 export interface DesignOption {
   label: OptionLabel;
   targetOffset: number;
@@ -50,6 +68,8 @@ export interface DesignOption {
   checks: CheckResult[];
   /** The siteless max was hit before the target. */
   limitedBySite: boolean;
+  /** Surfaces left out because their panels can't be strung on the inverter. */
+  skippedSurfaces: SkippedSurface[];
   assumptions: Assumptions;
 }
 
@@ -63,24 +83,40 @@ export function fillSurfaces(
   panel: PanelSpec,
   inv: InverterSpec,
   a: Assumptions,
-): { arrays: ArrayOnSurface[]; strings: StringDef[]; limitedBySite: boolean } {
+): { arrays: ArrayOnSurface[]; strings: StringDef[]; limitedBySite: boolean; skipped: SkippedSurface[] } {
   const alloc = new StringAllocator(panel, inv, a);
   const perPanel = (panel.watts / 1000) * specificYield(a);
   const ordered = [...surfaces].sort((x, y) => y.orientationFactor - x.orientationFactor || y.maxPanels - x.maxPanels);
   const arrays: ArrayOnSurface[] = [];
+  const skipped: SkippedSurface[] = [];
   let remaining = targetDailyKwh;
   for (const s of ordered) {
     if (remaining <= 1e-9) break;
     const options: number[] = [];
     for (let n = 1; n <= s.maxPanels; n++) if (alloc.fit(s, n)) options.push(n);
-    if (options.length === 0) continue;
+    if (options.length === 0) {
+      if (s.maxPanels > 0) {
+        const reasons: SkippedSurface['reasons'] = [];
+        if (s.maxPanels < alloc.nMin) reasons.push('too-short');
+        if (!alloc.hasRoomFor(s)) reasons.push('inputs-full');
+        skipped.push({
+          surfaceId: s.id,
+          reasons,
+          inverterModel: inv.model,
+          minSeries: alloc.nMin,
+          hotVmpV: Math.round(stringVmpHot(s.maxPanels, panel, a)),
+          mpptMinV: inv.mpptRangeV[0],
+        });
+      }
+      continue;
+    }
     const need = Math.ceil(remaining / (perPanel * s.orientationFactor) - 1e-9);
     const n = options.find((x) => x >= need) ?? options[options.length - 1]!;
     alloc.place(s, n);
     arrays.push({ surfaceId: s.id, panels: n });
     remaining -= n * perPanel * s.orientationFactor;
   }
-  return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
+  return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9, skipped };
 }
 
 /**
@@ -128,7 +164,7 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
   const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
   // First pass with the largest suitable inverter to get string rules, then pick the real inverter.
   const provisional = pickInverter(Infinity, input);
-  let { arrays, limitedBySite } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
+  let { arrays, limitedBySite, skipped } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
   let prod = production(arrays, surfaces, panel, a);
   let sur = surplus(prod.dailyKwh, c.dayKwh);
 
@@ -147,6 +183,7 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
       const r = fillSurfaces(needDaily, surfaces, panel, provisional, a);
       arrays = r.arrays;
       limitedBySite = limitedBySite || r.limitedBySite;
+      skipped = r.skipped;
       prod = production(arrays, surfaces, panel, a);
       sur = surplus(prod.dailyKwh, c.dayKwh);
     }
@@ -185,6 +222,7 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
     socAt6pm,
     checks,
     limitedBySite,
+    skippedSurfaces: skipped,
     assumptions: a,
   };
 }

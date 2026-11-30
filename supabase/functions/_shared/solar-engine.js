@@ -214,6 +214,11 @@ var StringAllocator = class {
     }
     return fallback;
   }
+  /** An MPPT is free, or one already holds only panels facing the same way and has an input left. */
+  hasRoomFor(surface) {
+    const cap = this.inv.inputsPerMppt;
+    return this.slots.some((s) => s.used === 0 || s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface)));
+  }
   place(surface, n) {
     const f = this.fit(surface, n);
     if (!f) return false;
@@ -826,19 +831,35 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   const perPanel = panel.watts / 1e3 * specificYield(a);
   const ordered = [...surfaces].sort((x, y) => y.orientationFactor - x.orientationFactor || y.maxPanels - x.maxPanels);
   const arrays = [];
+  const skipped = [];
   let remaining = targetDailyKwh;
   for (const s of ordered) {
     if (remaining <= 1e-9) break;
     const options = [];
     for (let n2 = 1; n2 <= s.maxPanels; n2++) if (alloc.fit(s, n2)) options.push(n2);
-    if (options.length === 0) continue;
+    if (options.length === 0) {
+      if (s.maxPanels > 0) {
+        const reasons = [];
+        if (s.maxPanels < alloc.nMin) reasons.push("too-short");
+        if (!alloc.hasRoomFor(s)) reasons.push("inputs-full");
+        skipped.push({
+          surfaceId: s.id,
+          reasons,
+          inverterModel: inv.model,
+          minSeries: alloc.nMin,
+          hotVmpV: Math.round(stringVmpHot(s.maxPanels, panel, a)),
+          mpptMinV: inv.mpptRangeV[0]
+        });
+      }
+      continue;
+    }
     const need = Math.ceil(remaining / (perPanel * s.orientationFactor) - 1e-9);
     const n = options.find((x) => x >= need) ?? options[options.length - 1];
     alloc.place(s, n);
     arrays.push({ surfaceId: s.id, panels: n });
     remaining -= n * perPanel * s.orientationFactor;
   }
-  return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
+  return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9, skipped };
 }
 function inverterBatteryFit(i, b) {
   return i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
@@ -869,7 +890,7 @@ function pickInverterForArrays(kwp, arrays, input) {
 function buildOption(label, targetOffset, input) {
   const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
   const provisional = pickInverter(Infinity, input);
-  let { arrays, limitedBySite } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
+  let { arrays, limitedBySite, skipped } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
   let prod = production(arrays, surfaces, panel, a);
   let sur = surplus(prod.dailyKwh, c.dayKwh);
   const unit = battery.kwh;
@@ -886,6 +907,7 @@ function buildOption(label, targetOffset, input) {
       const r = fillSurfaces(needDaily, surfaces, panel, provisional, a);
       arrays = r.arrays;
       limitedBySite = limitedBySite || r.limitedBySite;
+      skipped = r.skipped;
       prod = production(arrays, surfaces, panel, a);
       sur = surplus(prod.dailyKwh, c.dayKwh);
     }
@@ -924,6 +946,7 @@ function buildOption(label, targetOffset, input) {
     socAt6pm,
     checks,
     limitedBySite,
+    skippedSurfaces: skipped,
     assumptions: a
   };
 }

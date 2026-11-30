@@ -1,6 +1,7 @@
-import { batteryFill, batteryFit, catalog, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
+import { batteryFill, batteryFit, catalog, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec, type Surface } from '@armino4/solar-engine';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
+import { skippedLines } from '../skipped-text';
 import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, PRICES, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
 import { num, peso, peso2, wiringText } from '../format';
 
@@ -64,7 +65,7 @@ function FillCell({ f }: { f: BatteryFill }) {
 const pctText = (x: number) => `${Math.round(x * 100)}%`;
 
 /** Step 3: the bill's panel count against what fits on the surfaces; the smaller one goes to sizing. */
-function FitSummary({ c, surfaces }: { c: Computed; surfaces: { id: string; name: string }[] }) {
+function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
   if (c.preliminary) {
     return <div className="banner warn">No surfaces yet. Sizing shows the bill's recommendation on an ideal roof until you add the client's surfaces; it cannot be saved or quoted.</div>;
   }
@@ -149,6 +150,11 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: { id: string; name
         </div>
       ))}
       <small>One group (string) per inverter input, equal lengths on each MPPT, and only panels facing the same way share an MPPT.</small>
+      {skippedLines(c.options.map((v) => v.option), surfaces).map((t) => (
+        <p key={t} className="note warn">
+          {t}
+        </p>
+      ))}
       {c.options.some((v) => v.option.limitedBySite) ? (
         <small className="warn">
           The surfaces are full before the bill's target. Sizing uses the panels that fit. To get closer to the target, add more roof, wall or carport area, or raise the panels that fit on each.
