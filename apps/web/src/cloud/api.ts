@@ -333,3 +333,14 @@ export async function setQuoteStatus(db: SupabaseClient, id: string, status: Quo
   const rows = must(await db.from('quotes').update({ status }).eq('id', id).select('id'));
   if (!rows.length) throw new Error('Quote not found');
 }
+
+/**
+ * Whether this device's unsaved draft of a client should be used when opening it. Unsaved edits
+ * win only if nobody saved the client since they started (same saved version underneath); a newer
+ * save from another device wins and the stale draft is dropped.
+ */
+export function draftChoice(draft: ProjectState | null, dbSavedInputs: string): { useDraft: boolean; dropped: boolean } {
+  const hasEdits = !!draft && inputsKey(draft) !== draft.cloud?.savedInputs;
+  const sameBase = !!draft && draft.cloud?.savedInputs === dbSavedInputs;
+  return { useDraft: hasEdits && sameBase, dropped: hasEdits && !sameBase };
+}

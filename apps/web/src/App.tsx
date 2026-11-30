@@ -4,7 +4,7 @@ import { compute } from './compute';
 import { clearCloudDraft, loadCloudDraft, loadProject, referenceProject, saveProject, type Override, type ProjectState } from './state';
 import { supabase } from './cloud/supabase';
 import { AuthGate } from './cloud/AuthGate';
-import { inputsKey, loadCompatibility, openClient, saveProject as saveToCloud, setOverride, type Profile } from './cloud/api';
+import { draftChoice, inputsKey, loadCompatibility, openClient, saveProject as saveToCloud, setOverride, type Profile } from './cloud/api';
 import { SetupScreen } from './screens/SetupScreen';
 import { equipment } from './equipment';
 import { SizingScreen } from './screens/SizingScreen';
@@ -44,6 +44,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   const [compat, setCompat] = useState<{ inverterId: string; batteryId: string }[]>([]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   const [opening, setOpening] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     if (p) saveProject(p);
@@ -65,8 +66,14 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     try {
       const fromDb = await openClient(cloud.db, clientId);
       const draft = loadCloudDraft(clientId);
-      // Unsaved edits made on this device win, but ids and overrides always come from the database.
-      const next = draft && inputsKey(draft) !== fromDb.cloud!.savedInputs ? { ...draft, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
+      const { useDraft, dropped } = draftChoice(draft, fromDb.cloud!.savedInputs);
+      if (dropped) clearCloudDraft();
+      setNotice(
+        dropped
+          ? 'This client was saved on another device after your last edits here, so the latest saved version is shown. The older unsaved edits on this device were dropped.'
+          : null,
+      );
+      const next = useDraft ? { ...draft!, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
       setP(draft?.quoteTerms ? { ...next, quoteTerms: draft.quoteTerms } : next);
       setSaveState({ kind: 'idle' });
       setTab(next.surfaces.length ? 'sizing' : 'setup');
@@ -162,6 +169,18 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               <button className="primary small" disabled={saveState.kind === 'saving' || (!dirty && Object.keys(p.cloud.designIds).length > 0)} onClick={save}>
                 Save
               </button>
+              <button
+                className="ghost small"
+                title="Load the latest saved version of this client (from any device)"
+                disabled={saveState.kind === 'saving' || !!opening}
+                onClick={() => {
+                  if (dirty && !window.confirm('Load the latest saved version? Your unsaved changes on this device will be lost.')) return;
+                  clearCloudDraft();
+                  void open(p.cloud!.clientId);
+                }}
+              >
+                Reload
+              </button>
             </>
           )}
           {cloud ? (
@@ -181,6 +200,14 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         </div>
       </header>
       {saveState.kind === 'error' && <div className="banner fail">{saveState.message}</div>}
+      {notice && (
+        <div className="banner warn">
+          {notice}{' '}
+          <button className="link" onClick={() => setNotice(null)}>
+            OK
+          </button>
+        </div>
+      )}
       <nav role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
