@@ -1432,6 +1432,38 @@ var SOURCES3 = {
   "dah-640": "DAH Solar datasheet DHN-78X16/DG(BW) 600\u2013620 W (photo from Billy 2026-11-30); designed as the 610 W bin"
 };
 
+// src/catalog/goodwe-6k-2026-11-30.ts
+var goodwe_6k_2026_11_30_exports = {};
+__export(goodwe_6k_2026_11_30_exports, {
+  GOODWE_6K_INVERTERS: () => GOODWE_6K_INVERTERS,
+  GOODWE_ES_UNIQ_6K: () => GOODWE_ES_UNIQ_6K,
+  SOURCES: () => SOURCES4
+});
+var GOODWE_ES_UNIQ_6K = {
+  id: "goodwe-hybrid-6k",
+  brand: "GoodWe",
+  model: "GoodWe ES Uniq 6 kW (GW6000-ES-C10, model to confirm)",
+  phase: "single",
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  acKw: 6,
+  mpptCount: 2,
+  inputsPerMppt: 1,
+  mpptRangeV: [60, 550],
+  maxDcV: 600,
+  standbyDcV: 560,
+  maxInputCurrentPerMpptA: 20,
+  maxIscPerMpptA: 26,
+  maxInputCurrentPerInputA: 20,
+  maxPvKwp: 12,
+  compatibleBatteryIds: [],
+  tier1OrKnownBrand: true
+};
+var GOODWE_6K_INVERTERS = [GOODWE_ES_UNIQ_6K];
+var SOURCES4 = {
+  "goodwe-hybrid-6k": "GoodWe ES Uniq datasheet V2.1 GW6000-ES-C10 (PDF from Billy 2026-11-30); model to confirm with Prime Tech"
+};
+
 // src/catalog/ph-warranty.ts
 var PH_WARRANTY = {
   tcl: { status: "unknown" },
@@ -1725,6 +1757,7 @@ export {
   equalSplits,
   equipmentCostPhp,
   fillSurfaces,
+  goodwe_6k_2026_11_30_exports as goodwe6k,
   hotVmpFactor,
   maxSeries,
   minQtyNote,
