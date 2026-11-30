@@ -92,7 +92,14 @@ export function SizingScreen({ p, c, set, goto }: Props) {
                   {peso(v.savings.monthlySavingPhp)}/month · covers {pct(v.savings.billCoverage)} of the bill
                 </dd>
                 <dt>Payback</dt>
-                <dd>{Number.isFinite(v.savings.paybackYears) ? `${num(v.savings.paybackYears)} years on equipment` : 'n/a'}</dd>
+                <dd>
+                  {/* An unpriced panel, inverter or battery makes the cost (and payback) far too low: don't show it (2026-11-30). */}
+                  {mainUnpriced(v.bom.lines).length
+                    ? `Needs prices for ${mainUnpriced(v.bom.lines).join(', ')}`
+                    : Number.isFinite(v.savings.paybackYears)
+                      ? `${num(v.savings.paybackYears)} years on equipment`
+                      : 'n/a'}
+                </dd>
               </dl>
               {o.limitedBySite && <p className="note warn">The surfaces are full before the bill target: this option uses the panels that fit.</p>}
               {o.unstrung.some((u) => u.panels > 0) && <p className="note warn">Some panels could not be strung on this inverter and were left out.</p>}
@@ -127,4 +134,10 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
       {sub && <small>{sub}</small>}
     </div>
   );
+}
+
+const MAIN_SECTIONS = new Set(['panels', 'inverter', 'battery']);
+/** Panels, inverter or battery without a price on this option's purchasing list. */
+function mainUnpriced(lines: { section: string; qty: number; unitPricePhp: number | null; description: string }[]): string[] {
+  return [...new Set(lines.filter((l) => MAIN_SECTIONS.has(l.section) && l.qty > 0 && l.unitPricePhp == null).map((l) => l.description))];
 }
