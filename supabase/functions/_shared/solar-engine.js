@@ -835,7 +835,8 @@ function candidates(input) {
   const price = (i) => input.inverterPrices?.[i.id] ?? Infinity;
   const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b.nominalV <= 60 ? "LV" : "HV"));
   const best = Math.min(...all.map(fit));
-  return all.filter((i) => fit(i) === best).sort((x, y) => x.acKw - y.acKw || price(x) - price(y));
+  const unpriced = (i) => input.inverterPrices && input.inverterPrices[i.id] == null ? 1 : 0;
+  return all.filter((i) => fit(i) === best).sort((x, y) => unpriced(x) - unpriced(y) || x.acKw - y.acKw || price(x) - price(y));
 }
 function pickInverter(kwp, input) {
   const fits = candidates(input);

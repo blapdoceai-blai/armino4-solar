@@ -101,7 +101,10 @@ function candidates(input: SizingInput): InverterSpec[] {
     .filter((i) => i.phase === input.supplyPhase && i.batteryClass != null)
     .filter((i) => i.batteryClass === (b.nominalV <= 60 ? 'LV' : 'HV'));
   const best = Math.min(...all.map(fit));
-  return all.filter((i) => fit(i) === best).sort((x, y) => x.acKw - y.acKw || price(x) - price(y));
+  // With prices given, a priced inverter always comes before an unpriced one (Billy 2026-11-30:
+  // the quote can't go out with a ₱0 inverter), then the smallest, then the cheaper.
+  const unpriced = (i: InverterSpec) => (input.inverterPrices && input.inverterPrices[i.id] == null ? 1 : 0);
+  return all.filter((i) => fit(i) === best).sort((x, y) => unpriced(x) - unpriced(y) || x.acKw - y.acKw || price(x) - price(y));
 }
 
 function pickInverter(kwp: number, input: SizingInput): InverterSpec {
