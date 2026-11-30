@@ -263,6 +263,14 @@ describe('inverters of the same size', async () => {
   it('an unpriced one comes after a priced one', () => {
     expect(run({ [SOFAR_6K.id]: 44800 })).toBe(SOFAR_6K.id);
   });
+  it('a bigger priced inverter beats a smaller unpriced one', async () => {
+    const { deye } = await import('../src/index.js');
+    const id = sizeOptions({
+      consumption: consumptionFromBillPhp(9000, A), surfaces: SURFACES, panel: TCL_615, inverters: [deye.DEYE_6K, deye.DEYE_8K, sofar.SOFAR_INVERTERS.find((x) => x.acKw === 10)!],
+      battery: TIANNENG_16, supplyPhase: 'single', assumptions: A, inverterPrices: { 'sofar-hyd-10k-ls1': 67200 },
+    })[0]!.inverter.id;
+    expect(id).toBe('sofar-hyd-10k-ls1');
+  });
 });
 
 describe('essential-loads backup checks', async () => {
