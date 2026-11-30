@@ -2,7 +2,9 @@
 // POST { design_id, markup_pct, labor_php, labor_rates?: { per_kwp_php, fixed_php, pct_of_equipment? }, permit_rates?: { fixed_php, pct_of_equipment? }, permits_php, contingency_pct, validity_days, warranties?, notes? }
 // Prices the saved design from its stored purchasing list (never from numbers sent by the browser),
 // renders the client PDF, stores it in quote-pdfs/<company_id>/<quote_id>.pdf and records the quote
-// with a snapshot of the prices used. A design with an un-overridden red check gets a DRAFT PDF;
+// with a snapshot of the prices used. Each issued quote is counted against the company's plan,
+// free trial or prepaid quotes (claim_quote, migration 21); DRAFT PDFs and re-issues to the same client are free.
+// A design with an un-overridden red check gets a DRAFT PDF;
 // the database refuses to mark such a quote as sent.
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
@@ -101,6 +103,13 @@ Deno.serve(async (req) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 422);
   }
+  // Billing: refuse before the PDF is made when the company has no quotes left (drafts and re-issues are free).
+  const claim = (dryRun: boolean) =>
+    admin.rpc('claim_quote', { p_company: profile.company_id, p_client: sel.client_id, p_quote: quoteId, p_draft: doc.draft, p_dry_run: dryRun });
+  const pre = await claim(true);
+  if (pre.error) return json({ error: `Could not check your plan: ${pre.error.message}` }, 500);
+  if (!pre.data?.allowed) return json({ error: pre.data?.reason ?? 'No quotes left', billing: pre.data }, 402);
+
   const pdf = await renderQuotePdf(doc);
 
   const path = `${profile.company_id}/${quoteId}.pdf`;
@@ -129,6 +138,15 @@ Deno.serve(async (req) => {
     return json({ error: ins.error.message }, 400);
   }
 
+  // Count it now that the quote exists. If another quote took the last one meanwhile, undo this one.
+  const used = await claim(false);
+  if (used.error || !used.data?.allowed) {
+    await admin.from('quotes').delete().eq('id', quoteId);
+    await admin.storage.from('quote-pdfs').remove([path]);
+    if (used.error) return json({ error: `Could not check your plan: ${used.error.message}` }, 500);
+    return json({ error: used.data?.reason ?? 'No quotes left', billing: used.data }, 402);
+  }
+
   // The browser opens the PDF with its own signed link (storage RLS lets staff read their company's folder).
   return json({
     quote_id: quoteId,
@@ -138,5 +156,6 @@ Deno.serve(async (req) => {
     draft: doc.draft,
     draft_reasons: doc.draftReasons,
     pdf_path: path,
+    billing: used.data, // { counted_as: draft | reissue | plan | trial | credit, trial_left, credits, plan, plan_until }
   });
 });

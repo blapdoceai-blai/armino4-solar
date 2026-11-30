@@ -1,0 +1,171 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { peso } from '../format';
+import {
+  allowanceText,
+  getBilling,
+  listPayments,
+  listProducts,
+  methodName,
+  perMonth,
+  perQuote,
+  planActive,
+  planName,
+  startCheckout,
+  type BillingStatus,
+  type Payment,
+  type Product,
+} from '../cloud/billing';
+
+export function BillingScreen({ db, companyId, isOwner, returned }: { db: SupabaseClient; companyId: string; isOwner: boolean; returned: 'paid' | 'cancelled' | null }) {
+  const [status, setStatus] = useState<BillingStatus | null>(null);
+  const [products, setProducts] = useState<Product[]>([]);
+  const [payments, setPayments] = useState<Payment[]>([]);
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+
+  const refresh = useCallback(() => {
+    Promise.all([getBilling(db, companyId), listProducts(db), isOwner ? listPayments(db) : Promise.resolve([])])
+      .then(([s, p, pay]) => {
+        setStatus(s);
+        setProducts(p);
+        setPayments(pay);
+      })
+      .catch((e: Error) => setErr(e.message));
+  }, [db, companyId, isOwner]);
+  useEffect(refresh, [refresh]);
+
+  // PayMongo confirms the payment to the server a few seconds after the buyer comes back; check again.
+  const pending = payments.some((p) => p.status === 'pending' && Date.now() - new Date(p.createdAt).getTime() < 30 * 60_000);
+  useEffect(() => {
+    if (returned !== 'paid' || !pending) return;
+    const t = window.setInterval(refresh, 4000);
+    const stop = window.setTimeout(() => window.clearInterval(t), 60_000);
+    return () => {
+      window.clearInterval(t);
+      window.clearTimeout(stop);
+    };
+  }, [returned, pending, refresh]);
+
+  const buy = async (code: string) => {
+    setErr(null);
+    setBusy(code);
+    try {
+      window.location.assign(await startCheckout(db, code));
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(null);
+    }
+  };
+
+  const nameOf = (code: string) => products.find((p) => p.code === code)?.name ?? code;
+  const plans = products.filter((p) => p.kind === 'plan');
+  const packs = products.filter((p) => p.kind === 'quotes');
+  const active = status ? planActive(status) : false;
+
+  return (
+    <div className="stack">
+      {returned === 'paid' && (
+        <div className={`banner ${pending ? 'warn' : 'pass'}`}>
+          {pending ? 'Thank you. Waiting for PayMongo to confirm your payment…' : 'Payment received. Thank you!'}
+        </div>
+      )}
+      {returned === 'cancelled' && <div className="banner warn">Payment cancelled. Nothing was charged.</div>}
+      {err && <div className="banner fail">{err}</div>}
+
+      <section className="card">
+        <h2>Your plan</h2>
+        {!status ? (
+          <p className="muted">Loading…</p>
+        ) : (
+          <>
+            <p>
+              <strong>{active ? planName(status.plan) : status.plan === 'trial' ? 'Free trial' : 'No active plan'}</strong> · {allowanceText(status)}
+            </p>
+            <p className="muted small">
+              A quote counts when its client PDF is made. DRAFT PDFs (red safety checks) are free, and making the quote again for the same client within{' '}
+              {status.reissueFreeDays} days (for example after a price change) is free. Designs and safety checks are always free.
+            </p>
+          </>
+        )}
+      </section>
+
+      <section className="card">
+        <h2>Plans</h2>
+        <p className="muted small">Unlimited designs and quotes, your company name on every quote, and the supplier price lists. Prices include VAT.</p>
+        <div className="billing-grid">
+          {plans.map((p) => (
+            <Offer key={p.code} p={p} busy={busy} isOwner={isOwner} buy={buy}
+              price={`${peso(p.pricePhp)}${p.months === 1 ? ' / month' : ` / ${p.months} months`}`}
+              sub={p.months && p.months > 1 ? `${peso(perMonth(p) ?? 0)} a month` : null}
+              action={active && status?.plan === p.plan ? 'Add time' : 'Choose'} />
+          ))}
+        </div>
+        <p className="muted small">Team (3 users and more) and Enterprise come with team invites. For Enterprise, contact ARMINO4 for a quote.</p>
+      </section>
+
+      <section className="card">
+        <h2>Pay per quote</h2>
+        <p className="muted small">For a few quotes a month. Prepaid quotes do not expire.</p>
+        <div className="billing-grid">
+          {packs.map((p) => (
+            <Offer key={p.code} p={p} busy={busy} isOwner={isOwner} buy={buy} price={peso(p.pricePhp)}
+              sub={p.quotes && p.quotes > 1 ? `${peso(perQuote(p) ?? 0)} a quote` : null} action="Buy" />
+          ))}
+        </div>
+      </section>
+
+      {!isOwner && <p className="muted">Only the company owner can pay. Ask them to open Plan &amp; billing.</p>}
+      {isOwner && (
+        <p className="muted small">Pay with GCash, Maya, QR Ph (any banking app) or card on PayMongo's secure page. PayMongo emails the receipt.</p>
+      )}
+
+      {isOwner && payments.length > 0 && (
+        <section className="card">
+          <h2>Payments</h2>
+          <div className="table-wrap">
+            <table className="quotes">
+              <thead>
+                <tr>
+                  <th>Date</th>
+                  <th>For</th>
+                  <th>Paid with</th>
+                  <th className="num">Amount</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {payments.map((p) => (
+                  <tr key={p.id}>
+                    <td>{(p.paidAt ?? p.createdAt).slice(0, 10)}</td>
+                    <td>{nameOf(p.productCode)}</td>
+                    <td>{methodName(p.method)}</td>
+                    <td className="num">{peso(p.amountPhp)}</td>
+                    <td>
+                      <span className={`pill ${p.status === 'paid' ? 'pass' : 'warn'}`}>{p.status === 'paid' ? 'Paid' : 'Not completed'}</span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </section>
+      )}
+    </div>
+  );
+}
+
+function Offer(props: { p: Product; price: string; sub: string | null; action: string; busy: string | null; isOwner: boolean; buy: (code: string) => void }) {
+  const { p, price, sub, action, busy, isOwner, buy } = props;
+  return (
+    <div className="offer">
+      <strong>{p.name}</strong>
+      <div className="offer-price">{price}</div>
+      {sub && <small className="muted">{sub}</small>}
+      {p.note && <small className="muted">{p.note}</small>}
+      <button className="primary small" disabled={!isOwner || !!busy} onClick={() => buy(p.code)}>
+        {busy === p.code ? 'Opening PayMongo…' : action}
+      </button>
+    </div>
+  );
+}

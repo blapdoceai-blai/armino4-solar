@@ -145,3 +145,10 @@ td small.note { display: block; }
 .check-help { margin-top: 4px; font-size: 0.92em; }
 .check-help summary { cursor: pointer; color: var(--accent); }
 .check-help p { margin: 4px 0; }
+
+/* Plan & billing */
+.billing-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; margin: 8px 0; }
+.offer { display: flex; flex-direction: column; gap: 4px; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+.offer small { margin: 0; }
+.offer-price { font-size: 20px; font-weight: 600; }
+.offer button { margin-top: auto; align-self: flex-start; }
