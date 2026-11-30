@@ -12,7 +12,7 @@ export const PH_WARRANTY: Record<string, { status: PhWarranty; note?: string; ch
   'ja solar': { status: 'unknown' },
   astronergy: { status: 'unknown' },
   jinko: { status: 'unknown' },
-  dah: { status: 'unknown' },
+  'dah solar': { status: 'unknown' },
 };
 
 export const phWarrantyOf = (brand: string): PhWarranty => PH_WARRANTY[brand.toLowerCase()]?.status ?? 'unknown';

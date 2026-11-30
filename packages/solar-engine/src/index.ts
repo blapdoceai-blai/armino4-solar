@@ -17,6 +17,7 @@ export * as dyness from './catalog/dyness-2026-11-29.js';
 export * as offers from './catalog/offers-2026-11-30.js';
 export * as datasheets from './catalog/datasheets-2026-11-30.js';
 export * as sofar from './catalog/sofar-2026-11-30.js';
+export * as dah from './catalog/dah-2026-11-30.js';
 export { PH_WARRANTY, phWarrantyOf } from './catalog/ph-warranty.js';
 export * from './project.js';
 export * from './persist.js';

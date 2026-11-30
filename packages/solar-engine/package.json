@@ -23,7 +23,8 @@
     "bundle:edge": "esbuild src/index.ts --bundle --format=esm --target=es2022 --legal-comments=none --banner:js='// GENERATED from packages/solar-engine by `npm run bundle:edge -w @armino4/solar-engine`. Do not edit.' --outfile=../../supabase/functions/_shared/solar-engine.js",
     "gen:offers": "esbuild scripts/gen-offers-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-offers.mjs --log-level=warning && node node_modules/.cache/gen-offers.mjs ../../supabase/migrations/20261130000009_supplier_offers.sql",
     "gen:datasheets": "esbuild scripts/gen-datasheets-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-datasheets.mjs --log-level=warning && node node_modules/.cache/gen-datasheets.mjs ../../supabase/migrations/20261130000010_datasheet_specs.sql",
-    "gen:sofar": "esbuild scripts/gen-sofar-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-sofar.mjs --log-level=warning && node node_modules/.cache/gen-sofar.mjs ../../supabase/migrations/20261130000012_sofar.sql"
+    "gen:sofar": "esbuild scripts/gen-sofar-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-sofar.mjs --log-level=warning && node node_modules/.cache/gen-sofar.mjs ../../supabase/migrations/20261130000012_sofar.sql",
+    "gen:dah": "esbuild scripts/gen-dah-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-dah.mjs --log-level=warning && node node_modules/.cache/gen-dah.mjs ../../supabase/migrations/20261130000013_dah_specs.sql"
   },
   "license": "UNLICENSED",
   "private": true,
