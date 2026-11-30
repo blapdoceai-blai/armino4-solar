@@ -166,7 +166,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               <span className={`save-state ${saveState.kind === 'error' ? 'danger' : 'muted'}`}>
                 {saveState.kind === 'saving' ? 'Saving…' : saveState.kind === 'error' ? 'Not saved' : dirty || !Object.keys(p.cloud.designIds).length ? 'Unsaved changes' : 'Saved'}
               </span>
-              <button className="primary small" disabled={saveState.kind === 'saving' || (!dirty && Object.keys(p.cloud.designIds).length > 0)} onClick={save}>
+              <button className="primary small" disabled={saveState.kind === 'saving'} title="Saves again with today's prices, even when nothing changed on screen" onClick={save}>
                 Save
               </button>
               <button
