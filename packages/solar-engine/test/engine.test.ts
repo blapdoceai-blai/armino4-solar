@@ -299,4 +299,12 @@ describe('MPPT current spreading (2026-11-30)', () => {
     expect(unstrung).toEqual([]);
     expect(strings.map((s) => [s.mppt, s.series])).toEqual([[1, 8], [2, 8]]);
   });
+  it('puts 3 strings on 3 MPPTs (1+1+1), and 4 strings as 2+1+1 (Billy, 2026-11-30)', async () => {
+    const { deye12 } = await import('../src/index.js');
+    const three = proposeStrings([{ surfaceId: SURFACES[0]!.id, panels: 24 }], SURFACES, PANEL, deye12.DEYE_12K, A).strings;
+    expect(three.map((s) => [s.mppt, s.series])).toEqual([[1, 8], [2, 8], [3, 8]]);
+    const four = proposeStrings([{ surfaceId: SURFACES[0]!.id, panels: 20 }], SURFACES, PANEL, deye12.DEYE_12K, A).strings;
+    const perMppt = [1, 2, 3].map((m) => four.filter((s) => s.mppt === m).length);
+    expect(perMppt.sort()).toEqual([1, 1, 2]);
+  });
 });

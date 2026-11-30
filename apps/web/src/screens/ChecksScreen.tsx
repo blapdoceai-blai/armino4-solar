@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { checkHelp } from '../check-help';
 import type { OptionView } from '../compute';
 import type { Equipment } from '../equipment';
 import { peso } from '../format';
@@ -56,6 +57,7 @@ export function ChecksScreen({ v, policy, alternatives = [], useBattery, recomme
                     {c.limit !== undefined ? ` · limit ${fmt(c.limit)}` : ''}
                   </small>
                 )}
+                <CheckDetails code={c.code} />
                 {c.code === 'BATTERY_COMPAT' && c.status === 'fail' && !c.override && (
                   <BatteryRemark alternatives={alternatives} useBattery={useBattery} recommendedId={recommendedBatteryId} />
                 )}
@@ -156,5 +158,19 @@ function BatteryRemark({ alternatives, useBattery, recommendedId }: { alternativ
         ))}
       </ul>
     </div>
+  );
+}
+
+/** Tap to read what the check means, why it matters and how to fix it (Billy, 2026-11-30). */
+function CheckDetails({ code }: { code: string }) {
+  const h = checkHelp(code);
+  if (!h) return null;
+  return (
+    <details className="check-help">
+      <summary>What does this mean?</summary>
+      <p><strong>What it checks:</strong> {h.what}</p>
+      <p><strong>Why it matters:</strong> {h.why}</p>
+      <p><strong>How to fix it:</strong> {h.fix}</p>
+    </details>
   );
 }
