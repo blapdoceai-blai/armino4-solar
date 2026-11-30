@@ -81,15 +81,28 @@ export function fillSurfaces(
   return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
 }
 
-function pickInverter(kwp: number, input: SizingInput): InverterSpec {
-  const fits = input.inverters
+function candidates(input: SizingInput): InverterSpec[] {
+  return input.inverters
     .filter((i) => i.phase === input.supplyPhase && i.batteryClass != null)
     .filter((i) => i.batteryClass === (input.battery.nominalV <= 60 ? 'LV' : 'HV'))
     .sort((x, y) => x.acKw - y.acKw);
-  const ok = fits.find((i) => i.maxPvKwp >= kwp && kwp / i.acKw <= i.maxPvKwp / i.acKw);
+}
+
+function pickInverter(kwp: number, input: SizingInput): InverterSpec {
+  const fits = candidates(input);
+  const ok = fits.find((i) => i.maxPvKwp >= kwp);
   const chosen = ok ?? fits[fits.length - 1] ?? input.inverters[0];
   if (!chosen) throw new Error('No inverter candidates');
   return chosen;
+}
+
+/** The smallest suitable inverter that takes the array and can string every panel; else the largest. */
+function pickInverterForArrays(kwp: number, arrays: { surfaceId: string; panels: number }[], input: SizingInput): InverterSpec {
+  const fallback = pickInverter(Infinity, input);
+  for (const inv of candidates(input).filter((i) => i.maxPvKwp >= kwp)) {
+    if (proposeStrings(arrays, input.surfaces, input.panel, inv, input.assumptions).unstrung.length === 0) return inv;
+  }
+  return fallback;
 }
 
 function buildOption(label: OptionLabel, targetOffset: number, input: SizingInput): DesignOption {
@@ -120,7 +133,7 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
     }
   }
   const batteryKwh = batteryCount * unit;
-  const inverter = pickInverter(prod.kWp, input);
+  const inverter = pickInverterForArrays(prod.kWp, arrays, input);
   const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
   const cutoff = 1 - a.batteryDoD;
   const socAt6pm = Math.min(1, cutoff + (sur * a.chargeEfficiency) / batteryKwh);

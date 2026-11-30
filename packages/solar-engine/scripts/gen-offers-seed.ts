@@ -4,7 +4,11 @@
  */
 import { writeFileSync } from 'node:fs';
 import * as cat from '../src/catalog/primetech-2026-11-28.js';
-import { OFFERS } from '../src/catalog/offers-2026-11-30.js';
+import { OFFERS as ALL_OFFERS } from '../src/catalog/offers-2026-11-30.js';
+import { SOURCES } from '../src/catalog/datasheets-2026-11-30.js';
+
+/** Offers for the datasheet models are seeded by migration 10 (gen-datasheets-seed.ts). */
+const OFFERS = ALL_OFFERS.filter((o) => !(o.itemId in SOURCES));
 
 const out = process.argv[2];
 if (!out) throw new Error('usage: gen-offers-seed <output.sql>');
