@@ -58,6 +58,16 @@ describe('computeProject', () => {
     expect(computeProject({ ...REV_B_INPUT, surfaces: [] }).preliminary).toBeUndefined();
   });
 
+  it('one large surface spreads over both MPPTs', () => {
+    const wall = { id: 'w', name: 'Wall', type: 'wall' as const, direction: 'NW' as const, orientationFactor: 0.3, maxPanels: 28, panelsPerRow: 7 };
+    const r = computeProject({ ...REV_B_INPUT, surfaces: [wall] });
+    const best = r.options[2]!.option;
+    expect(best.production.panels).toBe(28);
+    expect(new Set(best.strings.map((x) => x.mppt))).toEqual(new Set([1, 2]));
+    expect(best.unstrung).toEqual([]);
+    expect(best.checks.filter((c) => c.status === 'fail').map((c) => c.code)).toEqual(['BATTERY_COMPAT']);
+  });
+
   it('applies installer BOM edits and extra lines', () => {
     const base = computeProject(REV_B_INPUT).options[0]!.bom.totalPhp;
     const r = computeProject({

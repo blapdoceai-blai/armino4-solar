@@ -1,5 +1,5 @@
 import type { Computed } from '../compute';
-import { clock12, num, peso, peso2, pct } from '../format';
+import { clock12, num, peso, peso2, pct, wiringText } from '../format';
 import { type ProjectState } from '../state';
 
 interface Props {
@@ -76,7 +76,7 @@ export function SizingScreen({ p, c, set, goto }: Props) {
                   {o.inverter.model}
                 </dd>
                 <dt>Strings</dt>
-                <dd>{o.strings.length ? o.strings.map((s) => `${s.series}S on MPPT${s.mppt}/${s.input}`).join(', ') : 'none'}</dd>
+                <dd>{o.strings.length ? wiringText(o.strings, p.surfaces, o.inverter.inputsPerMppt).join('; ') : 'none'}</dd>
                 <dt>Battery</dt>
                 <dd>
                   {o.batteryCount} × {battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}

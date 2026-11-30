@@ -102,16 +102,37 @@ export class StringAllocator {
     this.slots = Array.from({ length: inv.mpptCount }, (_, i) => ({ mppt: i + 1, surfaces: [], len: null, used: 0 }));
   }
 
-  /** Where n panels of this surface could go, or null. Does not commit. */
-  fit(surface: Surface, n: number): { mppt: number; k: number; len: number } | null {
-    for (const { k, len } of equalSplits(n, this.nMin, this.nMax)) {
+  /**
+   * Where n panels of this surface could go, or null. Does not commit.
+   * One MPPT if possible; otherwise a large surface spreads its equal strings over several MPPTs
+   * (each string still on its own input, each MPPT holding one string length and one orientation).
+   */
+  fit(surface: Surface, n: number): { len: number; parts: { mppt: number; k: number }[] } | null {
+    const cap = this.inv.inputsPerMppt;
+    const compatible = (s: MpptSlot, len: number) =>
+      s.used === 0 || (s.len === len && s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface)));
+    const splits = equalSplits(n, this.nMin, this.nMax);
+    for (const { k, len } of splits) {
       // prefer an empty MPPT, then a compatible partly-used one
-      const empty = this.slots.find((s) => s.used === 0 && k <= this.inv.inputsPerMppt);
-      if (empty) return { mppt: empty.mppt, k, len };
-      const shared = this.slots.find(
-        (s) => s.len === len && s.used + k <= this.inv.inputsPerMppt && s.surfaces.every((x) => sameOrientation(x, surface)),
-      );
-      if (shared) return { mppt: shared.mppt, k, len };
+      const empty = this.slots.find((s) => s.used === 0 && k <= cap);
+      if (empty) return { len, parts: [{ mppt: empty.mppt, k }] };
+      const shared = this.slots.find((s) => s.len === len && s.used + k <= cap && s.surfaces.every((x) => sameOrientation(x, surface)));
+      if (shared) return { len, parts: [{ mppt: shared.mppt, k }] };
+    }
+    for (const { k, len } of splits) {
+      const parts: { mppt: number; k: number }[] = [];
+      let left = k;
+      const order = [...this.slots.filter((s) => s.used === 0), ...this.slots.filter((s) => s.used > 0)];
+      for (const s of order) {
+        if (left === 0) break;
+        if (!compatible(s, len)) continue;
+        const take = Math.min(left, cap - s.used);
+        if (take > 0) {
+          parts.push({ mppt: s.mppt, k: take });
+          left -= take;
+        }
+      }
+      if (left === 0 && parts.length > 1) return { len, parts };
     }
     return null;
   }
@@ -119,13 +140,15 @@ export class StringAllocator {
   place(surface: Surface, n: number): boolean {
     const f = this.fit(surface, n);
     if (!f) return false;
-    const slot = this.slots[f.mppt - 1]!;
-    for (let i = 0; i < f.k; i++) {
-      slot.used += 1;
-      this.strings.push({ surfaceId: surface.id, series: f.len, mppt: f.mppt, input: slot.used });
+    for (const part of f.parts) {
+      const slot = this.slots[part.mppt - 1]!;
+      for (let i = 0; i < part.k; i++) {
+        slot.used += 1;
+        this.strings.push({ surfaceId: surface.id, series: f.len, mppt: part.mppt, input: slot.used });
+      }
+      slot.len = f.len;
+      slot.surfaces.push(surface);
     }
-    slot.len = f.len;
-    slot.surfaces.push(surface);
     return true;
   }
 }

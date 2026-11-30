@@ -37,3 +37,13 @@ describe('bill first, then surfaces', () => {
     expect(c.options[1]!.option.production.panels).toBe(4);
   });
 });
+
+describe('wiring text', () => {
+  it('describes a wall spread over both MPPTs', async () => {
+    const { wiringText } = await import('../src/format');
+    const wall = { id: 'w', name: 'Surface 1', type: 'wall' as const, direction: 'NW' as const, orientationFactor: 0.3, maxPanels: 28, panelsPerRow: 7 };
+    const c = compute({ ...referenceProject(), surfaces: [wall] });
+    const best = c.options[2]!.option;
+    expect(wiringText(best.strings, [wall])).toEqual(['Surface 1: 4 groups of 7 panels in series → MPPT 1 (PV1, PV2), MPPT 2 (PV3, PV4)']);
+  });
+});

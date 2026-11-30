@@ -129,3 +129,7 @@ table.fit { width: 100%; border-collapse: collapse; font-variant-numeric: tabula
 table.fit th, table.fit td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
 table.fit tr.short td:nth-child(3) { color: var(--warn); font-weight: 600; }
 small.warn { color: var(--warn); }
+table.fit { table-layout: fixed; font-size: 14px; }
+table.fit th { font-size: 12px; color: var(--muted); font-weight: 600; }
+table.fit th, table.fit td { padding: 6px 4px; overflow-wrap: anywhere; }
+ul.wiring { margin: 4px 0 8px; padding-left: 18px; font-size: 14px; } ul.wiring li.warn { color: var(--warn); }

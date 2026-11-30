@@ -1,8 +1,8 @@
-import { batteryFit, catalog, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
+import { batteryFit, catalog, specificYield, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
 import { priceOf, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
-import { num, peso, peso2 } from '../format';
+import { num, peso, peso2, wiringText } from '../format';
 
 interface Props {
   p: ProjectState;
@@ -48,10 +48,14 @@ function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: num
   );
 }
 
+function uniqueBy<T>(xs: T[], key: (x: T) => string): T[] {
+  return xs.filter((x, i) => xs.findIndex((y) => key(y) === key(x)) === i);
+}
+
 const pctText = (x: number) => `${Math.round(x * 100)}%`;
 
 /** Step 3: the bill's panel count against what fits on the surfaces; the smaller one goes to sizing. */
-function FitSummary({ c }: { c: Computed }) {
+function FitSummary({ c, surfaces }: { c: Computed; surfaces: { id: string; name: string }[] }) {
   if (c.preliminary) {
     return <div className="banner warn">No surfaces yet. Sizing shows the bill's recommendation on an ideal roof until you add the client's surfaces; it cannot be saved or quoted.</div>;
   }
@@ -81,6 +85,25 @@ function FitSummary({ c }: { c: Computed }) {
           })}
         </tbody>
       </table>
+      <h3>How the panels are grouped and wired</h3>
+      {uniqueBy(c.options, (v) => JSON.stringify(v.option.strings)).map((v) => (
+        <div key={v.option.label}>
+          <strong>{c.options.filter((x) => JSON.stringify(x.option.strings) === JSON.stringify(v.option.strings)).map((x) => x.option.label).join(' / ')}</strong>
+          {' · '}
+          {v.option.inverter.model}
+          <ul className="wiring">
+            {wiringText(v.option.strings, surfaces, v.option.inverter.inputsPerMppt).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+            {v.option.unstrung.map((u) => (
+              <li key={u.surfaceId} className="warn">
+                {surfaces.find((x) => x.id === u.surfaceId)?.name ?? u.surfaceId}: {u.panels} panels cannot be grouped on the inverter's inputs
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <small>One group (string) per inverter input, equal lengths on each MPPT, and only panels facing the same way share an MPPT.</small>
       {c.options.some((v) => v.option.limitedBySite) ? (
         <small className="warn">
           The surfaces are full before the bill's target. Sizing uses the panels that fit. To get closer to the target, add more roof, wall or carport area, or raise the panels that fit on each.
@@ -89,6 +112,62 @@ function FitSummary({ c }: { c: Computed }) {
         <small>The surfaces hold every panel the bill needs, so sizing uses the bill's count.</small>
       )}
     </div>
+  );
+}
+
+const FACINGS: { name: string; factor: number }[] = [
+  { name: 'Roof or carport', factor: 1 },
+  { name: 'Wall E / W / S', factor: 0.5 },
+  { name: 'Wall N / NE / NW', factor: 0.3 },
+];
+
+/**
+ * Where the recommended panels work: for each kind of surface, how much of the bill the
+ * recommended counts cover there, and how many panels that surface would need for 100%.
+ */
+function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState; panelW: number; maxPvKwp?: number }) {
+  const invMax = maxPvKwp ? Math.floor((maxPvKwp * 1000) / panelW) : Infinity;
+  const perPanelDaily = (panelW / 1000) * specificYield(p.assumptions);
+  const daily = c.consumption.dailyKwh;
+  const shown = c.rec.filter((r, i, all) => all.findIndex((x) => x.panels === r.panels) === i);
+  return (
+    <>
+      <h3>Where these panels work best</h3>
+      <table className="fit">
+        <thead>
+          <tr>
+            <th>Surface</th>
+            <th>Output per panel</th>
+            {shown.map((r) => (
+              <th key={r.label}>
+                {r.panels} panels cover
+              </th>
+            ))}
+            <th>Panels for 100%</th>
+          </tr>
+        </thead>
+        <tbody>
+          {FACINGS.map((f) => (
+            <tr key={f.name}>
+              <td>{f.name}</td>
+              <td>{pctText(f.factor)}</td>
+              {shown.map((r) => (
+                <td key={r.label}>{pctText(Math.min(9.99, (r.panels * perPanelDaily * f.factor) / daily))}</td>
+              ))}
+              <td>
+                {Math.ceil(daily / (perPanelDaily * f.factor) - 1e-9)}
+                {Math.ceil(daily / (perPanelDaily * f.factor) - 1e-9) > invMax ? '*' : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <small>
+        Put the panels on a roof or carport for the full harvest. The same panel on a west or east wall makes about half, and on a north wall about a third, so the bill
+        needs more panels there. These output factors are editable on each surface below. Step 2 shows what the client's actual surfaces can produce.
+        {Number.isFinite(invMax) ? ` * More than the ${invMax} panels one inverter can take: it would need a second inverter.` : ''}
+      </small>
+    </>
   );
 }
 
@@ -254,6 +333,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
             every panel. Next, enter the roof, walls or carport the client really has: the final panel count is what fits there, and that count is used in sizing.
             {c.rec.some((r) => r.cappedByInverter) ? ' Some options hit the inverter’s PV limit before reaching the target.' : ''}
           </small>
+          <FacingGuide c={c} p={p} panelW={eq.panel.watts} maxPvKwp={suitable[0]?.maxPvKwp} />
         </section>
       )}
 
@@ -323,7 +403,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           ))}
         </div>
         <small>Phase 1 uses the panel count that fits each surface. Walls facing west or east produce about 50% of a roof panel; north walls about 30%.</small>
-        {c && c.rec.length > 0 && <FitSummary c={c} />}
+        {c && c.rec.length > 0 && <FitSummary c={c} surfaces={p.surfaces} />}
       </section>
 
       <section className="card">
