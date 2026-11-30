@@ -510,7 +510,8 @@ function priceLine(itemId, qty, section, prices, source = "engine") {
     unitPricePhp: p2?.unitPricePhp ?? null,
     supplier: p2?.supplier ?? null,
     source,
-    priceDate: p2?.priceDate
+    priceDate: p2?.priceDate,
+    ...p2 ? minQtyNote(p2, qty) : {}
   };
 }
 function totalBom(lines) {
@@ -541,9 +542,17 @@ var PRICE_GROUPS = [
     }
   }
 ];
-function pickPrices(offers, groups = PRICE_GROUPS) {
+function minQtyNote(p2, qty) {
+  return p2.minQty && qty < p2.minQty ? { note: `${p2.supplier} gives this price from ${p2.minQty} pcs; this job needs ${qty}. Ask for the per-piece price.` } : {};
+}
+function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
+  const all = /* @__PURE__ */ new Map();
+  for (const o of offers) all.set(o.itemId, [...all.get(o.itemId) ?? [], o]);
   const byItem = /* @__PURE__ */ new Map();
-  for (const o of offers) byItem.set(o.itemId, [...byItem.get(o.itemId) ?? [], o]);
+  for (const [id, xs] of all) {
+    const ok = xs.filter((o) => !o.minQty || (qty[id] ?? 0) >= o.minQty);
+    byItem.set(id, ok.length ? ok : xs);
+  }
   const best = (xs) => [...xs].sort((a, b) => a.unitPricePhp - b.unitPricePhp || b.priceDate.localeCompare(a.priceDate))[0];
   const chosen = /* @__PURE__ */ new Map();
   for (const g of groups) {
@@ -921,7 +930,7 @@ function buildBom(i) {
   };
   const elsewhere = (itemId, description, qty, section, priceIds = [itemId]) => {
     const pr = priceIds.map((id) => p2.find((x) => x.itemId === id)).find(Boolean);
-    return pr ? { itemId, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
+    return pr ? { itemId, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate, ...minQtyNote(pr, qty) } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
   };
   add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${i.panel.brand} ${i.panel.watts} W panel` });
   add({ ...priceLine(i.inverter.id, 1, "inverter", p2), description: i.inverter.model });
@@ -1151,7 +1160,7 @@ var sp = (itemId, what, exVat) => ({
   supplier: SOLAR_PRICELIST,
   priceDate: SP_DATE
 });
-var sm = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE });
+var sm = (itemId, description, price, minQty) => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE, ...minQty ? { minQty } : {} });
 var OFFERS = [
   // SOEASY mounting set (one supplier for the whole set: PRICE_GROUPS)
   sp("goomax-rail-2400", "SOEASY aluminium rail 2.4 m", 480),
@@ -1166,9 +1175,9 @@ var OFFERS = [
   sp("ja-625", "JA Solar 625 W", 6e3),
   // 1SOLARMAN
   sm("jinko-tiger-neo-565", "JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)", 5400),
-  sm("astronergy-n7-625", "Astronergy N7 625 W N-type bifacial (by the pallet of 36)", 5400),
-  sm("astronergy-n7-630", "Astronergy N7 630 W N-type bifacial (by the pallet of 36)", 5900),
-  sm("dah-640", "DAH 640 W N-type bifacial (by the pallet of 37)", 5900),
+  sm("astronergy-n7-625", "Astronergy N7 625 W N-type bifacial (by the pallet of 36)", 5400, 36),
+  sm("astronergy-n7-630", "Astronergy N7 630 W N-type bifacial (by the pallet of 36)", 5900, 36),
+  sm("dah-640", "DAH 640 W N-type bifacial (by the pallet of 37)", 5900, 37),
   sm("leader-dc6-red-100m", "DC cable LEADER 6 mm\xB2 red DC1500V, 100 m", 7200),
   sm("leader-dc6-black-100m", "DC cable LEADER 6 mm\xB2 black DC1500V, 100 m", 7200),
   sm("leader-dc4-red-100m", "DC cable LEADER 4 mm\xB2 red DC1500V, 100 m", 5500),
@@ -1311,6 +1320,18 @@ var SOURCES = {
   "goodwe-hybrid-10k": "GoodWe ES Uniq datasheet GW10K-ES-C10, read 2026-11-30 (model to confirm with Prime Tech)"
 };
 
+// src/catalog/ph-warranty.ts
+var PH_WARRANTY = {
+  tcl: { status: "unknown" },
+  "ae solar": { status: "unknown" },
+  "trina solar": { status: "unknown" },
+  "ja solar": { status: "unknown" },
+  astronergy: { status: "unknown" },
+  jinko: { status: "unknown" },
+  dah: { status: "unknown" }
+};
+var phWarrantyOf = (brand) => PH_WARRANTY[brand.toLowerCase()]?.status ?? "unknown";
+
 // src/project.ts
 var ENGINE_VERSION = "0.2.0";
 var IDEAL_ROOF = ["A", "B"].map((x) => ({
@@ -1386,7 +1407,8 @@ function computeProject(input) {
       totalPanels: option.production.panels,
       strings: option.strings,
       rows,
-      prices: i.prices,
+      // The price for this option's panel count: a pallet price only from a full pallet.
+      prices: pickPrices(i.prices, PRICE_GROUPS, { [i.panel.id]: option.production.panels }),
       assumptions: a
     });
     const lines = engineBom.lines.map((l) => {
@@ -1414,11 +1436,66 @@ function computeProject(input) {
 }
 var unitPrice = (prices, id) => prices.find((x) => x.itemId === id)?.unitPricePhp ?? null;
 function recommendPanel(panels, prices) {
+  const picked = pickPrices(prices);
   const score = (x) => {
-    const p2 = unitPrice(prices, x.id);
+    const p2 = unitPrice(picked, x.id);
     return [p2 == null ? 1 : 0, x.tier1 ? 0 : 1, p2 == null ? 0 : p2 / x.watts];
   };
   return [...panels].sort((a, b) => cmp(score(a), score(b)))[0];
+}
+function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
+  if (!panels.length) return void 0;
+  const avoid = (input.avoidBrands ?? []).map((b) => b.toLowerCase());
+  const raw = panels.map((panel) => {
+    let n = 0;
+    let kWp = 0;
+    try {
+      const r = computeProject({ ...input, panel });
+      const o = r.options[1] ?? r.options[r.options.length - 1];
+      n = o?.option.production.panels ?? 0;
+      kWp = o?.option.production.kWp ?? 0;
+    } catch {
+    }
+    const pr = pickPrices(input.prices, PRICE_GROUPS, { [panel.id]: n }).find((x) => x.itemId === panel.id);
+    const w = phWarranty(panel.brand);
+    const eligibility = avoid.includes(panel.brand.toLowerCase()) || !panel.tier1 || w === "no" ? 2 : w === "yes" ? 0 : 1;
+    return {
+      panel,
+      phWarranty: w,
+      eligibility,
+      panels: n,
+      kWp,
+      unitPricePhp: pr?.unitPricePhp ?? null,
+      supplier: pr?.supplier ?? null,
+      ...pr?.minQty && n < pr.minQty ? { shortOfMinQty: pr.minQty } : {},
+      phpPerW: pr ? pr.unitPricePhp / panel.watts : null
+    };
+  });
+  const maxKwp = Math.max(...raw.map((x) => x.kWp));
+  const ranked = raw.map((x) => ({ ...x, fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 })).sort(
+    (a, b) => cmp(
+      [a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
+      [b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, b.phpPerW ?? 0]
+    )
+  );
+  const best = ranked[0];
+  const peso2 = (x) => `\u20B1${x.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
+  const parts = [];
+  parts.push(
+    best.eligibility === 0 ? "Tier 1 with PH warranty support" : best.eligibility === 1 ? "Tier 1 (PH warranty support not confirmed yet)" : "No Tier 1 panel with PH warranty support is available: verify the brand"
+  );
+  if (best.phpPerW != null)
+    parts.push(`lowest price per watt that fits the roof: ${peso2(best.phpPerW)}/W (${peso2(best.unitPricePhp)} each for ${best.panels} panels, ${best.supplier})`);
+  else parts.push("no supplier price yet");
+  const cheaperNoFit = ranked.filter((x) => x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  let reason = parts.join(", ") + ".";
+  if (cheaperNoFit.length)
+    reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(", ")}.`;
+  const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  if (pallet.length && !best.shortOfMinQty)
+    reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.shortOfMinQty}+ pcs)`).join(", ")}.`;
+  if (best.shortOfMinQty) reason += ` Only a price from ${best.shortOfMinQty} pcs exists: ask for the per-piece price.`;
+  return { panel: best.panel, reason, ranked };
 }
 function batteryFit(battery, inverters, supplyPhase) {
   const fits = suitableInverters(inverters, supplyPhase, battery);
@@ -1507,6 +1584,7 @@ export {
   ENGINE_VERSION,
   IDEAL_ROOF,
   PEE_DISCLAIMER,
+  PH_WARRANTY,
   PRICE_GROUPS,
   RECOMMENDED_LABOR,
   RECOMMENDED_PERMITS,
@@ -1536,6 +1614,7 @@ export {
   fillSurfaces,
   hotVmpFactor,
   maxSeries,
+  minQtyNote,
   minSeries,
   minimumKwp,
   mountingQuantities,
@@ -1547,6 +1626,7 @@ export {
   optionTotals,
   panelsForKwp,
   paybackYears,
+  phWarrantyOf,
   pickPrices,
   priceLine,
   production,
@@ -1555,6 +1635,7 @@ export {
   quoteTotals,
   recommendBattery,
   recommendPanel,
+  recommendPanelForJob,
   rowLengthMm,
   rowsFromArrays,
   runSafetyChecks,

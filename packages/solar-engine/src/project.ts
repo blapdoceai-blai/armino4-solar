@@ -5,7 +5,7 @@
  * same code so stored checks cannot be edited from the browser.
  */
 import { buildBom } from './bom-builder.js';
-import { totalBom, type Bom, type BomLine, type PriceEntry } from './bom.js';
+import { pickPrices, PRICE_GROUPS, totalBom, type Bom, type BomLine, type PriceEntry } from './bom.js';
 import { consumptionFromMonthlyKwh, type Consumption } from './consumption.js';
 import { rowsFromArrays } from './mounting.js';
 import { savings, type Savings } from './savings.js';
@@ -34,6 +34,7 @@ export interface ProjectInput {
   inverters: InverterSpec[];
   /** The installer's fixed inverter (engine id). Absent: the smallest suitable one per option. */
   inverterId?: string;
+  /** Supplier offers; several per item is fine (each option picks with pickPrices for its quantities). */
   prices: PriceEntry[];
   avoidBrands?: string[];
   /** Written inverter–battery confirmations (e.g. the compatibility table), by engine ids. */
@@ -165,7 +166,8 @@ export function computeProject(input: ProjectInput): ProjectResult {
       totalPanels: option.production.panels,
       strings: option.strings,
       rows,
-      prices: i.prices,
+      // The price for this option's panel count: a pallet price only from a full pallet.
+      prices: pickPrices(i.prices, PRICE_GROUPS, { [i.panel.id]: option.production.panels }),
       assumptions: a,
     });
     const lines = engineBom.lines.map((l): BomLine => {
@@ -197,14 +199,115 @@ const unitPrice = (prices: PriceEntry[], id: string) => prices.find((x) => x.ite
 
 /**
  * The panel the app recommends: priced first, then Tier 1, then the lowest ₱ per watt.
- * The installer can override it; the safety checks run on whatever is chosen.
+ * Without a job (no surfaces or bill yet); recommendPanelForJob is the rule for a design.
  */
 export function recommendPanel(panels: PanelSpec[], prices: PriceEntry[]): PanelSpec | undefined {
+  const picked = pickPrices(prices);
   const score = (x: PanelSpec) => {
-    const p = unitPrice(prices, x.id);
+    const p = unitPrice(picked, x.id);
     return [p == null ? 1 : 0, x.tier1 ? 0 : 1, p == null ? 0 : p / x.watts] as const;
   };
   return [...panels].sort((a, b) => cmp(score(a), score(b)))[0];
+}
+
+export type PhWarranty = 'yes' | 'no' | 'unknown';
+
+export interface PanelCandidate {
+  panel: PanelSpec;
+  /** Brand has warranty support in the Philippines (local office or distributor that handles claims). */
+  phWarranty: PhWarranty;
+  /** 0 = Tier 1 with PH warranty support, 1 = Tier 1 with support not confirmed, 2 = neither (or avoided). */
+  eligibility: 0 | 1 | 2;
+  /** Panels and kWp of the Better option with this panel. */
+  panels: number;
+  kWp: number;
+  /** The roof takes about as much power with this panel as with the best one (within 5 %). */
+  fitsRoof: boolean;
+  /** Price for this job's quantity, with its supplier; null = no price. */
+  unitPricePhp: number | null;
+  supplier: string | null;
+  /** Only a minimum-quantity price exists and the job is below it. */
+  shortOfMinQty?: number;
+  phpPerW: number | null;
+}
+
+export interface PanelRecommendation {
+  panel: PanelSpec;
+  /** Why this panel, in one or two sentences for the installer. */
+  reason: string;
+  /** All candidates, best first. */
+  ranked: PanelCandidate[];
+}
+
+/**
+ * The rule for a design (Billy, 2026-11-30): Tier 1 brands with PH warranty support first, the
+ * price for the quantity this job needs (a pallet price only from a full pallet), panels that fit
+ * the roof, then the lowest ₱ per watt.
+ */
+export function recommendPanelForJob(
+  input: Omit<ProjectInput, 'panel' | 'bomEdits' | 'bomExtra'>,
+  panels: PanelSpec[],
+  phWarranty: (brand: string) => PhWarranty = () => 'unknown',
+): PanelRecommendation | undefined {
+  if (!panels.length) return undefined;
+  const avoid = (input.avoidBrands ?? []).map((b) => b.toLowerCase());
+  const raw = panels.map((panel) => {
+    let n = 0;
+    let kWp = 0;
+    try {
+      const r = computeProject({ ...input, panel });
+      const o = r.options[1] ?? r.options[r.options.length - 1];
+      n = o?.option.production.panels ?? 0;
+      kWp = o?.option.production.kWp ?? 0;
+    } catch {
+      /* not designable with this panel: ranks last */
+    }
+    const pr = pickPrices(input.prices, PRICE_GROUPS, { [panel.id]: n }).find((x) => x.itemId === panel.id);
+    const w = phWarranty(panel.brand);
+    const eligibility: 0 | 1 | 2 = avoid.includes(panel.brand.toLowerCase()) || !panel.tier1 || w === 'no' ? 2 : w === 'yes' ? 0 : 1;
+    return {
+      panel,
+      phWarranty: w,
+      eligibility,
+      panels: n,
+      kWp,
+      unitPricePhp: pr?.unitPricePhp ?? null,
+      supplier: pr?.supplier ?? null,
+      ...(pr?.minQty && n < pr.minQty ? { shortOfMinQty: pr.minQty } : {}),
+      phpPerW: pr ? pr.unitPricePhp / panel.watts : null,
+    };
+  });
+  const maxKwp = Math.max(...raw.map((x) => x.kWp));
+  const ranked: PanelCandidate[] = raw
+    .map((x) => ({ ...x, fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 }))
+    .sort((a, b) =>
+      cmp(
+        [a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
+        [b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, b.phpPerW ?? 0],
+      ),
+    );
+  const best = ranked[0]!;
+  const peso = (x: number) => `₱${x.toLocaleString('en-PH', { maximumFractionDigits: 2 })}`;
+  const parts: string[] = [];
+  parts.push(
+    best.eligibility === 0
+      ? 'Tier 1 with PH warranty support'
+      : best.eligibility === 1
+        ? 'Tier 1 (PH warranty support not confirmed yet)'
+        : 'No Tier 1 panel with PH warranty support is available: verify the brand',
+  );
+  if (best.phpPerW != null)
+    parts.push(`lowest price per watt that fits the roof: ${peso(best.phpPerW)}/W (${peso(best.unitPricePhp!)} each for ${best.panels} panels, ${best.supplier})`);
+  else parts.push('no supplier price yet');
+  const cheaperNoFit = ranked.filter((x) => x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  let reason = parts.join(', ') + '.';
+  if (cheaperNoFit.length)
+    reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(', ')}.`;
+  const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  if (pallet.length && !best.shortOfMinQty)
+    reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.shortOfMinQty}+ pcs)`).join(', ')}.`;
+  if (best.shortOfMinQty) reason += ` Only a price from ${best.shortOfMinQty} pcs exists: ask for the per-piece price.`;
+  return { panel: best.panel, reason, ranked };
 }
 
 /**

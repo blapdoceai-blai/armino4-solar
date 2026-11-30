@@ -107,6 +107,7 @@ export function BomScreen({ v, set, goto }: Props) {
                       <td>
                         {l.description}
                         {l.source === 'manual' && <span className="tag">edited</span>}
+                        {l.note && <small className="note warn">{l.note}</small>}
                       </td>
                       <td className="num">
                         <input
