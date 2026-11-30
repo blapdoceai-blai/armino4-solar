@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalog, computeProject, toDesignBundle, withCompatibility } from '../src/index.js';
+import { billRecommendation, catalog, computeProject, dyness, recommendBattery, recommendPanel, toDesignBundle, suitableInverters, withCompatibility } from '../src/index.js';
 import { REV_B_INPUT } from './rev-b.js';
 
 
@@ -15,6 +15,57 @@ describe('computeProject', () => {
     const r = computeProject({ ...REV_B_INPUT, compatibility: [{ inverterId: 'goodwe-gw12k-es-c10', batteryId: 'tianneng-16kwh' }] });
     for (const o of r.options) expect(o.option.checks.find((c) => c.code === 'BATTERY_COMPAT')?.status).toBe('pass');
     expect(withCompatibility(REV_B_INPUT.inverters)[0]!.compatibleBatteryIds).toEqual([]);
+  });
+
+  it('Dyness batteries: a yellow compatibility check with GoodWe, red with others', () => {
+    const r = computeProject({ ...REV_B_INPUT, battery: dyness.DYNESS_POWERBOX_G3 });
+    for (const o of r.options) {
+      const c = o.option.checks.find((x) => x.code === 'BATTERY_COMPAT');
+      expect(c?.status).toBe('warn');
+      expect(o.option.checks.some((x) => x.status === 'fail')).toBe(false);
+    }
+    const other = { ...REV_B_INPUT.inverters[0]!, brand: 'Other' };
+    const r2 = computeProject({ ...REV_B_INPUT, inverters: [other], battery: dyness.DYNESS_DL5 });
+    expect(r2.options[0]!.option.checks.find((x) => x.code === 'BATTERY_COMPAT')?.status).toBe('fail');
+  });
+
+  it('recommends the priced, compatible, cheapest-per-unit equipment', () => {
+    const P = catalog.PRICES;
+    expect(recommendPanel([catalog.TCL_615], P)?.id).toBe('tcl-615');
+    const all = [catalog.TIANNENG_5, catalog.TIANNENG_16, ...dyness.DYNESS_BATTERIES];
+    const inv = [catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];
+    // Dyness has no price yet, so the priced Tianneng with the lowest ₱/kWh wins.
+    expect(recommendBattery(all, inv, 'single', P)?.id).toBe('tianneng-16kwh');
+    // Once Dyness is priced, its yellow compatibility beats Tianneng's red.
+    const priced = [...P, { itemId: 'dyness-powerbox-g3', description: 'x', unitPricePhp: 90000, supplier: 's', priceDate: '2026-11-30' }];
+    expect(recommendBattery(all, inv, 'single', priced)?.id).toBe('dyness-powerbox-g3');
+  });
+
+  it('recommends panels from the bill first, then the surfaces limit it', () => {
+    const rec = billRecommendation(REV_B_INPUT);
+    expect(rec.map((r) => r.label)).toEqual(['Good', 'Better', 'Best']);
+    for (const r of rec) expect(r.panels).toBeGreaterThan(4);
+    expect(rec[0]!.panels).toBeLessThanOrEqual(rec[1]!.panels);
+    // One NW wall with room for 4: the design is limited to what fits.
+    const wall = { id: 'w', name: 'Wall', type: 'wall' as const, direction: 'NW' as const, orientationFactor: 0.3, maxPanels: 4, panelsPerRow: 4 };
+    const r = computeProject({ ...REV_B_INPUT, surfaces: [wall] });
+    expect(r.options[1]!.option.production.panels).toBe(4);
+    expect(r.options[1]!.option.limitedBySite).toBe(true);
+    // No surfaces yet: a preliminary design on the ideal roof matches the bill recommendation.
+    const pre = computeProject({ ...REV_B_INPUT, surfaces: [], planWithoutSurfaces: true });
+    expect(pre.preliminary).toBe(true);
+    expect(pre.options.map((o) => o.option.production.panels)).toEqual(rec.map((x) => x.panels));
+    expect(computeProject({ ...REV_B_INPUT, surfaces: [] }).preliminary).toBeUndefined();
+  });
+
+  it('one large surface spreads over both MPPTs', () => {
+    const wall = { id: 'w', name: 'Wall', type: 'wall' as const, direction: 'NW' as const, orientationFactor: 0.3, maxPanels: 28, panelsPerRow: 7 };
+    const r = computeProject({ ...REV_B_INPUT, surfaces: [wall] });
+    const best = r.options[2]!.option;
+    expect(best.production.panels).toBe(28);
+    expect(new Set(best.strings.map((x) => x.mppt))).toEqual(new Set([1, 2]));
+    expect(best.unstrung).toEqual([]);
+    expect(best.checks.filter((c) => c.status === 'fail').map((c) => c.code)).toEqual(['BATTERY_COMPAT']);
   });
 
   it('applies installer BOM edits and extra lines', () => {
@@ -48,5 +99,22 @@ describe('toDesignBundle', () => {
 
   it('matches the SQL test fixture (supabase/tests/fixtures/rev_b_bundle.json)', async () => {
     await expect(JSON.stringify(bundle, null, 2) + '\n').toMatchFileSnapshot('../../../supabase/tests/fixtures/rev_b_bundle.json');
+  });
+});
+
+describe('fixed inverter choice', () => {
+  it('auto picks from the inverters that suit the supply and battery; a fixed choice is used for every option', () => {
+    const auto = computeProject(REV_B_INPUT);
+    expect(auto.options.every((o) => o.option.inverter.id === 'goodwe-gw12k-es-c10')).toBe(true);
+    expect(suitableInverters(REV_B_INPUT.inverters, 'single', REV_B_INPUT.battery).map((x) => x.id)).toEqual(['goodwe-gw12k-es-c10']);
+
+    const fixed = computeProject({ ...REV_B_INPUT, inverterId: 'goodwe-gw12k-et' });
+    for (const o of fixed.options) {
+      expect(o.option.inverter.id).toBe('goodwe-gw12k-et');
+      const codes = o.option.checks.filter((c) => c.status === 'fail').map((c) => c.code);
+      expect(codes).toContain('PHASE');
+      expect(codes).toContain('BATTERY_CLASS');
+    }
+    expect(computeProject({ ...REV_B_INPUT, inverterId: 'no-such-id' }).options[0]!.option.inverter.id).toBe('goodwe-gw12k-es-c10');
   });
 });

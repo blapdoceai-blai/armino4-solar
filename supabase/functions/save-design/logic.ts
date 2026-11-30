@@ -37,6 +37,10 @@ export interface SaveRequest {
   monthlyKwh: number;
   panelId: string;
   batteryId: string;
+  /** Fixed inverter (catalog engine key); null = auto per option. */
+  inverterId: string | null;
+  /** Which of panel / battery follow the app's recommendation (kept so a reopened client still follows it). */
+  auto: { panel: boolean; battery: boolean };
   assumptions: Json;
   bomEdits: Record<string, { qty?: number; unitPricePhp?: number | null }>;
   bomExtra: Record<string, Json[]>;
@@ -57,6 +61,8 @@ export function parseRequest(body: unknown): SaveRequest | string {
     monthlyKwh,
     panelId: body.panel_id,
     batteryId: body.battery_id,
+    inverterId: typeof body.inverter_id === 'string' && body.inverter_id ? body.inverter_id : null,
+    auto: { panel: body.panel_auto === true, battery: body.battery_auto === true },
     assumptions: cleanAssumptions(body.assumptions),
     bomEdits: cleanEdits(body.bom_edits),
     bomExtra: cleanExtra(body.bom_extra),
@@ -146,6 +152,7 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
   const battery = specOf(req.batteryId, 'battery');
   if (!panel) return 'Unknown panel';
   if (!battery) return 'Unknown battery';
+  if (req.inverterId && !specOf(req.inverterId, 'inverter')) return 'Unknown inverter';
   const inverters = [...byKey.values()].filter((it) => it.type === 'inverter' && hasSpecs(it)).map((it) => it.specs);
   const avoidBrands = [...new Set([...engine.catalog.AVOID_BRANDS, ...rows.items.filter((it) => it.avoid).map((it) => it.brand)])];
 
@@ -176,6 +183,7 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
     panel,
     battery,
     inverters,
+    ...(req.inverterId ? { inverterId: req.inverterId } : {}),
     prices,
     avoidBrands,
     compatibility: rows.compatibility.flatMap((c) => {
@@ -201,7 +209,7 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
     knownItemIds: (id) => byKey.has(id),
   });
   // Keep the screen inputs with each design so the project reopens exactly as saved.
-  const inputs = { monthly_kwh: req.monthlyKwh, panel_id: req.panelId, battery_id: req.batteryId, bom_edits: req.bomEdits, bom_extra: req.bomExtra };
+  const inputs = { monthly_kwh: req.monthlyKwh, panel_id: req.panelId, battery_id: req.batteryId, inverter_id: req.inverterId, panel_auto: req.auto.panel, battery_auto: req.auto.battery, bom_edits: req.bomEdits, bom_extra: req.bomExtra };
   for (const d of bundle.designs) d.results = { ...(d.results as Json), inputs };
   return bundle;
 }

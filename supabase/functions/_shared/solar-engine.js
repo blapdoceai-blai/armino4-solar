@@ -22,7 +22,10 @@ var DEFAULT_ASSUMPTIONS = {
   targetOffsetBetter: 1,
   targetOffsetBest: 1,
   brownoutReserveKwh: 3,
-  mountingSparesPct: 0.1
+  mountingSparesPct: 0.1,
+  // 30 Nov 2026: typical PH values, not measured on site; editable per project.
+  cloudyFactor: 0.5,
+  rainyFactor: 0.2
 };
 function withAssumptions(overrides = {}) {
   return { ...DEFAULT_ASSUMPTIONS, ...overrides };
@@ -162,28 +165,50 @@ var StringAllocator = class {
   nMax;
   slots;
   strings = [];
-  /** Where n panels of this surface could go, or null. Does not commit. */
+  /**
+   * Where n panels of this surface could go, or null. Does not commit.
+   * One MPPT if possible; otherwise a large surface spreads its equal strings over several MPPTs
+   * (each string still on its own input, each MPPT holding one string length and one orientation).
+   */
   fit(surface, n) {
-    for (const { k, len } of equalSplits(n, this.nMin, this.nMax)) {
-      const empty = this.slots.find((s) => s.used === 0 && k <= this.inv.inputsPerMppt);
-      if (empty) return { mppt: empty.mppt, k, len };
-      const shared = this.slots.find(
-        (s) => s.len === len && s.used + k <= this.inv.inputsPerMppt && s.surfaces.every((x) => sameOrientation(x, surface))
-      );
-      if (shared) return { mppt: shared.mppt, k, len };
+    const cap = this.inv.inputsPerMppt;
+    const compatible = (s, len) => s.used === 0 || s.len === len && s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface));
+    const splits = equalSplits(n, this.nMin, this.nMax);
+    for (const { k, len } of splits) {
+      const empty = this.slots.find((s) => s.used === 0 && k <= cap);
+      if (empty) return { len, parts: [{ mppt: empty.mppt, k }] };
+      const shared = this.slots.find((s) => s.len === len && s.used + k <= cap && s.surfaces.every((x) => sameOrientation(x, surface)));
+      if (shared) return { len, parts: [{ mppt: shared.mppt, k }] };
+    }
+    for (const { k, len } of splits) {
+      const parts = [];
+      let left = k;
+      const order = [...this.slots.filter((s) => s.used === 0), ...this.slots.filter((s) => s.used > 0)];
+      for (const s of order) {
+        if (left === 0) break;
+        if (!compatible(s, len)) continue;
+        const take = Math.min(left, cap - s.used);
+        if (take > 0) {
+          parts.push({ mppt: s.mppt, k: take });
+          left -= take;
+        }
+      }
+      if (left === 0 && parts.length > 1) return { len, parts };
     }
     return null;
   }
   place(surface, n) {
     const f = this.fit(surface, n);
     if (!f) return false;
-    const slot = this.slots[f.mppt - 1];
-    for (let i = 0; i < f.k; i++) {
-      slot.used += 1;
-      this.strings.push({ surfaceId: surface.id, series: f.len, mppt: f.mppt, input: slot.used });
+    for (const part of f.parts) {
+      const slot = this.slots[part.mppt - 1];
+      for (let i = 0; i < part.k; i++) {
+        slot.used += 1;
+        this.strings.push({ surfaceId: surface.id, series: f.len, mppt: part.mppt, input: slot.used });
+      }
+      slot.len = f.len;
+      slot.surfaces.push(surface);
     }
-    slot.len = f.len;
-    slot.surfaces.push(surface);
     return true;
   }
 };
@@ -241,12 +266,13 @@ function runSafetyChecks(c) {
       });
     }
     const listed = inv.compatibleBatteryIds.includes(b.id);
+    const claimed = !listed && (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === inv.brand.toLowerCase());
     push({
       code: "BATTERY_COMPAT",
-      status: listed ? "pass" : "fail",
+      status: listed ? "pass" : claimed ? "warn" : "fail",
       value: b.model,
       limit: "inverter compatibility list",
-      message: listed ? `${b.model} is on the ${inv.model} compatibility list.` : `${b.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
+      message: listed ? `${b.model} is on the ${inv.model} compatibility list.` : claimed ? `${b.brand}'s datasheet lists ${inv.brand} as compatible, but ${b.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
     });
     if (!b.knownBrand) push({ code: "BRAND_BATTERY", status: "warn", value: b.brand, message: `Battery brand ${b.brand} is unknown \u2014 verify PH warranty support.` });
   }
@@ -392,6 +418,14 @@ function secondBattery(p2) {
     firstRunsOut: p2.nightNeedKwh > one
   };
 }
+function batteryFill(p2) {
+  const a = p2.assumptions;
+  const needKwh = p2.batteryKwh * a.batteryDoD / a.chargeEfficiency;
+  const chargeKw = Math.min(p2.kWp * a.derating * p2.weather - p2.dayKwh / 12, p2.inverterKw);
+  if (chargeKw <= 0 || needKwh <= 0) return { hours: null, fills: false, reached: 0, chargeKw: Math.max(0, chargeKw) };
+  const hours = needKwh / chargeKw;
+  return { hours, fills: hours <= a.peakSunHours + 1e-9, reached: Math.min(1, chargeKw * a.peakSunHours / needKwh), chargeKw };
+}
 
 // src/mounting.ts
 var DEFAULT_MOUNTING = {
@@ -424,7 +458,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     end += 4;
   }
   const railRuns = 2 * lengths.length;
-  const base = {
+  const base2 = {
     rails,
     splices,
     lFeet,
@@ -447,7 +481,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     groundingLugs: railRuns,
     earthingClips: sp(mid),
     railRuns,
-    base,
+    base: base2,
     rowLengthsMm: lengths
   };
 }
@@ -1035,8 +1069,56 @@ var PRICES = [
   p("hanger-m10-250", "Hanger bolt M10 250 mm", 80, ACC_VALID)
 ];
 
+// src/catalog/dyness-2026-11-29.ts
+var dyness_2026_11_29_exports = {};
+__export(dyness_2026_11_29_exports, {
+  DYNESS_BATTERIES: () => DYNESS_BATTERIES,
+  DYNESS_DL5: () => DYNESS_DL5,
+  DYNESS_POWERBOX_G3: () => DYNESS_POWERBOX_G3,
+  DYNESS_POWERBRICK_MAX20: () => DYNESS_POWERBRICK_MAX20,
+  DYNESS_POWERDEPOT_G2: () => DYNESS_POWERDEPOT_G2,
+  DYNESS_STACK_LV: () => DYNESS_STACK_LV
+});
+var base = { brand: "Dyness", nominalV: 51.2, knownBrand: true, inverterBrandsListed: ["GoodWe"] };
+var DYNESS_DL5 = { ...base, id: "dyness-dl5.0f", model: "Dyness DL5.0F 5.12 kWh (100 Ah) 51.2 V IP20", ah: 100, kwh: 5.12, maxChargeA: 75, maxDischargeA: 100, ip: "IP20" };
+var DYNESS_STACK_LV = { ...base, id: "dyness-stack-lv", model: "Dyness STACK LV module 5.12 kWh (100 Ah) 51.2 V IP20", ah: 100, kwh: 5.12, maxChargeA: 75, maxDischargeA: 100, ip: "IP20" };
+var DYNESS_POWERDEPOT_G2 = { ...base, id: "dyness-powerdepot-g2", model: "Dyness PowerDepot G2 5.12 kWh (100 Ah) 51.2 V IP66", ah: 100, kwh: 5.12, maxChargeA: 75, maxDischargeA: 100, ip: "IP66" };
+var DYNESS_POWERBOX_G3 = { ...base, id: "dyness-powerbox-g3", model: "Dyness Powerbox G3 10.24 kWh (200 Ah) 51.2 V IP65", ah: 200, kwh: 10.24, maxChargeA: 100, maxDischargeA: 200, ip: "IP65" };
+var DYNESS_POWERBRICK_MAX20 = { ...base, id: "dyness-powerbrick-max20", model: "Dyness PowerBrick Max20 20.07 kWh (392 Ah) 51.2 V IP20", ah: 392, kwh: 20.07, maxChargeA: 210, maxDischargeA: 210, ip: "IP20" };
+var DYNESS_BATTERIES = [DYNESS_DL5, DYNESS_STACK_LV, DYNESS_POWERDEPOT_G2, DYNESS_POWERBOX_G3, DYNESS_POWERBRICK_MAX20];
+
 // src/project.ts
 var ENGINE_VERSION = "0.2.0";
+var IDEAL_ROOF = ["A", "B"].map((x) => ({
+  id: `ideal-roof-${x.toLowerCase()}`,
+  name: `Ideal roof ${x} (bill only)`,
+  type: "roof",
+  direction: "S",
+  orientationFactor: 1,
+  maxPanels: 100,
+  panelsPerRow: 8
+}));
+function billRecommendation(i) {
+  const a = i.assumptions;
+  const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
+  return sizeOptions({
+    consumption,
+    surfaces: IDEAL_ROOF,
+    panel: i.panel,
+    inverters: withCompatibility(chosenInverters(i.inverters, i.inverterId), i.compatibility),
+    battery: i.battery,
+    supplyPhase: i.supplyPhase,
+    assumptions: a,
+    avoidBrands: i.avoidBrands
+  }).map((o) => ({
+    label: o.label,
+    targetOffset: o.targetOffset,
+    panels: o.production.panels,
+    kWp: o.production.kWp,
+    batteryCount: o.batteryCount,
+    cappedByInverter: o.limitedBySite
+  }));
+}
 function withCompatibility(inverters, compat = []) {
   return inverters.map((inv) => {
     const extra = compat.filter((c) => c.inverterId === inv.id).map((c) => c.batteryId);
@@ -1044,14 +1126,24 @@ function withCompatibility(inverters, compat = []) {
     return { ...inv, compatibleBatteryIds: [.../* @__PURE__ */ new Set([...inv.compatibleBatteryIds, ...extra])] };
   });
 }
-function computeProject(i) {
+function chosenInverters(inverters, inverterId) {
+  const one = inverterId ? inverters.find((x) => x.id === inverterId) : void 0;
+  return one ? [one] : inverters;
+}
+function suitableInverters(inverters, supplyPhase, battery) {
+  const cls = battery.nominalV <= 60 ? "LV" : "HV";
+  return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls);
+}
+function computeProject(input) {
+  const preliminary = !!input.planWithoutSurfaces && !input.surfaces.some((s) => s.maxPanels > 0);
+  const i = preliminary ? { ...input, surfaces: IDEAL_ROOF } : input;
   const a = i.assumptions;
   const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
   const options = sizeOptions({
     consumption,
     surfaces: i.surfaces,
     panel: i.panel,
-    inverters: withCompatibility(i.inverters, i.compatibility),
+    inverters: withCompatibility(chosenInverters(i.inverters, i.inverterId), i.compatibility),
     battery: i.battery,
     supplyPhase: i.supplyPhase,
     assumptions: a,
@@ -1094,7 +1186,34 @@ function computeProject(i) {
     });
     return { option, bom, savings: sv };
   });
-  return { consumption, options: result, engineVersion: ENGINE_VERSION };
+  return { consumption, options: result, engineVersion: ENGINE_VERSION, ...preliminary ? { preliminary } : {} };
+}
+var unitPrice = (prices, id) => prices.find((x) => x.itemId === id)?.unitPricePhp ?? null;
+function recommendPanel(panels, prices) {
+  const score = (x) => {
+    const p2 = unitPrice(prices, x.id);
+    return [p2 == null ? 1 : 0, x.tier1 ? 0 : 1, p2 == null ? 0 : p2 / x.watts];
+  };
+  return [...panels].sort((a, b) => cmp(score(a), score(b)))[0];
+}
+function batteryFit(battery, inverters, supplyPhase) {
+  const fits = suitableInverters(inverters, supplyPhase, battery);
+  if (fits.some((x) => x.compatibleBatteryIds.includes(battery.id))) return "pass";
+  const brands = (battery.inverterBrandsListed ?? []).map((b) => b.toLowerCase());
+  if (fits.some((x) => brands.includes(x.brand.toLowerCase()))) return "warn";
+  return "fail";
+}
+function recommendBattery(batteries, inverters, supplyPhase, prices) {
+  const rank = { pass: 0, warn: 1, fail: 2 };
+  const score = (x) => {
+    const p2 = unitPrice(prices, x.id);
+    return [p2 == null ? 1 : 0, rank[batteryFit(x, inverters, supplyPhase)], p2 == null ? 0 : p2 / x.kwh];
+  };
+  return [...batteries].sort((a, b) => cmp(score(a), score(b)))[0];
+}
+function cmp(a, b) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+  return 0;
 }
 
 // src/persist.ts
@@ -1158,21 +1277,27 @@ export {
   DEFAULT_MOUNTING,
   DEFAULT_TERMS,
   ENGINE_VERSION,
+  IDEAL_ROOF,
   PEE_DISCLAIMER,
   StringAllocator,
   batteryCableMm2,
   batteryCapBySurplus,
+  batteryFill,
+  batteryFit,
   batteryKwhForTarget,
+  billRecommendation,
   blockingFailures,
   buildBom,
   buildQuoteDocument,
   primetech_2026_11_28_exports as catalog,
+  chosenInverters,
   computeProject,
   consumptionFromBillPhp,
   consumptionFromBills,
   consumptionFromMonthlyKwh,
   defaultOrientationFactor,
   designDcLimitV,
+  dyness_2026_11_29_exports as dyness,
   equalSplits,
   equipmentCostPhp,
   fillSurfaces,
@@ -1192,6 +1317,8 @@ export {
   proposeStrings,
   quoteOptionFromProject,
   quoteTotals,
+  recommendBattery,
+  recommendPanel,
   rowLengthMm,
   rowsFromArrays,
   runSafetyChecks,
@@ -1204,6 +1331,7 @@ export {
   stringFuseA,
   stringVmpHot,
   stringVocCold,
+  suitableInverters,
   summariseMppts,
   surplus,
   toDesignBundle,

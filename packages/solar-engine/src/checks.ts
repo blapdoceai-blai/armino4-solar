@@ -77,14 +77,17 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
       });
     }
     const listed = inv.compatibleBatteryIds.includes(b.id);
+    const claimed = !listed && (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === inv.brand.toLowerCase());
     push({
       code: 'BATTERY_COMPAT',
-      status: listed ? 'pass' : 'fail',
+      status: listed ? 'pass' : claimed ? 'warn' : 'fail',
       value: b.model,
       limit: 'inverter compatibility list',
       message: listed
         ? `${b.model} is on the ${inv.model} compatibility list.`
-        : `${b.model} is not confirmed on the ${inv.model} compatibility list — get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ''}.`,
+        : claimed
+          ? `${b.brand}'s datasheet lists ${inv.brand} as compatible, but ${b.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} — confirm in writing before installing.`
+          : `${b.model} is not confirmed on the ${inv.model} compatibility list — get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ''}.`,
     });
     if (!b.knownBrand) push({ code: 'BRAND_BATTERY', status: 'warn', value: b.brand, message: `Battery brand ${b.brand} is unknown — verify PH warranty support.` });
   }

@@ -21,7 +21,9 @@
         "targetOffsetBetter": 1,
         "targetOffsetBest": 1,
         "brownoutReserveKwh": 3,
-        "mountingSparesPct": 0.1
+        "mountingSparesPct": 0.1,
+        "cloudyFactor": 0.5,
+        "rainyFactor": 0.2
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -510,7 +512,9 @@
         "targetOffsetBetter": 1,
         "targetOffsetBest": 1,
         "brownoutReserveKwh": 3,
-        "mountingSparesPct": 0.1
+        "mountingSparesPct": 0.1,
+        "cloudyFactor": 0.5,
+        "rainyFactor": 0.2
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -1025,7 +1029,9 @@
         "targetOffsetBetter": 1,
         "targetOffsetBest": 1,
         "brownoutReserveKwh": 3,
-        "mountingSparesPct": 0.1
+        "mountingSparesPct": 0.1,
+        "cloudyFactor": 0.5,
+        "rainyFactor": 0.2
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",

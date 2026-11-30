@@ -14,3 +14,22 @@ export function clock12(hhmm: string | null): string {
   const h12 = h % 12 === 0 ? 12 : h % 12;
   return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
 }
+
+/** Panel groups (strings) per surface and where they land, e.g. "Surface 1: 4 groups of 7 → MPPT 1 (PV1, PV2), MPPT 2 (PV3, PV4)". */
+export function wiringText(
+  strings: { surfaceId: string; series: number; mppt: number; input: number }[],
+  surfaces: { id: string; name: string }[],
+  inputsPerMppt = 2,
+): string[] {
+  const bySurface = new Map<string, typeof strings>();
+  for (const s of strings) bySurface.set(s.surfaceId, [...(bySurface.get(s.surfaceId) ?? []), s]);
+  return [...bySurface.entries()].map(([id, ss]) => {
+    const name = surfaces.find((x) => x.id === id)?.name ?? id;
+    const lens = [...new Set(ss.map((x) => x.series))];
+    const byMppt = new Map<number, number[]>();
+    for (const s of ss) byMppt.set(s.mppt, [...(byMppt.get(s.mppt) ?? []), (s.mppt - 1) * inputsPerMppt + s.input]);
+    const where = [...byMppt.entries()].map(([m, pv]) => `MPPT ${m} (${pv.map((x) => `PV${x}`).join(', ')})`).join(', ');
+    const n = ss.length;
+    return `${name}: ${n} group${n > 1 ? 's' : ''} of ${lens.join('/')} panels in series → ${where}`;
+  });
+}

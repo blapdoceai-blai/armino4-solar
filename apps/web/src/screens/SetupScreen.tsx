@@ -1,10 +1,17 @@
-import { defaultOrientationFactor, type Assumptions } from '@armino4/solar-engine';
-import { BATTERIES, DIRECTIONS, newSurfaceId, PANELS, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
-import { num, peso, peso2 } from '../format';
+import { batteryFill, batteryFit, catalog, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
+import { priceOf, type Equipment } from '../equipment';
+import type { Computed } from '../compute';
+import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
+import { num, peso, peso2, wiringText } from '../format';
 
 interface Props {
   p: ProjectState;
   set: (fn: (p: ProjectState) => ProjectState) => void;
+  /** The panel and battery in use and the recommendation. */
+  eq: Equipment;
+  compat: { inverterId: string; batteryId: string }[];
+  /** Computed designs (null while there is no project). */
+  c: Computed | null;
 }
 
 type NumKey = { [K in keyof Assumptions]: Assumptions[K] extends number ? K : never }[keyof Assumptions];
@@ -22,6 +29,8 @@ const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: stri
   { key: 'targetOffsetBest', label: 'Best: target offset', step: 0.05, pct: true },
   { key: 'brownoutReserveKwh', label: 'Best: brownout reserve', step: 0.5, unit: 'kWh' },
   { key: 'mountingSparesPct', label: 'Mounting spares', step: 0.01, pct: true },
+  { key: 'cloudyFactor', label: 'Cloudy day: solar output', step: 0.05, pct: true },
+  { key: 'rainyFactor', label: 'Rainy day: solar output', step: 0.05, pct: true },
 ];
 
 function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string }) {
@@ -41,8 +50,204 @@ function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: num
   );
 }
 
-export function SetupScreen({ p, set }: Props) {
+function uniqueBy<T>(xs: T[], key: (x: T) => string): T[] {
+  return xs.filter((x, i) => xs.findIndex((y) => key(y) === key(x)) === i);
+}
+
+function FillCell({ f }: { f: BatteryFill }) {
+  if (f.hours === null) return <span className="warn">no charge</span>;
+  if (!f.fills) return <span className="warn">not full ({pctText(f.reached)})</span>;
+  return <>{num(f.hours, 1)} h</>;
+}
+
+const pctText = (x: number) => `${Math.round(x * 100)}%`;
+
+/** Step 3: the bill's panel count against what fits on the surfaces; the smaller one goes to sizing. */
+function FitSummary({ c, surfaces }: { c: Computed; surfaces: { id: string; name: string }[] }) {
+  if (c.preliminary) {
+    return <div className="banner warn">No surfaces yet. Sizing shows the bill's recommendation on an ideal roof until you add the client's surfaces; it cannot be saved or quoted.</div>;
+  }
+  return (
+    <div className="stack">
+      <table className="fit">
+        <thead>
+          <tr>
+            <th>Option</th>
+            <th>Bill needs</th>
+            <th>Fits and used</th>
+            <th>Bill covered</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.options.map((v) => {
+            const need = c.rec.find((r) => r.label === v.option.label)?.panels ?? 0;
+            const used = v.option.production.panels;
+            return (
+              <tr key={v.option.label} className={used < need ? 'short' : ''}>
+                <td>{v.option.label}</td>
+                <td>{need}</td>
+                <td>{used}</td>
+                <td>{pctText(v.option.offset)}</td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <h3>Hours of sun to fill the battery to 100%</h3>
+      <table className="fit">
+        <thead>
+          <tr>
+            <th>Option</th>
+            <th>Battery</th>
+            <th>Sunny ({pctText(1)})</th>
+            <th>Cloudy ({pctText(c.options[0]?.option.assumptions.cloudyFactor ?? 0.5)})</th>
+            <th>Rainy ({pctText(c.options[0]?.option.assumptions.rainyFactor ?? 0.2)})</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.options.map((v) => {
+            const o = v.option;
+            const a = o.assumptions;
+            const fill = (weather: number) =>
+              batteryFill({ kWp: o.production.kWp, batteryKwh: o.batteryKwh, dayKwh: c.consumption.dayKwh, inverterKw: o.inverter.acKw, weather, assumptions: a });
+            return (
+              <tr key={o.label}>
+                <td>{o.label}</td>
+                <td>{num(o.batteryKwh, 1)} kWh</td>
+                {[1, a.cloudyFactor, a.rainyFactor].map((w, i) => (
+                  <td key={i}>
+                    <FillCell f={fill(w)} />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <small>
+        From the battery's low cutoff to full, after the house's daytime use. A full-sun day gives about {num(c.options[0]?.option.assumptions.peakSunHours ?? 4.5, 1)} sun
+        hours; "not full" shows how far it gets by sunset. Cloudy and rainy outputs are typical values, editable under Assumptions.
+      </small>
+
+      <h3>How the panels are grouped and wired</h3>
+      {uniqueBy(c.options, (v) => JSON.stringify(v.option.strings)).map((v) => (
+        <div key={v.option.label}>
+          <strong>{c.options.filter((x) => JSON.stringify(x.option.strings) === JSON.stringify(v.option.strings)).map((x) => x.option.label).join(' / ')}</strong>
+          {' · '}
+          {v.option.inverter.model}
+          <ul className="wiring">
+            {wiringText(v.option.strings, surfaces, v.option.inverter.inputsPerMppt).map((t) => (
+              <li key={t}>{t}</li>
+            ))}
+            {v.option.unstrung.map((u) => (
+              <li key={u.surfaceId} className="warn">
+                {surfaces.find((x) => x.id === u.surfaceId)?.name ?? u.surfaceId}: {u.panels} panels cannot be grouped on the inverter's inputs
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+      <small>One group (string) per inverter input, equal lengths on each MPPT, and only panels facing the same way share an MPPT.</small>
+      {c.options.some((v) => v.option.limitedBySite) ? (
+        <small className="warn">
+          The surfaces are full before the bill's target. Sizing uses the panels that fit. To get closer to the target, add more roof, wall or carport area, or raise the panels that fit on each.
+        </small>
+      ) : (
+        <small>The surfaces hold every panel the bill needs, so sizing uses the bill's count.</small>
+      )}
+    </div>
+  );
+}
+
+const FACINGS: { name: string; factor: number }[] = [
+  { name: 'Roof or carport', factor: 1 },
+  { name: 'Wall E / W / S', factor: 0.5 },
+  { name: 'Wall N / NE / NW', factor: 0.3 },
+];
+
+/**
+ * Where the recommended panels work: for each kind of surface, how much of the bill the
+ * recommended counts cover there, and how many panels that surface would need for 100%.
+ */
+function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState; panelW: number; maxPvKwp?: number }) {
+  const invMax = maxPvKwp ? Math.floor((maxPvKwp * 1000) / panelW) : Infinity;
+  const perPanelDaily = (panelW / 1000) * specificYield(p.assumptions);
+  const daily = c.consumption.dailyKwh;
+  const shown = c.rec.filter((r, i, all) => all.findIndex((x) => x.panels === r.panels) === i);
+  return (
+    <>
+      <h3>Where these panels work best</h3>
+      <table className="fit">
+        <thead>
+          <tr>
+            <th>Surface</th>
+            <th>Output per panel</th>
+            {shown.map((r) => (
+              <th key={r.label}>
+                {r.panels} panels cover
+              </th>
+            ))}
+            <th>Panels for 100%</th>
+          </tr>
+        </thead>
+        <tbody>
+          {FACINGS.map((f) => (
+            <tr key={f.name}>
+              <td>{f.name}</td>
+              <td>{pctText(f.factor)}</td>
+              {shown.map((r) => (
+                <td key={r.label}>{pctText(Math.min(9.99, (r.panels * perPanelDaily * f.factor) / daily))}</td>
+              ))}
+              <td>
+                {Math.ceil(daily / (perPanelDaily * f.factor) - 1e-9)}
+                {Math.ceil(daily / (perPanelDaily * f.factor) - 1e-9) > invMax ? '*' : ''}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <small>
+        Put the panels on a roof or carport for the full harvest. The same panel on a west or east wall makes about half, and on a north wall about a third, so the bill
+        needs more panels there. These output factors are editable on each surface below. Step 2 shows what the client's actual surfaces can produce.
+        {Number.isFinite(invMax) ? ` * More than the ${invMax} panels one inverter can take: it would need a second inverter.` : ''}
+      </small>
+    </>
+  );
+}
+
+const FIT_NOTE = { pass: '', warn: ' · confirm with inverter maker', fail: ' · not on inverter list' } as const;
+const panelName = (x: PanelSpec) => `${x.brand} ${x.watts} W${x.tier1 ? ' · Tier 1' : ''}`;
+const priceText = (id: string) => {
+  const v = priceOf(id);
+  return v == null ? 'price TBD' : peso(v);
+};
+const perUnit = (id: string, size: number, unit: string, digits: number) => {
+  const v = priceOf(id);
+  return v == null || !size ? '' : ` (₱${(v / size).toLocaleString('en-PH', { maximumFractionDigits: digits, minimumFractionDigits: digits })}/${unit})`;
+};
+/** Priced first, cheapest first; unpriced keep their order. */
+function byPrice<T extends { id: string }>(xs: T[]): T[] {
+  return [...xs].sort((a, b) => (priceOf(a.id) ?? Infinity) - (priceOf(b.id) ?? Infinity));
+}
+function waiting(type: keyof typeof NEEDS_DATASHEET) {
+  return NEEDS_DATASHEET[type].map((id) => {
+    const pr = catalog.PRICES.find((x) => x.itemId === id);
+    return (
+      <option key={id} value={id} disabled>
+        {pr?.description ?? id} · {priceText(id)} · needs datasheet
+      </option>
+    );
+  });
+}
+
+export function SetupScreen({ p, set, eq, compat, c }: Props) {
   const a = p.assumptions;
+  const invWithCompat = withCompatibility(INVERTERS, compat);
+  const suitable = suitableInverters(invWithCompat, p.supplyPhase, eq.battery);
+  const chosenInv = INVERTERS.find((x) => x.id === p.inverterId);
+  const invChoices = INVERTERS;
+  const cheapestPanel = byPrice(PANELS).find((x) => priceOf(x.id) != null);
+  const cheapestBattery = byPrice(BATTERIES).find((x) => priceOf(x.id) != null);
   const updSurface = (id: string, patch: Partial<SurfaceInput>) =>
     set((s) => ({ ...s, surfaces: s.surfaces.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
 
@@ -86,30 +291,99 @@ export function SetupScreen({ p, set }: Props) {
           <label>
             Panel
             <select value={p.panelId} onChange={(e) => set((s) => ({ ...s, panelId: e.target.value }))}>
-              {PANELS.map((x) => (
+              <option value="">Recommended: {panelName(eq.recPanel)} · {priceText(eq.recPanel.id)}</option>
+              {byPrice(PANELS).map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.brand} {x.watts} W{x.tier1 ? ' · Tier 1' : ''}
+                  {panelName(x)} · {priceText(x.id)}
+                  {perUnit(x.id, x.watts, 'W', 2)}
+                  {x.id === cheapestPanel?.id ? ' · cheapest' : ''}
                 </option>
               ))}
+              {waiting('panel')}
             </select>
           </label>
           <label>
             Battery unit
             <select value={p.batteryId} onChange={(e) => set((s) => ({ ...s, batteryId: e.target.value }))}>
-              {BATTERIES.map((x) => (
+              <option value="">Recommended: {eq.recBattery.model} · {priceText(eq.recBattery.id)}</option>
+              {byPrice(BATTERIES).map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.model}
+                  {x.model} · {priceText(x.id)}
+                  {perUnit(x.id, x.kwh, 'kWh', 0)}
+                  {x.id === cheapestBattery?.id ? ' · cheapest' : ''}
+                  {FIT_NOTE[batteryFit(x, invWithCompat, p.supplyPhase)]}
                 </option>
               ))}
+              {waiting('battery')}
+            </select>
+          </label>
+          <label>
+            Inverter
+            <select value={p.inverterId ?? ''} onChange={(e) => set((s) => ({ ...s, inverterId: e.target.value || undefined }))}>
+              <option value="">Recommended: smallest that fits each option{suitable[0] ? ` (${suitable[0].model})` : ''}</option>
+              {byPrice(invChoices).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.model} · {x.acKw} kW {x.phase}-phase {x.batteryClass ?? 'grid-tie'} · {priceText(x.id)}
+                  {suitable.includes(x) ? '' : ' · does not suit this supply or battery'}
+                </option>
+              ))}
+              {waiting('inverter')}
             </select>
           </label>
         </div>
-        <small>The inverter is picked per option from the catalog: smallest hybrid that matches the supply phase and battery voltage class.</small>
+        {p.inverterId && chosenInv && !suitable.includes(chosenInv) ? (
+          <div className="banner fail">
+            {chosenInv.model} is {chosenInv.phase}-phase with a {chosenInv.batteryClass ?? 'no'} battery input; this client has a {p.supplyPhase}-phase supply and a{' '}
+            {eq.battery.nominalV <= 60 ? 'low-voltage (48 V)' : 'high-voltage'} battery. The safety checks will fail until you change it.
+          </div>
+        ) : null}
+        <small>
+          The app recommends each item: priced models first, then the best battery compatibility, then the lowest price per watt or per kWh. Pick another model only to
+          override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
+          {eq.panelAuto ? '' : ` Panel: you chose ${panelName(eq.panel)} instead of the recommended ${panelName(eq.recPanel)}.`}
+          {eq.batteryAuto ? '' : ` Battery: you chose ${eq.battery.model} instead of the recommended ${eq.recBattery.model}.`}
+          {p.inverterId && chosenInv ? ` Inverter: every option uses ${chosenInv.model}.` : ''}
+          {' '}Greyed-out models are on the supplier's price list but need their datasheet values before the app can check them.
+        </small>
       </section>
+
+      {c && c.rec.length > 0 && (
+        <section className="card">
+          <h2>Step 1 · Panels the bill needs</h2>
+          <table className="fit">
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th>Panels</th>
+                <th>kWp</th>
+                <th>Batteries</th>
+              </tr>
+            </thead>
+            <tbody>
+              {c.rec.map((r) => (
+                <tr key={r.label}>
+                  <td>
+                    {r.label} ({pctText(r.targetOffset)})
+                  </td>
+                  <td>{r.panels}</td>
+                  <td>{r.kWp.toFixed(2)}</td>
+                  <td>{r.batteryCount}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <small>
+            From {Math.round(p.monthlyKwh).toLocaleString('en-PH')} kWh a month with {eq.panel.brand} {eq.panel.watts} W panels, assuming a south-facing or flat roof with room for
+            every panel. Next, enter the roof, walls or carport the client really has: the final panel count is what fits there, and that count is used in sizing.
+            {c.rec.some((r) => r.cappedByInverter) ? ' Some options hit the inverter’s PV limit before reaching the target.' : ''}
+          </small>
+          <FacingGuide c={c} p={p} panelW={eq.panel.watts} maxPvKwp={suitable[0]?.maxPvKwp} />
+        </section>
+      )}
 
       <section className="card">
         <div className="row-between">
-          <h2>Roof, wall and carport surfaces</h2>
+          <h2>Step 2 · Roof, wall and carport surfaces</h2>
           <button
             className="ghost"
             onClick={() =>
@@ -173,6 +447,7 @@ export function SetupScreen({ p, set }: Props) {
           ))}
         </div>
         <small>Phase 1 uses the panel count that fits each surface. Walls facing west or east produce about 50% of a roof panel; north walls about 30%.</small>
+        {c && c.rec.length > 0 && <FitSummary c={c} surfaces={p.surfaces} />}
       </section>
 
       <section className="card">

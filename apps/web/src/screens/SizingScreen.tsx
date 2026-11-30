@@ -1,6 +1,6 @@
 import type { Computed } from '../compute';
-import { clock12, num, peso, peso2, pct } from '../format';
-import { BATTERIES, PANELS, type ProjectState } from '../state';
+import { clock12, num, peso, peso2, pct, wiringText } from '../format';
+import { type ProjectState } from '../state';
 
 interface Props {
   p: ProjectState;
@@ -12,8 +12,7 @@ interface Props {
 export function SizingScreen({ p, c, set, goto }: Props) {
   const a = p.assumptions;
   const cons = c.consumption;
-  const panel = PANELS.find((x) => x.id === p.panelId) ?? PANELS[0]!;
-  const battery = BATTERIES.find((x) => x.id === p.batteryId) ?? BATTERIES[0]!;
+  const { panel, battery } = c.eq;
   return (
     <div className="stack">
       <section className="card">
@@ -33,6 +32,11 @@ export function SizingScreen({ p, c, set, goto }: Props) {
       </section>
 
       {c.error && <div className="banner fail">Sizing failed: {c.error}</div>}
+      {c.preliminary && (
+        <div className="banner warn">
+          Preliminary: no surfaces entered yet, so these options use the bill's recommended panel count on an ideal roof. Add the client's surfaces under Project &amp; assumptions.
+        </div>
+      )}
 
       <div className="options">
         {c.options.map((v) => {
@@ -72,7 +76,7 @@ export function SizingScreen({ p, c, set, goto }: Props) {
                   {o.inverter.model}
                 </dd>
                 <dt>Strings</dt>
-                <dd>{o.strings.length ? o.strings.map((s) => `${s.series}S on MPPT${s.mppt}/${s.input}`).join(', ') : 'none'}</dd>
+                <dd>{o.strings.length ? wiringText(o.strings, p.surfaces, o.inverter.inputsPerMppt).join('; ') : 'none'}</dd>
                 <dt>Battery</dt>
                 <dd>
                   {o.batteryCount} × {battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}
@@ -90,7 +94,7 @@ export function SizingScreen({ p, c, set, goto }: Props) {
                 <dt>Payback</dt>
                 <dd>{Number.isFinite(v.savings.paybackYears) ? `${num(v.savings.paybackYears)} years on equipment` : 'n/a'}</dd>
               </dl>
-              {o.limitedBySite && <p className="note warn">The surfaces are full before the target was reached.</p>}
+              {o.limitedBySite && <p className="note warn">The surfaces are full before the bill target: this option uses the panels that fit.</p>}
               {o.unstrung.some((u) => u.panels > 0) && <p className="note warn">Some panels could not be strung on this inverter and were left out.</p>}
               <div className="row">
                 <button className={selected ? 'primary' : ''} onClick={() => set((s) => ({ ...s, selectedOption: o.label }))}>

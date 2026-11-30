@@ -32,6 +32,8 @@ export interface ProjectInput {
   panel: PanelSpec;
   battery: BatterySpec;
   inverters: InverterSpec[];
+  /** The installer's fixed inverter (engine id). Absent: the smallest suitable one per option. */
+  inverterId?: string;
   prices: PriceEntry[];
   avoidBrands?: string[];
   /** Written inverter–battery confirmations (e.g. the compatibility table), by engine ids. */
@@ -40,6 +42,11 @@ export interface ProjectInput {
   bomEdits?: Record<string, BomEdit>;
   /** Installer-added lines per option. */
   bomExtra?: Partial<Record<OptionLabel, BomLine[]>>;
+  /**
+   * With no usable surfaces yet, size on an ideal roof (see billRecommendation) instead of
+   * returning empty options. The result is then marked preliminary. Default false (server saves).
+   */
+  planWithoutSurfaces?: boolean;
 }
 
 export interface ProjectOption {
@@ -52,6 +59,58 @@ export interface ProjectResult {
   consumption: Consumption;
   options: ProjectOption[];
   engineVersion: string;
+  /** Sized on the ideal roof because no surfaces were entered yet: not for quoting. */
+  preliminary?: boolean;
+}
+
+/**
+ * Stand-in for sizing from the bill alone: a flat/south roof with room for every panel, split in
+ * two sections so it can use both MPPTs (one surface lands on one MPPT).
+ */
+export const IDEAL_ROOF: ProjectSurface[] = ['A', 'B'].map((x) => ({
+  id: `ideal-roof-${x.toLowerCase()}`,
+  name: `Ideal roof ${x} (bill only)`,
+  type: 'roof',
+  direction: 'S',
+  orientationFactor: 1,
+  maxPanels: 100,
+  panelsPerRow: 8,
+}));
+
+export interface BillRecommendation {
+  label: OptionLabel;
+  targetOffset: number;
+  panels: number;
+  kWp: number;
+  batteryCount: number;
+  /** The inverter's PV limit capped the count before the target was reached. */
+  cappedByInverter: boolean;
+}
+
+/**
+ * Step 1 of sizing: how many panels the bill calls for, before the site is surveyed.
+ * Assumes an ideal roof with room for every panel; the surfaces then limit it (computeProject).
+ */
+export function billRecommendation(i: Omit<ProjectInput, 'surfaces'>): BillRecommendation[] {
+  const a = i.assumptions;
+  const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
+  return sizeOptions({
+    consumption,
+    surfaces: IDEAL_ROOF,
+    panel: i.panel,
+    inverters: withCompatibility(chosenInverters(i.inverters, i.inverterId), i.compatibility),
+    battery: i.battery,
+    supplyPhase: i.supplyPhase,
+    assumptions: a,
+    avoidBrands: i.avoidBrands,
+  }).map((o) => ({
+    label: o.label,
+    targetOffset: o.targetOffset,
+    panels: o.production.panels,
+    kWp: o.production.kWp,
+    batteryCount: o.batteryCount,
+    cappedByInverter: o.limitedBySite,
+  }));
 }
 
 export function withCompatibility(inverters: InverterSpec[], compat: { inverterId: string; batteryId: string }[] = []): InverterSpec[] {
@@ -62,14 +121,31 @@ export function withCompatibility(inverters: InverterSpec[], compat: { inverterI
   });
 }
 
-export function computeProject(i: ProjectInput): ProjectResult {
+/**
+ * A fixed choice limits sizing to that one inverter, even when it does not suit the supply or the
+ * battery: the safety checks then say why (phase, battery class). An unknown id falls back to auto.
+ */
+export function chosenInverters(inverters: InverterSpec[], inverterId?: string): InverterSpec[] {
+  const one = inverterId ? inverters.find((x) => x.id === inverterId) : undefined;
+  return one ? [one] : inverters;
+}
+
+/** Inverters that suit the supply phase and the battery's voltage class (what Auto picks from). */
+export function suitableInverters(inverters: InverterSpec[], supplyPhase: SupplyPhase, battery: BatterySpec): InverterSpec[] {
+  const cls = battery.nominalV <= 60 ? 'LV' : 'HV';
+  return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls);
+}
+
+export function computeProject(input: ProjectInput): ProjectResult {
+  const preliminary = !!input.planWithoutSurfaces && !input.surfaces.some((s) => s.maxPanels > 0);
+  const i = preliminary ? { ...input, surfaces: IDEAL_ROOF } : input;
   const a = i.assumptions;
   const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
   const options = sizeOptions({
     consumption,
     surfaces: i.surfaces,
     panel: i.panel,
-    inverters: withCompatibility(i.inverters, i.compatibility),
+    inverters: withCompatibility(chosenInverters(i.inverters, i.inverterId), i.compatibility),
     battery: i.battery,
     supplyPhase: i.supplyPhase,
     assumptions: a,
@@ -113,6 +189,50 @@ export function computeProject(i: ProjectInput): ProjectResult {
     });
     return { option, bom, savings: sv };
   });
-  return { consumption, options: result, engineVersion: ENGINE_VERSION };
+  return { consumption, options: result, engineVersion: ENGINE_VERSION, ...(preliminary ? { preliminary } : {}) };
 }
 
+
+const unitPrice = (prices: PriceEntry[], id: string) => prices.find((x) => x.itemId === id)?.unitPricePhp ?? null;
+
+/**
+ * The panel the app recommends: priced first, then Tier 1, then the lowest ₱ per watt.
+ * The installer can override it; the safety checks run on whatever is chosen.
+ */
+export function recommendPanel(panels: PanelSpec[], prices: PriceEntry[]): PanelSpec | undefined {
+  const score = (x: PanelSpec) => {
+    const p = unitPrice(prices, x.id);
+    return [p == null ? 1 : 0, x.tier1 ? 0 : 1, p == null ? 0 : p / x.watts] as const;
+  };
+  return [...panels].sort((a, b) => cmp(score(a), score(b)))[0];
+}
+
+/**
+ * Whether a battery can pass with some inverter that suits this supply:
+ * 'pass' (on the inverter maker's list), 'warn' (the battery's datasheet names the brand), 'fail'.
+ */
+export function batteryFit(battery: BatterySpec, inverters: InverterSpec[], supplyPhase: SupplyPhase): 'pass' | 'warn' | 'fail' {
+  const fits = suitableInverters(inverters, supplyPhase, battery);
+  if (fits.some((x) => x.compatibleBatteryIds.includes(battery.id))) return 'pass';
+  const brands = (battery.inverterBrandsListed ?? []).map((b) => b.toLowerCase());
+  if (fits.some((x) => brands.includes(x.brand.toLowerCase()))) return 'warn';
+  return 'fail';
+}
+
+/**
+ * The battery the app recommends: priced first, then the best compatibility, then the lowest ₱ per kWh.
+ * Pass `inverters` already merged with written confirmations (withCompatibility).
+ */
+export function recommendBattery(batteries: BatterySpec[], inverters: InverterSpec[], supplyPhase: SupplyPhase, prices: PriceEntry[]): BatterySpec | undefined {
+  const rank = { pass: 0, warn: 1, fail: 2 } as const;
+  const score = (x: BatterySpec) => {
+    const p = unitPrice(prices, x.id);
+    return [p == null ? 1 : 0, rank[batteryFit(x, inverters, supplyPhase)], p == null ? 0 : p / x.kwh] as const;
+  };
+  return [...batteries].sort((a, b) => cmp(score(a), score(b)))[0];
+}
+
+function cmp(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  return 0;
+}

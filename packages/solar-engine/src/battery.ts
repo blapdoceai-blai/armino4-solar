@@ -96,3 +96,36 @@ export function secondBattery(p: {
     firstRunsOut: p.nightNeedKwh > one,
   };
 }
+
+export interface BatteryFill {
+  /** Hours of sun to take the battery from its cutoff to 100%; null if it does not charge at all. */
+  hours: number | null;
+  /** Fills within the day's sun hours. */
+  fills: boolean;
+  /** Share of the battery filled by the end of the sun hours (1 = full). */
+  reached: number;
+  /** Charging power at midday after the house's daytime load, kW. */
+  chargeKw: number;
+}
+
+/**
+ * How long the panels take to fill the battery from its cutoff (1 − DoD) to 100%, in sunny,
+ * cloudy or rainy weather (weather = output vs. a full-sun day). Midday PV power is
+ * kWp × derating × weather; the house's daytime load (spread over 12 h) comes off first;
+ * the inverter's power caps the charge. The sun window is the peak sun hours.
+ */
+export function batteryFill(p: {
+  kWp: number;
+  batteryKwh: number;
+  dayKwh: number;
+  inverterKw: number;
+  weather: number;
+  assumptions: Assumptions;
+}): BatteryFill {
+  const a = p.assumptions;
+  const needKwh = (p.batteryKwh * a.batteryDoD) / a.chargeEfficiency;
+  const chargeKw = Math.min(p.kWp * a.derating * p.weather - p.dayKwh / 12, p.inverterKw);
+  if (chargeKw <= 0 || needKwh <= 0) return { hours: null, fills: false, reached: 0, chargeKw: Math.max(0, chargeKw) };
+  const hours = needKwh / chargeKw;
+  return { hours, fills: hours <= a.peakSunHours + 1e-9, reached: Math.min(1, (chargeKw * a.peakSunHours) / needKwh), chargeKw };
+}
