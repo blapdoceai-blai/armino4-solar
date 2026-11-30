@@ -574,7 +574,11 @@ function quoteTotals(q) {
 var PEE_DISCLAIMER = "Prepared for review \u2014 must be signed and sealed by a licensed PEE before permit submission.";
 
 // src/quote-doc.ts
-var standardLaborPhp = (r, kWp) => Math.ceil((r.perKwpPhp * kWp + r.fixedPhp) / 100) * 100;
+var RECOMMENDED_LABOR = { perKwpPhp: 0, fixedPhp: 0, pctOfEquipment: 0.1 };
+var RECOMMENDED_PERMITS = { fixedPhp: 0, pctOfEquipment: 0.04 };
+var up100 = (x) => x > 0 ? Math.ceil(x / 100 - 1e-9) * 100 : 0;
+var standardLaborPhp = (r, kWp, equipmentPhp = 0) => up100(r.perKwpPhp * kWp + r.fixedPhp + (r.pctOfEquipment ?? 0) * equipmentPhp);
+var standardPermitsPhp = (r, equipmentPhp) => up100(r.fixedPhp + (r.pctOfEquipment ?? 0) * equipmentPhp);
 var DEFAULT_TERMS = {
   markupPct: 0.2,
   laborPhp: 0,
@@ -602,13 +606,15 @@ var to12h = (hhmm) => {
   return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
 var equipmentCostPhp = (o) => r2(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
-var optionLaborPhp = (o, t) => t.laborRates ? standardLaborPhp(t.laborRates, o.kWp) : t.laborPhp;
+var optionLaborPhp = (o, t) => t.laborRates ? standardLaborPhp(t.laborRates, o.kWp, o.equipmentPhp ?? 0) : t.laborPhp;
+var optionPermitsPhp = (o, t) => t.permitRates ? standardPermitsPhp(t.permitRates, o.equipmentPhp ?? 0) : t.permitsPhp;
 function optionTotals(o, t) {
+  const equipmentPhp = equipmentCostPhp(o);
   return quoteTotals({
-    equipmentPhp: equipmentCostPhp(o),
+    equipmentPhp,
     markupPct: t.markupPct,
-    laborPhp: optionLaborPhp(o, t),
-    permitsPhp: t.permitsPhp,
+    laborPhp: optionLaborPhp({ kWp: o.kWp, equipmentPhp }, t),
+    permitsPhp: optionPermitsPhp({ equipmentPhp }, t),
     contingencyPct: t.contingencyPct,
     validityDays: t.validityDays,
     issuedOn: t.issuedOn
@@ -1279,6 +1285,8 @@ export {
   ENGINE_VERSION,
   IDEAL_ROOF,
   PEE_DISCLAIMER,
+  RECOMMENDED_LABOR,
+  RECOMMENDED_PERMITS,
   StringAllocator,
   batteryCableMm2,
   batteryCapBySurplus,
@@ -1309,6 +1317,7 @@ export {
   nightCoverage,
   offset,
   optionLaborPhp,
+  optionPermitsPhp,
   optionTotals,
   panelsForKwp,
   paybackYears,
@@ -1328,6 +1337,7 @@ export {
   sizeOptions,
   specificYield,
   standardLaborPhp,
+  standardPermitsPhp,
   stringFuseA,
   stringVmpHot,
   stringVocCold,

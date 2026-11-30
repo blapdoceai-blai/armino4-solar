@@ -285,8 +285,11 @@ export async function createQuote(db: SupabaseClient, designId: string, t: Quote
       design_id: designId,
       markup_pct: t.markupPct,
       labor_php: t.laborPhp,
-      ...(t.laborRates ? { labor_rates: { per_kwp_php: t.laborRates.perKwpPhp, fixed_php: t.laborRates.fixedPhp } } : {}),
+      ...(t.laborRates
+        ? { labor_rates: { per_kwp_php: t.laborRates.perKwpPhp, fixed_php: t.laborRates.fixedPhp, pct_of_equipment: t.laborRates.pctOfEquipment ?? 0 } }
+        : {}),
       permits_php: t.permitsPhp,
+      ...(t.permitRates ? { permit_rates: { fixed_php: t.permitRates.fixedPhp, pct_of_equipment: t.permitRates.pctOfEquipment ?? 0 } } : {}),
       contingency_pct: t.contingencyPct,
       validity_days: t.validityDays,
       warranties: t.warranties,
