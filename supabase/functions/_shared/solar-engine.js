@@ -482,7 +482,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     end += 4;
   }
   const railRuns = 2 * lengths.length;
-  const base2 = {
+  const base3 = {
     rails,
     splices,
     lFeet,
@@ -505,7 +505,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     groundingLugs: railRuns,
     earthingClips: sp2(mid),
     railRuns,
-    base: base2,
+    base: base3,
     rowLengthsMm: lengths
   };
 }
@@ -1491,6 +1491,33 @@ var SOURCES4 = {
   "goodwe-hybrid-6k": "GoodWe ES Uniq datasheet V2.1 GW6000-ES-C10 (PDF from Billy 2026-11-30); model to confirm with Prime Tech"
 };
 
+// src/catalog/deye-2026-11-30.ts
+var deye_2026_11_30_exports = {};
+__export(deye_2026_11_30_exports, {
+  DEYE_10K: () => DEYE_10K,
+  DEYE_6K: () => DEYE_6K,
+  DEYE_8K: () => DEYE_8K,
+  DEYE_INVERTERS: () => DEYE_INVERTERS,
+  SOURCES: () => SOURCES5
+});
+var base2 = {
+  brand: "Deye",
+  phase: "single",
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  mpptCount: 2,
+  mpptRangeV: [150, 425],
+  maxDcV: 500,
+  compatibleBatteryIds: [],
+  tier1OrKnownBrand: true
+};
+var DEYE_6K = { ...base2, id: "deye-sun-6k-sg05lp1", model: "Deye SUN-6K-SG05LP1-EU-AM2-P 6 kW", acKw: 6, inputsPerMppt: 1, maxInputCurrentPerMpptA: 18, maxIscPerMpptA: 27, maxPvKwp: 12 };
+var DEYE_8K = { ...base2, id: "deye-sun-8k-sg05lp1", model: "Deye SUN-8K-SG05LP1-EU-AM2-P 8 kW", acKw: 8, inputsPerMppt: 2, maxInputCurrentPerMpptA: 32, maxIscPerMpptA: 48, maxPvKwp: 16 };
+var DEYE_10K = { ...base2, id: "deye-sun-10k-sg05lp1", model: "Deye SUN-10K-SG05LP1-EU-AM2-P 10 kW", acKw: 10, inputsPerMppt: 2, maxInputCurrentPerMpptA: 32, maxIscPerMpptA: 48, maxPvKwp: 20 };
+var DEYE_INVERTERS = [DEYE_6K, DEYE_8K, DEYE_10K];
+var SRC = "Deye datasheet SUN-3.6-10K-SG05LP1-EU-AM2-P 2026-09-11 (PDF from Billy 2026-11-30)";
+var SOURCES5 = Object.fromEntries(DEYE_INVERTERS.map((x) => [x.id, SRC]));
+
 // src/catalog/ph-warranty.ts
 var PH_WARRANTY = {
   tcl: { status: "unknown" },
@@ -1786,6 +1813,7 @@ export {
   datasheets_2026_11_30_exports as datasheets,
   defaultOrientationFactor,
   designDcLimitV,
+  deye_2026_11_30_exports as deye,
   dyness_2026_11_29_exports as dyness,
   equalSplits,
   equipmentCostPhp,
