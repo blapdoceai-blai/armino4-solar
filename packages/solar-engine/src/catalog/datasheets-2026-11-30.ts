@@ -12,8 +12,8 @@
  *   the ES Uniq (GW8000/GW10K-ES-C10), the single-phase low-voltage hybrid of the same family as the
  *   12 kW one. Confirm with Prime Tech.
  * Not added yet (no full datasheet found): DAH 640 W (DHN-78X16/DG), GoodWe GW6000-ES-C10, SOFAR
- * HYD inverters, SOFAR 16 kWh battery. FoxESS EP6/EP12 are high-voltage (192 V / 384 V) batteries,
- * so they can't go on a GoodWe ES Uniq.
+ * HYD inverters, SOFAR 16 kWh battery (all added later). FoxESS EP6/EP12 are high-voltage (192 V / 384 V) batteries,
+ * so they can't go on a GoodWe ES Uniq. Billy removed FoxESS from the app on 2026-11-30 (migration 15).
  */
 import type { InverterSpec, PanelSpec } from '../types.js';
 
