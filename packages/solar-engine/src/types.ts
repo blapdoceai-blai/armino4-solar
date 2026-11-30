@@ -100,6 +100,8 @@ export interface BatterySpec {
   maxDischargeA?: number;
   ip?: string;
   knownBrand: boolean;
+  /** Inverter brands the battery's own datasheet lists as compatible (not the inverter maker's list). */
+  inverterBrandsListed?: string[];
 }
 
 export interface Surface {

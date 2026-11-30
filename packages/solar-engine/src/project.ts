@@ -32,6 +32,8 @@ export interface ProjectInput {
   panel: PanelSpec;
   battery: BatterySpec;
   inverters: InverterSpec[];
+  /** The installer's fixed inverter (engine id). Absent: the smallest suitable one per option. */
+  inverterId?: string;
   prices: PriceEntry[];
   avoidBrands?: string[];
   /** Written inverter–battery confirmations (e.g. the compatibility table), by engine ids. */
@@ -62,6 +64,21 @@ export function withCompatibility(inverters: InverterSpec[], compat: { inverterI
   });
 }
 
+/**
+ * A fixed choice limits sizing to that one inverter, even when it does not suit the supply or the
+ * battery: the safety checks then say why (phase, battery class). An unknown id falls back to auto.
+ */
+export function chosenInverters(inverters: InverterSpec[], inverterId?: string): InverterSpec[] {
+  const one = inverterId ? inverters.find((x) => x.id === inverterId) : undefined;
+  return one ? [one] : inverters;
+}
+
+/** Inverters that suit the supply phase and the battery's voltage class (what Auto picks from). */
+export function suitableInverters(inverters: InverterSpec[], supplyPhase: SupplyPhase, battery: BatterySpec): InverterSpec[] {
+  const cls = battery.nominalV <= 60 ? 'LV' : 'HV';
+  return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls);
+}
+
 export function computeProject(i: ProjectInput): ProjectResult {
   const a = i.assumptions;
   const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
@@ -69,7 +86,7 @@ export function computeProject(i: ProjectInput): ProjectResult {
     consumption,
     surfaces: i.surfaces,
     panel: i.panel,
-    inverters: withCompatibility(i.inverters, i.compatibility),
+    inverters: withCompatibility(chosenInverters(i.inverters, i.inverterId), i.compatibility),
     battery: i.battery,
     supplyPhase: i.supplyPhase,
     assumptions: a,
@@ -116,3 +133,47 @@ export function computeProject(i: ProjectInput): ProjectResult {
   return { consumption, options: result, engineVersion: ENGINE_VERSION };
 }
 
+
+const unitPrice = (prices: PriceEntry[], id: string) => prices.find((x) => x.itemId === id)?.unitPricePhp ?? null;
+
+/**
+ * The panel the app recommends: priced first, then Tier 1, then the lowest ₱ per watt.
+ * The installer can override it; the safety checks run on whatever is chosen.
+ */
+export function recommendPanel(panels: PanelSpec[], prices: PriceEntry[]): PanelSpec | undefined {
+  const score = (x: PanelSpec) => {
+    const p = unitPrice(prices, x.id);
+    return [p == null ? 1 : 0, x.tier1 ? 0 : 1, p == null ? 0 : p / x.watts] as const;
+  };
+  return [...panels].sort((a, b) => cmp(score(a), score(b)))[0];
+}
+
+/**
+ * Whether a battery can pass with some inverter that suits this supply:
+ * 'pass' (on the inverter maker's list), 'warn' (the battery's datasheet names the brand), 'fail'.
+ */
+export function batteryFit(battery: BatterySpec, inverters: InverterSpec[], supplyPhase: SupplyPhase): 'pass' | 'warn' | 'fail' {
+  const fits = suitableInverters(inverters, supplyPhase, battery);
+  if (fits.some((x) => x.compatibleBatteryIds.includes(battery.id))) return 'pass';
+  const brands = (battery.inverterBrandsListed ?? []).map((b) => b.toLowerCase());
+  if (fits.some((x) => brands.includes(x.brand.toLowerCase()))) return 'warn';
+  return 'fail';
+}
+
+/**
+ * The battery the app recommends: priced first, then the best compatibility, then the lowest ₱ per kWh.
+ * Pass `inverters` already merged with written confirmations (withCompatibility).
+ */
+export function recommendBattery(batteries: BatterySpec[], inverters: InverterSpec[], supplyPhase: SupplyPhase, prices: PriceEntry[]): BatterySpec | undefined {
+  const rank = { pass: 0, warn: 1, fail: 2 } as const;
+  const score = (x: BatterySpec) => {
+    const p = unitPrice(prices, x.id);
+    return [p == null ? 1 : 0, rank[batteryFit(x, inverters, supplyPhase)], p == null ? 0 : p / x.kwh] as const;
+  };
+  return [...batteries].sort((a, b) => cmp(score(a), score(b)))[0];
+}
+
+function cmp(a: readonly number[], b: readonly number[]): number {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
+  return 0;
+}

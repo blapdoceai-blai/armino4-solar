@@ -1,6 +1,6 @@
 import type { Computed } from '../compute';
 import { clock12, num, peso, peso2, pct } from '../format';
-import { BATTERIES, PANELS, type ProjectState } from '../state';
+import { type ProjectState } from '../state';
 
 interface Props {
   p: ProjectState;
@@ -12,8 +12,7 @@ interface Props {
 export function SizingScreen({ p, c, set, goto }: Props) {
   const a = p.assumptions;
   const cons = c.consumption;
-  const panel = PANELS.find((x) => x.id === p.panelId) ?? PANELS[0]!;
-  const battery = BATTERIES.find((x) => x.id === p.batteryId) ?? BATTERIES[0]!;
+  const { panel, battery } = c.eq;
   return (
     <div className="stack">
       <section className="card">

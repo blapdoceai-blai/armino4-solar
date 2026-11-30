@@ -10,7 +10,8 @@ import {
   type DesignOption,
   type Savings,
 } from '@armino4/solar-engine';
-import { BATTERIES, INVERTERS, PANELS, type Override, type ProjectState } from './state';
+import { equipment, type Equipment } from './equipment';
+import { INVERTERS, type Override, type ProjectState } from './state';
 
 export interface EffectiveCheck extends CheckResult {
   override?: Override;
@@ -27,14 +28,16 @@ export interface OptionView {
 }
 
 export interface Computed {
+  /** The panel and battery used, with the recommendation they came from. */
+  eq: Equipment;
   consumption: Consumption;
   options: OptionView[];
   error?: string;
 }
 
 export function compute(p: ProjectState, compatibility: { inverterId: string; batteryId: string }[] = []): Computed {
-  const panel = PANELS.find((x) => x.id === p.panelId) ?? PANELS[0]!;
-  const battery = BATTERIES.find((x) => x.id === p.batteryId) ?? BATTERIES[0]!;
+  const eq = equipment(p, compatibility);
+  const { panel, battery } = eq;
   let r: ProjectResult;
   try {
     r = computeProject({
@@ -45,6 +48,7 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
       panel,
       battery,
       inverters: INVERTERS,
+      inverterId: p.inverterId,
       prices: catalog.PRICES,
       avoidBrands: catalog.AVOID_BRANDS,
       compatibility,
@@ -52,7 +56,7 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
       bomExtra: p.bomExtra as ProjectInput['bomExtra'],
     });
   } catch (e) {
-    return { consumption: consumptionFromMonthlyKwh(p.monthlyKwh, p.assumptions), options: [], error: e instanceof Error ? e.message : String(e) };
+    return { eq, consumption: consumptionFromMonthlyKwh(p.monthlyKwh, p.assumptions), options: [], error: e instanceof Error ? e.message : String(e) };
   }
   const views = r.options.map(({ option, bom, savings }): OptionView => {
     const checks = option.checks.map((c): EffectiveCheck => {
@@ -61,5 +65,5 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
     });
     return { option, bom, savings, checks, blocked: checks.some((c) => c.blocking) };
   });
-  return { consumption: r.consumption, options: views };
+  return { eq, consumption: r.consumption, options: views };
 }

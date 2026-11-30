@@ -13,5 +13,6 @@ export * from './quote-doc.js';
 export * from './sizing.js';
 export * from './bom-builder.js';
 export * as catalog from './catalog/primetech-2026-11-28.js';
+export * as dyness from './catalog/dyness-2026-11-29.js';
 export * from './project.js';
 export * from './persist.js';

@@ -1,5 +1,6 @@
 import {
   catalog,
+  dyness,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_TERMS,
   type QuoteTerms,
@@ -38,8 +39,12 @@ export interface ProjectState {
   monthlyKwh: number;
   assumptions: Assumptions;
   surfaces: SurfaceInput[];
+  /** Panel engine id; '' = follow the app's recommendation. */
   panelId: string;
+  /** Battery engine id; '' = follow the app's recommendation. */
   batteryId: string;
+  /** Fixed inverter (engine id); undefined = Auto, the smallest suitable one per option. */
+  inverterId?: string;
   selectedOption: 'Good' | 'Better' | 'Best';
   /** Engineer overrides keyed by `${option}:${checkCode}`. */
   overrides: Record<string, Override>;
@@ -62,7 +67,17 @@ export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranti
 
 export const PANELS = [catalog.TCL_615];
 export const INVERTERS = [catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];
-export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5];
+export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES];
+
+/**
+ * On the supplier's price list but without datasheet values in the app yet, so the safety checks
+ * cannot run on them. Shown greyed out in the pickers until their datasheets are added.
+ */
+export const NEEDS_DATASHEET: Record<'panel' | 'inverter' | 'battery', string[]> = {
+  panel: ['ae-meteor-620', 'dah-640'],
+  inverter: ['goodwe-hybrid-6k', 'goodwe-hybrid-8k', 'goodwe-hybrid-10k'],
+  battery: ['foxess-5.76', 'foxess-11.52'],
+};
 
 export const SURFACE_TYPES: SurfaceType[] = ['roof', 'wall', 'carport'];
 export const DIRECTIONS: Direction[] = ['unknown', 'N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW', 'flat'];
@@ -79,8 +94,8 @@ export function referenceProject(): ProjectState {
       { id: 'roof2', name: 'Roof 2', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 4, panelsPerRow: 4 },
       { id: 'carport', name: 'Carport', type: 'carport', direction: 'unknown', orientationFactor: 1, maxPanels: 4, panelsPerRow: 4 },
     ],
-    panelId: catalog.TCL_615.id,
-    batteryId: catalog.TIANNENG_16.id,
+    panelId: '',
+    batteryId: '',
     selectedOption: 'Good',
     overrides: {},
     bomEdits: {},

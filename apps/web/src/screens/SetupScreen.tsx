@@ -1,10 +1,14 @@
-import { defaultOrientationFactor, type Assumptions } from '@armino4/solar-engine';
-import { BATTERIES, DIRECTIONS, newSurfaceId, PANELS, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
+import { batteryFit, catalog, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
+import { priceOf, type Equipment } from '../equipment';
+import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
 import { num, peso, peso2 } from '../format';
 
 interface Props {
   p: ProjectState;
   set: (fn: (p: ProjectState) => ProjectState) => void;
+  /** The panel and battery in use and the recommendation. */
+  eq: Equipment;
+  compat: { inverterId: string; batteryId: string }[];
 }
 
 type NumKey = { [K in keyof Assumptions]: Assumptions[K] extends number ? K : never }[keyof Assumptions];
@@ -41,8 +45,39 @@ function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: num
   );
 }
 
-export function SetupScreen({ p, set }: Props) {
+const FIT_NOTE = { pass: '', warn: ' · confirm with inverter maker', fail: ' · not on inverter list' } as const;
+const panelName = (x: PanelSpec) => `${x.brand} ${x.watts} W${x.tier1 ? ' · Tier 1' : ''}`;
+const priceText = (id: string) => {
+  const v = priceOf(id);
+  return v == null ? 'price TBD' : peso(v);
+};
+const perUnit = (id: string, size: number, unit: string, digits: number) => {
+  const v = priceOf(id);
+  return v == null || !size ? '' : ` (₱${(v / size).toLocaleString('en-PH', { maximumFractionDigits: digits, minimumFractionDigits: digits })}/${unit})`;
+};
+/** Priced first, cheapest first; unpriced keep their order. */
+function byPrice<T extends { id: string }>(xs: T[]): T[] {
+  return [...xs].sort((a, b) => (priceOf(a.id) ?? Infinity) - (priceOf(b.id) ?? Infinity));
+}
+function waiting(type: keyof typeof NEEDS_DATASHEET) {
+  return NEEDS_DATASHEET[type].map((id) => {
+    const pr = catalog.PRICES.find((x) => x.itemId === id);
+    return (
+      <option key={id} value={id} disabled>
+        {pr?.description ?? id} · {priceText(id)} · needs datasheet
+      </option>
+    );
+  });
+}
+
+export function SetupScreen({ p, set, eq, compat }: Props) {
   const a = p.assumptions;
+  const invWithCompat = withCompatibility(INVERTERS, compat);
+  const suitable = suitableInverters(invWithCompat, p.supplyPhase, eq.battery);
+  const chosenInv = INVERTERS.find((x) => x.id === p.inverterId);
+  const invChoices = INVERTERS;
+  const cheapestPanel = byPrice(PANELS).find((x) => priceOf(x.id) != null);
+  const cheapestBattery = byPrice(BATTERIES).find((x) => priceOf(x.id) != null);
   const updSurface = (id: string, patch: Partial<SurfaceInput>) =>
     set((s) => ({ ...s, surfaces: s.surfaces.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
 
@@ -86,25 +121,60 @@ export function SetupScreen({ p, set }: Props) {
           <label>
             Panel
             <select value={p.panelId} onChange={(e) => set((s) => ({ ...s, panelId: e.target.value }))}>
-              {PANELS.map((x) => (
+              <option value="">Recommended: {panelName(eq.recPanel)} · {priceText(eq.recPanel.id)}</option>
+              {byPrice(PANELS).map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.brand} {x.watts} W{x.tier1 ? ' · Tier 1' : ''}
+                  {panelName(x)} · {priceText(x.id)}
+                  {perUnit(x.id, x.watts, 'W', 2)}
+                  {x.id === cheapestPanel?.id ? ' · cheapest' : ''}
                 </option>
               ))}
+              {waiting('panel')}
             </select>
           </label>
           <label>
             Battery unit
             <select value={p.batteryId} onChange={(e) => set((s) => ({ ...s, batteryId: e.target.value }))}>
-              {BATTERIES.map((x) => (
+              <option value="">Recommended: {eq.recBattery.model} · {priceText(eq.recBattery.id)}</option>
+              {byPrice(BATTERIES).map((x) => (
                 <option key={x.id} value={x.id}>
-                  {x.model}
+                  {x.model} · {priceText(x.id)}
+                  {perUnit(x.id, x.kwh, 'kWh', 0)}
+                  {x.id === cheapestBattery?.id ? ' · cheapest' : ''}
+                  {FIT_NOTE[batteryFit(x, invWithCompat, p.supplyPhase)]}
                 </option>
               ))}
+              {waiting('battery')}
+            </select>
+          </label>
+          <label>
+            Inverter
+            <select value={p.inverterId ?? ''} onChange={(e) => set((s) => ({ ...s, inverterId: e.target.value || undefined }))}>
+              <option value="">Recommended: smallest that fits each option{suitable[0] ? ` (${suitable[0].model})` : ''}</option>
+              {byPrice(invChoices).map((x) => (
+                <option key={x.id} value={x.id}>
+                  {x.model} · {x.acKw} kW {x.phase}-phase {x.batteryClass ?? 'grid-tie'} · {priceText(x.id)}
+                  {suitable.includes(x) ? '' : ' · does not suit this supply or battery'}
+                </option>
+              ))}
+              {waiting('inverter')}
             </select>
           </label>
         </div>
-        <small>The inverter is picked per option from the catalog: smallest hybrid that matches the supply phase and battery voltage class.</small>
+        {p.inverterId && chosenInv && !suitable.includes(chosenInv) ? (
+          <div className="banner fail">
+            {chosenInv.model} is {chosenInv.phase}-phase with a {chosenInv.batteryClass ?? 'no'} battery input; this client has a {p.supplyPhase}-phase supply and a{' '}
+            {eq.battery.nominalV <= 60 ? 'low-voltage (48 V)' : 'high-voltage'} battery. The safety checks will fail until you change it.
+          </div>
+        ) : null}
+        <small>
+          The app recommends each item: priced models first, then the best battery compatibility, then the lowest price per watt or per kWh. Pick another model only to
+          override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
+          {eq.panelAuto ? '' : ` Panel: you chose ${panelName(eq.panel)} instead of the recommended ${panelName(eq.recPanel)}.`}
+          {eq.batteryAuto ? '' : ` Battery: you chose ${eq.battery.model} instead of the recommended ${eq.recBattery.model}.`}
+          {p.inverterId && chosenInv ? ` Inverter: every option uses ${chosenInv.model}.` : ''}
+          {' '}Greyed-out models are on the supplier's price list but need their datasheet values before the app can check them.
+        </small>
       </section>
 
       <section className="card">

@@ -1,5 +1,5 @@
 // Supabase Edge Function: save-design
-// POST { client_id, site_id, monthly_kwh, panel_id, battery_id, assumptions?, bom_edits?, bom_extra? }
+// POST { client_id, site_id, monthly_kwh, panel_id, battery_id, inverter_id?, assumptions?, bom_edits?, bom_extra? }
 // Re-runs the solar engine on the server from the site's surfaces and the catalog, then stores
 // Good / Better / Best with their strings, safety checks and purchasing lists in one transaction
 // (public.save_design_bundle). The browser cannot write designs or checks itself, so a red check

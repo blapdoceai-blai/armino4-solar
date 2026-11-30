@@ -6,6 +6,7 @@
 import { DEFAULT_ASSUMPTIONS, type BomLine } from '@armino4/solar-engine';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ratesFromRow, ratesToRow, type CompanyRates } from '../quote-terms';
+import { equipment } from '../equipment';
 import { referenceProject, type CloudLink, type Override, type ProjectState, type QuoteTermsInput, type SurfaceInput } from '../state';
 
 export type Role = 'owner' | 'engineer' | 'sales' | 'crew' | 'client';
@@ -147,8 +148,9 @@ export async function openClient(db: SupabaseClient, clientId: string): Promise<
         panelsPerRow: s.panels_per_row,
       }),
     ),
-    panelId: typeof inputs?.panel_id === 'string' ? inputs.panel_id : ref.panelId,
-    batteryId: typeof inputs?.battery_id === 'string' ? inputs.battery_id : ref.batteryId,
+    panelId: inputs?.panel_auto === true ? '' : typeof inputs?.panel_id === 'string' ? inputs.panel_id : ref.panelId,
+    batteryId: inputs?.battery_auto === true ? '' : typeof inputs?.battery_id === 'string' ? inputs.battery_id : ref.batteryId,
+    inverterId: typeof inputs?.inverter_id === 'string' ? inputs.inverter_id : undefined,
     overrides,
     bomEdits: (inputs?.bom_edits as ProjectState['bomEdits']) ?? {},
     bomExtra: (inputs?.bom_extra as Record<string, BomLine[]>) ?? {},
@@ -163,7 +165,7 @@ export function inputsKey(p: ProjectState): string {
   const surfaces = [...p.surfaces].sort((a, b) => a.id.localeCompare(b.id));
   const extra = Object.fromEntries(Object.entries(p.bomExtra).filter(([, lines]) => lines.length > 0).sort(([a], [b]) => a.localeCompare(b)));
   const edits = Object.fromEntries(Object.entries(p.bomEdits).sort(([a], [b]) => a.localeCompare(b)));
-  return JSON.stringify([p.clientName, p.supplyPhase, p.monthlyKwh, p.assumptions, surfaces, p.panelId, p.batteryId, edits, extra]);
+  return JSON.stringify([p.clientName, p.supplyPhase, p.monthlyKwh, p.assumptions, surfaces, p.panelId, p.batteryId, edits, extra, p.inverterId ?? null]);
 }
 
 export interface SaveResult {
@@ -199,13 +201,18 @@ export async function saveProject(db: SupabaseClient, p: ProjectState): Promise<
   // the engine ignores it, then delete it if nothing points at it any more.
   if (removed.length) maybe(await db.from('surfaces').update({ max_panels: 0 }).in('id', removed));
 
+  // Send the resolved models; the auto flags let a reopened client keep following the recommendation.
+  const eq = equipment(p, await loadCompatibility(db));
   const { data, error } = await db.functions.invoke('save-design', {
     body: {
       client_id: link.clientId,
       site_id: link.siteId,
       monthly_kwh: p.monthlyKwh,
-      panel_id: p.panelId,
-      battery_id: p.batteryId,
+      panel_id: eq.panel.id,
+      battery_id: eq.battery.id,
+      panel_auto: eq.panelAuto,
+      battery_auto: eq.batteryAuto,
+      inverter_id: p.inverterId ?? null,
       assumptions: p.assumptions,
       bom_edits: p.bomEdits,
       bom_extra: p.bomExtra,

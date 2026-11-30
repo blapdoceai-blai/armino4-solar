@@ -3,7 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { catalog, optionTotals, paybackYears, quoteOptionFromProject, unresolvedReds } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { peso, peso2, pct } from '../format';
-import { BATTERIES, defaultTerms, PANELS, type ProjectState, type QuoteTermsInput } from '../state';
+import { defaultTerms, type ProjectState, type QuoteTermsInput } from '../state';
 import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
 import { effectiveTerms, hasLaborRates, laborBasis, laborFor, NO_RATES, type CompanyRates } from '../quote-terms';
 
@@ -45,8 +45,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const upd = (patch: Partial<QuoteTermsInput>) => set((s) => ({ ...s, quoteTerms: { ...(s.quoteTerms ?? defaultTerms()), ...patch } }));
   const updW = (k: keyof QuoteTermsInput['warranties'], v: string) => upd({ warranties: { ...t.warranties, [k]: v } });
 
-  const panel = PANELS.find((x) => x.id === p.panelId) ?? catalog.TCL_615;
-  const battery = BATTERIES.find((x) => x.id === p.batteryId) ?? catalog.TIANNENG_16;
+  const { panel, battery } = c.eq;
   const [rates, setRates] = useState<CompanyRates | null>(null);
   const eff = effectiveTerms(t, rates);
   const terms = { ...eff, issuedOn: today() };

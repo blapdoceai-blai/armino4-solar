@@ -1,0 +1,17 @@
+-- 30 Nov 2026: Dyness 51.2 V batteries from the datasheets uploaded 29 Nov 2026 (shared catalog, no price yet).
+-- Their datasheets list GoodWe as compatible, so the app shows a yellow check until GoodWe confirms them.
+insert into public.catalog_items (company_id, type, brand, model, engine_key, specs, specs_source, tier1, avoid)
+  select null, 'battery', 'Dyness', 'Dyness DL5.0F 5.12 kWh (100 Ah) 51.2 V IP20', 'dyness-dl5.0f', '{"brand":"Dyness","nominalV":51.2,"knownBrand":true,"inverterBrandsListed":["GoodWe"],"id":"dyness-dl5.0f","model":"Dyness DL5.0F 5.12 kWh (100 Ah) 51.2 V IP20","ah":100,"kwh":5.12,"maxChargeA":75,"maxDischargeA":100,"ip":"IP20"}'::jsonb, 'Dyness datasheet uploaded 2026-11-29', false, false
+  where not exists (select 1 from public.catalog_items where company_id is null and engine_key = 'dyness-dl5.0f');
+insert into public.catalog_items (company_id, type, brand, model, engine_key, specs, specs_source, tier1, avoid)
+  select null, 'battery', 'Dyness', 'Dyness STACK LV module 5.12 kWh (100 Ah) 51.2 V IP20', 'dyness-stack-lv', '{"brand":"Dyness","nominalV":51.2,"knownBrand":true,"inverterBrandsListed":["GoodWe"],"id":"dyness-stack-lv","model":"Dyness STACK LV module 5.12 kWh (100 Ah) 51.2 V IP20","ah":100,"kwh":5.12,"maxChargeA":75,"maxDischargeA":100,"ip":"IP20"}'::jsonb, 'Dyness datasheet uploaded 2026-11-29', false, false
+  where not exists (select 1 from public.catalog_items where company_id is null and engine_key = 'dyness-stack-lv');
+insert into public.catalog_items (company_id, type, brand, model, engine_key, specs, specs_source, tier1, avoid)
+  select null, 'battery', 'Dyness', 'Dyness PowerDepot G2 5.12 kWh (100 Ah) 51.2 V IP66', 'dyness-powerdepot-g2', '{"brand":"Dyness","nominalV":51.2,"knownBrand":true,"inverterBrandsListed":["GoodWe"],"id":"dyness-powerdepot-g2","model":"Dyness PowerDepot G2 5.12 kWh (100 Ah) 51.2 V IP66","ah":100,"kwh":5.12,"maxChargeA":75,"maxDischargeA":100,"ip":"IP66"}'::jsonb, 'Dyness datasheet uploaded 2026-11-29', false, false
+  where not exists (select 1 from public.catalog_items where company_id is null and engine_key = 'dyness-powerdepot-g2');
+insert into public.catalog_items (company_id, type, brand, model, engine_key, specs, specs_source, tier1, avoid)
+  select null, 'battery', 'Dyness', 'Dyness Powerbox G3 10.24 kWh (200 Ah) 51.2 V IP65', 'dyness-powerbox-g3', '{"brand":"Dyness","nominalV":51.2,"knownBrand":true,"inverterBrandsListed":["GoodWe"],"id":"dyness-powerbox-g3","model":"Dyness Powerbox G3 10.24 kWh (200 Ah) 51.2 V IP65","ah":200,"kwh":10.24,"maxChargeA":100,"maxDischargeA":200,"ip":"IP65"}'::jsonb, 'Dyness datasheet uploaded 2026-11-29', false, false
+  where not exists (select 1 from public.catalog_items where company_id is null and engine_key = 'dyness-powerbox-g3');
+insert into public.catalog_items (company_id, type, brand, model, engine_key, specs, specs_source, tier1, avoid)
+  select null, 'battery', 'Dyness', 'Dyness PowerBrick Max20 20.07 kWh (392 Ah) 51.2 V IP20', 'dyness-powerbrick-max20', '{"brand":"Dyness","nominalV":51.2,"knownBrand":true,"inverterBrandsListed":["GoodWe"],"id":"dyness-powerbrick-max20","model":"Dyness PowerBrick Max20 20.07 kWh (392 Ah) 51.2 V IP20","ah":392,"kwh":20.07,"maxChargeA":210,"maxDischargeA":210,"ip":"IP20"}'::jsonb, 'Dyness datasheet uploaded 2026-11-29', false, false
+  where not exists (select 1 from public.catalog_items where company_id is null and engine_key = 'dyness-powerbrick-max20');

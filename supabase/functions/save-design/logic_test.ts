@@ -85,3 +85,15 @@ Deno.test('a compatibility row clears BATTERY_COMPAT', () => {
 Deno.test('unknown panel is refused', () => {
   assert(designBundle({ ...(parseRequest(body) as SaveRequest), panelId: 'no-such-panel' }, rows) === 'Unknown panel', 'accepted');
 });
+
+Deno.test('a fixed inverter is used and stored; an unknown one is refused', () => {
+  const req = parseRequest({ ...body, inverter_id: 'goodwe-gw12k-et', panel_auto: true }) as SaveRequest;
+  assert(req.inverterId === 'goodwe-gw12k-et' && req.auto.panel && !req.auto.battery, 'not parsed');
+  const b = designBundle(req, rows);
+  assert(typeof b !== 'string', String(b));
+  for (const d of b.designs) {
+    const c = (d.checks as any[]).find((x) => x.check_code === 'PHASE');
+    assert(c?.status === 'fail', `${d.option_label} PHASE ${c?.status}`);
+  }
+  assert(designBundle({ ...req, inverterId: 'no-such-inverter' }, rows) === 'Unknown inverter', 'accepted');
+});

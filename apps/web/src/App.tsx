@@ -6,6 +6,7 @@ import { supabase } from './cloud/supabase';
 import { AuthGate } from './cloud/AuthGate';
 import { inputsKey, loadCompatibility, openClient, saveProject as saveToCloud, setOverride, type Profile } from './cloud/api';
 import { SetupScreen } from './screens/SetupScreen';
+import { equipment } from './equipment';
 import { SizingScreen } from './screens/SizingScreen';
 import { ChecksScreen, type OverridePolicy } from './screens/ChecksScreen';
 import { BomScreen } from './screens/BomScreen';
@@ -196,7 +197,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             {cloud && p.cloud && (
               <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} />
             )}
-            <SetupScreen p={p} set={set} />
+            <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} />
           </div>
         )}
         {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
