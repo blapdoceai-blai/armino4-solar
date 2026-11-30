@@ -79,6 +79,10 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
 
   const save = async () => {
     if (!cloud || !p) return;
+    if (c?.preliminary) {
+      setSaveState({ kind: 'error', message: "Add the client's roof, wall or carport surfaces before saving. Until then the design is only the bill's recommendation." });
+      return;
+    }
     setSaveState({ kind: 'saving' });
     try {
       const link = await saveToCloud(cloud.db, p);
@@ -197,7 +201,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             {cloud && p.cloud && (
               <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} />
             )}
-            <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} />
+            <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} c={c} />
           </div>
         )}
         {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}

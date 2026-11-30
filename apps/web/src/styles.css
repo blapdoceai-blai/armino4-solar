@@ -123,3 +123,9 @@ table.bills tr.unconfirmed td { background: var(--warn-bg); }
 /* Phone width: form controls shrink to their grid cell instead of pushing it wider. */
 .surface > *, .surface label { min-width: 0; }
 .surface input, .surface select { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* Bill recommendation vs. what fits (Setup) */
+table.fit { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+table.fit th, table.fit td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line, rgba(127,127,127,.25)); }
+table.fit tr.short td:nth-child(3) { color: var(--warn); font-weight: 600; }
+small.warn { color: var(--warn); }

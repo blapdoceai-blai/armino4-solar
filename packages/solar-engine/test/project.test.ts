@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalog, computeProject, dyness, recommendBattery, recommendPanel, toDesignBundle, suitableInverters, withCompatibility } from '../src/index.js';
+import { billRecommendation, catalog, computeProject, dyness, recommendBattery, recommendPanel, toDesignBundle, suitableInverters, withCompatibility } from '../src/index.js';
 import { REV_B_INPUT } from './rev-b.js';
 
 
@@ -39,6 +39,23 @@ describe('computeProject', () => {
     // Once Dyness is priced, its yellow compatibility beats Tianneng's red.
     const priced = [...P, { itemId: 'dyness-powerbox-g3', description: 'x', unitPricePhp: 90000, supplier: 's', priceDate: '2026-11-30' }];
     expect(recommendBattery(all, inv, 'single', priced)?.id).toBe('dyness-powerbox-g3');
+  });
+
+  it('recommends panels from the bill first, then the surfaces limit it', () => {
+    const rec = billRecommendation(REV_B_INPUT);
+    expect(rec.map((r) => r.label)).toEqual(['Good', 'Better', 'Best']);
+    for (const r of rec) expect(r.panels).toBeGreaterThan(4);
+    expect(rec[0]!.panels).toBeLessThanOrEqual(rec[1]!.panels);
+    // One NW wall with room for 4: the design is limited to what fits.
+    const wall = { id: 'w', name: 'Wall', type: 'wall' as const, direction: 'NW' as const, orientationFactor: 0.3, maxPanels: 4, panelsPerRow: 4 };
+    const r = computeProject({ ...REV_B_INPUT, surfaces: [wall] });
+    expect(r.options[1]!.option.production.panels).toBe(4);
+    expect(r.options[1]!.option.limitedBySite).toBe(true);
+    // No surfaces yet: a preliminary design on the ideal roof matches the bill recommendation.
+    const pre = computeProject({ ...REV_B_INPUT, surfaces: [], planWithoutSurfaces: true });
+    expect(pre.preliminary).toBe(true);
+    expect(pre.options.map((o) => o.option.production.panels)).toEqual(rec.map((x) => x.panels));
+    expect(computeProject({ ...REV_B_INPUT, surfaces: [] }).preliminary).toBeUndefined();
   });
 
   it('applies installer BOM edits and extra lines', () => {

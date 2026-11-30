@@ -22,3 +22,18 @@ describe('equipment recommendation', () => {
     for (const o of c.options) expect(o.checks.find((x) => x.code === 'PHASE')?.status).toBe('fail');
   });
 });
+
+describe('bill first, then surfaces', () => {
+  it('no surfaces: preliminary design on the bill recommendation', () => {
+    const c = compute({ ...referenceProject(), surfaces: [] });
+    expect(c.preliminary).toBe(true);
+    expect(c.options.map((o) => o.option.production.panels)).toEqual(c.rec.map((r) => r.panels));
+  });
+  it('a small wall limits the design to what fits', () => {
+    const wall = { id: 'w', name: 'Surface 1', type: 'wall' as const, direction: 'NW' as const, orientationFactor: 0.3, maxPanels: 4, panelsPerRow: 4 };
+    const c = compute({ ...referenceProject(), surfaces: [wall] });
+    expect(c.preliminary).toBe(false);
+    expect(c.rec[1]!.panels).toBe(24);
+    expect(c.options[1]!.option.production.panels).toBe(4);
+  });
+});

@@ -1,5 +1,7 @@
 import {
+  billRecommendation,
   catalog,
+  type BillRecommendation,
   computeProject,
   consumptionFromMonthlyKwh,
   type Bom,
@@ -30,6 +32,10 @@ export interface OptionView {
 export interface Computed {
   /** The panel and battery used, with the recommendation they came from. */
   eq: Equipment;
+  /** Step 1: panels the bill calls for on an ideal roof, before the surfaces limit it. */
+  rec: BillRecommendation[];
+  /** No surfaces entered yet: the options are sized on the ideal roof and cannot be saved or quoted. */
+  preliminary: boolean;
   consumption: Consumption;
   options: OptionView[];
   error?: string;
@@ -39,8 +45,23 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
   const eq = equipment(p, compatibility);
   const { panel, battery } = eq;
   let r: ProjectResult;
+  let rec: BillRecommendation[] = [];
   try {
+    const base = {
+      monthlyKwh: p.monthlyKwh,
+      supplyPhase: p.supplyPhase,
+      assumptions: p.assumptions,
+      panel,
+      battery,
+      inverters: INVERTERS,
+      inverterId: p.inverterId,
+      prices: catalog.PRICES,
+      avoidBrands: catalog.AVOID_BRANDS,
+      compatibility,
+    };
+    rec = billRecommendation(base);
     r = computeProject({
+      planWithoutSurfaces: true,
       monthlyKwh: p.monthlyKwh,
       supplyPhase: p.supplyPhase,
       assumptions: p.assumptions,
@@ -56,7 +77,7 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
       bomExtra: p.bomExtra as ProjectInput['bomExtra'],
     });
   } catch (e) {
-    return { eq, consumption: consumptionFromMonthlyKwh(p.monthlyKwh, p.assumptions), options: [], error: e instanceof Error ? e.message : String(e) };
+    return { eq, rec, preliminary: false, consumption: consumptionFromMonthlyKwh(p.monthlyKwh, p.assumptions), options: [], error: e instanceof Error ? e.message : String(e) };
   }
   const views = r.options.map(({ option, bom, savings }): OptionView => {
     const checks = option.checks.map((c): EffectiveCheck => {
@@ -65,5 +86,5 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
     });
     return { option, bom, savings, checks, blocked: checks.some((c) => c.blocking) };
   });
-  return { eq, consumption: r.consumption, options: views };
+  return { eq, rec, preliminary: !!r.preliminary, consumption: r.consumption, options: views };
 }

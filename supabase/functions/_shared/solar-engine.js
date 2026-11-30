@@ -1056,6 +1056,36 @@ var DYNESS_BATTERIES = [DYNESS_DL5, DYNESS_STACK_LV, DYNESS_POWERDEPOT_G2, DYNES
 
 // src/project.ts
 var ENGINE_VERSION = "0.2.0";
+var IDEAL_ROOF = ["A", "B"].map((x) => ({
+  id: `ideal-roof-${x.toLowerCase()}`,
+  name: `Ideal roof ${x} (bill only)`,
+  type: "roof",
+  direction: "S",
+  orientationFactor: 1,
+  maxPanels: 100,
+  panelsPerRow: 8
+}));
+function billRecommendation(i) {
+  const a = i.assumptions;
+  const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
+  return sizeOptions({
+    consumption,
+    surfaces: IDEAL_ROOF,
+    panel: i.panel,
+    inverters: withCompatibility(chosenInverters(i.inverters, i.inverterId), i.compatibility),
+    battery: i.battery,
+    supplyPhase: i.supplyPhase,
+    assumptions: a,
+    avoidBrands: i.avoidBrands
+  }).map((o) => ({
+    label: o.label,
+    targetOffset: o.targetOffset,
+    panels: o.production.panels,
+    kWp: o.production.kWp,
+    batteryCount: o.batteryCount,
+    cappedByInverter: o.limitedBySite
+  }));
+}
 function withCompatibility(inverters, compat = []) {
   return inverters.map((inv) => {
     const extra = compat.filter((c) => c.inverterId === inv.id).map((c) => c.batteryId);
@@ -1071,7 +1101,9 @@ function suitableInverters(inverters, supplyPhase, battery) {
   const cls = battery.nominalV <= 60 ? "LV" : "HV";
   return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls);
 }
-function computeProject(i) {
+function computeProject(input) {
+  const preliminary = !!input.planWithoutSurfaces && !input.surfaces.some((s) => s.maxPanels > 0);
+  const i = preliminary ? { ...input, surfaces: IDEAL_ROOF } : input;
   const a = i.assumptions;
   const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
   const options = sizeOptions({
@@ -1121,7 +1153,7 @@ function computeProject(i) {
     });
     return { option, bom, savings: sv };
   });
-  return { consumption, options: result, engineVersion: ENGINE_VERSION };
+  return { consumption, options: result, engineVersion: ENGINE_VERSION, ...preliminary ? { preliminary } : {} };
 }
 var unitPrice = (prices, id) => prices.find((x) => x.itemId === id)?.unitPricePhp ?? null;
 function recommendPanel(panels, prices) {
@@ -1212,12 +1244,14 @@ export {
   DEFAULT_MOUNTING,
   DEFAULT_TERMS,
   ENGINE_VERSION,
+  IDEAL_ROOF,
   PEE_DISCLAIMER,
   StringAllocator,
   batteryCableMm2,
   batteryCapBySurplus,
   batteryFit,
   batteryKwhForTarget,
+  billRecommendation,
   blockingFailures,
   buildBom,
   buildQuoteDocument,

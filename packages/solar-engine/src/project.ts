@@ -42,6 +42,11 @@ export interface ProjectInput {
   bomEdits?: Record<string, BomEdit>;
   /** Installer-added lines per option. */
   bomExtra?: Partial<Record<OptionLabel, BomLine[]>>;
+  /**
+   * With no usable surfaces yet, size on an ideal roof (see billRecommendation) instead of
+   * returning empty options. The result is then marked preliminary. Default false (server saves).
+   */
+  planWithoutSurfaces?: boolean;
 }
 
 export interface ProjectOption {
@@ -54,6 +59,58 @@ export interface ProjectResult {
   consumption: Consumption;
   options: ProjectOption[];
   engineVersion: string;
+  /** Sized on the ideal roof because no surfaces were entered yet: not for quoting. */
+  preliminary?: boolean;
+}
+
+/**
+ * Stand-in for sizing from the bill alone: a flat/south roof with room for every panel, split in
+ * two sections so it can use both MPPTs (one surface lands on one MPPT).
+ */
+export const IDEAL_ROOF: ProjectSurface[] = ['A', 'B'].map((x) => ({
+  id: `ideal-roof-${x.toLowerCase()}`,
+  name: `Ideal roof ${x} (bill only)`,
+  type: 'roof',
+  direction: 'S',
+  orientationFactor: 1,
+  maxPanels: 100,
+  panelsPerRow: 8,
+}));
+
+export interface BillRecommendation {
+  label: OptionLabel;
+  targetOffset: number;
+  panels: number;
+  kWp: number;
+  batteryCount: number;
+  /** The inverter's PV limit capped the count before the target was reached. */
+  cappedByInverter: boolean;
+}
+
+/**
+ * Step 1 of sizing: how many panels the bill calls for, before the site is surveyed.
+ * Assumes an ideal roof with room for every panel; the surfaces then limit it (computeProject).
+ */
+export function billRecommendation(i: Omit<ProjectInput, 'surfaces'>): BillRecommendation[] {
+  const a = i.assumptions;
+  const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
+  return sizeOptions({
+    consumption,
+    surfaces: IDEAL_ROOF,
+    panel: i.panel,
+    inverters: withCompatibility(chosenInverters(i.inverters, i.inverterId), i.compatibility),
+    battery: i.battery,
+    supplyPhase: i.supplyPhase,
+    assumptions: a,
+    avoidBrands: i.avoidBrands,
+  }).map((o) => ({
+    label: o.label,
+    targetOffset: o.targetOffset,
+    panels: o.production.panels,
+    kWp: o.production.kWp,
+    batteryCount: o.batteryCount,
+    cappedByInverter: o.limitedBySite,
+  }));
 }
 
 export function withCompatibility(inverters: InverterSpec[], compat: { inverterId: string; batteryId: string }[] = []): InverterSpec[] {
@@ -79,7 +136,9 @@ export function suitableInverters(inverters: InverterSpec[], supplyPhase: Supply
   return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls);
 }
 
-export function computeProject(i: ProjectInput): ProjectResult {
+export function computeProject(input: ProjectInput): ProjectResult {
+  const preliminary = !!input.planWithoutSurfaces && !input.surfaces.some((s) => s.maxPanels > 0);
+  const i = preliminary ? { ...input, surfaces: IDEAL_ROOF } : input;
   const a = i.assumptions;
   const consumption = consumptionFromMonthlyKwh(i.monthlyKwh, a);
   const options = sizeOptions({
@@ -130,7 +189,7 @@ export function computeProject(i: ProjectInput): ProjectResult {
     });
     return { option, bom, savings: sv };
   });
-  return { consumption, options: result, engineVersion: ENGINE_VERSION };
+  return { consumption, options: result, engineVersion: ENGINE_VERSION, ...(preliminary ? { preliminary } : {}) };
 }
 
 

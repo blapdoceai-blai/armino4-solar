@@ -32,6 +32,11 @@ export function SizingScreen({ p, c, set, goto }: Props) {
       </section>
 
       {c.error && <div className="banner fail">Sizing failed: {c.error}</div>}
+      {c.preliminary && (
+        <div className="banner warn">
+          Preliminary: no surfaces entered yet, so these options use the bill's recommended panel count on an ideal roof. Add the client's surfaces under Project &amp; assumptions.
+        </div>
+      )}
 
       <div className="options">
         {c.options.map((v) => {
@@ -89,7 +94,7 @@ export function SizingScreen({ p, c, set, goto }: Props) {
                 <dt>Payback</dt>
                 <dd>{Number.isFinite(v.savings.paybackYears) ? `${num(v.savings.paybackYears)} years on equipment` : 'n/a'}</dd>
               </dl>
-              {o.limitedBySite && <p className="note warn">The surfaces are full before the target was reached.</p>}
+              {o.limitedBySite && <p className="note warn">The surfaces are full before the bill target: this option uses the panels that fit.</p>}
               {o.unstrung.some((u) => u.panels > 0) && <p className="note warn">Some panels could not be strung on this inverter and were left out.</p>}
               <div className="row">
                 <button className={selected ? 'primary' : ''} onClick={() => set((s) => ({ ...s, selectedOption: o.label }))}>
