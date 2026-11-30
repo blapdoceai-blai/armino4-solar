@@ -8,16 +8,37 @@ import type { OptionLabel } from './sizing.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
 
 /**
- * The installer's standard labour price. Labour for an option = perKwpPhp × the option's kWp + fixedPhp.
- * Set once per company; no PH figure is built in (doc 07 gives none), so it starts at zero.
+ * The installer's standard labour price. Labour for an option =
+ * perKwpPhp × kWp + fixedPhp + pctOfEquipment × the option's equipment cost, rounded up to ₱100.
  */
 export interface LaborRates {
   perKwpPhp: number; // installation per kWp of panels
   fixedPhp: number; // per job: mobilisation, inverter and battery setup, testing
+  /** Share of the option's equipment cost (0.1 = 10 %). */
+  pctOfEquipment?: number;
 }
 
-/** Standard labour for a system of this size, rounded up to the next ₱100. */
-export const standardLaborPhp = (r: LaborRates, kWp: number) => Math.ceil((r.perKwpPhp * kWp + r.fixedPhp) / 100) * 100;
+/** Standard permits and processing: fixedPhp + pctOfEquipment × equipment cost, rounded up to ₱100. */
+export interface PermitRates {
+  fixedPhp: number;
+  pctOfEquipment?: number;
+}
+
+/**
+ * The app's starting recommendation when a company has not set its own prices (30 Nov 2026).
+ * A rule of thumb, not a market survey: labour 10 % and permits/processing 4 % of the equipment
+ * cost. Shown as "app recommendation" and editable; each company should replace it with its own.
+ */
+export const RECOMMENDED_LABOR: LaborRates = { perKwpPhp: 0, fixedPhp: 0, pctOfEquipment: 0.1 };
+export const RECOMMENDED_PERMITS: PermitRates = { fixedPhp: 0, pctOfEquipment: 0.04 };
+
+const up100 = (x: number) => (x > 0 ? Math.ceil(x / 100 - 1e-9) * 100 : 0);
+
+/** Standard labour for a system of this size and equipment cost, rounded up to the next ₱100. */
+export const standardLaborPhp = (r: LaborRates, kWp: number, equipmentPhp = 0) =>
+  up100(r.perKwpPhp * kWp + r.fixedPhp + (r.pctOfEquipment ?? 0) * equipmentPhp);
+
+export const standardPermitsPhp = (r: PermitRates, equipmentPhp: number) => up100(r.fixedPhp + (r.pctOfEquipment ?? 0) * equipmentPhp);
 
 export interface QuoteTerms {
   markupPct: number; // 0.25 = 25 % on equipment
@@ -26,6 +47,8 @@ export interface QuoteTerms {
   /** When set, each option's labour follows the standard rates and laborPhp is ignored. */
   laborRates?: LaborRates;
   permitsPhp: number;
+  /** When set, each option's permits follow these rates and permitsPhp is ignored. */
+  permitRates?: PermitRates;
   contingencyPct: number;
   validityDays: number;
   issuedOn: string; // YYYY-MM-DD
@@ -158,16 +181,21 @@ const to12h = (hhmm: string) => {
 
 export const equipmentCostPhp = (o: QuoteOptionInput) => r2(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
 
-/** Labour on one option: standard rates by kWp, or the single price the installer typed. */
-export const optionLaborPhp = (o: Pick<QuoteOptionInput, 'kWp'>, t: Pick<QuoteTerms, 'laborPhp' | 'laborRates'>) =>
-  t.laborRates ? standardLaborPhp(t.laborRates, o.kWp) : t.laborPhp;
+/** Labour on one option: standard rates by kWp and equipment cost, or the single price the installer typed. */
+export const optionLaborPhp = (o: Pick<QuoteOptionInput, 'kWp'> & { equipmentPhp?: number }, t: Pick<QuoteTerms, 'laborPhp' | 'laborRates'>) =>
+  t.laborRates ? standardLaborPhp(t.laborRates, o.kWp, o.equipmentPhp ?? 0) : t.laborPhp;
+
+/** Permits on one option: standard rates, or the single price the installer typed. */
+export const optionPermitsPhp = (o: { equipmentPhp?: number }, t: Pick<QuoteTerms, 'permitsPhp' | 'permitRates'>) =>
+  t.permitRates ? standardPermitsPhp(t.permitRates, o.equipmentPhp ?? 0) : t.permitsPhp;
 
 export function optionTotals(o: QuoteOptionInput, t: QuoteTerms): QuoteTotals {
+  const equipmentPhp = equipmentCostPhp(o);
   return quoteTotals({
-    equipmentPhp: equipmentCostPhp(o),
+    equipmentPhp,
     markupPct: t.markupPct,
-    laborPhp: optionLaborPhp(o, t),
-    permitsPhp: t.permitsPhp,
+    laborPhp: optionLaborPhp({ kWp: o.kWp, equipmentPhp }, t),
+    permitsPhp: optionPermitsPhp({ equipmentPhp }, t),
     contingencyPct: t.contingencyPct,
     validityDays: t.validityDays,
     issuedOn: t.issuedOn,

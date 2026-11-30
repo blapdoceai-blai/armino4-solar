@@ -5,7 +5,7 @@ import type { Computed } from '../compute';
 import { peso, peso2, pct } from '../format';
 import { defaultTerms, type ProjectState, type QuoteTermsInput } from '../state';
 import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
-import { effectiveTerms, hasLaborRates, laborBasis, laborFor, NO_RATES, type CompanyRates } from '../quote-terms';
+import { effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
 
 interface Props {
   p: ProjectState;
@@ -48,6 +48,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const { panel, battery } = c.eq;
   const [rates, setRates] = useState<CompanyRates | null>(null);
   const eff = effectiveTerms(t, rates);
+  const src = priceSources(t, rates);
   const terms = { ...eff, issuedOn: today() };
   const rows = c.options.map((v) => {
     const q = quoteOptionFromProject(
@@ -137,42 +138,61 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
           <Num label="Markup on equipment" value={Math.round(t.markupPct * 1000) / 10} onChange={(v) => upd({ markupPct: v / 100 })} unit="%" step={0.5} />
           <Num
             label={`Installation labour · ${p.selectedOption}`}
-            value={sel ? laborFor(sel.kWp, eff) : eff.laborPhp}
+            value={sel ? sel.totals.laborPhp : eff.laborPhp}
             onChange={(v) => upd({ laborPhp: v, laborManual: true })}
             unit="₱"
             step={1000}
           />
-          <Num label="Permits and processing" value={eff.permitsPhp} onChange={(v) => upd({ permitsPhp: v, permitsManual: true })} unit="₱" step={1000} />
+          <Num
+            label={`Permits and processing · ${p.selectedOption}`}
+            value={sel ? sel.totals.permitsPhp : eff.permitsPhp}
+            onChange={(v) => upd({ permitsPhp: v, permitsManual: true })}
+            unit="₱"
+            step={1000}
+          />
           <Num label="Contingency" value={Math.round(t.contingencyPct * 1000) / 10} onChange={(v) => upd({ contingencyPct: v / 100 })} unit="%" step={0.5} />
           <Num label="Valid for" value={t.validityDays} onChange={(v) => upd({ validityDays: Math.max(1, Math.round(v)) })} unit="days" />
         </div>
-        {rates && (
-          <div className="muted small terms-source">
-            {!hasLaborRates(rates) ? (
-              <p>Labour: no standard rate set yet. Type it here, or set your standard prices below so every quote starts with them.</p>
-            ) : t.laborManual ? (
-              <p>
-                Labour: typed for this quote, same for every option.{' '}
+        <div className="muted small terms-source">
+          <p>
+            Labour:{' '}
+            {src.labor === 'typed' ? (
+              <>
+                typed for this quote, same for every option.{' '}
                 <button className="link" onClick={() => upd({ laborManual: false })}>
-                  Use the standard rate
+                  Use the {hasLaborRates(rates ?? NO_RATES) ? 'standard rate' : 'recommendation'}
                 </button>
-              </p>
+              </>
             ) : (
-              <p>Labour: standard rate, {sel ? laborBasis(rates, sel.kWp) : ''}. Each option uses its own size. Type a price to change it for this quote.</p>
+              <>
+                {src.labor === 'company' ? 'your standard rate' : 'app recommendation'}, {sel && eff.laborRates ? laborBasis(eff.laborRates, sel.kWp, sel.totals.equipmentPhp) : ''}, rounded up to
+                ₱100. Each option uses its own size and cost. Type a price to change it.
+              </>
             )}
-            {rates.permitsPhp > 0 &&
-              (t.permitsManual ? (
-                <p>
-                  Permits: typed for this quote.{' '}
-                  <button className="link" onClick={() => upd({ permitsManual: false })}>
-                    Use the standard ₱{rates.permitsPhp.toLocaleString('en-PH')}
-                  </button>
-                </p>
-              ) : (
-                <p>Permits: your standard price.</p>
-              ))}
-          </div>
-        )}
+          </p>
+          <p>
+            Permits:{' '}
+            {src.permits === 'typed' ? (
+              <>
+                typed for this quote.{' '}
+                <button className="link" onClick={() => upd({ permitsManual: false })}>
+                  Use the {hasPermitRates(rates ?? NO_RATES) ? 'standard price' : 'recommendation'}
+                </button>
+              </>
+            ) : (
+              <>
+                {src.permits === 'company' ? 'your standard price' : 'app recommendation'}, {sel && eff.permitRates ? permitsBasis(eff.permitRates, sel.totals.equipmentPhp) : ''}, rounded up to ₱100.
+                Type a price to change it.
+              </>
+            )}
+          </p>
+          {(src.labor === 'recommended' || src.permits === 'recommended') && (
+            <p>
+              The app recommendation (labour 10%, permits 4% of the equipment cost) is a starting rule of thumb, not a market survey. Set your own under "Your
+              standard prices" so every quote starts with them.
+            </p>
+          )}
+        </div>
         <p className="muted small">
           Markup applies to equipment only; contingency applies to equipment, markup, labour and permits. The client sees equipment and markup as one line.
         </p>
@@ -346,10 +366,19 @@ function RatesCard({
   cloud: { db: SupabaseClient; companyId: string; isOwner: boolean };
   onSaved: (r: CompanyRates) => void;
 }) {
-  const [r, setR] = useState(rates);
+  // Nothing set yet: start the form from the app's recommendation so saving it is one click.
+  const notSet = !hasLaborRates(rates) && !hasPermitRates(rates);
+  const start = notSet ? RECOMMENDED_RATES : rates;
+  const [r, setR] = useState(start);
   const [msg, setMsg] = useState<string | null>(null);
-  useEffect(() => setR(rates), [rates]);
-  const changed = r.laborPerKwpPhp !== rates.laborPerKwpPhp || r.laborFixedPhp !== rates.laborFixedPhp || r.permitsPhp !== rates.permitsPhp;
+  useEffect(() => setR(start), [rates]);
+  const changed =
+    notSet ||
+    r.laborPerKwpPhp !== rates.laborPerKwpPhp ||
+    r.laborFixedPhp !== rates.laborFixedPhp ||
+    r.laborPct !== rates.laborPct ||
+    r.permitsPhp !== rates.permitsPhp ||
+    r.permitsPct !== rates.permitsPct;
   const save = async () => {
     setMsg(null);
     const next = { ...r, updatedOn: today() };
@@ -372,13 +401,17 @@ function RatesCard({
         )}
       </div>
       <div className="grid4">
-        <Num label="Labour per kWp" value={r.laborPerKwpPhp} onChange={(v) => setR({ ...r, laborPerKwpPhp: v })} unit="₱/kWp" step={500} />
-        <Num label="Labour fixed per job" value={r.laborFixedPhp} onChange={(v) => setR({ ...r, laborFixedPhp: v })} unit="₱" step={1000} />
-        <Num label="Permits and processing" value={r.permitsPhp} onChange={(v) => setR({ ...r, permitsPhp: v })} unit="₱" step={1000} />
+        <Num label="Labour: % of equipment" value={Math.round(r.laborPct * 1000) / 10} onChange={(v) => setR({ ...r, laborPct: Math.min(100, v) / 100 })} unit="%" step={0.5} />
+        <Num label="Labour: per kWp" value={r.laborPerKwpPhp} onChange={(v) => setR({ ...r, laborPerKwpPhp: v })} unit="₱/kWp" step={500} />
+        <Num label="Labour: fixed per job" value={r.laborFixedPhp} onChange={(v) => setR({ ...r, laborFixedPhp: v })} unit="₱" step={1000} />
+        <Num label="Permits: % of equipment" value={Math.round(r.permitsPct * 1000) / 10} onChange={(v) => setR({ ...r, permitsPct: Math.min(100, v) / 100 })} unit="%" step={0.5} />
+        <Num label="Permits: fixed amount" value={r.permitsPhp} onChange={(v) => setR({ ...r, permitsPhp: v })} unit="₱" step={1000} />
       </div>
       <p className="muted small">
-        Labour = per kWp × the option's kWp + the fixed fee (mobilisation, inverter and battery setup, testing), rounded up to ₱100. These prefill
-        every quote for your company and stay editable on each quote.
+        Use a percent, an amount, or both; set the others to 0. Labour = % of the option's equipment cost + per kWp × its kWp + the fixed fee (mobilisation,
+        inverter and battery setup, testing). Permits = % of equipment + the fixed amount. Both round up to ₱100, prefill every quote for your company, and
+        stay editable on each quote.
+        {notSet ? ' Shown: the app recommendation (labour 10%, permits 4%). Change it and save to make it yours.' : ''}
         {rates.updatedOn ? ` Last set ${rates.updatedOn}.` : ' Not set yet.'}
         {!cloud.isOwner && ' Only the owner can change them.'}
       </p>

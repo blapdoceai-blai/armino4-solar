@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQuoteDocument, catalog, computeProject, DEFAULT_TERMS, optionLaborPhp, optionTotals, quoteOptionFromProject, standardLaborPhp, type QuoteDocInput } from '../src/index.js';
+import { buildQuoteDocument, catalog, computeProject, DEFAULT_TERMS, optionLaborPhp, optionTotals, RECOMMENDED_LABOR, RECOMMENDED_PERMITS, standardPermitsPhp, quoteOptionFromProject, standardLaborPhp, type QuoteDocInput } from '../src/index.js';
 import { REV_B_INPUT } from './rev-b.js';
 
 const result = computeProject(REV_B_INPUT);
@@ -82,5 +82,16 @@ describe('buildQuoteDocument', () => {
     }
     expect(doc.snapshot.terms.laborRates).toEqual(rates);
     expect(optionLaborPhp(options[0]!, { laborPhp: 42000 })).toBe(42000);
+  });
+
+  it('labour and permits as a percent of each option\'s equipment cost (the app recommendation)', () => {
+    const terms = { ...input().terms, laborRates: RECOMMENDED_LABOR, permitRates: RECOMMENDED_PERMITS };
+    for (const o of options) {
+      const t = optionTotals(o, terms);
+      expect(t.laborPhp).toBe(Math.ceil((0.1 * t.equipmentPhp) / 100) * 100);
+      expect(t.permitsPhp).toBe(Math.ceil((0.04 * t.equipmentPhp) / 100) * 100);
+    }
+    expect(standardPermitsPhp({ fixedPhp: 15000 }, 500000)).toBe(15000);
+    expect(standardLaborPhp({ perKwpPhp: 1000, fixedPhp: 5000, pctOfEquipment: 0.05 }, 10, 200000)).toBe(25000);
   });
 });

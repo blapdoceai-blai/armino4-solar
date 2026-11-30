@@ -19,7 +19,15 @@ Deno.test('parseRequest validates terms', () => {
   const s = parseRequest({ ...body, labor_rates: { per_kwp_php: 5000, fixed_php: 10000 } }, '2026-11-29');
   assert(typeof s !== 'string');
   assertEquals(s.terms.laborRates, { perKwpPhp: 5000, fixedPhp: 10000 });
-  assertEquals(parseRequest({ ...body, labor_rates: { per_kwp_php: -1, fixed_php: 0 } }, '2026-11-29'), 'labor_rates needs per_kwp_php and fixed_php, zero or more');
+  assertEquals(
+    parseRequest({ ...body, labor_rates: { per_kwp_php: -1, fixed_php: 0 } }, '2026-11-29'),
+    'labor_rates needs per_kwp_php and fixed_php (zero or more) and pct_of_equipment from 0 to 1',
+  );
+  const p = parseRequest({ ...body, labor_rates: { per_kwp_php: 0, fixed_php: 0, pct_of_equipment: 0.1 }, permit_rates: { fixed_php: 0, pct_of_equipment: 0.04 } }, '2026-11-29');
+  assert(typeof p !== 'string');
+  assertEquals(p.terms.laborRates, { perKwpPhp: 0, fixedPhp: 0, pctOfEquipment: 0.1 });
+  assertEquals(p.terms.permitRates, { fixedPhp: 0, pctOfEquipment: 0.04 });
+  assertEquals(parseRequest({ ...body, permit_rates: { fixed_php: 0, pct_of_equipment: 2 } }, '2026-11-29'), 'permit_rates needs fixed_php (zero or more) and pct_of_equipment from 0 to 1');
 });
 
 Deno.test('manilaToday and quote numbers', () => {

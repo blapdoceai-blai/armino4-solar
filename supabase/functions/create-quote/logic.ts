@@ -12,8 +12,10 @@ export interface Terms {
   markupPct: number;
   laborPhp: number;
   /** Standard rates: labour per option = perKwpPhp × kWp + fixedPhp, rounded up to ₱100 (engine standardLaborPhp). */
-  laborRates?: { perKwpPhp: number; fixedPhp: number };
+  laborRates?: { perKwpPhp: number; fixedPhp: number; pctOfEquipment?: number };
   permitsPhp: number;
+  /** Standard permits per option = fixedPhp + pctOfEquipment × equipment, rounded up to ₱100. */
+  permitRates?: { fixedPhp: number; pctOfEquipment?: number };
   contingencyPct: number;
   validityDays: number;
   issuedOn: string;
@@ -52,13 +54,23 @@ export function parseRequest(body: unknown, today: string): QuoteRequest | strin
   if (laborPhp === null || permitsPhp === null) return 'labor_php and permits_php must be zero or more';
   if (validityDays === null || !Number.isInteger(validityDays)) return 'validity_days must be a whole number from 1 to 365';
   // Optional standard labour rates: each option's labour then follows its own kWp.
-  let laborRates: { perKwpPhp: number; fixedPhp: number } | undefined;
+  let laborRates: Terms['laborRates'];
   if (body.labor_rates != null) {
     const lr = isObj(body.labor_rates) ? body.labor_rates : {};
     const perKwpPhp = num(lr.per_kwp_php, 0, 1e7);
     const fixedPhp = num(lr.fixed_php, 0, 1e9);
-    if (perKwpPhp === null || fixedPhp === null) return 'labor_rates needs per_kwp_php and fixed_php, zero or more';
-    laborRates = { perKwpPhp, fixedPhp };
+    const pctOfEquipment = num(lr.pct_of_equipment ?? 0, 0, 1);
+    if (perKwpPhp === null || fixedPhp === null || pctOfEquipment === null)
+      return 'labor_rates needs per_kwp_php and fixed_php (zero or more) and pct_of_equipment from 0 to 1';
+    laborRates = { perKwpPhp, fixedPhp, ...(pctOfEquipment ? { pctOfEquipment } : {}) };
+  }
+  let permitRates: Terms['permitRates'];
+  if (body.permit_rates != null) {
+    const pr = isObj(body.permit_rates) ? body.permit_rates : {};
+    const fixedPhp = num(pr.fixed_php, 0, 1e9);
+    const pctOfEquipment = num(pr.pct_of_equipment ?? 0, 0, 1);
+    if (fixedPhp === null || pctOfEquipment === null) return 'permit_rates needs fixed_php (zero or more) and pct_of_equipment from 0 to 1';
+    permitRates = { fixedPhp, ...(pctOfEquipment ? { pctOfEquipment } : {}) };
   }
   const w = isObj(body.warranties) ? body.warranties : {};
   return {
@@ -69,6 +81,7 @@ export function parseRequest(body: unknown, today: string): QuoteRequest | strin
       laborPhp,
       ...(laborRates ? { laborRates } : {}),
       permitsPhp,
+      ...(permitRates ? { permitRates } : {}),
       validityDays,
       issuedOn: today,
       warranties: { panels: text(w.panels, 120), inverter: text(w.inverter, 120), battery: text(w.battery, 120), workmanship: text(w.workmanship, 120) },

@@ -1,15 +1,39 @@
-/** Standard labour and permit prices (company-wide) merged with the terms typed on this quote. */
-import { optionLaborPhp, standardLaborPhp, type LaborRates } from '@armino4/solar-engine';
+/**
+ * Standard labour and permit prices merged with the terms typed on this quote.
+ * Order: a price typed on this quote > the company's standard prices > the app's recommendation
+ * (labour 10 % and permits 4 % of each option's equipment cost; engine RECOMMENDED_*).
+ */
+import {
+  RECOMMENDED_LABOR,
+  RECOMMENDED_PERMITS,
+  optionLaborPhp,
+  optionPermitsPhp,
+  type LaborRates,
+  type PermitRates,
+} from '@armino4/solar-engine';
 import type { QuoteTermsInput } from './state';
 
 export interface CompanyRates {
   laborPerKwpPhp: number;
   laborFixedPhp: number;
+  /** Share of each option's equipment cost (0.1 = 10 %). */
+  laborPct: number;
   permitsPhp: number;
+  permitsPct: number;
   updatedOn: string | null;
 }
 
-export const NO_RATES: CompanyRates = { laborPerKwpPhp: 0, laborFixedPhp: 0, permitsPhp: 0, updatedOn: null };
+export const NO_RATES: CompanyRates = { laborPerKwpPhp: 0, laborFixedPhp: 0, laborPct: 0, permitsPhp: 0, permitsPct: 0, updatedOn: null };
+
+/** The app's recommendation as company rates (for prefilling the standard-prices card). */
+export const RECOMMENDED_RATES: CompanyRates = {
+  laborPerKwpPhp: RECOMMENDED_LABOR.perKwpPhp,
+  laborFixedPhp: RECOMMENDED_LABOR.fixedPhp,
+  laborPct: RECOMMENDED_LABOR.pctOfEquipment ?? 0,
+  permitsPhp: RECOMMENDED_PERMITS.fixedPhp,
+  permitsPct: RECOMMENDED_PERMITS.pctOfEquipment ?? 0,
+  updatedOn: null,
+};
 
 const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
 
@@ -18,7 +42,9 @@ export const ratesFromRow = (j: unknown): CompanyRates => {
   return {
     laborPerKwpPhp: n(o.labor_per_kwp_php),
     laborFixedPhp: n(o.labor_fixed_php),
+    laborPct: Math.min(1, n(o.labor_pct_of_equipment)),
     permitsPhp: n(o.permits_php),
+    permitsPct: Math.min(1, n(o.permits_pct_of_equipment)),
     updatedOn: typeof o.updated_on === 'string' ? o.updated_on : null,
   };
 };
@@ -26,32 +52,67 @@ export const ratesFromRow = (j: unknown): CompanyRates => {
 export const ratesToRow = (r: CompanyRates) => ({
   labor_per_kwp_php: r.laborPerKwpPhp,
   labor_fixed_php: r.laborFixedPhp,
+  labor_pct_of_equipment: r.laborPct,
   permits_php: r.permitsPhp,
+  permits_pct_of_equipment: r.permitsPct,
   updated_on: r.updatedOn,
 });
 
-export const hasLaborRates = (r: CompanyRates) => r.laborPerKwpPhp > 0 || r.laborFixedPhp > 0;
+export const hasLaborRates = (r: CompanyRates) => r.laborPerKwpPhp > 0 || r.laborFixedPhp > 0 || r.laborPct > 0;
+export const hasPermitRates = (r: CompanyRates) => r.permitsPhp > 0 || r.permitsPct > 0;
 
-/**
- * The terms that price the quote. Until the installer types a labour price on this quote, each
- * option's labour follows the standard rates by its own kWp; the same goes for permits.
- */
-export function effectiveTerms(t: QuoteTermsInput, r: CompanyRates | null): QuoteTermsInput {
-  const { laborRates: _ignored, ...rest } = t;
-  const laborRates: LaborRates | undefined =
-    !t.laborManual && r && hasLaborRates(r) ? { perKwpPhp: r.laborPerKwpPhp, fixedPhp: r.laborFixedPhp } : undefined;
+export type PriceSource = 'typed' | 'company' | 'recommended';
+
+export const laborRatesOf = (r: CompanyRates): LaborRates => ({ perKwpPhp: r.laborPerKwpPhp, fixedPhp: r.laborFixedPhp, pctOfEquipment: r.laborPct });
+export const permitRatesOf = (r: CompanyRates): PermitRates => ({ fixedPhp: r.permitsPhp, pctOfEquipment: r.permitsPct });
+
+/** Where labour and permits come from on this quote. */
+export function priceSources(t: QuoteTermsInput, r: CompanyRates | null): { labor: PriceSource; permits: PriceSource } {
+  const rr = r ?? NO_RATES;
   return {
-    ...rest,
-    ...(laborRates ? { laborRates } : {}),
-    permitsPhp: !t.permitsManual && r && r.permitsPhp > 0 ? r.permitsPhp : t.permitsPhp,
+    labor: t.laborManual ? 'typed' : hasLaborRates(rr) ? 'company' : 'recommended',
+    permits: t.permitsManual ? 'typed' : hasPermitRates(rr) ? 'company' : 'recommended',
   };
 }
 
-export const laborFor = (kWp: number, t: QuoteTermsInput) => optionLaborPhp({ kWp }, t);
+/** The rates behind each source (typed → none). */
+export function ratesFor(t: QuoteTermsInput, r: CompanyRates | null): { labor?: LaborRates; permits?: PermitRates } {
+  const src = priceSources(t, r);
+  const rr = r ?? NO_RATES;
+  return {
+    labor: src.labor === 'typed' ? undefined : src.labor === 'company' ? laborRatesOf(rr) : RECOMMENDED_LABOR,
+    permits: src.permits === 'typed' ? undefined : src.permits === 'company' ? permitRatesOf(rr) : RECOMMENDED_PERMITS,
+  };
+}
 
-/** "₱5,000/kWp × 14.76 kWp + ₱10,000" */
-export const laborBasis = (r: CompanyRates, kWp: number) =>
-  `₱${r.laborPerKwpPhp.toLocaleString('en-PH')}/kWp × ${kWp.toFixed(2)} kWp + ₱${r.laborFixedPhp.toLocaleString('en-PH')} = ₱${standardLaborPhp(
-    { perKwpPhp: r.laborPerKwpPhp, fixedPhp: r.laborFixedPhp },
-    kWp,
-  ).toLocaleString('en-PH')}`;
+/**
+ * The terms that price the quote. Until the installer types a price on this quote, each option's
+ * labour and permits follow the standard rates (or the app's recommendation) by its own size and cost.
+ */
+export function effectiveTerms(t: QuoteTermsInput, r: CompanyRates | null): QuoteTermsInput {
+  const { laborRates: _l, permitRates: _p, ...rest } = t;
+  const { labor, permits } = ratesFor(t, r);
+  return { ...rest, ...(labor ? { laborRates: labor } : {}), ...(permits ? { permitRates: permits } : {}) };
+}
+
+export const laborFor = (kWp: number, t: QuoteTermsInput, equipmentPhp = 0) => optionLaborPhp({ kWp, equipmentPhp }, t);
+export const permitsFor = (t: QuoteTermsInput, equipmentPhp = 0) => optionPermitsPhp({ equipmentPhp }, t);
+
+const php = (x: number) => `₱${Math.round(x).toLocaleString('en-PH')}`;
+const pctTxt = (x: number) => `${Math.round(x * 1000) / 10}%`;
+
+/** "10% of equipment ₱550,340" / "₱5,000/kWp × 14.76 kWp + ₱10,000" — the parts that are set. */
+export function laborBasis(r: LaborRates, kWp: number, equipmentPhp: number): string {
+  const parts: string[] = [];
+  if (r.perKwpPhp > 0) parts.push(`${php(r.perKwpPhp)}/kWp × ${kWp.toFixed(2)} kWp`);
+  if (r.fixedPhp > 0) parts.push(php(r.fixedPhp));
+  if ((r.pctOfEquipment ?? 0) > 0) parts.push(`${pctTxt(r.pctOfEquipment!)} of equipment ${php(equipmentPhp)}`);
+  return parts.join(' + ') || '₱0';
+}
+
+export function permitsBasis(r: PermitRates, equipmentPhp: number): string {
+  const parts: string[] = [];
+  if (r.fixedPhp > 0) parts.push(php(r.fixedPhp));
+  if ((r.pctOfEquipment ?? 0) > 0) parts.push(`${pctTxt(r.pctOfEquipment!)} of equipment ${php(equipmentPhp)}`);
+  return parts.join(' + ') || '₱0';
+}
