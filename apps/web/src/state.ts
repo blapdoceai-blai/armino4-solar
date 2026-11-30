@@ -30,6 +30,8 @@ export interface CloudLink {
   designIds: Record<string, string>;
   /** inputsKey() at the last save; differs from the current one when there are unsaved changes. */
   savedInputs: string;
+  /** Shown once after opening, e.g. when the recommended equipment changed since the save. */
+  notice?: string;
 }
 
 export interface ProjectState {

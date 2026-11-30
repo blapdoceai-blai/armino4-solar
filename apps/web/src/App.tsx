@@ -71,7 +71,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       setNotice(
         dropped
           ? 'This client was saved on another device after your last edits here, so the latest saved version is shown. The older unsaved edits on this device were dropped.'
-          : null,
+          : (fromDb.cloud?.notice ?? null),
       );
       const next = useDraft ? { ...draft!, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
       setP(draft?.quoteTerms ? { ...next, quoteTerms: draft.quoteTerms } : next);
