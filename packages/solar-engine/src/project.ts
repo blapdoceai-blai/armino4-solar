@@ -103,6 +103,7 @@ export function billRecommendation(i: Omit<ProjectInput, 'surfaces'>): BillRecom
     battery: i.battery,
     supplyPhase: i.supplyPhase,
     assumptions: a,
+    inverterPrices: inverterPrices(i.prices),
     avoidBrands: i.avoidBrands,
   }).map((o) => ({
     label: o.label,
@@ -150,6 +151,7 @@ export function computeProject(input: ProjectInput): ProjectResult {
     battery: i.battery,
     supplyPhase: i.supplyPhase,
     assumptions: a,
+    inverterPrices: inverterPrices(i.prices),
     avoidBrands: i.avoidBrands,
   });
 
@@ -357,4 +359,9 @@ export function batteryAlternatives(
 function cmp(a: readonly number[], b: readonly number[]): number {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! - b[i]!;
   return 0;
+}
+
+/** Lowest current price per inverter id, for the same-size tie-break in sizing. */
+export function inverterPrices(offers: PriceEntry[] = []): Record<string, number> {
+  return Object.fromEntries(pickPrices(offers).map((p) => [p.itemId, p.unitPricePhp]));
 }
