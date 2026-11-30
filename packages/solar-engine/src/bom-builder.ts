@@ -1,6 +1,7 @@
 import { minQtyNote, priceLine, totalBom, type Bom, type BomLine, type PriceEntry } from './bom.js';
 import { mountingQuantities, type MountingOptions, type PanelRow, DEFAULT_MOUNTING } from './mounting.js';
 import { stringVocCold } from './strings.js';
+import { INVERTER_CURRENTS } from './catalog/inverter-currents-2026-11-30.js';
 import type { Assumptions, BatterySpec, InverterSpec, PanelSpec, StringDef } from './types.js';
 
 /** Catalog item ids the builder prices. Map them to your supplier's ids if they differ. */
@@ -43,18 +44,86 @@ export function stringFuseA(panel: PanelSpec): number | null {
   return f;
 }
 
-/** Doc 02 §5: battery current = inverter kW ÷ 48 V; 12 kW ≈ 250 A → 70 mm². */
+/**
+ * Protection sizing from the datasheets (Billy 2026-11-30, replacing doc 02 §5's fixed 63 A / 14 mm²
+ * and 200 A / 250 A / 70 mm², which were below 125% for a 12 kW Deye). PEC 2017 Art. 6.90 / 7.6:
+ * conductors and overcurrent devices at 125% of the circuit's max continuous current; next standard
+ * device size up. A licensed PEE confirms on the drawings.
+ */
+const nextUp = (sizes: number[], min: number) => sizes.find((x) => x >= min - 1e-9) ?? sizes[sizes.length - 1]!;
+
+/** Flexible copper battery cable, 90 °C, in free air, at 40 °C ambient (base × 0.91), A. */
+const BATTERY_CABLE_A: [number, number][] = [
+  [16, 91],
+  [25, 123],
+  [35, 154],
+  [50, 188],
+  [70, 244],
+  [95, 298],
+  [120, 349],
+  [150, 400],
+  [185, 455],
+];
+/** THHN copper, 75 °C terminal column (inverter and breaker terminals), A. */
+const THHN_A: [number, number][] = [
+  [3.5, 25],
+  [5.5, 35],
+  [8, 50],
+  [14, 65],
+  [22, 85],
+  [30, 100],
+  [38, 115],
+  [50, 130],
+  [60, 150],
+  [80, 175],
+  [100, 200],
+];
+export const AC_BREAKERS_A = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125];
+export const DC_MCCB_A = [125, 160, 180, 200, 225, 250, 300, 350, 400, 500, 630];
+export const CLASS_T_FUSES_A = [100, 110, 125, 150, 175, 200, 225, 250, 300, 350, 400];
+
+/** The inverter's datasheet currents: its own spec fields first, then the currents table. */
+function currents(inv: InverterSpec) {
+  const t = INVERTER_CURRENTS[inv.id];
+  return {
+    maxAcOutputA: inv.maxAcOutputA ?? t?.maxAcOutputA,
+    maxAcInputA: inv.maxAcInputA ?? t?.maxAcInputA,
+    acPassThroughA: inv.acPassThroughA ?? t?.acPassThroughA,
+    maxBatteryCurrentA: inv.maxBatteryCurrentA ?? t?.maxBatteryCurrentA,
+  };
+}
+
+/** Battery circuit: the lower of the inverter's and the batteries' max current; cable, fuse and MCCB at 125%. */
+export function batteryProtection(inv: InverterSpec, battery: BatterySpec | undefined, batteryCount: number) {
+  const invA = currents(inv).maxBatteryCurrentA ?? (inv.acKw * 1000) / 48;
+  const perBatteryA = battery?.maxDischargeA ?? invA / Math.max(1, batteryCount);
+  const currentA = Math.min(invA, perBatteryA * Math.max(1, batteryCount));
+  const needA = 1.25 * currentA;
+  const cable = BATTERY_CABLE_A.find(([, a]) => a >= needA - 1e-9) ?? BATTERY_CABLE_A[BATTERY_CABLE_A.length - 1]!;
+  return {
+    currentA,
+    needA,
+    mm2: cable[0],
+    cableA: cable[1],
+    mccbA: nextUp(DC_MCCB_A, needA),
+    fuseA: nextUp(CLASS_T_FUSES_A, 1.25 * Math.min(perBatteryA, currentA)),
+  };
+}
+
+/** @deprecated kept for older callers: cable for an inverter of this size without battery data. */
 export function batteryCableMm2(inverterKw: number): { currentA: number; mm2: number } {
-  const currentA = (inverterKw * 1000) / 48;
-  const table: [number, number][] = [
-    [125, 35],
-    [160, 50],
-    [255, 70],
-    [300, 95],
-    [350, 120],
-  ];
-  const mm2 = table.find(([a]) => currentA <= a)?.[1] ?? 150;
-  return { currentA, mm2 };
+  const b = batteryProtection({ id: '', acKw: inverterKw } as InverterSpec, undefined, 1);
+  return { currentA: b.currentA, mm2: b.mm2 };
+}
+
+/** Grid and load port circuits: the larger of the max AC output and input current, at 125%. */
+export function acProtection(inv: InverterSpec) {
+  const rated = (inv.acKw * 1000) / 230;
+  const c = currents(inv);
+  const currentA = Math.max(c.maxAcOutputA ?? rated, c.maxAcInputA ?? rated);
+  const needA = 1.25 * currentA;
+  const wire = THHN_A.find(([, a]) => a >= needA - 1e-9) ?? THHN_A[THHN_A.length - 1]!;
+  return { currentA, needA, breakerA: nextUp(AC_BREAKERS_A, needA), mm2: wire[0], wireA: wire[1], passThroughA: c.acPassThroughA };
 }
 
 /**
@@ -108,16 +177,20 @@ export function buildBom(i: BomBuilderInput): Bom {
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere('dc-spd', `DC SPD Type 2, Ucpv ≥ ${spdV} V, Imax 40 kA`, mppts, 'protection', [...(spdV <= 600 ? ['dc-spd-600v'] : []), ...(spdV <= 800 ? ['dc-spd-800v'] : [])]));
   if (i.battery && i.batteryCount > 0) {
-    const cable = batteryCableMm2(i.inverter.acKw);
-    add(elsewhere('battery-cable', `Battery cable ${cable.mm2} mm² flexible copper (≈ ${Math.round(cable.currentA)} A), red + black, < 2 m each, equal lengths — m`, 4 * i.batteryCount, 'protection'));
-    add(elsewhere('battery-mccb', 'DC MCCB 2-pole 250 A at inverter', 1, 'protection'));
-    add(elsewhere('battery-fuse', 'Class T / NH fuse 200 A with holder, per battery', i.batteryCount, 'protection'));
-    if (i.batteryCount > 1) add(elsewhere('battery-busbar', 'Busbar 400 A for parallel battery packs', 1, 'protection'));
+    const b = batteryProtection(i.inverter, i.battery, i.batteryCount);
+    const amps = `${Math.round(b.currentA)} A × 1.25 = ${Math.round(b.needA)} A`;
+    add(elsewhere('battery-cable', `Battery cable ${b.mm2} mm² flexible copper (${amps}; ≈ ${b.cableA} A at 40 °C), red + black, < 2 m each, equal lengths — m`, 4 * i.batteryCount, 'protection'));
+    add(elsewhere('battery-mccb', `DC MCCB 2-pole ${b.mccbA} A at inverter (${amps})`, 1, 'protection', [`battery-mccb-${b.mccbA}`, ...(b.mccbA === 250 ? ['battery-mccb'] : [])]));
+    add(elsewhere('battery-fuse', `Class T / NH fuse ${b.fuseA} A with holder, per battery (≥ 1.25 × battery max current)`, i.batteryCount, 'protection'));
+    if (i.batteryCount > 1) add(elsewhere('battery-busbar', `Busbar ≥ ${Math.max(400, b.mccbA)} A for parallel battery packs`, 1, 'protection'));
   }
 
-  // AC (§5)
-  add(elsewhere('ac-mcb-63', 'MCB 63 A 2-pole (grid and load ports)', 2, 'ac'));
-  add(elsewhere('thhn-14', 'THHN 14 mm² (L + N) — m', 20, 'ac'));
+  // AC (§5): grid and load ports, sized from the inverter's datasheet currents
+  const ac = acProtection(i.inverter);
+  const acAmps = `${Math.round(ac.currentA * 10) / 10} A × 1.25 = ${Math.round(ac.needA)} A`;
+  const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : '';
+  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, 'ac'));
+  add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm² (L + N, ${ac.wireA} A at 75 °C) — m`, 20, 'ac'));
   add(elsewhere('thhn-8-green', 'THHN 8.0 mm² green (equipment ground) — m', 20, 'earthing'));
 
   // Earthing (§5)

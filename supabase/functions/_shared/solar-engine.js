@@ -959,6 +959,20 @@ function sizeOptions(input) {
   ];
 }
 
+// src/catalog/inverter-currents-2026-11-30.ts
+var INVERTER_CURRENTS = {
+  "deye-sun-12k-sg01lp1": { maxAcOutputA: 57.4, maxAcInputA: 60, acPassThroughA: 100, maxBatteryCurrentA: 220 },
+  "deye-sun-14k-sg01lp1": { maxAcOutputA: 67, maxAcInputA: 70, acPassThroughA: 100, maxBatteryCurrentA: 250 },
+  "deye-sun-16k-sg01lp1": { maxAcOutputA: 76.5, maxAcInputA: 80, acPassThroughA: 100, maxBatteryCurrentA: 290 },
+  "deye-sun-6k-sg05lp1": { maxAcOutputA: 28.7, maxAcInputA: 30, acPassThroughA: 40, maxBatteryCurrentA: 135 },
+  "deye-sun-8k-sg05lp1": { maxAcOutputA: 38.3, maxAcInputA: 40, acPassThroughA: 50, maxBatteryCurrentA: 190 },
+  "deye-sun-10k-sg05lp1": { maxAcOutputA: 47.9, maxAcInputA: 50, acPassThroughA: 50, maxBatteryCurrentA: 210 },
+  "goodwe-hybrid-6k": { maxAcOutputA: 30, maxAcInputA: 40, maxBatteryCurrentA: 140 },
+  "goodwe-hybrid-8k": { maxAcOutputA: 40, maxAcInputA: 75, maxBatteryCurrentA: 160 },
+  "goodwe-hybrid-10k": { maxAcOutputA: 50, maxAcInputA: 75, maxBatteryCurrentA: 200 },
+  "goodwe-gw12k-es-c10": { maxAcOutputA: 60, maxAcInputA: 75, maxBatteryCurrentA: 240 }
+};
+
 // src/bom-builder.ts
 var BOM_ITEMS = {
   rail: "goomax-rail-2400",
@@ -980,17 +994,69 @@ function stringFuseA(panel) {
   if (panel.maxSeriesFuseA != null && f > panel.maxSeriesFuseA) return null;
   return f;
 }
+var nextUp = (sizes, min) => sizes.find((x) => x >= min - 1e-9) ?? sizes[sizes.length - 1];
+var BATTERY_CABLE_A = [
+  [16, 91],
+  [25, 123],
+  [35, 154],
+  [50, 188],
+  [70, 244],
+  [95, 298],
+  [120, 349],
+  [150, 400],
+  [185, 455]
+];
+var THHN_A = [
+  [3.5, 25],
+  [5.5, 35],
+  [8, 50],
+  [14, 65],
+  [22, 85],
+  [30, 100],
+  [38, 115],
+  [50, 130],
+  [60, 150],
+  [80, 175],
+  [100, 200]
+];
+var AC_BREAKERS_A = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125];
+var DC_MCCB_A = [125, 160, 180, 200, 225, 250, 300, 350, 400, 500, 630];
+var CLASS_T_FUSES_A = [100, 110, 125, 150, 175, 200, 225, 250, 300, 350, 400];
+function currents(inv) {
+  const t = INVERTER_CURRENTS[inv.id];
+  return {
+    maxAcOutputA: inv.maxAcOutputA ?? t?.maxAcOutputA,
+    maxAcInputA: inv.maxAcInputA ?? t?.maxAcInputA,
+    acPassThroughA: inv.acPassThroughA ?? t?.acPassThroughA,
+    maxBatteryCurrentA: inv.maxBatteryCurrentA ?? t?.maxBatteryCurrentA
+  };
+}
+function batteryProtection(inv, battery, batteryCount) {
+  const invA = currents(inv).maxBatteryCurrentA ?? inv.acKw * 1e3 / 48;
+  const perBatteryA = battery?.maxDischargeA ?? invA / Math.max(1, batteryCount);
+  const currentA = Math.min(invA, perBatteryA * Math.max(1, batteryCount));
+  const needA = 1.25 * currentA;
+  const cable = BATTERY_CABLE_A.find(([, a]) => a >= needA - 1e-9) ?? BATTERY_CABLE_A[BATTERY_CABLE_A.length - 1];
+  return {
+    currentA,
+    needA,
+    mm2: cable[0],
+    cableA: cable[1],
+    mccbA: nextUp(DC_MCCB_A, needA),
+    fuseA: nextUp(CLASS_T_FUSES_A, 1.25 * Math.min(perBatteryA, currentA))
+  };
+}
 function batteryCableMm2(inverterKw) {
-  const currentA = inverterKw * 1e3 / 48;
-  const table = [
-    [125, 35],
-    [160, 50],
-    [255, 70],
-    [300, 95],
-    [350, 120]
-  ];
-  const mm2 = table.find(([a]) => currentA <= a)?.[1] ?? 150;
-  return { currentA, mm2 };
+  const b = batteryProtection({ id: "", acKw: inverterKw }, void 0, 1);
+  return { currentA: b.currentA, mm2: b.mm2 };
+}
+function acProtection(inv) {
+  const rated = inv.acKw * 1e3 / 230;
+  const c = currents(inv);
+  const currentA = Math.max(c.maxAcOutputA ?? rated, c.maxAcInputA ?? rated);
+  const needA = 1.25 * currentA;
+  const wire = THHN_A.find(([, a]) => a >= needA - 1e-9) ?? THHN_A[THHN_A.length - 1];
+  return { currentA, needA, breakerA: nextUp(AC_BREAKERS_A, needA), mm2: wire[0], wireA: wire[1], passThroughA: c.acPassThroughA };
 }
 function buildBom(i) {
   const p2 = i.prices;
@@ -1027,14 +1093,18 @@ function buildBom(i) {
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
   if (i.battery && i.batteryCount > 0) {
-    const cable = batteryCableMm2(i.inverter.acKw);
-    add(elsewhere("battery-cable", `Battery cable ${cable.mm2} mm\xB2 flexible copper (\u2248 ${Math.round(cable.currentA)} A), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection"));
-    add(elsewhere("battery-mccb", "DC MCCB 2-pole 250 A at inverter", 1, "protection"));
-    add(elsewhere("battery-fuse", "Class T / NH fuse 200 A with holder, per battery", i.batteryCount, "protection"));
-    if (i.batteryCount > 1) add(elsewhere("battery-busbar", "Busbar 400 A for parallel battery packs", 1, "protection"));
+    const b = batteryProtection(i.inverter, i.battery, i.batteryCount);
+    const amps = `${Math.round(b.currentA)} A \xD7 1.25 = ${Math.round(b.needA)} A`;
+    add(elsewhere("battery-cable", `Battery cable ${b.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection"));
+    add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b.mccbA}`, ...b.mccbA === 250 ? ["battery-mccb"] : []]));
+    add(elsewhere("battery-fuse", `Class T / NH fuse ${b.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
+    if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b.mccbA)} A for parallel battery packs`, 1, "protection"));
   }
-  add(elsewhere("ac-mcb-63", "MCB 63 A 2-pole (grid and load ports)", 2, "ac"));
-  add(elsewhere("thhn-14", "THHN 14 mm\xB2 (L + N) \u2014 m", 20, "ac"));
+  const ac = acProtection(i.inverter);
+  const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
+  const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : "";
+  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, "ac"));
+  add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C) \u2014 m`, 20, "ac"));
   add(elsewhere("thhn-8-green", "THHN 8.0 mm\xB2 green (equipment ground) \u2014 m", 20, "earthing"));
   add(elsewhere("ground-rod", "Grounding rod 16 mm \xD7 2.4 m", 3, "earthing"));
   add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods \u2265 2.4 m apart) \u2014 m", 10, "earthing"));
@@ -1213,6 +1283,7 @@ var offers_2026_11_30_exports = {};
 __export(offers_2026_11_30_exports, {
   OFFERS: () => OFFERS,
   ONESOLARMAN: () => ONESOLARMAN,
+  PROTECTION_SIZE_OFFERS: () => PROTECTION_SIZE_OFFERS,
   SOLAR_PRICELIST: () => SOLAR_PRICELIST,
   VAT: () => VAT
 });
@@ -1230,7 +1301,7 @@ var sp = (itemId, what, exVat) => ({
   priceDate: SP_DATE
 });
 var sm = (itemId, description, price, minQty) => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE, ...minQty ? { minQty } : {} });
-var OFFERS = [
+var BASE_OFFERS = [
   // SOEASY mounting set (one supplier for the whole set: PRICE_GROUPS)
   sp("goomax-rail-2400", "SOEASY aluminium rail 2.4 m", 480),
   sp("goomax-lfoot-tek75", "SOEASY L-feet set", 55),
@@ -1265,6 +1336,22 @@ var OFFERS = [
   sm("battery-mccb", "Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P", 3900),
   sm("ac-mcb-63", "Suntree 63A AC MCB 2P SCB8-63-AC400V2P", 540)
 ];
+var PROTECTION_SIZE_OFFERS = [
+  ...[16, 20, 25].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 360)),
+  ...[32, 40, 50].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 540)),
+  ...[80, 100, 125].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-125-AC400V2P`, 810)),
+  ...[
+    [125, 3500, "250HPV/2"],
+    [160, 3600, "250HPV/2"],
+    [180, 3600, "250HPV/2"],
+    [200, 3800, "250HPV/2"],
+    [225, 3800, "250HPV/2"],
+    [250, 3900, "250HPV/2"],
+    [300, 4200, "320HPV/2"],
+    [350, 9500, "320HPV/2"]
+  ].map(([a, price, f]) => sm(`battery-mccb-${a}`, `Suntree ${a}A DC MCCB 2P 1000V SM8-${f}-DC1KV2P`, price))
+];
+var OFFERS = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS];
 
 // src/catalog/datasheets-2026-11-30.ts
 var datasheets_2026_11_30_exports = {};
@@ -1876,7 +1963,10 @@ function toDesignBundle(r, ctx) {
   };
 }
 export {
+  AC_BREAKERS_A,
   BOM_ITEMS,
+  CLASS_T_FUSES_A,
+  DC_MCCB_A,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_MOUNTING,
   DEFAULT_TERMS,
@@ -1888,6 +1978,7 @@ export {
   RECOMMENDED_LABOR,
   RECOMMENDED_PERMITS,
   StringAllocator,
+  acProtection,
   backupChecks,
   batteryAlternatives,
   batteryCableMm2,
@@ -1895,6 +1986,7 @@ export {
   batteryFill,
   batteryFit,
   batteryKwhForTarget,
+  batteryProtection,
   billRecommendation,
   blockingFailures,
   buildBom,

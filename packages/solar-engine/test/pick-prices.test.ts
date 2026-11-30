@@ -44,7 +44,7 @@ describe('cheapest price per item', () => {
     const spd = lines.find((l) => l.itemId === 'dc-spd')!;
     expect(spd.unitPricePhp).toBe(1000); // Ucpv needed ≈ 482 V → the 600 V SPD
     expect(spd.description).toMatch(/Suntree.*600V.*Ucpv ≥ \d+ V/);
-    for (const id of ['dc-isolator', 'battery-mccb', 'ac-mcb-63']) expect(lines.find((l) => l.itemId === id)?.unitPricePhp).toBeGreaterThan(0);
+    for (const id of ['dc-isolator', 'battery-mccb', 'ac-mcb-100']) expect(lines.find((l) => l.itemId === id)?.unitPricePhp).toBeGreaterThan(0);
     expect(lines.find((l) => l.itemId === 'pv-string-fuse')?.unitPricePhp).toBeNull();
     // Mounting is cheaper than Prime Tech's GOOMAX set.
     const old = computeProject(REV_B_INPUT).options[1]!.bom;
