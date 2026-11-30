@@ -1559,6 +1559,34 @@ var DEYE_SG01LP1_INVERTERS = [DEYE_12K, DEYE_14K, DEYE_16K];
 var SRC2 = "Deye datasheet SUN-12/14/16K-SG01LP1-EU 2024-04-16 (PDF from Billy 2026-11-30)";
 var SOURCES6 = Object.fromEntries(DEYE_SG01LP1_INVERTERS.map((x) => [x.id, SRC2]));
 
+// src/catalog/jinko-590-2026-11-30.ts
+var jinko_590_2026_11_30_exports = {};
+__export(jinko_590_2026_11_30_exports, {
+  JINKO_590_PANELS: () => JINKO_590_PANELS,
+  JINKO_TIGER_NEO_590: () => JINKO_TIGER_NEO_590,
+  SOURCES: () => SOURCES7
+});
+var JINKO_TIGER_NEO_590 = {
+  id: "jinko-tiger-neo-590",
+  brand: "JinKo",
+  model: "JinKo Tiger Neo JKM590N-72HL4-(V) 590 W N-type mono-facial",
+  watts: 590,
+  vocV: 52.63,
+  vmpV: 43.71,
+  iscA: 14.13,
+  impA: 13.5,
+  tempCoeffVocPct: -0.25,
+  tempCoeffPmaxPct: -0.29,
+  maxSeriesFuseA: 25,
+  lengthMm: 2278,
+  widthMm: 1134,
+  tier1: true
+};
+var JINKO_590_PANELS = [JINKO_TIGER_NEO_590];
+var SOURCES7 = {
+  [JINKO_TIGER_NEO_590.id]: "JinKo datasheet JKM570-590N-72HL4-(V)-F5-EN (PDF from Billy 2026-11-30)"
+};
+
 // src/catalog/ph-warranty.ts
 var PH_WARRANTY = {
   tcl: { status: "unknown" },
@@ -1864,6 +1892,7 @@ export {
   hotVmpFactor,
   inverterBatteryFit,
   inverterPrices,
+  jinko_590_2026_11_30_exports as jinko590,
   maxSeries,
   minQtyNote,
   minSeries,
