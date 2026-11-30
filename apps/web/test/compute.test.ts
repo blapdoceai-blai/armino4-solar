@@ -13,7 +13,7 @@ describe('web compute (reference project, Rev B)', () => {
   });
 
   it('a red check blocks until an engineer override is recorded', () => {
-    const p = referenceProject();
+    const p = { ...referenceProject(), batteryId: 'tianneng-16kwh' };
     const good = compute(p).options[0]!;
     const red = good.checks.filter((x) => x.blocking);
     expect(red.length).toBeGreaterThan(0);

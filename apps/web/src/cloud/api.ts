@@ -131,6 +131,8 @@ export async function openClient(db: SupabaseClient, clientId: string): Promise<
   const any = latest.get('Better') ?? latest.values().next().value;
   const inputs = (any?.results as { inputs?: Record<string, unknown> } | null)?.inputs;
   const ref = referenceProject();
+  const str = (x: unknown) => (typeof x === 'string' && x ? x : undefined);
+  const stored = { panel: str(inputs?.panel_id), battery: str(inputs?.battery_id) };
   const state: ProjectState = {
     ...ref,
     clientName: client.name,
@@ -148,15 +150,28 @@ export async function openClient(db: SupabaseClient, clientId: string): Promise<
         panelsPerRow: s.panels_per_row,
       }),
     ),
-    panelId: inputs?.panel_auto === true ? '' : typeof inputs?.panel_id === 'string' ? inputs.panel_id : ref.panelId,
-    batteryId: inputs?.battery_auto === true ? '' : typeof inputs?.battery_id === 'string' ? inputs.battery_id : ref.batteryId,
+    // Only an explicit override (auto === false) pins a model. Designs saved before the pickers had a
+    // "Recommended" choice (no auto flag) follow the recommendation.
+    panelId: inputs?.panel_auto === false && stored.panel ? stored.panel : ref.panelId,
+    batteryId: inputs?.battery_auto === false && stored.battery ? stored.battery : ref.batteryId,
     inverterId: typeof inputs?.inverter_id === 'string' ? inputs.inverter_id : undefined,
     overrides,
     bomEdits: (inputs?.bom_edits as ProjectState['bomEdits']) ?? {},
     bomExtra: (inputs?.bom_extra as Record<string, BomLine[]>) ?? {},
     cloud: { clientId, siteId: site.id, designIds, savedInputs: '' },
   };
-  state.cloud!.savedInputs = latest.size ? inputsKey(state) : '';
+  if (latest.size) {
+    // The recommendation can change after a save (new prices, new rules). Then the saved design uses
+    // another model than the one shown: mark it unsaved so the quote waits for a save.
+    const eq = equipment(state, await loadCompatibility(db).catch(() => []));
+    const changes = [
+      stored.panel && eq.panel.id !== stored.panel ? `panel ${eq.panel.model}` : '',
+      stored.battery && eq.battery.id !== stored.battery ? `battery ${eq.battery.model}` : '',
+    ].filter(Boolean);
+    state.cloud!.savedInputs = inputsKey(changes.length ? { ...state, panelId: stored.panel ?? state.panelId, batteryId: stored.battery ?? state.batteryId } : state);
+    if (changes.length)
+      state.cloud!.notice = `The app now recommends the ${changes.join(' and the ')} for this client, instead of what was saved. Check the design, then press Save to update it.`;
+  }
   return state;
 }
 
