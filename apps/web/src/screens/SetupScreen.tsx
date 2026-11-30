@@ -316,7 +316,19 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
       </section>
 
       <section className="card">
-        <h2>Equipment</h2>
+        <div className="row-between">
+          <h2>Equipment</h2>
+          {/* Billy 2026-11-30: one tap back to the app's recommendation after trying other models. */}
+          {(!eq.panelAuto || !eq.batteryAuto || p.inverterId) && (
+            <button
+              type="button"
+              className="ghost small"
+              onClick={() => set((s) => ({ ...s, panelId: '', batteryId: '', inverterId: undefined }))}
+            >
+              Use recommended equipment
+            </button>
+          )}
+        </div>
         <div className="grid2">
           <label>
             Panel
