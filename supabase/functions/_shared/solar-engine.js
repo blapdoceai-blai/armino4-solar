@@ -25,7 +25,10 @@ var DEFAULT_ASSUMPTIONS = {
   mountingSparesPct: 0.1,
   // 30 Nov 2026: typical PH values, not measured on site; editable per project.
   cloudyFactor: 0.5,
-  rainyFactor: 0.2
+  rainyFactor: 0.2,
+  // 30 Nov 2026: essential-loads panel (lights, ref, wifi, fans, one 1 HP aircon). A typical figure, not
+  // measured; enter the client's real loads.
+  backupLoadKw: 3
 };
 function withAssumptions(overrides = {}) {
   return { ...DEFAULT_ASSUMPTIONS, ...overrides };
@@ -225,6 +228,26 @@ function proposeStrings(arrays, surfaces, panel, inv, a) {
 
 // src/checks.ts
 var r1 = (x) => Math.round(x * 10) / 10;
+var DEFAULT_BACKUP_LOAD_KW = 3;
+function backupChecks(inv, a, battery, batteryCount = 0) {
+  const load = a.backupLoadKw ?? DEFAULT_BACKUP_LOAD_KW;
+  const out = [];
+  if (!inv.batteryClass) return out;
+  if (load > inv.acKw) {
+    out.push({ code: "BACKUP_INVERTER", status: "fail", value: load, limit: inv.acKw, message: `Backup load ${r1(load)} kW is more than ${inv.model} can supply (${inv.acKw} kW). Move loads off the backup panel or use a bigger inverter.` });
+  } else if (load > 0.8 * inv.acKw) {
+    out.push({ code: "BACKUP_INVERTER", status: "warn", value: load, limit: r1(0.8 * inv.acKw), message: `Backup load ${r1(load)} kW is over 80% of ${inv.acKw} kW. Motor starts (aircon, pump, ref) may trip the backup output.` });
+  } else {
+    out.push({ code: "BACKUP_INVERTER", status: "pass", value: load, limit: inv.acKw, message: `${inv.model} can carry the ${r1(load)} kW backup load.` });
+  }
+  if (battery && batteryCount > 0 && battery.maxDischargeA) {
+    const kw = r1(battery.nominalV * battery.maxDischargeA * batteryCount / 1e3);
+    out.push(
+      load > kw ? { code: "BACKUP_BATTERY", status: "fail", value: load, limit: kw, message: `${batteryCount} \xD7 ${battery.model} can discharge ${kw} kW, less than the ${r1(load)} kW backup load.` } : { code: "BACKUP_BATTERY", status: "pass", value: load, limit: kw, message: `Batteries can discharge ${kw} kW for the ${r1(load)} kW backup load.` }
+    );
+  }
+  return out;
+}
 function runSafetyChecks(c) {
   const { panel, inverter: inv, assumptions: a } = c;
   const out = [];
@@ -367,6 +390,7 @@ function runSafetyChecks(c) {
   const longest = Math.max(0, ...c.strings.map((s) => s.series));
   if (longest > 0 && stringVocCold(longest, panel, a) >= limitV)
     push({ code: "STRING_TOO_LONG", status: "fail", value: longest, message: `A ${longest}-panel string exceeds the inverter DC limit.` });
+  for (const r of backupChecks(inv, a, c.battery, c.batteryCount)) push(r);
   return out;
 }
 function blockingFailures(results) {
@@ -1741,6 +1765,7 @@ export {
   RECOMMENDED_LABOR,
   RECOMMENDED_PERMITS,
   StringAllocator,
+  backupChecks,
   batteryAlternatives,
   batteryCableMm2,
   batteryCapBySurplus,

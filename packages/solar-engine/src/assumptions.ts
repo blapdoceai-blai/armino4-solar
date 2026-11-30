@@ -24,6 +24,9 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
   // 30 Nov 2026: typical PH values, not measured on site; editable per project.
   cloudyFactor: 0.5,
   rainyFactor: 0.2,
+  // 30 Nov 2026: essential-loads panel (lights, ref, wifi, fans, one 1 HP aircon). A typical figure, not
+  // measured; enter the client's real loads.
+  backupLoadKw: 3,
 };
 
 export function withAssumptions(overrides: Partial<Assumptions> = {}): Assumptions {

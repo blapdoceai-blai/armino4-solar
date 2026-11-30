@@ -26,6 +26,35 @@ export interface CheckInput {
 
 const r1 = (x: number) => Math.round(x * 10) / 10;
 
+/** Default essential load when a saved design predates the field (kW). */
+const DEFAULT_BACKUP_LOAD_KW = 3;
+
+/**
+ * Essential-loads backup (Billy 2026-11-30: a separate backup panel; the 100 A main stays on the grid).
+ * The inverter's backup output and the batteries' discharge current must both carry the backup load.
+ */
+export function backupChecks(inv: InverterSpec, a: Assumptions, battery?: BatterySpec, batteryCount = 0): CheckResult[] {
+  const load = a.backupLoadKw ?? DEFAULT_BACKUP_LOAD_KW;
+  const out: CheckResult[] = [];
+  if (!inv.batteryClass) return out;
+  if (load > inv.acKw) {
+    out.push({ code: 'BACKUP_INVERTER', status: 'fail', value: load, limit: inv.acKw, message: `Backup load ${r1(load)} kW is more than ${inv.model} can supply (${inv.acKw} kW). Move loads off the backup panel or use a bigger inverter.` });
+  } else if (load > 0.8 * inv.acKw) {
+    out.push({ code: 'BACKUP_INVERTER', status: 'warn', value: load, limit: r1(0.8 * inv.acKw), message: `Backup load ${r1(load)} kW is over 80% of ${inv.acKw} kW. Motor starts (aircon, pump, ref) may trip the backup output.` });
+  } else {
+    out.push({ code: 'BACKUP_INVERTER', status: 'pass', value: load, limit: inv.acKw, message: `${inv.model} can carry the ${r1(load)} kW backup load.` });
+  }
+  if (battery && batteryCount > 0 && battery.maxDischargeA) {
+    const kw = r1((battery.nominalV * battery.maxDischargeA * batteryCount) / 1000);
+    out.push(
+      load > kw
+        ? { code: 'BACKUP_BATTERY', status: 'fail', value: load, limit: kw, message: `${batteryCount} × ${battery.model} can discharge ${kw} kW, less than the ${r1(load)} kW backup load.` }
+        : { code: 'BACKUP_BATTERY', status: 'pass', value: load, limit: kw, message: `Batteries can discharge ${kw} kW for the ${r1(load)} kW backup load.` },
+    );
+  }
+  return out;
+}
+
 /**
  * Doc 02 §4–6 and project rule 1. Every design must run these.
  * `fail` blocks the quote until fixed or overridden by an engineer with a reason.
@@ -195,6 +224,9 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
   if (longest > 0 && stringVocCold(longest, panel, a) >= limitV)
     push({ code: 'STRING_TOO_LONG', status: 'fail', value: longest, message: `A ${longest}-panel string exceeds the inverter DC limit.` });
 
+
+  // Essential-loads backup
+  for (const r of backupChecks(inv, a, c.battery, c.batteryCount)) push(r);
   return out;
 }
 

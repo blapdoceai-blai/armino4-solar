@@ -42,6 +42,8 @@ export interface Assumptions {
   cloudyFactor: number;
   /** Solar output on a rainy day vs. a full-sun day. Default 0.2. */
   rainyFactor: number;
+  /** Essential loads on the backup panel, kW (Billy 2026-11-30: backup is an essential-loads panel, not the whole house). */
+  backupLoadKw: number;
 }
 
 export interface PanelSpec {
