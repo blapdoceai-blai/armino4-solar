@@ -239,3 +239,28 @@ describe('savings and quote', () => {
     expect(PEE_DISCLAIMER).toBe('Prepared for review — must be signed and sealed by a licensed PEE before permit submission.');
   });
 });
+
+describe('inverters of the same size', async () => {
+  const { sofar, goodwe6k } = await import('../src/index.js');
+  const { TCL_615, TIANNENG_16 } = catalog;
+  const SOFAR_6K = sofar.SOFAR_INVERTERS.find((x) => x.acKw === 6)!;
+  const GW_6K = goodwe6k.GOODWE_ES_UNIQ_6K;
+  const run = (prices?: Record<string, number>) =>
+    sizeOptions({
+      consumption: consumptionFromBillPhp(9000, A),
+      surfaces: SURFACES,
+      panel: TCL_615,
+      inverters: [GW_6K, SOFAR_6K],
+      battery: TIANNENG_16,
+      supplyPhase: 'single',
+      assumptions: A,
+      inverterPrices: prices,
+    })[0]!.inverter.id;
+  it('the cheaper one wins, whatever the list order', () => {
+    expect(run({ [GW_6K.id]: 50800, [SOFAR_6K.id]: 44800 })).toBe(SOFAR_6K.id);
+    expect(run({ [GW_6K.id]: 40000, [SOFAR_6K.id]: 44800 })).toBe(GW_6K.id);
+  });
+  it('an unpriced one comes after a priced one', () => {
+    expect(run({ [SOFAR_6K.id]: 44800 })).toBe(SOFAR_6K.id);
+  });
+});

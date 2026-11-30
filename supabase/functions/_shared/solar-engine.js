@@ -802,12 +802,16 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   }
   return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
 }
+function inverterBatteryFit(i, b) {
+  return i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
+}
 function candidates(input) {
   const b = input.battery;
-  const fit = (i) => i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
+  const fit = (i) => inverterBatteryFit(i, b);
+  const price = (i) => input.inverterPrices?.[i.id] ?? Infinity;
   const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b.nominalV <= 60 ? "LV" : "HV"));
   const best = Math.min(...all.map(fit));
-  return all.filter((i) => fit(i) === best).sort((x, y) => x.acKw - y.acKw);
+  return all.filter((i) => fit(i) === best).sort((x, y) => x.acKw - y.acKw || price(x) - price(y));
 }
 function pickInverter(kwp, input) {
   const fits = candidates(input);
@@ -1497,6 +1501,7 @@ function billRecommendation(i) {
     battery: i.battery,
     supplyPhase: i.supplyPhase,
     assumptions: a,
+    inverterPrices: inverterPrices(i.prices),
     avoidBrands: i.avoidBrands
   }).map((o) => ({
     label: o.label,
@@ -1535,6 +1540,7 @@ function computeProject(input) {
     battery: i.battery,
     supplyPhase: i.supplyPhase,
     assumptions: a,
+    inverterPrices: inverterPrices(i.prices),
     avoidBrands: i.avoidBrands
   });
   const result = options.map((option) => {
@@ -1663,6 +1669,9 @@ function cmp(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
   return 0;
 }
+function inverterPrices(offers = []) {
+  return Object.fromEntries(pickPrices(offers).map((p2) => [p2.itemId, p2.unitPricePhp]));
+}
 
 // src/persist.ts
 var str = (x) => x === void 0 || x === null ? null : String(x);
@@ -1758,6 +1767,8 @@ export {
   fillSurfaces,
   goodwe_6k_2026_11_30_exports as goodwe6k,
   hotVmpFactor,
+  inverterBatteryFit,
+  inverterPrices,
   maxSeries,
   minQtyNote,
   minSeries,

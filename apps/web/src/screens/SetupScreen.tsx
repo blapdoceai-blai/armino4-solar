@@ -1,4 +1,4 @@
-import { batteryFill, batteryFit, catalog, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
+import { batteryFill, batteryFit, catalog, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, PRICES, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
@@ -251,11 +251,30 @@ function waiting(type: keyof typeof NEEDS_DATASHEET) {
   });
 }
 
+const FIT_TEXT = ['is confirmed in writing to work with', 'is named by the maker of', 'takes the same battery voltage as'] as const;
+
+/** The inverter each option got and why, for the Recommended line. */
+export function inverterSummary(c: Computed | null | undefined, battery: Equipment['battery']): { short: string; reason: string } | null {
+  const opts = c?.options ?? [];
+  if (opts.length === 0) return null;
+  const invs = opts.map((v) => v.option.inverter);
+  const same = invs.every((x) => x.id === invs[0]!.id);
+  const short = same ? invs[0]!.model : opts.map((v) => `${v.option.label} ${v.option.inverter.acKw} kW`).join(', ');
+  const panels = opts.map((v) => v.option.production.panels);
+  const each = same
+    ? `${invs[0]!.model} for every option (${Math.min(...panels)}–${Math.max(...panels)} panels)`
+    : opts.map((v) => `${v.option.label}: ${v.option.inverter.model} for ${v.option.production.panels} panels`).join('; ');
+  const fits = [...new Set(invs.map((x) => inverterBatteryFit(x, battery)))];
+  const fit = fits.length === 1 ? FIT_TEXT[fits[0]!] : 'suits';
+  return { short, reason: `${each}. ${same ? "It is" : "Each is"} the smallest that takes all the panels and ${fit} the ${battery.model}. Between two of the same size, the cheaper one is picked.` };
+}
+
 export function SetupScreen({ p, set, eq, compat, c }: Props) {
   const a = p.assumptions;
   const invWithCompat = withCompatibility(INVERTERS, compat);
   const suitable = suitableInverters(invWithCompat, p.supplyPhase, eq.battery);
   const chosenInv = INVERTERS.find((x) => x.id === p.inverterId);
+  const invSummary = inverterSummary(c, eq.battery);
   const invChoices = INVERTERS;
   const cheapestBattery = byPrice(BATTERIES).find((x) => priceOf(x.id) != null);
   const updSurface = (id: string, patch: Partial<SurfaceInput>) =>
@@ -330,7 +349,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           <label>
             Inverter
             <select value={p.inverterId ?? ''} onChange={(e) => set((s) => ({ ...s, inverterId: e.target.value || undefined }))}>
-              <option value="">Recommended: smallest that fits each option{suitable[0] ? ` (${suitable[0].model})` : ''}</option>
+              <option value="">Recommended: smallest that fits each option{invSummary ? ` (${invSummary.short})` : ''}</option>
               {byPrice(invChoices).map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.model} · {x.acKw} kW {x.phase}-phase {x.batteryClass ?? 'grid-tie'} · {priceText(x.id)}
@@ -339,6 +358,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
               ))}
               {waiting('inverter')}
             </select>
+            {!chosenInv && invSummary ? <small className="reason">Why: {invSummary.reason}</small> : null}
           </label>
         </div>
         {c?.options.some((v) => unpricedMainItems(v.bom.lines, [eq.battery.id]).length > 0) && (

@@ -27,6 +27,8 @@ export interface SizingInput {
   supplyPhase: SupplyPhase;
   assumptions: Assumptions;
   avoidBrands?: string[];
+  /** Price per inverter id (₱). Breaks ties between inverters of the same size: cheaper first, unpriced last. */
+  inverterPrices?: Record<string, number>;
 }
 
 export interface DesignOption {
@@ -86,15 +88,20 @@ export function fillSurfaces(
  * are kept: on the inverter maker's list, else named by the battery's datasheet, else any. So a SOFAR
  * battery gets a SOFAR inverter and a GoodWe-listed battery a GoodWe one.
  */
+/** How well an inverter suits a battery: 0 = confirmed in writing, 1 = brand named by the battery maker, 2 = same voltage class only. */
+export function inverterBatteryFit(i: InverterSpec, b: BatterySpec): 0 | 1 | 2 {
+  return i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
+}
+
 function candidates(input: SizingInput): InverterSpec[] {
   const b = input.battery;
-  const fit = (i: InverterSpec) =>
-    i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
+  const fit = (i: InverterSpec) => inverterBatteryFit(i, b);
+  const price = (i: InverterSpec) => input.inverterPrices?.[i.id] ?? Infinity;
   const all = input.inverters
     .filter((i) => i.phase === input.supplyPhase && i.batteryClass != null)
     .filter((i) => i.batteryClass === (b.nominalV <= 60 ? 'LV' : 'HV'));
   const best = Math.min(...all.map(fit));
-  return all.filter((i) => fit(i) === best).sort((x, y) => x.acKw - y.acKw);
+  return all.filter((i) => fit(i) === best).sort((x, y) => x.acKw - y.acKw || price(x) - price(y));
 }
 
 function pickInverter(kwp: number, input: SizingInput): InverterSpec {
