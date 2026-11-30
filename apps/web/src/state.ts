@@ -3,6 +3,7 @@ import {
   dyness,
   offers,
   datasheets,
+  sofar,
   pickPrices,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_TERMS,
@@ -79,8 +80,8 @@ export const OFFERS = [...catalog.PRICES, ...offers.OFFERS];
 export const PRICES = pickPrices(OFFERS);
 
 export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS];
-export const INVERTERS = [...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];
-export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES];
+export const INVERTERS = [...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, ...sofar.SOFAR_INVERTERS, catalog.GOODWE_GW12K_ET];
+export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES, ...sofar.SOFAR_BATTERIES];
 
 /**
  * On the supplier's price list but without datasheet values in the app yet, so the safety checks
