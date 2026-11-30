@@ -1,4 +1,4 @@
-import { batteryFit, catalog, specificYield, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
+import { batteryFill, batteryFit, catalog, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
 import { priceOf, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
@@ -29,6 +29,8 @@ const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: stri
   { key: 'targetOffsetBest', label: 'Best: target offset', step: 0.05, pct: true },
   { key: 'brownoutReserveKwh', label: 'Best: brownout reserve', step: 0.5, unit: 'kWh' },
   { key: 'mountingSparesPct', label: 'Mounting spares', step: 0.01, pct: true },
+  { key: 'cloudyFactor', label: 'Cloudy day: solar output', step: 0.05, pct: true },
+  { key: 'rainyFactor', label: 'Rainy day: solar output', step: 0.05, pct: true },
 ];
 
 function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string }) {
@@ -50,6 +52,12 @@ function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: num
 
 function uniqueBy<T>(xs: T[], key: (x: T) => string): T[] {
   return xs.filter((x, i) => xs.findIndex((y) => key(y) === key(x)) === i);
+}
+
+function FillCell({ f }: { f: BatteryFill }) {
+  if (f.hours === null) return <span className="warn">no charge</span>;
+  if (!f.fills) return <span className="warn">not full ({pctText(f.reached)})</span>;
+  return <>{num(f.hours, 1)} h</>;
 }
 
 const pctText = (x: number) => `${Math.round(x * 100)}%`;
@@ -85,6 +93,42 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: { id: string; name
           })}
         </tbody>
       </table>
+      <h3>Hours of sun to fill the battery to 100%</h3>
+      <table className="fit">
+        <thead>
+          <tr>
+            <th>Option</th>
+            <th>Battery</th>
+            <th>Sunny ({pctText(1)})</th>
+            <th>Cloudy ({pctText(c.options[0]?.option.assumptions.cloudyFactor ?? 0.5)})</th>
+            <th>Rainy ({pctText(c.options[0]?.option.assumptions.rainyFactor ?? 0.2)})</th>
+          </tr>
+        </thead>
+        <tbody>
+          {c.options.map((v) => {
+            const o = v.option;
+            const a = o.assumptions;
+            const fill = (weather: number) =>
+              batteryFill({ kWp: o.production.kWp, batteryKwh: o.batteryKwh, dayKwh: c.consumption.dayKwh, inverterKw: o.inverter.acKw, weather, assumptions: a });
+            return (
+              <tr key={o.label}>
+                <td>{o.label}</td>
+                <td>{num(o.batteryKwh, 1)} kWh</td>
+                {[1, a.cloudyFactor, a.rainyFactor].map((w, i) => (
+                  <td key={i}>
+                    <FillCell f={fill(w)} />
+                  </td>
+                ))}
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+      <small>
+        From the battery's low cutoff to full, after the house's daytime use. A full-sun day gives about {num(c.options[0]?.option.assumptions.peakSunHours ?? 4.5, 1)} sun
+        hours; "not full" shows how far it gets by sunset. Cloudy and rainy outputs are typical values, editable under Assumptions.
+      </small>
+
       <h3>How the panels are grouped and wired</h3>
       {uniqueBy(c.options, (v) => JSON.stringify(v.option.strings)).map((v) => (
         <div key={v.option.label}>

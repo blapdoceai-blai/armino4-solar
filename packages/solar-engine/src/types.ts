@@ -38,6 +38,10 @@ export interface Assumptions {
   brownoutReserveKwh: number;
   /** Mounting spares on small parts (doc 02 §8: 5–10%). */
   mountingSparesPct: number;
+  /** Solar output on a cloudy day vs. a full-sun day (for battery fill time). Default 0.5. */
+  cloudyFactor: number;
+  /** Solar output on a rainy day vs. a full-sun day. Default 0.2. */
+  rainyFactor: number;
 }
 
 export interface PanelSpec {

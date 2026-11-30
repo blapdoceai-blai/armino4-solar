@@ -22,7 +22,10 @@ var DEFAULT_ASSUMPTIONS = {
   targetOffsetBetter: 1,
   targetOffsetBest: 1,
   brownoutReserveKwh: 3,
-  mountingSparesPct: 0.1
+  mountingSparesPct: 0.1,
+  // 30 Nov 2026: typical PH values, not measured on site; editable per project.
+  cloudyFactor: 0.5,
+  rainyFactor: 0.2
 };
 function withAssumptions(overrides = {}) {
   return { ...DEFAULT_ASSUMPTIONS, ...overrides };
@@ -414,6 +417,14 @@ function secondBattery(p2) {
     firstFills: into > one,
     firstRunsOut: p2.nightNeedKwh > one
   };
+}
+function batteryFill(p2) {
+  const a = p2.assumptions;
+  const needKwh = p2.batteryKwh * a.batteryDoD / a.chargeEfficiency;
+  const chargeKw = Math.min(p2.kWp * a.derating * p2.weather - p2.dayKwh / 12, p2.inverterKw);
+  if (chargeKw <= 0 || needKwh <= 0) return { hours: null, fills: false, reached: 0, chargeKw: Math.max(0, chargeKw) };
+  const hours = needKwh / chargeKw;
+  return { hours, fills: hours <= a.peakSunHours + 1e-9, reached: Math.min(1, chargeKw * a.peakSunHours / needKwh), chargeKw };
 }
 
 // src/mounting.ts
@@ -1271,6 +1282,7 @@ export {
   StringAllocator,
   batteryCableMm2,
   batteryCapBySurplus,
+  batteryFill,
   batteryFit,
   batteryKwhForTarget,
   billRecommendation,

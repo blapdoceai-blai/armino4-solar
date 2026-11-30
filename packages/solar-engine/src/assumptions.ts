@@ -21,6 +21,9 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
   targetOffsetBest: 1.0,
   brownoutReserveKwh: 3,
   mountingSparesPct: 0.1,
+  // 30 Nov 2026: typical PH values, not measured on site; editable per project.
+  cloudyFactor: 0.5,
+  rainyFactor: 0.2,
 };
 
 export function withAssumptions(overrides: Partial<Assumptions> = {}): Assumptions {

@@ -109,7 +109,7 @@ const CLOUD_KEY = 'armino4-solar:cloud-draft:v1';
 export function loadProject(): ProjectState {
   try {
     const raw = localStorage.getItem(KEY);
-    if (raw) return { ...referenceProject(), ...(JSON.parse(raw) as ProjectState) };
+    if (raw) return withDefaults({ ...referenceProject(), ...(JSON.parse(raw) as ProjectState) });
   } catch {
     /* storage unavailable */
   }
@@ -125,12 +125,17 @@ export function saveProject(p: ProjectState): void {
   }
 }
 
+/** Projects stored before a new assumption existed get its default (e.g. cloudyFactor, 30 Nov 2026). */
+function withDefaults(p: ProjectState): ProjectState {
+  return { ...p, assumptions: { ...DEFAULT_ASSUMPTIONS, ...p.assumptions } };
+}
+
 /** Unsaved edits to a cloud client survive a page reload on this device. */
 export function loadCloudDraft(clientId: string): ProjectState | null {
   try {
     const raw = localStorage.getItem(CLOUD_KEY);
     const p = raw ? (JSON.parse(raw) as ProjectState) : null;
-    return p?.cloud?.clientId === clientId ? p : null;
+    return p?.cloud?.clientId === clientId ? withDefaults(p) : null;
   } catch {
     return null;
   }
