@@ -131,20 +131,26 @@ export class StringAllocator {
         fallback ??= { len, parts: [{ mppt: shared.mppt, k }] };
       }
     }
+    // Spread a large surface: first up to what each MPPT carries without clipping (at least one
+    // string each), then top up to the input count. 3 strings on a 3-MPPT Deye go 1+1+1, not 2+1.
+    const limit = Math.max(1, Math.min(cap, perMppt));
     for (const { k, len } of splits) {
-      const parts: { mppt: number; k: number }[] = [];
+      const take = new Map<number, number>();
       let left = k;
-      const order = [...this.slots.filter((s) => s.used === 0), ...this.slots.filter((s) => s.used > 0)];
-      for (const s of order) {
-        if (left === 0) break;
-        if (!compatible(s, len)) continue;
-        const take = Math.min(left, cap - s.used, fallback ? Math.max(1, perMppt - s.used) : cap);
-        if (take > 0) {
-          parts.push({ mppt: s.mppt, k: take });
-          left -= take;
+      const order = [...this.slots.filter((s) => s.used === 0), ...this.slots.filter((s) => s.used > 0)].filter((s) => compatible(s, len));
+      for (const room of [(s: MpptSlot) => Math.max(0, limit - s.used), (s: MpptSlot) => cap - s.used]) {
+        for (const s of order) {
+          if (left === 0) break;
+          const n = Math.min(left, room(s) - (take.get(s.mppt) ?? 0));
+          if (n > 0) {
+            take.set(s.mppt, (take.get(s.mppt) ?? 0) + n);
+            left -= n;
+          }
         }
       }
-      if (left === 0 && parts.length > 1 && (!fallback || parts.every((x) => !clipped(x.k, this.slots[x.mppt - 1]!.used)))) return { len, parts };
+      const parts = [...take].map(([mppt, n]) => ({ mppt, k: n }));
+      const clippedParts = parts.filter((x) => clipped(x.k, this.slots[x.mppt - 1]!.used)).length;
+      if (left === 0 && parts.length > 1 && (!fallback || clippedParts === 0)) return { len, parts };
     }
     return fallback;
   }

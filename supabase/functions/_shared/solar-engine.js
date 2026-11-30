@@ -193,20 +193,24 @@ var StringAllocator = class {
         fallback ??= { len, parts: [{ mppt: shared.mppt, k }] };
       }
     }
+    const limit = Math.max(1, Math.min(cap, perMppt));
     for (const { k, len } of splits) {
-      const parts = [];
+      const take = /* @__PURE__ */ new Map();
       let left = k;
-      const order = [...this.slots.filter((s) => s.used === 0), ...this.slots.filter((s) => s.used > 0)];
-      for (const s of order) {
-        if (left === 0) break;
-        if (!compatible(s, len)) continue;
-        const take = Math.min(left, cap - s.used, fallback ? Math.max(1, perMppt - s.used) : cap);
-        if (take > 0) {
-          parts.push({ mppt: s.mppt, k: take });
-          left -= take;
+      const order = [...this.slots.filter((s) => s.used === 0), ...this.slots.filter((s) => s.used > 0)].filter((s) => compatible(s, len));
+      for (const room of [(s) => Math.max(0, limit - s.used), (s) => cap - s.used]) {
+        for (const s of order) {
+          if (left === 0) break;
+          const n2 = Math.min(left, room(s) - (take.get(s.mppt) ?? 0));
+          if (n2 > 0) {
+            take.set(s.mppt, (take.get(s.mppt) ?? 0) + n2);
+            left -= n2;
+          }
         }
       }
-      if (left === 0 && parts.length > 1 && (!fallback || parts.every((x) => !clipped(x.k, this.slots[x.mppt - 1].used)))) return { len, parts };
+      const parts = [...take].map(([mppt, n2]) => ({ mppt, k: n2 }));
+      const clippedParts = parts.filter((x) => clipped(x.k, this.slots[x.mppt - 1].used)).length;
+      if (left === 0 && parts.length > 1 && (!fallback || clippedParts === 0)) return { len, parts };
     }
     return fallback;
   }
