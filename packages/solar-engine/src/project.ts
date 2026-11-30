@@ -219,17 +219,36 @@ export function batteryFit(battery: BatterySpec, inverters: InverterSpec[], supp
   return 'fail';
 }
 
+const FIT_RANK = { pass: 0, warn: 1, fail: 2 } as const;
+
+function batteryScore(x: BatterySpec, inverters: InverterSpec[], supplyPhase: SupplyPhase, prices: PriceEntry[]): readonly number[] {
+  const p = unitPrice(prices, x.id);
+  return [FIT_RANK[batteryFit(x, inverters, supplyPhase)], p == null ? 1 : 0, p == null ? 0 : p / x.kwh];
+}
+
 /**
- * The battery the app recommends: priced first, then the best compatibility, then the lowest ₱ per kWh.
+ * The battery the app recommends: the best compatibility first, even when it costs more (Billy,
+ * 2026-11-30), then priced models, then the lowest ₱ per kWh. A recommended battery without a
+ * price needs one before the quote (the web app asks for it).
  * Pass `inverters` already merged with written confirmations (withCompatibility).
  */
 export function recommendBattery(batteries: BatterySpec[], inverters: InverterSpec[], supplyPhase: SupplyPhase, prices: PriceEntry[]): BatterySpec | undefined {
-  const rank = { pass: 0, warn: 1, fail: 2 } as const;
-  const score = (x: BatterySpec) => {
-    const p = unitPrice(prices, x.id);
-    return [p == null ? 1 : 0, rank[batteryFit(x, inverters, supplyPhase)], p == null ? 0 : p / x.kwh] as const;
-  };
-  return [...batteries].sort((a, b) => cmp(score(a), score(b)))[0];
+  return [...batteries].sort((a, b) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b, inverters, supplyPhase, prices)))[0];
+}
+
+/** Batteries with better compatibility than `current`, best first (for the red BATTERY_COMPAT remark). */
+export function batteryAlternatives(
+  current: BatterySpec,
+  batteries: BatterySpec[],
+  inverters: InverterSpec[],
+  supplyPhase: SupplyPhase,
+  prices: PriceEntry[],
+): { battery: BatterySpec; fit: 'pass' | 'warn'; unitPricePhp: number | null }[] {
+  const mine = FIT_RANK[batteryFit(current, inverters, supplyPhase)];
+  return batteries
+    .map((battery) => ({ battery, fit: batteryFit(battery, inverters, supplyPhase), unitPricePhp: unitPrice(prices, battery.id) }))
+    .filter((x): x is { battery: BatterySpec; fit: 'pass' | 'warn'; unitPricePhp: number | null } => x.fit !== 'fail' && FIT_RANK[x.fit] < mine)
+    .sort((a, b) => cmp(batteryScore(a.battery, inverters, supplyPhase, prices), batteryScore(b.battery, inverters, supplyPhase, prices)));
 }
 
 function cmp(a: readonly number[], b: readonly number[]): number {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { equipment } from '../src/equipment';
+import { equipment, unpricedMainItems } from '../src/equipment';
 import { compute } from '../src/compute';
 import { referenceProject } from '../src/state';
 
@@ -8,7 +8,22 @@ describe('equipment recommendation', () => {
     const e = equipment(referenceProject());
     expect(e.panelAuto && e.batteryAuto).toBe(true);
     expect(e.panel.id).toBe('tcl-615');
-    expect(e.battery.id).toBe('tianneng-16kwh'); // priced, lowest ₱/kWh; Dyness has no price yet
+    // Dyness lists GoodWe (yellow) and beats Tianneng (red) even without a price.
+    expect(e.battery.brand).toBe('Dyness');
+    expect(e.batteryAlternatives).toEqual([]);
+  });
+  it('an unpriced recommended battery needs a price before the quote', () => {
+    const c = compute(referenceProject());
+    const v = c.options[1]!;
+    expect(unpricedMainItems(v.bom.lines, [c.eq.battery.id])).toEqual([c.eq.battery.model]);
+    const typed = compute({ ...referenceProject(), bomEdits: { [`Better:${c.eq.battery.id}`]: { unitPricePhp: 60000 } } });
+    expect(unpricedMainItems(typed.options[1]!.bom.lines, [c.eq.battery.id])).toEqual([]);
+  });
+  it('choosing Tianneng gives a red check with compatible alternatives', () => {
+    const c = compute({ ...referenceProject(), batteryId: 'tianneng-16kwh' });
+    expect(c.options[0]!.checks.find((x) => x.code === 'BATTERY_COMPAT')?.status).toBe('fail');
+    expect(c.eq.batteryAlternatives.length).toBeGreaterThan(0);
+    expect(c.eq.batteryAlternatives.every((a) => a.battery.brand === 'Dyness' && a.fit === 'warn')).toBe(true);
   });
   it('an override is used and the safety checks run on it', () => {
     const p = { ...referenceProject(), batteryId: 'dyness-powerbox-g3' };

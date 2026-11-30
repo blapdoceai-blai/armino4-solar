@@ -71,7 +71,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       setNotice(
         dropped
           ? 'This client was saved on another device after your last edits here, so the latest saved version is shown. The older unsaved edits on this device were dropped.'
-          : null,
+          : (fromDb.cloud?.notice ?? null),
       );
       const next = useDraft ? { ...draft!, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
       setP(draft?.quoteTerms ? { ...next, quoteTerms: draft.quoteTerms } : next);
@@ -232,7 +232,15 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           </div>
         )}
         {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
-        {p && c && tab === 'checks' && (v ? <ChecksScreen v={v} policy={policy} /> : <Empty error={c.error} />)}
+        {p && c && tab === 'checks' && (v ? (
+            <ChecksScreen
+              v={v}
+              policy={policy}
+              alternatives={c.eq.batteryAlternatives}
+              recommendedBatteryId={c.eq.recBattery.id}
+              useBattery={canEdit ? (id) => set((s) => ({ ...s, batteryId: id })) : undefined}
+            />
+          ) : <Empty error={c.error} />)}
         {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} /> : <Empty error={c.error} />)}
         {p && c && tab === 'quote' &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}

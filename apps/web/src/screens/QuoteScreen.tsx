@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { catalog, optionTotals, paybackYears, quoteOptionFromProject, unresolvedReds } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
+import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
 import { defaultTerms, type ProjectState, type QuoteTermsInput } from '../state';
 import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
@@ -75,8 +76,12 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   }, [cloud?.db, clientId]);
   useEffect(refresh, [refresh]);
 
+  const selView = c.options.find((v) => v.option.label === p.selectedOption) ?? c.options[0];
+  const missingPrice = selView ? unpricedMainItems(selView.bom.lines, [panel.id, battery.id, selView.option.inverter.id]) : [];
   const designId = p.cloud?.designIds[p.selectedOption];
-  const blockedReason = !cloud
+  const blockedReason = missingPrice.length
+    ? `No price yet for ${missingPrice.join(', ')}. Type it on the BOM screen (or add it to the catalog) so the quote doesn't show it at ₱0.`
+    : !cloud
     ? 'Sign in and save the client to make the PDF.'
     : !cloud.canEdit
       ? 'Your role cannot make quotes.'

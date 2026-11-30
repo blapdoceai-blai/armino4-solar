@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { billRecommendation, catalog, computeProject, dyness, recommendBattery, recommendPanel, toDesignBundle, suitableInverters, withCompatibility } from '../src/index.js';
+import { batteryAlternatives, billRecommendation, catalog, computeProject, dyness, recommendBattery, recommendPanel, toDesignBundle, suitableInverters, withCompatibility } from '../src/index.js';
 import { REV_B_INPUT } from './rev-b.js';
 
 
@@ -29,16 +29,24 @@ describe('computeProject', () => {
     expect(r2.options[0]!.option.checks.find((x) => x.code === 'BATTERY_COMPAT')?.status).toBe('fail');
   });
 
-  it('recommends the priced, compatible, cheapest-per-unit equipment', () => {
+  it('recommends the compatible battery first, then priced, then cheapest per unit', () => {
     const P = catalog.PRICES;
     expect(recommendPanel([catalog.TCL_615], P)?.id).toBe('tcl-615');
     const all = [catalog.TIANNENG_5, catalog.TIANNENG_16, ...dyness.DYNESS_BATTERIES];
     const inv = [catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];
-    // Dyness has no price yet, so the priced Tianneng with the lowest ₱/kWh wins.
-    expect(recommendBattery(all, inv, 'single', P)?.id).toBe('tianneng-16kwh');
-    // Once Dyness is priced, its yellow compatibility beats Tianneng's red.
-    const priced = [...P, { itemId: 'dyness-powerbox-g3', description: 'x', unitPricePhp: 90000, supplier: 's', priceDate: '2026-11-30' }];
+    // Yellow Dyness beats red Tianneng even without a price (it then needs one before the quote).
+    expect(recommendBattery(all, inv, 'single', P)?.brand).toBe('Dyness');
+    // Among compatible ones, a priced model wins, even when it costs more than Tianneng.
+    const priced = [...P, { itemId: 'dyness-powerbox-g3', description: 'x', unitPricePhp: 190000, supplier: 's', priceDate: '2026-11-30' }];
     expect(recommendBattery(all, inv, 'single', priced)?.id).toBe('dyness-powerbox-g3');
+    // A written confirmation makes Tianneng green, and green beats yellow.
+    const confirmed = withCompatibility(inv, [{ inverterId: catalog.GOODWE_ES_UNIQ_12K.id, batteryId: 'tianneng-16kwh' }]);
+    expect(recommendBattery(all, confirmed, 'single', priced)?.id).toBe('tianneng-16kwh');
+    // The red remark lists the better-fitting batteries, priced first.
+    const alt = batteryAlternatives(catalog.TIANNENG_16, all, inv, 'single', priced);
+    expect(alt[0]!.battery.id).toBe('dyness-powerbox-g3');
+    expect(alt.every((x) => x.fit === 'warn' && x.battery.brand === 'Dyness')).toBe(true);
+    expect(batteryAlternatives(catalog.TIANNENG_16, all, confirmed, 'single', priced)).toEqual([]);
   });
 
   it('recommends panels from the bill first, then the surfaces limit it', () => {
