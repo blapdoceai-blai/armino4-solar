@@ -54,3 +54,16 @@ describe('DAH datasheet of 2026-11-30', async () => {
     expect(sql).toContain(JSON.stringify(DAH_640).replace(/'/g, "''"));
   });
 });
+
+describe('GoodWe ES Uniq 6 kW datasheet of 2026-11-30', async () => {
+  const { GOODWE_ES_UNIQ_6K: g, SOURCES: S } = await import('../src/catalog/goodwe-6k-2026-11-30.js');
+  const { readFileSync } = await import('node:fs');
+  it('has the GW6000-ES-C10 values', () => {
+    expect([g.acKw, g.mpptCount, g.inputsPerMppt, g.maxInputCurrentPerMpptA, g.maxIscPerMpptA, g.maxPvKwp]).toEqual([6, 2, 1, 20, 26, 12]);
+    expect(S['goodwe-hybrid-6k']).toBeTruthy();
+  });
+  it('migration 14 matches the spec', () => {
+    const sql = readFileSync(new URL('../../../supabase/migrations/20261130000014_goodwe_6k_specs.sql', import.meta.url), 'utf8');
+    expect(sql).toContain(JSON.stringify(g));
+  });
+});

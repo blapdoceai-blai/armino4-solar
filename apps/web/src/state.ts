@@ -5,6 +5,7 @@ import {
   datasheets,
   sofar,
   dah,
+  goodwe6k,
   pickPrices,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_TERMS,
@@ -81,7 +82,7 @@ export const OFFERS = [...catalog.PRICES, ...offers.OFFERS];
 export const PRICES = pickPrices(OFFERS);
 
 export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS, ...dah.DAH_PANELS];
-export const INVERTERS = [...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, ...sofar.SOFAR_INVERTERS, catalog.GOODWE_GW12K_ET];
+export const INVERTERS = [...goodwe6k.GOODWE_6K_INVERTERS, ...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, ...sofar.SOFAR_INVERTERS, catalog.GOODWE_GW12K_ET];
 export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES, ...sofar.SOFAR_BATTERIES];
 
 /**
@@ -90,7 +91,7 @@ export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYN
  */
 export const NEEDS_DATASHEET: Record<'panel' | 'inverter' | 'battery', string[]> = {
   panel: [],
-  inverter: ['goodwe-hybrid-6k'],
+  inverter: [],
   battery: ['foxess-5.76', 'foxess-11.52'],
 };
 

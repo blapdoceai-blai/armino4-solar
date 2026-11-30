@@ -24,7 +24,8 @@
     "gen:offers": "esbuild scripts/gen-offers-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-offers.mjs --log-level=warning && node node_modules/.cache/gen-offers.mjs ../../supabase/migrations/20261130000009_supplier_offers.sql",
     "gen:datasheets": "esbuild scripts/gen-datasheets-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-datasheets.mjs --log-level=warning && node node_modules/.cache/gen-datasheets.mjs ../../supabase/migrations/20261130000010_datasheet_specs.sql",
     "gen:sofar": "esbuild scripts/gen-sofar-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-sofar.mjs --log-level=warning && node node_modules/.cache/gen-sofar.mjs ../../supabase/migrations/20261130000012_sofar.sql",
-    "gen:dah": "esbuild scripts/gen-dah-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-dah.mjs --log-level=warning && node node_modules/.cache/gen-dah.mjs ../../supabase/migrations/20261130000013_dah_specs.sql"
+    "gen:dah": "esbuild scripts/gen-dah-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-dah.mjs --log-level=warning && node node_modules/.cache/gen-dah.mjs ../../supabase/migrations/20261130000013_dah_specs.sql",
+    "gen:goodwe6k": "esbuild scripts/gen-goodwe6k-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-goodwe6k.mjs --log-level=warning && node node_modules/.cache/gen-goodwe6k.mjs ../../supabase/migrations/20261130000014_goodwe_6k_specs.sql"
   },
   "license": "UNLICENSED",
   "private": true,
