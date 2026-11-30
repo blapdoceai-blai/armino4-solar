@@ -90,6 +90,14 @@ export interface InverterSpec {
   maxInputCurrentPerInputA?: number;
   /** Max PV array size, kWp. */
   maxPvKwp: number;
+  /** Datasheet max AC output current, A (protection sizing; else rated kW ÷ 230 V). */
+  maxAcOutputA?: number;
+  /** Datasheet max AC input current from the grid, A. */
+  maxAcInputA?: number;
+  /** Max continuous grid-to-load pass-through, A (Deye SG01LP1: 100 A). */
+  acPassThroughA?: number;
+  /** Max battery charge/discharge current, A (else kW ÷ 48 V). */
+  maxBatteryCurrentA?: number;
   /** Battery catalog ids confirmed compatible in writing. */
   compatibleBatteryIds: string[];
   tier1OrKnownBrand: boolean;

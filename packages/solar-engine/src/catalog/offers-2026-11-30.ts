@@ -23,7 +23,7 @@ const sp = (itemId: string, what: string, exVat: number): PriceEntry => ({
 });
 const sm = (itemId: string, description: string, price: number, minQty?: number): PriceEntry => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE, ...(minQty ? { minQty } : {}) });
 
-export const OFFERS: PriceEntry[] = [
+const BASE_OFFERS: PriceEntry[] = [
   // SOEASY mounting set (one supplier for the whole set: PRICE_GROUPS)
   sp('goomax-rail-2400', 'SOEASY aluminium rail 2.4 m', 480),
   sp('goomax-lfoot-tek75', 'SOEASY L-feet set', 55),
@@ -58,3 +58,27 @@ export const OFFERS: PriceEntry[] = [
   sm('battery-mccb', 'Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P', 3900),
   sm('ac-mcb-63', 'Suntree 63A AC MCB 2P SCB8-63-AC400V2P', 540),
 ];
+
+/**
+ * Breaker and MCCB sizes for datasheet-based protection sizing (2026-11-30), from the same 1SOLARMAN
+ * list. Seeded by migration 20 (gen-protection-seed.ts), not migration 9.
+ */
+export const PROTECTION_SIZE_OFFERS: PriceEntry[] = [
+  ...([16, 20, 25] as const).map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 360)),
+  ...([32, 40, 50] as const).map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 540)),
+  ...([80, 100, 125] as const).map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-125-AC400V2P`, 810)),
+  ...(
+    [
+      [125, 3500, '250HPV/2'],
+      [160, 3600, '250HPV/2'],
+      [180, 3600, '250HPV/2'],
+      [200, 3800, '250HPV/2'],
+      [225, 3800, '250HPV/2'],
+      [250, 3900, '250HPV/2'],
+      [300, 4200, '320HPV/2'],
+      [350, 9500, '320HPV/2'],
+    ] as const
+  ).map(([a, price, f]) => sm(`battery-mccb-${a}`, `Suntree ${a}A DC MCCB 2P 1000V SM8-${f}-DC1KV2P`, price)),
+];
+
+export const OFFERS: PriceEntry[] = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS];

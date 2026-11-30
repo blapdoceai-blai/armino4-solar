@@ -414,7 +414,7 @@
         },
         {
           "item_key": null,
-          "description": "Battery cable 70 mm² flexible copper (≈ 250 A), red + black, < 2 m each, equal lengths — m",
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths — m",
           "section": "protection",
           "qty": 4,
           "unit_price": null,
@@ -425,7 +425,7 @@
         },
         {
           "item_key": null,
-          "description": "DC MCCB 2-pole 250 A at inverter",
+          "description": "DC MCCB 2-pole 300 A at inverter (240 A × 1.25 = 300 A)",
           "section": "protection",
           "qty": 1,
           "unit_price": null,
@@ -436,7 +436,7 @@
         },
         {
           "item_key": null,
-          "description": "Class T / NH fuse 200 A with holder, per battery",
+          "description": "Class T / NH fuse 300 A with holder, per battery (≥ 1.25 × battery max current)",
           "section": "protection",
           "qty": 1,
           "unit_price": null,
@@ -447,7 +447,7 @@
         },
         {
           "item_key": null,
-          "description": "MCB 63 A 2-pole (grid and load ports)",
+          "description": "MCB 100 A 2-pole, grid and load ports (75 A × 1.25 = 94 A, essential-loads panel)",
           "section": "ac",
           "qty": 2,
           "unit_price": null,
@@ -458,7 +458,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 14 mm² (L + N) — m",
+          "description": "THHN 30 mm² (L + N, 100 A at 75 °C) — m",
           "section": "ac",
           "qty": 20,
           "unit_price": null,
@@ -939,7 +939,7 @@
         },
         {
           "item_key": null,
-          "description": "Battery cable 70 mm² flexible copper (≈ 250 A), red + black, < 2 m each, equal lengths — m",
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths — m",
           "section": "protection",
           "qty": 4,
           "unit_price": null,
@@ -950,7 +950,7 @@
         },
         {
           "item_key": null,
-          "description": "DC MCCB 2-pole 250 A at inverter",
+          "description": "DC MCCB 2-pole 300 A at inverter (240 A × 1.25 = 300 A)",
           "section": "protection",
           "qty": 1,
           "unit_price": null,
@@ -961,7 +961,7 @@
         },
         {
           "item_key": null,
-          "description": "Class T / NH fuse 200 A with holder, per battery",
+          "description": "Class T / NH fuse 300 A with holder, per battery (≥ 1.25 × battery max current)",
           "section": "protection",
           "qty": 1,
           "unit_price": null,
@@ -972,7 +972,7 @@
         },
         {
           "item_key": null,
-          "description": "MCB 63 A 2-pole (grid and load ports)",
+          "description": "MCB 100 A 2-pole, grid and load ports (75 A × 1.25 = 94 A, essential-loads panel)",
           "section": "ac",
           "qty": 2,
           "unit_price": null,
@@ -983,7 +983,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 14 mm² (L + N) — m",
+          "description": "THHN 30 mm² (L + N, 100 A at 75 °C) — m",
           "section": "ac",
           "qty": 20,
           "unit_price": null,
@@ -1464,7 +1464,7 @@
         },
         {
           "item_key": null,
-          "description": "Battery cable 70 mm² flexible copper (≈ 250 A), red + black, < 2 m each, equal lengths — m",
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths — m",
           "section": "protection",
           "qty": 8,
           "unit_price": null,
@@ -1475,7 +1475,7 @@
         },
         {
           "item_key": null,
-          "description": "DC MCCB 2-pole 250 A at inverter",
+          "description": "DC MCCB 2-pole 300 A at inverter (240 A × 1.25 = 300 A)",
           "section": "protection",
           "qty": 1,
           "unit_price": null,
@@ -1486,7 +1486,7 @@
         },
         {
           "item_key": null,
-          "description": "Class T / NH fuse 200 A with holder, per battery",
+          "description": "Class T / NH fuse 150 A with holder, per battery (≥ 1.25 × battery max current)",
           "section": "protection",
           "qty": 2,
           "unit_price": null,
@@ -1497,7 +1497,7 @@
         },
         {
           "item_key": null,
-          "description": "Busbar 400 A for parallel battery packs",
+          "description": "Busbar ≥ 400 A for parallel battery packs",
           "section": "protection",
           "qty": 1,
           "unit_price": null,
@@ -1508,7 +1508,7 @@
         },
         {
           "item_key": null,
-          "description": "MCB 63 A 2-pole (grid and load ports)",
+          "description": "MCB 100 A 2-pole, grid and load ports (75 A × 1.25 = 94 A, essential-loads panel)",
           "section": "ac",
           "qty": 2,
           "unit_price": null,
@@ -1519,7 +1519,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 14 mm² (L + N) — m",
+          "description": "THHN 30 mm² (L + N, 100 A at 75 °C) — m",
           "section": "ac",
           "qty": 20,
           "unit_price": null,

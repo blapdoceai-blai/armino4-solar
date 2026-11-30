@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batteryCableMm2, buildBom, catalog, proposeStrings, rowsFromArrays, stringFuseA } from '../src/index.js';
+import { acProtection, batteryCableMm2, batteryProtection, buildBom, catalog, deye12, dyness, offers, pickPrices, proposeStrings, rowsFromArrays, stringFuseA } from '../src/index.js';
 import { A, ARRAYS_28, PANEL, INVERTER, ROWS_28, SURFACES } from './fixtures.js';
 
 const { PRICES, TIANNENG_16 } = catalog;
@@ -8,10 +8,36 @@ describe('BOM builder', () => {
   it('string fuse 25 A for the TCL 615 W (1.56 × 15.6 = 24.3 A, ≤ 30 A max fuse)', () => {
     expect(stringFuseA(PANEL)).toBe(25);
   });
-  it('12 kW at 48 V ≈ 250 A → 70 mm² battery cable (doc 02 §5)', () => {
+  it('12 kW at 48 V ≈ 250 A × 1.25 → 120 mm² battery cable without datasheet currents', () => {
     const c = batteryCableMm2(12);
     expect(c.currentA).toBe(250);
-    expect(c.mm2).toBe(70);
+    expect(c.mm2).toBe(120);
+  });
+  it('Deye 12K + 1 Dyness Max20: 210 A × 1.25 → 95 mm², 300 A Class T, 300 A MCCB; AC 60 A × 1.25 → 80 A, 22 mm²', () => {
+    const b = batteryProtection(deye12.DEYE_12K, dyness.DYNESS_POWERBRICK_MAX20, 1);
+    expect(b.currentA).toBe(210);
+    expect([b.mm2, b.fuseA, b.mccbA]).toEqual([95, 300, 300]);
+    const ac = acProtection(deye12.DEYE_12K);
+    expect(ac.currentA).toBe(60);
+    expect([ac.breakerA, ac.mm2]).toEqual([80, 22]);
+    expect(ac.passThroughA).toBe(100);
+  });
+  it('a 6 kW inverter gets a 40 A breaker and 5.5 mm², not the 12 kW 63 A', () => {
+    const ac = acProtection({ ...deye12.DEYE_12K, id: 'unlisted-6k', acKw: 6 });
+    expect([ac.breakerA, ac.mm2]).toEqual([40, 5.5]);
+  });
+  it('GoodWe ES Uniq 12K: 75 A from the grid → 100 A breaker, 30 mm²; 240 A battery → 300 A MCCB', () => {
+    const ac = acProtection(catalog.GOODWE_ES_UNIQ_12K);
+    expect([ac.breakerA, ac.mm2]).toEqual([100, 30]);
+    expect(batteryProtection(catalog.GOODWE_ES_UNIQ_12K, undefined, 1).mccbA).toBe(300);
+  });
+  it('the BOM prices the sized breakers from 1SOLARMAN', () => {
+    const prices = pickPrices([...catalog.PRICES, ...offers.OFFERS]);
+    const bom = buildBom({ panel: PANEL, inverter: deye12.DEYE_12K, battery: dyness.DYNESS_POWERBRICK_MAX20, batteryCount: 1, totalPanels: 20, strings: [], rows: [], prices, assumptions: A });
+    expect(bom.lines.find((l) => l.itemId === 'ac-mcb-80')).toMatchObject({ qty: 2, unitPricePhp: 810 });
+    expect(bom.lines.find((l) => l.itemId === 'battery-mccb')).toMatchObject({ unitPricePhp: 4200 });
+    expect(bom.lines.find((l) => l.itemId === 'battery-fuse')?.description).toContain('300 A');
+    expect(bom.lines.find((l) => l.itemId === 'thhn-22')?.description).toContain('22 mm²');
   });
   it('even rows from surface counts', () => {
     expect(rowsFromArrays([{ surfaceId: 'r', panels: 16 }]).map((r) => r.panels)).toEqual([6, 5, 5]);
