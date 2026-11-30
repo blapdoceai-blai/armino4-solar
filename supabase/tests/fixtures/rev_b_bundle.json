@@ -23,7 +23,8 @@
         "brownoutReserveKwh": 3,
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
-        "rainyFactor": 0.2
+        "rainyFactor": 0.2,
+        "backupLoadKw": 3
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -225,6 +226,13 @@
           "value": "14.7",
           "limit": "32",
           "message": "MPPT 2: operating current 14.7 A vs max input 32 A."
+        },
+        {
+          "check_code": "BACKUP_INVERTER",
+          "status": "pass",
+          "value": "3",
+          "limit": "12",
+          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 3 kW backup load."
         }
       ],
       "bom_lines": [
@@ -514,7 +522,8 @@
         "brownoutReserveKwh": 3,
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
-        "rainyFactor": 0.2
+        "rainyFactor": 0.2,
+        "backupLoadKw": 3
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -742,6 +751,13 @@
           "value": "Roof 2 + Carport",
           "limit": null,
           "message": "MPPT 2 shares Roof 2, Carport — confirm they face the same direction."
+        },
+        {
+          "check_code": "BACKUP_INVERTER",
+          "status": "pass",
+          "value": "3",
+          "limit": "12",
+          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 3 kW backup load."
         }
       ],
       "bom_lines": [
@@ -1031,7 +1047,8 @@
         "brownoutReserveKwh": 3,
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
-        "rainyFactor": 0.2
+        "rainyFactor": 0.2,
+        "backupLoadKw": 3
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -1259,6 +1276,13 @@
           "value": "Roof 2 + Carport",
           "limit": null,
           "message": "MPPT 2 shares Roof 2, Carport — confirm they face the same direction."
+        },
+        {
+          "check_code": "BACKUP_INVERTER",
+          "status": "pass",
+          "value": "3",
+          "limit": "12",
+          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 3 kW backup load."
         }
       ],
       "bom_lines": [
