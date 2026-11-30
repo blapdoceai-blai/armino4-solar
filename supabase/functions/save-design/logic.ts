@@ -138,6 +138,8 @@ export interface DbRows {
     company_id: string | null;
     /** What this supplier sells for the item (e.g. another brand of rail); null = the item's own name. */
     description?: string | null;
+    /** The price holds only from this quantity (pallet); migration 11. */
+    min_qty?: number | null;
   }[];
   compatibility: { inverter_id: string; battery_id: string }[];
 }
@@ -174,9 +176,10 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
     const key = keyOfId.get(p.catalog_item_id);
     if (!key || (companyKeys.has(key) && !p.company_id)) return [];
     const description = p.description ?? engine.catalog.PRICES.find((x) => x.itemId === key)?.description ?? byKey.get(key)?.model ?? key;
-    return [{ itemId: key, description, unitPricePhp: Number(p.price_php), supplier: p.supplier_name, priceDate: p.price_date, validUntil: p.valid_until ?? undefined }];
+    return [{ itemId: key, description, unitPricePhp: Number(p.price_php), supplier: p.supplier_name, priceDate: p.price_date, validUntil: p.valid_until ?? undefined, ...(p.min_qty ? { minQty: Number(p.min_qty) } : {}) }];
   });
-  const prices = engine.pickPrices(offers);
+  // All offers go to the engine: each option picks for its own panel count (pallet prices only from a full pallet).
+  const prices = offers;
 
   const input = {
     monthlyKwh: req.monthlyKwh,

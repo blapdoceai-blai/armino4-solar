@@ -74,7 +74,9 @@ export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranti
  * The price per item the app uses: the cheapest of Prime Tech and the 2026-11-30 supplier lists,
  * VAT-adjusted, mounting as one supplier's set (Billy, 2026-11-30). The server picks the same way.
  */
-export const PRICES = pickPrices([...catalog.PRICES, ...offers.OFFERS]);
+export const OFFERS = [...catalog.PRICES, ...offers.OFFERS];
+/** One price per item without a job quantity (pallet prices left out where a per-piece price exists). */
+export const PRICES = pickPrices(OFFERS);
 
 export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS];
 export const INVERTERS = [...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, catalog.GOODWE_GW12K_ET];

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalog, computeProject, offers, pickPrices } from '../src/index.js';
+import { catalog, computeProject, datasheets, offers, phWarrantyOf, pickPrices, priceLine, recommendPanelForJob } from '../src/index.js';
 import * as lists from '../src/catalog/supplier-lists-2026-11-30.js';
 import { REV_B_INPUT } from './rev-b.js';
 
@@ -26,7 +26,7 @@ describe('cheapest price per item', () => {
   it('keeps Prime Tech where it is cheaper, and prices protection parts from 1SOLARMAN', () => {
     expect(of('leader-dc6-red-100m').supplier).toBe(catalog.SUPPLIER); // ₱6,600 vs ₱7,200
     expect(of('goodwe-gw12k-es-c10').unitPricePhp).toBe(86000); // unconfirmed GoodWe offers are left out
-    expect(of('dah-640').unitPricePhp).toBe(5900);
+    expect(of('dah-640').unitPricePhp).toBe(6500); // 1SOLARMAN ₱5,900 is by the pallet of 37
     expect(of('dc-isolator').supplier).toBe(offers.ONESOLARMAN);
   });
 
@@ -49,5 +49,53 @@ describe('cheapest price per item', () => {
     // Mounting is cheaper than Prime Tech's GOOMAX set.
     const old = computeProject(REV_B_INPUT).options[1]!.bom;
     expect(r.options[1]!.bom.sectionTotals.mounting!).toBeLessThan(old.sectionTotals.mounting!);
+  });
+});
+
+describe('pickPrices with a minimum quantity (pallet), 2026-11-30', () => {
+  const base = { description: 'x', priceDate: '2026-11-30' };
+  const offers = [
+    { ...base, itemId: 'pv', unitPricePhp: 6000, supplier: 'A' },
+    { ...base, itemId: 'pv', unitPricePhp: 5000, supplier: 'B', minQty: 36 },
+    { ...base, itemId: 'only-pallet', unitPricePhp: 5000, supplier: 'B', minQty: 36 },
+  ];
+  it('uses the pallet price only from a full pallet', () => {
+    expect(pickPrices(offers, [], { pv: 24 }).find((x) => x.itemId === 'pv')!.supplier).toBe('A');
+    expect(pickPrices(offers, [], { pv: 36 }).find((x) => x.itemId === 'pv')!.supplier).toBe('B');
+    expect(pickPrices(offers, []).find((x) => x.itemId === 'pv')!.supplier).toBe('A');
+  });
+  it('keeps a pallet-only price and the BOM line says the quantity is short', () => {
+    const p = pickPrices(offers, [], { 'only-pallet': 10 }).find((x) => x.itemId === 'only-pallet')!;
+    expect(p.unitPricePhp).toBe(5000);
+    expect(priceLine('only-pallet', 10, 'panels', [p]).note).toContain('from 36 pcs; this job needs 10');
+    expect(priceLine('only-pallet', 40, 'panels', [p]).note).toBeUndefined();
+  });
+});
+
+describe('recommendPanelForJob (Billy, 2026-11-30)', () => {
+  const { panel: _p, ...job } = REV_B_INPUT;
+  const panels = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS];
+  const prices = [...catalog.PRICES, ...offers.OFFERS];
+  it('Rev B (24 panels): TCL, because the Astronergy pallet price needs 36', () => {
+    const r = recommendPanelForJob({ ...job, prices }, panels, phWarrantyOf)!;
+    expect(r.panel.id).toBe('tcl-615');
+    expect(r.ranked.find((x) => x.panel.id === 'astronergy-n7-625')!.shortOfMinQty).toBe(36);
+  });
+  it('confirmed PH warranty support wins over an unconfirmed cheaper brand', () => {
+    const r = recommendPanelForJob({ ...job, prices }, panels, (b) => (b === 'JA Solar' ? 'yes' : 'unknown'))!;
+    expect(r.panel.id).toBe('ja-625');
+    expect(r.reason).toMatch(/^Tier 1 with PH warranty support/);
+  });
+  it('a brand without PH warranty support is not recommended', () => {
+    const r = recommendPanelForJob({ ...job, prices }, panels, (b) => (b === 'TCL' ? 'no' : 'unknown'))!;
+    expect(r.panel.id).not.toBe('tcl-615');
+  });
+});
+
+describe('migration 11 marks every minimum-quantity offer', () => {
+  it('lists each offer with minQty', async () => {
+    const { readFileSync } = await import('node:fs');
+    const sql = readFileSync(new URL('../../../supabase/migrations/20261130000011_price_min_qty.sql', import.meta.url), 'utf8');
+    for (const o of offers.OFFERS.filter((x) => x.minQty)) expect(sql).toContain(`('${o.itemId}', ${o.minQty})`);
   });
 });

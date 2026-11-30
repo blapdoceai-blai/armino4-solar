@@ -21,7 +21,7 @@ const sp = (itemId: string, what: string, exVat: number): PriceEntry => ({
   supplier: SOLAR_PRICELIST,
   priceDate: SP_DATE,
 });
-const sm = (itemId: string, description: string, price: number): PriceEntry => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE });
+const sm = (itemId: string, description: string, price: number, minQty?: number): PriceEntry => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE, ...(minQty ? { minQty } : {}) });
 
 export const OFFERS: PriceEntry[] = [
   // SOEASY mounting set (one supplier for the whole set: PRICE_GROUPS)
@@ -37,9 +37,9 @@ export const OFFERS: PriceEntry[] = [
   sp('ja-625', 'JA Solar 625 W', 6000),
   // 1SOLARMAN
   sm('jinko-tiger-neo-565', 'JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)', 5400),
-  sm('astronergy-n7-625', 'Astronergy N7 625 W N-type bifacial (by the pallet of 36)', 5400),
-  sm('astronergy-n7-630', 'Astronergy N7 630 W N-type bifacial (by the pallet of 36)', 5900),
-  sm('dah-640', 'DAH 640 W N-type bifacial (by the pallet of 37)', 5900),
+  sm('astronergy-n7-625', 'Astronergy N7 625 W N-type bifacial (by the pallet of 36)', 5400, 36),
+  sm('astronergy-n7-630', 'Astronergy N7 630 W N-type bifacial (by the pallet of 36)', 5900, 36),
+  sm('dah-640', 'DAH 640 W N-type bifacial (by the pallet of 37)', 5900, 37),
   sm('leader-dc6-red-100m', 'DC cable LEADER 6 mm² red DC1500V, 100 m', 7200),
   sm('leader-dc6-black-100m', 'DC cable LEADER 6 mm² black DC1500V, 100 m', 7200),
   sm('leader-dc4-red-100m', 'DC cable LEADER 4 mm² red DC1500V, 100 m', 5500),

@@ -217,6 +217,17 @@ function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState;
 
 const FIT_NOTE = { pass: '', warn: ' · confirm with inverter maker', fail: ' · not on inverter list' } as const;
 const panelName = (x: PanelSpec) => `${x.brand} ${x.watts} W${x.tier1 ? ' · Tier 1' : ''}`;
+/** Price for this job's quantity, and ₱/W (falls back to the list price). */
+const jobPrice = (eq: Equipment, x: PanelSpec) => {
+  const c = eq.panelRanking.find((r) => r.panel.id === x.id);
+  if (!c) return priceText(x.id) + perUnit(x.id, x.watts, 'W', 2);
+  if (c.unitPricePhp == null) return 'price TBD';
+  return `${peso(c.unitPricePhp)} (₱${c.phpPerW!.toFixed(2)}/W)${c.shortOfMinQty ? ` · needs ${c.shortOfMinQty}+ pcs` : ''}${c.fitsRoof ? '' : ' · less power on this roof'}`;
+};
+const warrantyText = (eq: Equipment, x: PanelSpec) => {
+  const w = eq.panelRanking.find((r) => r.panel.id === x.id)?.phWarranty ?? 'unknown';
+  return w === 'yes' ? ' · PH warranty ✓' : w === 'no' ? ' · no PH warranty' : ' · PH warranty not confirmed';
+};
 const priceText = (id: string) => {
   const v = priceOf(id);
   return v == null ? 'price TBD' : peso(v);
@@ -246,7 +257,6 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
   const suitable = suitableInverters(invWithCompat, p.supplyPhase, eq.battery);
   const chosenInv = INVERTERS.find((x) => x.id === p.inverterId);
   const invChoices = INVERTERS;
-  const cheapestPanel = byPrice(PANELS).find((x) => priceOf(x.id) != null);
   const cheapestBattery = byPrice(BATTERIES).find((x) => priceOf(x.id) != null);
   const updSurface = (id: string, patch: Partial<SurfaceInput>) =>
     set((s) => ({ ...s, surfaces: s.surfaces.map((x) => (x.id === id ? { ...x, ...patch } : x)) }));
@@ -291,16 +301,16 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           <label>
             Panel
             <select value={p.panelId} onChange={(e) => set((s) => ({ ...s, panelId: e.target.value }))}>
-              <option value="">Recommended: {panelName(eq.recPanel)} · {priceText(eq.recPanel.id)}</option>
-              {byPrice(PANELS).map((x) => (
+              <option value="">Recommended: {panelName(eq.recPanel)} · {jobPrice(eq, eq.recPanel)}</option>
+              {(eq.panelRanking.length ? eq.panelRanking.map((x) => x.panel) : byPrice(PANELS)).map((x) => (
                 <option key={x.id} value={x.id}>
-                  {panelName(x)} · {priceText(x.id)}
-                  {perUnit(x.id, x.watts, 'W', 2)}
-                  {x.id === cheapestPanel?.id ? ' · cheapest' : ''}
+                  {panelName(x)} · {jobPrice(eq, x)}
+                  {warrantyText(eq, x)}
                 </option>
               ))}
               {waiting('panel')}
             </select>
+            {eq.panelReason ? <small className="reason">Why: {eq.panelReason}</small> : null}
           </label>
           <label>
             Battery unit
@@ -344,7 +354,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           </div>
         ) : null}
         <small>
-          The app recommends each item. Panels: priced models first, then Tier 1, then the lowest price per watt. Batteries: the best fit with the inverter first, even
+          The app recommends each item. Panels: Tier 1 brands with PH warranty support first, at the price for this job's quantity (a pallet price only from a full pallet), panels that fit the roof, then the lowest price per watt. Batteries: the best fit with the inverter first, even
           when it costs more, then priced models, then the lowest price per kWh. Pick another model only to
           override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
           {eq.panelAuto ? '' : ` Panel: you chose ${panelName(eq.panel)} instead of the recommended ${panelName(eq.recPanel)}.`}

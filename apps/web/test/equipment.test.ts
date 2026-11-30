@@ -7,8 +7,12 @@ describe('equipment recommendation', () => {
   it('a new project follows the recommendation', () => {
     const e = equipment(referenceProject());
     expect(e.panelAuto && e.batteryAuto).toBe(true);
-    // Lowest ₱/W among Tier 1 panels with a price (1SOLARMAN pallet price, 2026-11-30).
-    expect(e.panel.id).toBe('astronergy-n7-625');
+    // 24 panels: the Astronergy pallet price (36+) doesn't apply and JinKo 565 W gives less power on
+    // this roof, so TCL is the lowest ₱/W that fits (rule of 2026-11-30).
+    expect(e.panel.id).toBe('tcl-615');
+    expect(e.panelReason).toContain('PH warranty support not confirmed');
+    expect(e.panelReason).toContain('Astronergy 625 W (36+ pcs)');
+    expect(e.panelReason).toContain('JinKo 565 W');
     // Dyness lists GoodWe (yellow) and beats Tianneng (red) even without a price.
     expect(e.battery.brand).toBe('Dyness');
     expect(e.batteryAlternatives).toEqual([]);

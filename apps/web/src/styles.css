@@ -138,3 +138,6 @@ span.warn { color: var(--warn); font-weight: 600; }
 .remark ul { margin: 4px 0 0; padding-left: 18px; }
 .checks .remark li, .remark li { display: list-item; border: 0; padding: 0; margin: 4px 0; overflow-wrap: anywhere; }
 .remark button { white-space: nowrap; margin-left: 4px; }
+
+small.reason { display: block; margin-top: 4px; color: var(--muted, #555); }
+td small.note { display: block; }

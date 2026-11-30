@@ -8,6 +8,8 @@ export interface PriceEntry {
   /** Date of the price list (ISO). */
   priceDate: string;
   validUntil?: string;
+  /** The price holds only from this quantity (e.g. by the pallet of 36). */
+  minQty?: number;
 }
 
 export interface BomLine {
@@ -19,6 +21,8 @@ export interface BomLine {
   supplier: string | null;
   source: 'engine' | 'manual';
   priceDate?: string;
+  /** For the installer, not the client: e.g. a pallet price used below the pallet quantity. */
+  note?: string;
 }
 
 export interface Bom {
@@ -46,6 +50,7 @@ export function priceLine(
     supplier: p?.supplier ?? null,
     source,
     priceDate: p?.priceDate,
+    ...(p ? minQtyNote(p, qty) : {}),
   };
 }
 
@@ -84,14 +89,28 @@ export const PRICE_GROUPS: { name: string; basket: Record<string, number> }[] = 
   },
 ];
 
+/** Installer note when a price needs more than the job's quantity. */
+export function minQtyNote(p: PriceEntry, qty: number): { note: string } | {} {
+  return p.minQty && qty < p.minQty
+    ? { note: `${p.supplier} gives this price from ${p.minQty} pcs; this job needs ${qty}. Ask for the per-piece price.` }
+    : {};
+}
+
 /**
  * One price per item from several suppliers' offers (Billy, 2026-11-30: cheapest per item,
  * VAT-adjusted before it gets here). A group (mounting) goes to the supplier whose whole set is
  * cheapest; other items take the lowest price, the newest list on a tie.
  */
-export function pickPrices(offers: PriceEntry[], groups = PRICE_GROUPS): PriceEntry[] {
+export function pickPrices(offers: PriceEntry[], groups = PRICE_GROUPS, qty: Record<string, number> = {}): PriceEntry[] {
+  // A minimum-quantity price (pallet) counts only when the job reaches it. With no other offer
+  // for the item it is kept, and the BOM line says the quantity is short (minQtyNote).
+  const all = new Map<string, PriceEntry[]>();
+  for (const o of offers) all.set(o.itemId, [...(all.get(o.itemId) ?? []), o]);
   const byItem = new Map<string, PriceEntry[]>();
-  for (const o of offers) byItem.set(o.itemId, [...(byItem.get(o.itemId) ?? []), o]);
+  for (const [id, xs] of all) {
+    const ok = xs.filter((o) => !o.minQty || (qty[id] ?? 0) >= o.minQty);
+    byItem.set(id, ok.length ? ok : xs);
+  }
   const best = (xs: PriceEntry[]) =>
     [...xs].sort((a, b) => a.unitPricePhp - b.unitPricePhp || b.priceDate.localeCompare(a.priceDate))[0]!;
   const chosen = new Map<string, PriceEntry>();
