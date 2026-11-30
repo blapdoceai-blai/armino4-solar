@@ -39,3 +39,18 @@ describe('SOFAR datasheets of 2026-11-30', async () => {
     }
   });
 });
+
+describe('DAH datasheet of 2026-11-30', async () => {
+  const { DAH_640, SOURCES: S } = await import('../src/catalog/dah-2026-11-30.js');
+  const { readFileSync } = await import('node:fs');
+  it('is designed as the 610 W bin with the 620 W Voc and Isc', () => {
+    expect([DAH_640.watts, DAH_640.vocV, DAH_640.iscA]).toEqual([610, 55.6, 14.08]);
+    expect(Math.abs(DAH_640.vmpV * DAH_640.impA - 610) / 610).toBeLessThan(0.01);
+    expect(DAH_640.maxSeriesFuseA).toBeGreaterThan(DAH_640.iscA * 1.56);
+    expect(S['dah-640']).toBeTruthy();
+  });
+  it('migration 13 matches the spec', () => {
+    const sql = readFileSync(new URL('../../../supabase/migrations/20261130000013_dah_specs.sql', import.meta.url), 'utf8');
+    expect(sql).toContain(JSON.stringify(DAH_640).replace(/'/g, "''"));
+  });
+});

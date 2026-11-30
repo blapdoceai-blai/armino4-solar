@@ -1402,6 +1402,36 @@ var SOURCES2 = {
   "sofar-sf-16kwh-l1-plus": "SOFAR datasheet SF-16KWH-L1-PLUS V1.1 2026-09-10 (INT), from Billy 2026-11-30"
 };
 
+// src/catalog/dah-2026-11-30.ts
+var dah_2026_11_30_exports = {};
+__export(dah_2026_11_30_exports, {
+  DAH_640: () => DAH_640,
+  DAH_PANELS: () => DAH_PANELS,
+  SOURCES: () => SOURCES3
+});
+var DAH_640 = {
+  id: "dah-640",
+  brand: "DAH Solar",
+  model: 'DAH Solar DHN-78X16/DG(BW) N-type bifacial, sold as "640 W" (designed as 610 W)',
+  watts: 610,
+  vocV: 55.6,
+  // 620 W bin
+  vmpV: 46.4,
+  iscA: 14.08,
+  // 620 W bin
+  impA: 13.15,
+  tempCoeffVocPct: -0.25,
+  tempCoeffPmaxPct: -0.3,
+  maxSeriesFuseA: 30,
+  lengthMm: 2465,
+  widthMm: 1134,
+  tier1: false
+};
+var DAH_PANELS = [DAH_640];
+var SOURCES3 = {
+  "dah-640": "DAH Solar datasheet DHN-78X16/DG(BW) 600\u2013620 W (photo from Billy 2026-11-30); designed as the 610 W bin"
+};
+
 // src/catalog/ph-warranty.ts
 var PH_WARRANTY = {
   tcl: { status: "unknown" },
@@ -1410,7 +1440,7 @@ var PH_WARRANTY = {
   "ja solar": { status: "unknown" },
   astronergy: { status: "unknown" },
   jinko: { status: "unknown" },
-  dah: { status: "unknown" }
+  "dah solar": { status: "unknown" }
 };
 var phWarrantyOf = (brand) => PH_WARRANTY[brand.toLowerCase()]?.status ?? "unknown";
 
@@ -1687,6 +1717,7 @@ export {
   consumptionFromBillPhp,
   consumptionFromBills,
   consumptionFromMonthlyKwh,
+  dah_2026_11_30_exports as dah,
   datasheets_2026_11_30_exports as datasheets,
   defaultOrientationFactor,
   designDcLimitV,
