@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import type { OptionView } from '../compute';
+import type { Equipment } from '../equipment';
+import { peso } from '../format';
 import type { Override } from '../state';
 
 export interface OverridePolicy {
@@ -14,11 +16,16 @@ export interface OverridePolicy {
 interface Props {
   v: OptionView;
   policy: OverridePolicy;
+  /** Better-fitting batteries for the remark on a red BATTERY_COMPAT. */
+  alternatives?: Equipment['batteryAlternatives'];
+  /** Switch the design to this battery (engine id; '' = the app's recommendation). */
+  useBattery?: (id: string) => void;
+  recommendedBatteryId?: string;
 }
 
 const fmt = (x: number | string | undefined) => (typeof x === 'number' ? (Number.isInteger(x) ? String(x) : x.toFixed(1)) : x ?? '');
 
-export function ChecksScreen({ v, policy }: Props) {
+export function ChecksScreen({ v, policy, alternatives = [], useBattery, recommendedBatteryId }: Props) {
   const label = v.option.label;
   const fails = v.checks.filter((c) => c.status === 'fail');
   const order = { fail: 0, warn: 1, pass: 2 } as const;
@@ -48,6 +55,9 @@ export function ChecksScreen({ v, policy }: Props) {
                     Value {fmt(c.value)}
                     {c.limit !== undefined ? ` · limit ${fmt(c.limit)}` : ''}
                   </small>
+                )}
+                {c.code === 'BATTERY_COMPAT' && c.status === 'fail' && !c.override && (
+                  <BatteryRemark alternatives={alternatives} useBattery={useBattery} recommendedId={recommendedBatteryId} />
                 )}
                 {c.status === 'fail' && <OverrideBox existing={c.override} okey={`${label}:${c.code}`} policy={policy} />}
               </div>
@@ -119,6 +129,32 @@ function OverrideBox({ existing, okey, policy }: { existing?: Override; okey: st
           Cancel
         </button>
       </div>
+    </div>
+  );
+}
+
+function BatteryRemark({ alternatives, useBattery, recommendedId }: { alternatives: Props['alternatives'] & {}; useBattery?: (id: string) => void; recommendedId?: string }) {
+  if (!alternatives.length)
+    return <p className="small remark">No battery in the catalog is on this inverter's list yet. Get written confirmation, or add a compatible battery with its price.</p>;
+  return (
+    <div className="small remark">
+      <strong>Remark:</strong> these batteries fit this inverter better, even if they cost more:
+      <ul>
+        {alternatives.slice(0, 3).map((a) => (
+          <li key={a.battery.id}>
+            {a.battery.model} · {a.unitPricePhp != null ? peso(a.unitPricePhp) : 'no price yet'} ·{' '}
+            {a.fit === 'pass' ? 'on the inverter maker\'s list' : `${a.battery.brand}'s datasheet lists this inverter brand (confirm the model)`}
+            {useBattery && (
+              <>
+                {' '}
+                <button className="ghost small" onClick={() => useBattery(a.battery.id === recommendedId ? '' : a.battery.id)}>
+                  Use this
+                </button>
+              </>
+            )}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1209,13 +1209,17 @@ function batteryFit(battery, inverters, supplyPhase) {
   if (fits.some((x) => brands.includes(x.brand.toLowerCase()))) return "warn";
   return "fail";
 }
+var FIT_RANK = { pass: 0, warn: 1, fail: 2 };
+function batteryScore(x, inverters, supplyPhase, prices) {
+  const p2 = unitPrice(prices, x.id);
+  return [FIT_RANK[batteryFit(x, inverters, supplyPhase)], p2 == null ? 1 : 0, p2 == null ? 0 : p2 / x.kwh];
+}
 function recommendBattery(batteries, inverters, supplyPhase, prices) {
-  const rank = { pass: 0, warn: 1, fail: 2 };
-  const score = (x) => {
-    const p2 = unitPrice(prices, x.id);
-    return [p2 == null ? 1 : 0, rank[batteryFit(x, inverters, supplyPhase)], p2 == null ? 0 : p2 / x.kwh];
-  };
-  return [...batteries].sort((a, b) => cmp(score(a), score(b)))[0];
+  return [...batteries].sort((a, b) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b, inverters, supplyPhase, prices)))[0];
+}
+function batteryAlternatives(current, batteries, inverters, supplyPhase, prices) {
+  const mine = FIT_RANK[batteryFit(current, inverters, supplyPhase)];
+  return batteries.map((battery) => ({ battery, fit: batteryFit(battery, inverters, supplyPhase), unitPricePhp: unitPrice(prices, battery.id) })).filter((x) => x.fit !== "fail" && FIT_RANK[x.fit] < mine).sort((a, b) => cmp(batteryScore(a.battery, inverters, supplyPhase, prices), batteryScore(b.battery, inverters, supplyPhase, prices)));
 }
 function cmp(a, b) {
   for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
@@ -1288,6 +1292,7 @@ export {
   RECOMMENDED_LABOR,
   RECOMMENDED_PERMITS,
   StringAllocator,
+  batteryAlternatives,
   batteryCableMm2,
   batteryCapBySurplus,
   batteryFill,

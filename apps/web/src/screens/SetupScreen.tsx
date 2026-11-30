@@ -1,5 +1,5 @@
 import { batteryFill, batteryFit, catalog, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
-import { priceOf, type Equipment } from '../equipment';
+import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
 import { num, peso, peso2, wiringText } from '../format';
@@ -331,6 +331,12 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
             </select>
           </label>
         </div>
+        {c?.options.some((v) => unpricedMainItems(v.bom.lines, [eq.battery.id]).length > 0) && (
+          <div className="banner warn">
+            {eq.battery.model} has no price yet. Type its price on the BOM screen before making the quote, or send the supplier's price so it can be
+            added for every client.
+          </div>
+        )}
         {p.inverterId && chosenInv && !suitable.includes(chosenInv) ? (
           <div className="banner fail">
             {chosenInv.model} is {chosenInv.phase}-phase with a {chosenInv.batteryClass ?? 'no'} battery input; this client has a {p.supplyPhase}-phase supply and a{' '}
@@ -338,7 +344,8 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           </div>
         ) : null}
         <small>
-          The app recommends each item: priced models first, then the best battery compatibility, then the lowest price per watt or per kWh. Pick another model only to
+          The app recommends each item. Panels: priced models first, then Tier 1, then the lowest price per watt. Batteries: the best fit with the inverter first, even
+          when it costs more, then priced models, then the lowest price per kWh. Pick another model only to
           override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
           {eq.panelAuto ? '' : ` Panel: you chose ${panelName(eq.panel)} instead of the recommended ${panelName(eq.recPanel)}.`}
           {eq.batteryAuto ? '' : ` Battery: you chose ${eq.battery.model} instead of the recommended ${eq.recBattery.model}.`}

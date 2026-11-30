@@ -232,7 +232,15 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           </div>
         )}
         {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
-        {p && c && tab === 'checks' && (v ? <ChecksScreen v={v} policy={policy} /> : <Empty error={c.error} />)}
+        {p && c && tab === 'checks' && (v ? (
+            <ChecksScreen
+              v={v}
+              policy={policy}
+              alternatives={c.eq.batteryAlternatives}
+              recommendedBatteryId={c.eq.recBattery.id}
+              useBattery={canEdit ? (id) => set((s) => ({ ...s, batteryId: id })) : undefined}
+            />
+          ) : <Empty error={c.error} />)}
         {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} /> : <Empty error={c.error} />)}
         {p && c && tab === 'quote' &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}

@@ -134,3 +134,7 @@ table.fit th { font-size: 12px; color: var(--muted); font-weight: 600; }
 table.fit th, table.fit td { padding: 6px 4px; overflow-wrap: anywhere; }
 ul.wiring { margin: 4px 0 8px; padding-left: 18px; font-size: 14px; } ul.wiring li.warn { color: var(--warn); }
 span.warn { color: var(--warn); font-weight: 600; }
+.remark { margin: 6px 0; padding: 6px 10px; border-left: 3px solid var(--warn); background: var(--warn-bg); border-radius: 4px; }
+.remark ul { margin: 4px 0 0; padding-left: 18px; }
+.checks .remark li, .remark li { display: list-item; border: 0; padding: 0; margin: 4px 0; overflow-wrap: anywhere; }
+.remark button { white-space: nowrap; margin-left: 4px; }
