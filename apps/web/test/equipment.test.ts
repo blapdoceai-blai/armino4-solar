@@ -13,22 +13,27 @@ describe('equipment recommendation', () => {
     expect(e.panelReason).toContain('PH warranty support not confirmed');
     expect(e.panelReason).toContain('Astronergy 625 W (36+ pcs)');
     expect(e.panelReason).toContain('JinKo 565 W');
-    // Dyness lists GoodWe (yellow) and beats Tianneng (red) even without a price.
-    expect(e.battery.brand).toBe('Dyness');
+    // SOFAR 16 kWh names SOFAR inverters (yellow) and has a price; Dyness (yellow) has none; Tianneng is red.
+    expect(e.battery.id).toBe('sofar-sf-16kwh-l1-plus');
     expect(e.batteryAlternatives).toEqual([]);
   });
-  it('an unpriced recommended battery needs a price before the quote', () => {
-    const c = compute(referenceProject());
+  it('an unpriced battery needs a price before the quote', () => {
+    const c = compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f' });
     const v = c.options[1]!;
     expect(unpricedMainItems(v.bom.lines, [c.eq.battery.id])).toEqual([c.eq.battery.model]);
-    const typed = compute({ ...referenceProject(), bomEdits: { [`Better:${c.eq.battery.id}`]: { unitPricePhp: 60000 } } });
+    const typed = compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f', bomEdits: { [`Better:${c.eq.battery.id}`]: { unitPricePhp: 60000 } } });
     expect(unpricedMainItems(typed.options[1]!.bom.lines, [c.eq.battery.id])).toEqual([]);
   });
   it('choosing Tianneng gives a red check with compatible alternatives', () => {
     const c = compute({ ...referenceProject(), batteryId: 'tianneng-16kwh' });
     expect(c.options[0]!.checks.find((x) => x.code === 'BATTERY_COMPAT')?.status).toBe('fail');
     expect(c.eq.batteryAlternatives.length).toBeGreaterThan(0);
-    expect(c.eq.batteryAlternatives.every((a) => a.battery.brand === 'Dyness' && a.fit === 'warn')).toBe(true);
+    expect(c.eq.batteryAlternatives.every((a) => ['Dyness', 'SOFAR'].includes(a.battery.brand) && a.fit === 'warn')).toBe(true);
+    expect(c.eq.batteryAlternatives[0]!.battery.brand).toBe('SOFAR'); // priced first
+  });
+  it('a SOFAR battery gets a SOFAR inverter, a Dyness one a GoodWe inverter', () => {
+    expect(compute(referenceProject()).options[1]!.option.inverter.brand).toBe('SOFAR');
+    expect(compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f' }).options[1]!.option.inverter.brand).toBe('GoodWe');
   });
   it('an override is used and the safety checks run on it', () => {
     const p = { ...referenceProject(), batteryId: 'dyness-powerbox-g3' };

@@ -35,6 +35,12 @@ export const OFFERS: PriceEntry[] = [
   // Panels with datasheet values since 2026-11-30 (datasheets-2026-11-30.ts)
   sp('trina-vertex-n-610-635', 'Trina Vertex N TSM-NEG19RC.20 610–635 W (wattage not stated)', 5800),
   sp('ja-625', 'JA Solar 625 W', 6000),
+  // SOFAR (datasheets 2026-11-30: sofar-2026-11-30.ts)
+  sp('sofar-hyd-6k-ls1-pro', 'SOFAR HYD-6K-LS1-PRO hybrid inverter', 40000),
+  sp('sofar-hyd-8k-ls1-pro', 'SOFAR HYD-8K-LS1-PRO hybrid inverter', 52000),
+  sp('sofar-hyd-10k-ls1', 'SOFAR HYD-10K-LS1 hybrid inverter', 60000),
+  sp('sofar-hyd-12k-ls1', 'SOFAR HYD-12K-LS1 hybrid inverter', 72000),
+  sp('sofar-sf-16kwh-l1-plus', 'SOFAR 16 kWh 314 Ah 51.2 V LiFePO4 battery', 92000),
   // 1SOLARMAN
   sm('jinko-tiger-neo-565', 'JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)', 5400),
   sm('astronergy-n7-625', 'Astronergy N7 625 W N-type bifacial (by the pallet of 36)', 5400, 36),

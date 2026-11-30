@@ -81,11 +81,20 @@ export function fillSurfaces(
   return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
 }
 
+/**
+ * Inverters for this supply and battery class, smallest first. Only those with the best battery fit
+ * are kept: on the inverter maker's list, else named by the battery's datasheet, else any. So a SOFAR
+ * battery gets a SOFAR inverter and a GoodWe-listed battery a GoodWe one.
+ */
 function candidates(input: SizingInput): InverterSpec[] {
-  return input.inverters
+  const b = input.battery;
+  const fit = (i: InverterSpec) =>
+    i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
+  const all = input.inverters
     .filter((i) => i.phase === input.supplyPhase && i.batteryClass != null)
-    .filter((i) => i.batteryClass === (input.battery.nominalV <= 60 ? 'LV' : 'HV'))
-    .sort((x, y) => x.acKw - y.acKw);
+    .filter((i) => i.batteryClass === (b.nominalV <= 60 ? 'LV' : 'HV'));
+  const best = Math.min(...all.map(fit));
+  return all.filter((i) => fit(i) === best).sort((x, y) => x.acKw - y.acKw);
 }
 
 function pickInverter(kwp: number, input: SizingInput): InverterSpec {

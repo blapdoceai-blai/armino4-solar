@@ -20,3 +20,22 @@ describe('datasheet specs of 2026-11-30', () => {
     expect([g8.inputsPerMppt, g8.maxInputCurrentPerMpptA, g8.maxIscPerMpptA]).toEqual([1, 16, 24]);
   });
 });
+
+describe('SOFAR datasheets of 2026-11-30', async () => {
+  const { SOFAR_INVERTERS, SOFAR_16KWH, SOURCES: S } = await import('../src/catalog/sofar-2026-11-30.js');
+  it('every model has a source and a Solar Pricelist price with VAT', () => {
+    for (const x of [...SOFAR_INVERTERS, SOFAR_16KWH]) {
+      expect(S[x.id]).toBeTruthy();
+      const o = OFFERS.find((p) => p.itemId === x.id)!;
+      expect(o.description).toContain('+ 12% VAT');
+    }
+    expect(OFFERS.find((p) => p.itemId === 'sofar-hyd-10k-ls1')!.unitPricePhp).toBe(67200);
+  });
+  it('the battery is inside every SOFAR inverter battery range', () => {
+    for (const inv of SOFAR_INVERTERS) {
+      const [lo, hi] = inv.batteryVoltageRangeV!;
+      expect(SOFAR_16KWH.nominalV).toBeGreaterThanOrEqual(lo);
+      expect(SOFAR_16KWH.nominalV).toBeLessThanOrEqual(hi);
+    }
+  });
+});

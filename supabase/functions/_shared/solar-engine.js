@@ -803,7 +803,11 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9 };
 }
 function candidates(input) {
-  return input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (input.battery.nominalV <= 60 ? "LV" : "HV")).sort((x, y) => x.acKw - y.acKw);
+  const b = input.battery;
+  const fit = (i) => i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
+  const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b.nominalV <= 60 ? "LV" : "HV"));
+  const best = Math.min(...all.map(fit));
+  return all.filter((i) => fit(i) === best).sort((x, y) => x.acKw - y.acKw);
 }
 function pickInverter(kwp, input) {
   const fits = candidates(input);
@@ -1173,6 +1177,12 @@ var OFFERS = [
   // Panels with datasheet values since 2026-11-30 (datasheets-2026-11-30.ts)
   sp("trina-vertex-n-610-635", "Trina Vertex N TSM-NEG19RC.20 610\u2013635 W (wattage not stated)", 5800),
   sp("ja-625", "JA Solar 625 W", 6e3),
+  // SOFAR (datasheets 2026-11-30: sofar-2026-11-30.ts)
+  sp("sofar-hyd-6k-ls1-pro", "SOFAR HYD-6K-LS1-PRO hybrid inverter", 4e4),
+  sp("sofar-hyd-8k-ls1-pro", "SOFAR HYD-8K-LS1-PRO hybrid inverter", 52e3),
+  sp("sofar-hyd-10k-ls1", "SOFAR HYD-10K-LS1 hybrid inverter", 6e4),
+  sp("sofar-hyd-12k-ls1", "SOFAR HYD-12K-LS1 hybrid inverter", 72e3),
+  sp("sofar-sf-16kwh-l1-plus", "SOFAR 16 kWh 314 Ah 51.2 V LiFePO4 battery", 92e3),
   // 1SOLARMAN
   sm("jinko-tiger-neo-565", "JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)", 5400),
   sm("astronergy-n7-625", "Astronergy N7 625 W N-type bifacial (by the pallet of 36)", 5400, 36),
@@ -1318,6 +1328,78 @@ var SOURCES = {
   "jinko-tiger-neo-565": "JinKo datasheet JKM565-585N-72HL4-(V) F4 (reseller copy), read 2026-11-30",
   "goodwe-hybrid-8k": "GoodWe ES Uniq datasheet GW8000-ES-C10, read 2026-11-30 (model to confirm with Prime Tech)",
   "goodwe-hybrid-10k": "GoodWe ES Uniq datasheet GW10K-ES-C10, read 2026-11-30 (model to confirm with Prime Tech)"
+};
+
+// src/catalog/sofar-2026-11-30.ts
+var sofar_2026_11_30_exports = {};
+__export(sofar_2026_11_30_exports, {
+  SOFAR_16KWH: () => SOFAR_16KWH,
+  SOFAR_BATTERIES: () => SOFAR_BATTERIES,
+  SOFAR_HYD_10K_LS1: () => SOFAR_HYD_10K_LS1,
+  SOFAR_HYD_12K_LS1: () => SOFAR_HYD_12K_LS1,
+  SOFAR_HYD_6K_LS1_PRO: () => SOFAR_HYD_6K_LS1_PRO,
+  SOFAR_HYD_8K_LS1_PRO: () => SOFAR_HYD_8K_LS1_PRO,
+  SOFAR_INVERTERS: () => SOFAR_INVERTERS,
+  SOURCES: () => SOURCES2
+});
+var ls1 = {
+  brand: "SOFAR",
+  phase: "single",
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  mpptCount: 2,
+  tier1OrKnownBrand: true
+};
+var SOFAR_HYD_6K_LS1_PRO = {
+  ...ls1,
+  compatibleBatteryIds: [],
+  id: "sofar-hyd-6k-ls1-pro",
+  model: "SOFAR HYD-6K-LS1-PRO 6 kW",
+  acKw: 6,
+  inputsPerMppt: 1,
+  // really 2 + 1: entered as the smaller MPPT
+  mpptRangeV: [60, 435],
+  maxDcV: 500,
+  maxInputCurrentPerMpptA: 20,
+  maxIscPerMpptA: 25,
+  maxPvKwp: 12
+};
+var SOFAR_HYD_8K_LS1_PRO = { ...SOFAR_HYD_6K_LS1_PRO, compatibleBatteryIds: [], id: "sofar-hyd-8k-ls1-pro", model: "SOFAR HYD-8K-LS1-PRO 8 kW", acKw: 8, maxPvKwp: 16 };
+var SOFAR_HYD_10K_LS1 = {
+  ...ls1,
+  compatibleBatteryIds: [],
+  id: "sofar-hyd-10k-ls1",
+  model: "SOFAR HYD-10K-LS1 10 kW",
+  acKw: 10,
+  inputsPerMppt: 2,
+  mpptRangeV: [60, 500],
+  maxDcV: 550,
+  maxInputCurrentPerMpptA: 40,
+  maxIscPerMpptA: 50,
+  maxPvKwp: 20
+};
+var SOFAR_HYD_12K_LS1 = { ...SOFAR_HYD_10K_LS1, compatibleBatteryIds: [], id: "sofar-hyd-12k-ls1", model: "SOFAR HYD-12K-LS1 12 kW", acKw: 12, maxPvKwp: 24 };
+var SOFAR_INVERTERS = [SOFAR_HYD_6K_LS1_PRO, SOFAR_HYD_8K_LS1_PRO, SOFAR_HYD_10K_LS1, SOFAR_HYD_12K_LS1];
+var SOFAR_16KWH = {
+  id: "sofar-sf-16kwh-l1-plus",
+  brand: "SOFAR",
+  model: "SOFAR SF-16KWH-L1-PLUS 16 kWh (314 Ah) 51.2 V IP65",
+  nominalV: 51.2,
+  ah: 314,
+  kwh: 16,
+  maxChargeA: 150,
+  maxDischargeA: 200,
+  ip: "IP65",
+  knownBrand: true,
+  inverterBrandsListed: ["SOFAR"]
+};
+var SOFAR_BATTERIES = [SOFAR_16KWH];
+var SOURCES2 = {
+  "sofar-hyd-6k-ls1-pro": "SOFAR datasheet HYD-3-8K-LS1-PRO V2.2 2026-07-22 (INT), from Billy 2026-11-30",
+  "sofar-hyd-8k-ls1-pro": "SOFAR datasheet HYD-3-8K-LS1-PRO V2.2 2026-07-22 (INT), from Billy 2026-11-30",
+  "sofar-hyd-10k-ls1": "SOFAR datasheet HYD-10-12K-LS1 V1.2 2025-12-02 (INT), from Billy 2026-11-30",
+  "sofar-hyd-12k-ls1": "SOFAR datasheet HYD-10-12K-LS1 V1.2 2025-12-02 (INT), from Billy 2026-11-30",
+  "sofar-sf-16kwh-l1-plus": "SOFAR datasheet SF-16KWH-L1-PLUS V1.1 2026-09-10 (INT), from Billy 2026-11-30"
 };
 
 // src/catalog/ph-warranty.ts
@@ -1643,6 +1725,7 @@ export {
   savings,
   secondBattery,
   sizeOptions,
+  sofar_2026_11_30_exports as sofar,
   specificYield,
   standardLaborPhp,
   standardPermitsPhp,
