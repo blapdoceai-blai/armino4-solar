@@ -1,7 +1,7 @@
 import { batteryFill, batteryFit, catalog, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec } from '@armino4/solar-engine';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
-import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
+import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, PRICES, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
 import { num, peso, peso2, wiringText } from '../format';
 
 interface Props {
@@ -231,7 +231,7 @@ function byPrice<T extends { id: string }>(xs: T[]): T[] {
 }
 function waiting(type: keyof typeof NEEDS_DATASHEET) {
   return NEEDS_DATASHEET[type].map((id) => {
-    const pr = catalog.PRICES.find((x) => x.itemId === id);
+    const pr = PRICES.find((x) => x.itemId === id);
     return (
       <option key={id} value={id} disabled>
         {pr?.description ?? id} · {priceText(id)} · needs datasheet

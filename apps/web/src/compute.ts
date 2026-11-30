@@ -13,7 +13,7 @@ import {
   type Savings,
 } from '@armino4/solar-engine';
 import { equipment, type Equipment } from './equipment';
-import { INVERTERS, type Override, type ProjectState } from './state';
+import { INVERTERS, PRICES, type Override, type ProjectState } from './state';
 
 export interface EffectiveCheck extends CheckResult {
   override?: Override;
@@ -55,7 +55,7 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
       battery,
       inverters: INVERTERS,
       inverterId: p.inverterId,
-      prices: catalog.PRICES,
+      prices: PRICES,
       avoidBrands: catalog.AVOID_BRANDS,
       compatibility,
     };
@@ -70,7 +70,7 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
       battery,
       inverters: INVERTERS,
       inverterId: p.inverterId,
-      prices: catalog.PRICES,
+      prices: PRICES,
       avoidBrands: catalog.AVOID_BRANDS,
       compatibility,
       bomEdits: p.bomEdits,

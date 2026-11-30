@@ -469,17 +469,17 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     earthingClips: mid,
     railRuns
   };
-  const sp = (n) => n + Math.round(n * opt.sparesPct);
-  const lFeetS = sp(lFeet);
+  const sp2 = (n) => n + Math.round(n * opt.sparesPct);
+  const lFeetS = sp2(lFeet);
   return {
     rails,
-    splices: sp(splices),
+    splices: sp2(splices),
     lFeet: lFeetS,
     tekScrews: lFeetS * opt.tekScrewsPerLFoot,
-    midClamps: sp(mid),
-    endClamps: sp(end),
+    midClamps: sp2(mid),
+    endClamps: sp2(end),
     groundingLugs: railRuns,
-    earthingClips: sp(mid),
+    earthingClips: sp2(mid),
     railRuns,
     base: base2,
     rowLengthsMm: lengths
@@ -526,6 +526,37 @@ function totalBom(lines) {
     totalPhp += amt;
   }
   return { lines, sectionTotals, bySupplier, totalPhp, unpricedLines: lines.filter((l) => l.unitPricePhp == null) };
+}
+var PRICE_GROUPS = [
+  {
+    name: "mounting",
+    basket: {
+      "goomax-rail-2400": 2,
+      "goomax-lfoot-tek75": 6,
+      "goomax-mid-30": 14,
+      "goomax-end-30": 4,
+      "goomax-splice": 1,
+      "goomax-ground-lug": 2,
+      "goomax-earth-clip": 8
+    }
+  }
+];
+function pickPrices(offers, groups = PRICE_GROUPS) {
+  const byItem = /* @__PURE__ */ new Map();
+  for (const o of offers) byItem.set(o.itemId, [...byItem.get(o.itemId) ?? [], o]);
+  const best = (xs) => [...xs].sort((a, b) => a.unitPricePhp - b.unitPricePhp || b.priceDate.localeCompare(a.priceDate))[0];
+  const chosen = /* @__PURE__ */ new Map();
+  for (const g of groups) {
+    const items = Object.keys(g.basket);
+    const suppliers = [...new Set(items.flatMap((id) => (byItem.get(id) ?? []).map((o) => o.supplier)))];
+    const full = suppliers.filter((s) => items.every((id) => byItem.get(id)?.some((o) => o.supplier === s))).map((s) => {
+      const set = items.map((id) => best(byItem.get(id).filter((o) => o.supplier === s)));
+      return { set, cost: set.reduce((sum, o) => sum + o.unitPricePhp * g.basket[o.itemId], 0) };
+    }).sort((a, b) => a.cost - b.cost)[0];
+    for (const o of full?.set ?? []) chosen.set(o.itemId, o);
+  }
+  for (const [id, xs] of byItem) if (!chosen.has(id)) chosen.set(id, best(xs));
+  return [...chosen.values()];
 }
 
 // src/savings.ts
@@ -878,15 +909,10 @@ function buildBom(i) {
   const add = (l) => {
     if (l.qty > 0) lines.push(l);
   };
-  const elsewhere = (itemId, description, qty, section) => ({
-    itemId,
-    description,
-    section,
-    qty,
-    unitPricePhp: null,
-    supplier: null,
-    source: "engine"
-  });
+  const elsewhere = (itemId, description, qty, section, priceIds = [itemId]) => {
+    const pr = priceIds.map((id) => p2.find((x) => x.itemId === id)).find(Boolean);
+    return pr ? { itemId, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
+  };
   add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${i.panel.brand} ${i.panel.watts} W panel` });
   add({ ...priceLine(i.inverter.id, 1, "inverter", p2), description: i.inverter.model });
   if (i.battery) add({ ...priceLine(i.battery.id, i.batteryCount, "battery", p2), description: i.battery.model });
@@ -909,7 +935,8 @@ function buildBom(i) {
   const fuse = stringFuseA(i.panel);
   add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection"));
   add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
-  add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${Math.ceil(1.2 * maxVoc)} V, Imax 40 kA`, mppts, "protection"));
+  const spdV = Math.ceil(1.2 * maxVoc);
+  add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
   if (i.battery && i.batteryCount > 0) {
     const cable = batteryCableMm2(i.inverter.acKw);
     add(elsewhere("battery-cable", `Battery cable ${cable.mm2} mm\xB2 flexible copper (\u2248 ${Math.round(cable.currentA)} A), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection"));
@@ -1092,6 +1119,52 @@ var DYNESS_POWERDEPOT_G2 = { ...base, id: "dyness-powerdepot-g2", model: "Dyness
 var DYNESS_POWERBOX_G3 = { ...base, id: "dyness-powerbox-g3", model: "Dyness Powerbox G3 10.24 kWh (200 Ah) 51.2 V IP65", ah: 200, kwh: 10.24, maxChargeA: 100, maxDischargeA: 200, ip: "IP65" };
 var DYNESS_POWERBRICK_MAX20 = { ...base, id: "dyness-powerbrick-max20", model: "Dyness PowerBrick Max20 20.07 kWh (392 Ah) 51.2 V IP20", ah: 392, kwh: 20.07, maxChargeA: 210, maxDischargeA: 210, ip: "IP20" };
 var DYNESS_BATTERIES = [DYNESS_DL5, DYNESS_STACK_LV, DYNESS_POWERDEPOT_G2, DYNESS_POWERBOX_G3, DYNESS_POWERBRICK_MAX20];
+
+// src/catalog/offers-2026-11-30.ts
+var offers_2026_11_30_exports = {};
+__export(offers_2026_11_30_exports, {
+  OFFERS: () => OFFERS,
+  ONESOLARMAN: () => ONESOLARMAN,
+  SOLAR_PRICELIST: () => SOLAR_PRICELIST,
+  VAT: () => VAT
+});
+var VAT = 0.12;
+var SOLAR_PRICELIST = "Solar Pricelist (supplier name to confirm)";
+var ONESOLARMAN = "1SOLARMAN";
+var SP_DATE = "2026-11-30";
+var SM_DATE = "2026-09-26";
+var withVat = (x) => Math.round(x * (1 + VAT) * 100) / 100;
+var sp = (itemId, what, exVat) => ({
+  itemId,
+  description: `${what} (\u20B1${exVat.toLocaleString("en-PH")} + 12% VAT)`,
+  unitPricePhp: withVat(exVat),
+  supplier: SOLAR_PRICELIST,
+  priceDate: SP_DATE
+});
+var sm = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE });
+var OFFERS = [
+  // SOEASY mounting set (one supplier for the whole set: PRICE_GROUPS)
+  sp("goomax-rail-2400", "SOEASY aluminium rail 2.4 m", 480),
+  sp("goomax-lfoot-tek75", "SOEASY L-feet set", 55),
+  sp("goomax-mid-30", "SOEASY mid clamp", 30),
+  sp("goomax-end-30", "SOEASY end clamp", 33),
+  sp("goomax-splice", "SOEASY rail connector", 43),
+  sp("goomax-ground-lug", "SOEASY grounding lug", 38),
+  sp("goomax-earth-clip", "SOEASY grounding clip", 8),
+  // 1SOLARMAN
+  sm("dah-640", "DAH 640 W N-type bifacial (by the pallet of 37)", 5900),
+  sm("leader-dc6-red-100m", "DC cable LEADER 6 mm\xB2 red DC1500V, 100 m", 7200),
+  sm("leader-dc6-black-100m", "DC cable LEADER 6 mm\xB2 black DC1500V, 100 m", 7200),
+  sm("leader-dc4-red-100m", "DC cable LEADER 4 mm\xB2 red DC1500V, 100 m", 5500),
+  sm("leader-dc4-black-100m", "DC cable LEADER 4 mm\xB2 black DC1500V, 100 m", 5500),
+  sm("dc4-twin-100m", "DC cable LEADER 4 mm\xB2 twin-core, 100 m", 9500),
+  sm("dc6-twin-100m", "DC cable LEADER 6 mm\xB2 twin-core, 100 m", 13200),
+  sm("dc-isolator", "Suntree DC isolator SISO-40MC-DC1KV2P32A", 2500),
+  sm("dc-spd-600v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 600V", 1e3),
+  sm("dc-spd-800v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 800V", 1300),
+  sm("battery-mccb", "Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P", 3900),
+  sm("ac-mcb-63", "Suntree 63A AC MCB 2P SCB8-63-AC400V2P", 540)
+];
 
 // src/project.ts
 var ENGINE_VERSION = "0.2.0";
@@ -1289,6 +1362,7 @@ export {
   ENGINE_VERSION,
   IDEAL_ROOF,
   PEE_DISCLAIMER,
+  PRICE_GROUPS,
   RECOMMENDED_LABOR,
   RECOMMENDED_PERMITS,
   StringAllocator,
@@ -1320,12 +1394,14 @@ export {
   minimumKwp,
   mountingQuantities,
   nightCoverage,
+  offers_2026_11_30_exports as offers,
   offset,
   optionLaborPhp,
   optionPermitsPhp,
   optionTotals,
   panelsForKwp,
   paybackYears,
+  pickPrices,
   priceLine,
   production,
   proposeStrings,

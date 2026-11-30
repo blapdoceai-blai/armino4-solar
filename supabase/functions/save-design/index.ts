@@ -50,7 +50,7 @@ Deno.serve(async (req) => {
     db.from('clients').select('supply_phase').eq('id', r.clientId).maybeSingle(),
     db.from('surfaces').select('id, name, type, direction, orientation_factor, max_panels, panels_per_row').eq('site_id', r.siteId),
     db.from('catalog_items').select('id, company_id, type, brand, model, engine_key, specs, avoid'),
-    db.from('latest_prices').select('catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id'),
+    db.from('latest_prices').select('catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description'),
     db.from('compatibility').select('inverter_id, battery_id'),
   ]);
   const loadErr = client.error ?? surfaces.error ?? items.error ?? prices.error ?? compatibility.error;

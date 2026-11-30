@@ -68,15 +68,13 @@ export function buildBom(i: BomBuilderInput): Bom {
   const add = (l: BomLine) => {
     if (l.qty > 0) lines.push(l);
   };
-  const elsewhere = (itemId: string, description: string, qty: number, section: BomLine['section']): BomLine => ({
-    itemId,
-    description,
-    section,
-    qty,
-    unitPricePhp: null,
-    supplier: null,
-    source: 'engine',
-  });
+  /** Priced when a supplier sells a part that meets `description` (one of `priceIds`); else bought elsewhere. */
+  const elsewhere = (itemId: string, description: string, qty: number, section: BomLine['section'], priceIds: string[] = [itemId]): BomLine => {
+    const pr = priceIds.map((id) => p.find((x) => x.itemId === id)).find(Boolean);
+    return pr
+      ? { itemId, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: 'engine', priceDate: pr.priceDate }
+      : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: 'engine' };
+  };
 
   // Main equipment
   add({ ...priceLine(i.panel.id, i.totalPanels, 'panels', p), description: `${i.panel.brand} ${i.panel.watts} W panel` });
@@ -107,7 +105,8 @@ export function buildBom(i: BomBuilderInput): Bom {
   const fuse = stringFuseA(i.panel);
   add(elsewhere('pv-string-fuse', fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : 'gPV string fuse — no standard size fits, check panel datasheet', 2 * nStrings, 'protection'));
   add(elsewhere('dc-isolator', 'DC isolator 1000 V, ≥ 32 A, 2-pole', mppts, 'protection'));
-  add(elsewhere('dc-spd', `DC SPD Type 2, Ucpv ≥ ${Math.ceil(1.2 * maxVoc)} V, Imax 40 kA`, mppts, 'protection'));
+  const spdV = Math.ceil(1.2 * maxVoc);
+  add(elsewhere('dc-spd', `DC SPD Type 2, Ucpv ≥ ${spdV} V, Imax 40 kA`, mppts, 'protection', [...(spdV <= 600 ? ['dc-spd-600v'] : []), ...(spdV <= 800 ? ['dc-spd-800v'] : [])]));
   if (i.battery && i.batteryCount > 0) {
     const cable = batteryCableMm2(i.inverter.acKw);
     add(elsewhere('battery-cable', `Battery cable ${cable.mm2} mm² flexible copper (≈ ${Math.round(cable.currentA)} A), red + black, < 2 m each, equal lengths — m`, 4 * i.batteryCount, 'protection'));

@@ -1,0 +1,48 @@
+/**
+ * Prices from the two supplier lists of 2026-11-30 (supplier-lists-2026-11-30.ts) for the items the
+ * BOM builds, so pickPrices can choose the cheapest per item (Billy, 2026-11-30).
+ * VAT: the Solar Pricelist excludes it, so its prices here are × 1.12. 1SOLARMAN doesn't say;
+ * its prices are used as printed (assumed VAT-inclusive, to confirm). Flagged entries (unstated
+ * GoodWe models, MC4 per piece or pair) are left out until confirmed.
+ */
+import type { PriceEntry } from '../bom.js';
+
+export const VAT = 0.12;
+export const SOLAR_PRICELIST = 'Solar Pricelist (supplier name to confirm)';
+export const ONESOLARMAN = '1SOLARMAN';
+const SP_DATE = '2026-11-30';
+const SM_DATE = '2026-09-26';
+
+const withVat = (x: number) => Math.round(x * (1 + VAT) * 100) / 100;
+const sp = (itemId: string, what: string, exVat: number): PriceEntry => ({
+  itemId,
+  description: `${what} (₱${exVat.toLocaleString('en-PH')} + 12% VAT)`,
+  unitPricePhp: withVat(exVat),
+  supplier: SOLAR_PRICELIST,
+  priceDate: SP_DATE,
+});
+const sm = (itemId: string, description: string, price: number): PriceEntry => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE });
+
+export const OFFERS: PriceEntry[] = [
+  // SOEASY mounting set (one supplier for the whole set: PRICE_GROUPS)
+  sp('goomax-rail-2400', 'SOEASY aluminium rail 2.4 m', 480),
+  sp('goomax-lfoot-tek75', 'SOEASY L-feet set', 55),
+  sp('goomax-mid-30', 'SOEASY mid clamp', 30),
+  sp('goomax-end-30', 'SOEASY end clamp', 33),
+  sp('goomax-splice', 'SOEASY rail connector', 43),
+  sp('goomax-ground-lug', 'SOEASY grounding lug', 38),
+  sp('goomax-earth-clip', 'SOEASY grounding clip', 8),
+  // 1SOLARMAN
+  sm('dah-640', 'DAH 640 W N-type bifacial (by the pallet of 37)', 5900),
+  sm('leader-dc6-red-100m', 'DC cable LEADER 6 mm² red DC1500V, 100 m', 7200),
+  sm('leader-dc6-black-100m', 'DC cable LEADER 6 mm² black DC1500V, 100 m', 7200),
+  sm('leader-dc4-red-100m', 'DC cable LEADER 4 mm² red DC1500V, 100 m', 5500),
+  sm('leader-dc4-black-100m', 'DC cable LEADER 4 mm² black DC1500V, 100 m', 5500),
+  sm('dc4-twin-100m', 'DC cable LEADER 4 mm² twin-core, 100 m', 9500),
+  sm('dc6-twin-100m', 'DC cable LEADER 6 mm² twin-core, 100 m', 13200),
+  sm('dc-isolator', 'Suntree DC isolator SISO-40MC-DC1KV2P32A', 2500),
+  sm('dc-spd-600v', 'Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 600V', 1000),
+  sm('dc-spd-800v', 'Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 800V', 1300),
+  sm('battery-mccb', 'Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P', 3900),
+  sm('ac-mcb-63', 'Suntree 63A AC MCB 2P SCB8-63-AC400V2P', 540),
+];

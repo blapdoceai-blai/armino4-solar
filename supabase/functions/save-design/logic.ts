@@ -9,6 +9,7 @@ interface EngineApi {
   DEFAULT_ASSUMPTIONS: Record<string, unknown>;
   catalog: { AVOID_BRANDS: string[]; PRICES: { itemId: string; description: string }[] };
   computeProject(input: unknown): { engineVersion: string };
+  pickPrices<T extends { itemId: string; unitPricePhp: number; supplier: string; priceDate: string }>(offers: T[]): T[];
   toDesignBundle(
     result: unknown,
     ctx: { clientId: string; siteId: string; panel: unknown; batteryId: string; knownItemIds: (id: string) => boolean },
@@ -128,7 +129,16 @@ export interface DbRows {
   client: { supply_phase: string };
   surfaces: { id: string; name: string; type: string; direction: string; orientation_factor: number | string; max_panels: number | null; panels_per_row: number }[];
   items: { id: string; company_id: string | null; type: string; brand: string; model?: string; engine_key: string | null; specs: unknown; avoid: boolean }[];
-  prices: { catalog_item_id: string; price_php: number | string; price_date: string; valid_until: string | null; supplier_name: string; company_id: string | null }[];
+  prices: {
+    catalog_item_id: string;
+    price_php: number | string;
+    price_date: string;
+    valid_until: string | null;
+    supplier_name: string;
+    company_id: string | null;
+    /** What this supplier sells for the item (e.g. another brand of rail); null = the item's own name. */
+    description?: string | null;
+  }[];
   compatibility: { inverter_id: string; battery_id: string }[];
 }
 
@@ -156,16 +166,17 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
   const inverters = [...byKey.values()].filter((it) => it.type === 'inverter' && hasSpecs(it)).map((it) => it.specs);
   const avoidBrands = [...new Set([...engine.catalog.AVOID_BRANDS, ...rows.items.filter((it) => it.avoid).map((it) => it.brand)])];
 
-  // Newest price per item; on the same date a company price beats the shared list.
-  const sorted = [...rows.prices].sort((a, b) => b.price_date.localeCompare(a.price_date) || (a.company_id ? -1 : 0) - (b.company_id ? -1 : 0));
-  const seen = new Set<string>();
-  const prices = sorted.flatMap((p) => {
+  // Each supplier's latest price per item (the latest_prices view), then the cheapest per item
+  // (mounting as one supplier's set): engine pickPrices, Billy 2026-11-30. A company's own price for
+  // an item replaces the shared lists for that item.
+  const companyKeys = new Set(rows.prices.filter((p) => p.company_id).map((p) => keyOfId.get(p.catalog_item_id)));
+  const offers = rows.prices.flatMap((p) => {
     const key = keyOfId.get(p.catalog_item_id);
-    if (!key || seen.has(key)) return [];
-    seen.add(key);
-    const description = engine.catalog.PRICES.find((x) => x.itemId === key)?.description ?? byKey.get(key)?.model ?? key;
+    if (!key || (companyKeys.has(key) && !p.company_id)) return [];
+    const description = p.description ?? engine.catalog.PRICES.find((x) => x.itemId === key)?.description ?? byKey.get(key)?.model ?? key;
     return [{ itemId: key, description, unitPricePhp: Number(p.price_php), supplier: p.supplier_name, priceDate: p.price_date, validUntil: p.valid_until ?? undefined }];
   });
+  const prices = engine.pickPrices(offers);
 
   const input = {
     monthlyKwh: req.monthlyKwh,
