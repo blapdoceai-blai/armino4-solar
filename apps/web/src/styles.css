@@ -159,6 +159,38 @@ td small.note { display: block; }
 .sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
 .sheet-preview { background: #fff; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
 .sheet-preview svg { display: block; width: 100%; height: auto; }
+
+/* ---------------------------------------------------------------- client proposal page (/p/<token>) */
+.pp { max-width: 760px; margin: 0 auto; padding: 16px; display: flex; flex-direction: column; gap: 16px; }
+.pp h1 { font-size: 22px; margin: 2px 0 4px; }
+.pp-company { font-weight: 700; color: var(--accent); letter-spacing: .02em; }
+.pp-options { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 640px) { .pp-options { grid-template-columns: 1fr; } }
+.pp-option { display: flex; flex-direction: column; align-items: stretch; gap: 2px; text-align: left; padding: 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--card); }
+.pp-option.on { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); }
+.pp-option.off { opacity: .7; }
+.pp-option .small { display: block; margin: 0; color: var(--muted); font-size: 13px; }
+.pp-total { font-size: 22px; font-weight: 700; margin: 4px 0; }
+.pill.pp-rec { background: var(--accent); color: var(--accent-ink); }
+.pp-warn { color: var(--warn) !important; }
+.pp dl { grid-template-columns: minmax(110px, 40%) 1fr; }
+.pp-dl { display: contents; }
+.pp-price { width: 100%; border-collapse: collapse; margin-bottom: 12px; }
+.pp-price td { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.pp-price .num { text-align: right; white-space: nowrap; }
+.pp-sum td { font-weight: 700; border-bottom: 0; }
+.pp details { margin-top: 8px; border-top: 1px solid var(--line); padding-top: 8px; }
+.pp summary { cursor: pointer; font-weight: 600; }
+.pp-eq ul { margin: 4px 0 8px; padding-left: 20px; }
+.pp-pre { white-space: pre-wrap; margin: 4px 0; }
+.pp-accept { display: flex; flex-direction: column; gap: 10px; }
+.pp-sign { display: flex; flex-direction: column; gap: 4px; }
+.pp-sign-box { width: 100%; height: 170px; border: 1px dashed var(--muted); border-radius: 8px; background: #fff; touch-action: none; cursor: crosshair; }
+.pp-check { flex-direction: row; align-items: flex-start; gap: 10px; color: var(--text); font-size: 14px; }
+.pp-check input { margin-top: 3px; width: 20px; height: 20px; flex: none; }
+.pp-go { padding: 12px 16px; font-size: 16px; font-weight: 600; }
+.pp-foot p { margin: 4px 0; }
+.proposal-link { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
 .pass-text { color: var(--pass, #15803d); font-weight: 600; }
 .financing-plans input[type="number"] { width: 72px; min-width: 0; flex: none; }
 .financing-plans input:not([type]) { min-width: 140px; }
