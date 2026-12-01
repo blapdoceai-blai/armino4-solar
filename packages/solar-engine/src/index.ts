@@ -31,3 +31,4 @@ export { PH_WARRANTY, phWarrantyOf } from './catalog/ph-warranty.js';
 export * from './project.js';
 export * from './persist.js';
 export * from './drawings/index.js';
+export * from './commissioning.js';

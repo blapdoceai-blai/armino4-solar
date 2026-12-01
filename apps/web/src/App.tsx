@@ -14,10 +14,11 @@ import { ClientsScreen } from './screens/ClientsScreen';
 import { QuoteScreen } from './screens/QuoteScreen';
 import { DrawingsScreen } from './screens/DrawingsScreen';
 import { PermitsScreen } from './screens/PermitsScreen';
+import { InstallationScreen } from './screens/InstallationScreen';
 import { BillsCard } from './screens/BillsCard';
 import { priceSourcesText } from './price-sources';
 
-type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits';
+type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
@@ -27,6 +28,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'quote', name: 'Quote' },
   { id: 'drawings', name: 'Drawings' },
   { id: 'permits', name: 'Permits' },
+  { id: 'install', name: 'Installation' },
 ];
 
 export function App() {
@@ -167,7 +169,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           }),
       };
 
-  const tabs = TABS.filter((t) => (cloud ? t.id !== 'permits' || !!p?.cloud : t.id !== 'clients' && t.id !== 'permits')).filter((t) => t.id === 'clients' || p);
+  const cloudOnly = (id: Tab) => id === 'permits' || id === 'install';
+  const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : t.id !== 'clients' && !cloudOnly(t.id))).filter((t) => t.id === 'clients' || p);
 
   return (
     <div className="app">
@@ -298,6 +301,27 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               goto={setTab}
               companyName={cloud.profile.companyName}
               cloud={{ db: cloud.db, companyId: cloud.profile.companyId, clientId: p.cloud.clientId, canEdit }}
+            />
+          ) : (
+            <Empty error={c.error} />
+          ))}
+        {p && c && tab === 'install' && cloud && p.cloud &&
+          (v ? (
+            <InstallationScreen
+              p={p}
+              c={c}
+              v={v}
+              goto={setTab}
+              companyName={cloud.profile.companyName}
+              cloud={{
+                db: cloud.db,
+                companyId: cloud.profile.companyId,
+                clientId: p.cloud.clientId,
+                canWork: canEdit || cloud.profile.role === 'crew',
+                canEdit,
+                userId: cloud.profile.userId,
+                userName: cloud.profile.fullName ?? null,
+              }}
             />
           ) : (
             <Empty error={c.error} />
