@@ -61,10 +61,10 @@ function consumptionFromBillPhp(billPhp, a) {
 function consumptionFromBills(bills, a) {
   const recent = bills.slice(-12);
   if (recent.length === 0) throw new Error("At least one bill is required");
-  const kwhs = recent.map((b) => {
-    if (b.kwh != null) return b.kwh;
-    if (b.amountPhp != null) return b.amountPhp / a.ratePhpPerKwh;
-    throw new Error(`Bill ${b.period} has neither kWh nor amount`);
+  const kwhs = recent.map((b2) => {
+    if (b2.kwh != null) return b2.kwh;
+    if (b2.amountPhp != null) return b2.amountPhp / a.ratePhpPerKwh;
+    throw new Error(`Bill ${b2.period} has neither kWh nor amount`);
   });
   const avg = kwhs.reduce((s, x) => s + x, 0) / kwhs.length;
   return consumptionFromMonthlyKwh(avg, a);
@@ -281,42 +281,42 @@ function runSafetyChecks(c) {
     }
   );
   if (c.battery) {
-    const b = c.battery;
-    const bClass = b.nominalV <= 60 ? "LV" : "HV";
+    const b2 = c.battery;
+    const bClass = b2.nominalV <= 60 ? "LV" : "HV";
     if (!inv.batteryClass) {
       push({ code: "BATTERY_CLASS", status: "fail", value: bClass, limit: "none", message: `${inv.model} is grid-tie only \u2014 it cannot run a battery.` });
     } else if (inv.batteryClass !== bClass) {
       push({
         code: "BATTERY_CLASS",
         status: "fail",
-        value: `${bClass} (${b.nominalV} V)`,
+        value: `${bClass} (${b2.nominalV} V)`,
         limit: inv.batteryClass,
-        message: `${inv.model} needs a ${inv.batteryClass} battery; ${b.model} is ${bClass} ${b.nominalV} V.`
+        message: `${inv.model} needs a ${inv.batteryClass} battery; ${b2.model} is ${bClass} ${b2.nominalV} V.`
       });
     } else {
-      push({ code: "BATTERY_CLASS", status: "pass", value: `${bClass} (${b.nominalV} V)`, limit: inv.batteryClass, message: `Battery voltage class matches (${bClass}).` });
+      push({ code: "BATTERY_CLASS", status: "pass", value: `${bClass} (${b2.nominalV} V)`, limit: inv.batteryClass, message: `Battery voltage class matches (${bClass}).` });
     }
     if (inv.batteryVoltageRangeV) {
       const [lo, hi] = inv.batteryVoltageRangeV;
-      const ok = b.nominalV >= lo && b.nominalV <= hi;
+      const ok = b2.nominalV >= lo && b2.nominalV <= hi;
       push({
         code: "BATTERY_VOLTAGE",
         status: ok ? "pass" : "fail",
-        value: b.nominalV,
+        value: b2.nominalV,
         limit: `${lo}\u2013${hi} V`,
-        message: ok ? `Battery ${b.nominalV} V is inside the inverter's battery range.` : `Battery ${b.nominalV} V is outside ${lo}\u2013${hi} V.`
+        message: ok ? `Battery ${b2.nominalV} V is inside the inverter's battery range.` : `Battery ${b2.nominalV} V is outside ${lo}\u2013${hi} V.`
       });
     }
-    const listed = inv.compatibleBatteryIds.includes(b.id);
-    const claimed = !listed && (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === inv.brand.toLowerCase());
+    const listed = inv.compatibleBatteryIds.includes(b2.id);
+    const claimed = !listed && (b2.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === inv.brand.toLowerCase());
     push({
       code: "BATTERY_COMPAT",
       status: listed ? "pass" : claimed ? "warn" : "fail",
-      value: b.model,
+      value: b2.model,
       limit: "inverter compatibility list",
-      message: listed ? `${b.model} is on the ${inv.model} compatibility list.` : claimed ? `${b.brand}'s datasheet lists ${inv.brand} as compatible, but ${b.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
+      message: listed ? `${b2.model} is on the ${inv.model} compatibility list.` : claimed ? `${b2.brand}'s datasheet lists ${inv.brand} as compatible, but ${b2.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b2.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
     });
-    if (!b.knownBrand) push({ code: "BRAND_BATTERY", status: "warn", value: b.brand, message: `Battery brand ${b.brand} is unknown \u2014 verify PH warranty support.` });
+    if (!b2.knownBrand) push({ code: "BRAND_BATTERY", status: "warn", value: b2.brand, message: `Battery brand ${b2.brand} is unknown \u2014 verify PH warranty support.` });
   }
   const avoid = (c.avoidBrands ?? []).map((x) => x.toLowerCase());
   if (avoid.includes(panel.brand.toLowerCase()))
@@ -596,7 +596,7 @@ function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
     const ok = xs.filter((o) => !o.minQty || (qty[id] ?? 0) >= o.minQty);
     byItem.set(id, ok.length ? ok : xs);
   }
-  const best = (xs) => [...xs].sort((a, b) => a.unitPricePhp - b.unitPricePhp || b.priceDate.localeCompare(a.priceDate))[0];
+  const best = (xs) => [...xs].sort((a, b2) => a.unitPricePhp - b2.unitPricePhp || b2.priceDate.localeCompare(a.priceDate))[0];
   const chosen = /* @__PURE__ */ new Map();
   for (const g of groups) {
     const items = Object.keys(g.basket);
@@ -604,7 +604,7 @@ function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
     const full = suppliers.filter((s) => items.every((id) => byItem.get(id)?.some((o) => o.supplier === s))).map((s) => {
       const set = items.map((id) => best(byItem.get(id).filter((o) => o.supplier === s)));
       return { set, cost: set.reduce((sum, o) => sum + o.unitPricePhp * g.basket[o.itemId], 0) };
-    }).sort((a, b) => a.cost - b.cost)[0];
+    }).sort((a, b2) => a.cost - b2.cost)[0];
     for (const o of full?.set ?? []) chosen.set(o.itemId, o);
   }
   for (const [id, xs] of byItem) if (!chosen.has(id)) chosen.set(id, best(xs));
@@ -861,14 +861,14 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   }
   return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9, skipped };
 }
-function inverterBatteryFit(i, b) {
-  return i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
+function inverterBatteryFit(i, b2) {
+  return i.compatibleBatteryIds.includes(b2.id) ? 0 : (b2.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
 }
 function candidates(input) {
-  const b = input.battery;
-  const fit = (i) => inverterBatteryFit(i, b);
+  const b2 = input.battery;
+  const fit = (i) => inverterBatteryFit(i, b2);
   const price = (i) => input.inverterPrices?.[i.id] ?? Infinity;
-  const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b.nominalV <= 60 ? "LV" : "HV"));
+  const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b2.nominalV <= 60 ? "LV" : "HV"));
   const best = Math.min(...all.map(fit));
   const unpriced = (i) => input.inverterPrices && input.inverterPrices[i.id] == null ? 1 : 0;
   return all.filter((i) => fit(i) === best).sort((x, y) => unpriced(x) - unpriced(y) || x.acKw - y.acKw || price(x) - price(y));
@@ -1047,8 +1047,8 @@ function batteryProtection(inv, battery, batteryCount) {
   };
 }
 function batteryCableMm2(inverterKw) {
-  const b = batteryProtection({ id: "", acKw: inverterKw }, void 0, 1);
-  return { currentA: b.currentA, mm2: b.mm2 };
+  const b2 = batteryProtection({ id: "", acKw: inverterKw }, void 0, 1);
+  return { currentA: b2.currentA, mm2: b2.mm2 };
 }
 function acProtection(inv) {
   const rated = inv.acKw * 1e3 / 230;
@@ -1093,12 +1093,12 @@ function buildBom(i) {
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
   if (i.battery && i.batteryCount > 0) {
-    const b = batteryProtection(i.inverter, i.battery, i.batteryCount);
-    const amps = `${Math.round(b.currentA)} A \xD7 1.25 = ${Math.round(b.needA)} A`;
-    add(elsewhere("battery-cable", `Battery cable ${b.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection", [`battery-cable-${b.mm2}`]));
-    add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b.mccbA}`, ...b.mccbA === 250 ? ["battery-mccb"] : []]));
-    add(elsewhere("battery-fuse", `Class T / NH fuse ${b.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
-    if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b.mccbA)} A for parallel battery packs`, 1, "protection"));
+    const b2 = batteryProtection(i.inverter, i.battery, i.batteryCount);
+    const amps = `${Math.round(b2.currentA)} A \xD7 1.25 = ${Math.round(b2.needA)} A`;
+    add(elsewhere("battery-cable", `Battery cable ${b2.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b2.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection", [`battery-cable-${b2.mm2}`]));
+    add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b2.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b2.mccbA}`, ...b2.mccbA === 250 ? ["battery-mccb"] : []]));
+    add(elsewhere("battery-fuse", `Class T / NH fuse ${b2.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
+    if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b2.mccbA)} A for parallel battery packs`, 1, "protection"));
   }
   const ac = acProtection(i.inverter);
   const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
@@ -1295,6 +1295,13 @@ var OS_DATE = "2026-11-03";
 var os = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: ONE_SOLAR, priceDate: OS_DATE });
 var sm = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: "1SOLARMAN", priceDate: "2026-09-26" });
 var ONE_SOLAR_OFFERS = [
+  // Deye single-phase LV hybrids (store's price, Billy 2026-12-01: "that's their current price")
+  os("deye-sun-6k-sg06lp1", "Deye 1P 6 kW hybrid 18/18 A (SUN-6K-SG06LP1)", 45e3),
+  os("deye-sun-8k-sg02lp1", "Deye 1P 8 kW hybrid 26/26 A (SUN-8K-SG02LP1)", 6e4),
+  os("deye-sun-10k-sg06lp1", "Deye 1P 10 kW hybrid 36/18/18 A (SUN-10K-SG06LP1)", 75e3),
+  os("deye-sun-12k-sg06lp1", "Deye 1P 12 kW hybrid 36/36/18 A (SUN-12K-SG06LP1)", 85e3),
+  os("deye-sun-16k-sg01lp1-am3", "Deye 1P 16 kW hybrid 36/36/36 A (SUN-16K-SG01LP1-AM3-P)", 125e3),
+  os("deye-sun-18k-sg01lp1-am3", "Deye 1P 18 kW hybrid 36/36/36 A (SUN-18K-SG01LP1-AM3-P)", 135e3),
   // Battery cable: sold as 1 m pieces with a lug pair; the BOM line counts metres, so one piece per metre.
   ...[
     [16, 800],
@@ -1735,6 +1742,123 @@ var SOURCES7 = {
   [JINKO_TIGER_NEO_590.id]: "JinKo datasheet JKM570-590N-72HL4-(V)-F5-EN (PDF from Billy 2026-11-30)"
 };
 
+// src/catalog/deye-2026-12-01.ts
+var deye_2026_12_01_exports = {};
+__export(deye_2026_12_01_exports, {
+  DEYE_2026_12_INVERTERS: () => DEYE_2026_12_INVERTERS,
+  DEYE_AM3_16K: () => DEYE_AM3_16K,
+  DEYE_AM3_18K: () => DEYE_AM3_18K,
+  DEYE_SG02_8K: () => DEYE_SG02_8K,
+  DEYE_SG06_10K: () => DEYE_SG06_10K,
+  DEYE_SG06_12K: () => DEYE_SG06_12K,
+  DEYE_SG06_6K: () => DEYE_SG06_6K,
+  SOURCES: () => SOURCES8
+});
+var b = {
+  brand: "Deye",
+  phase: "single",
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  mpptRangeV: [150, 425],
+  maxDcV: 500,
+  compatibleBatteryIds: [],
+  tier1OrKnownBrand: true
+};
+var DEYE_SG06_6K = {
+  ...b,
+  id: "deye-sun-6k-sg06lp1",
+  model: "Deye SUN-6K-SG06LP1-EU 6 kW (specs unverified)",
+  acKw: 6,
+  mpptCount: 2,
+  inputsPerMppt: 1,
+  maxInputCurrentPerMpptA: 18,
+  maxIscPerMpptA: 27,
+  maxPvKwp: 7.8,
+  maxAcOutputA: 30,
+  maxAcInputA: 30,
+  maxBatteryCurrentA: 140
+};
+var DEYE_SG02_8K = {
+  ...b,
+  id: "deye-sun-8k-sg02lp1",
+  model: "Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)",
+  acKw: 8,
+  mpptCount: 2,
+  inputsPerMppt: 2,
+  maxInputCurrentPerMpptA: 26,
+  maxIscPerMpptA: 44,
+  maxPvKwp: 10.4,
+  maxAcOutputA: 36.4,
+  maxAcInputA: 40,
+  maxBatteryCurrentA: 190
+};
+var DEYE_SG06_10K = {
+  ...b,
+  id: "deye-sun-10k-sg06lp1",
+  model: "Deye SUN-10K-SG06LP1-EU-CM3 10 kW (specs unverified)",
+  acKw: 10,
+  mpptCount: 3,
+  inputsPerMppt: 1,
+  maxInputCurrentPerMpptA: 18,
+  maxIscPerMpptA: 27,
+  maxPvKwp: 13,
+  maxAcOutputA: 45.5,
+  maxAcInputA: 50,
+  maxBatteryCurrentA: 210
+};
+var DEYE_SG06_12K = {
+  ...b,
+  id: "deye-sun-12k-sg06lp1",
+  model: "Deye SUN-12K-SG06LP1-EU-CM3 12 kW (specs unverified)",
+  acKw: 12,
+  mpptCount: 3,
+  inputsPerMppt: 1,
+  maxInputCurrentPerMpptA: 18,
+  maxIscPerMpptA: 27,
+  maxPvKwp: 15.6,
+  maxAcOutputA: 54.6,
+  maxAcInputA: 60,
+  maxBatteryCurrentA: 250
+};
+var DEYE_AM3_16K = {
+  ...b,
+  id: "deye-sun-16k-sg01lp1-am3",
+  model: "Deye SUN-16K-SG01LP1-EU-AM3-P 16 kW (specs unverified)",
+  acKw: 16,
+  mpptCount: 3,
+  inputsPerMppt: 2,
+  maxInputCurrentPerMpptA: 36,
+  maxIscPerMpptA: 54,
+  maxPvKwp: 20.8,
+  maxAcOutputA: 72.8,
+  maxAcInputA: 80,
+  maxBatteryCurrentA: 290
+};
+var DEYE_AM3_18K = {
+  ...b,
+  id: "deye-sun-18k-sg01lp1-am3",
+  model: "Deye SUN-18K-SG01LP1-EU-AM3-P 18 kW (specs unverified)",
+  acKw: 18,
+  mpptCount: 3,
+  inputsPerMppt: 2,
+  maxInputCurrentPerMpptA: 36,
+  maxIscPerMpptA: 54,
+  maxPvKwp: 23.4,
+  maxAcOutputA: 81.9,
+  maxAcInputA: 90,
+  maxBatteryCurrentA: 380
+};
+var DEYE_2026_12_INVERTERS = [DEYE_SG06_6K, DEYE_SG02_8K, DEYE_SG06_10K, DEYE_SG06_12K, DEYE_AM3_16K, DEYE_AM3_18K];
+var UNVERIFIED = "UNVERIFIED: best reading of the Deye datasheet";
+var SOURCES8 = {
+  [DEYE_SG06_6K.id]: `${UNVERIFIED} SUN-3-6K-SG06LP1-EU-CM2 (deyeinverter.com, 2026-09-11); model matched to One Solar's 18/18 A (Billy 2026-12-01)`,
+  [DEYE_SG02_8K.id]: `${UNVERIFIED} SUN-7.6-12K-SG02LP1-EU-AM2 (deyeinverter.com, 2026-09-11); model matched to One Solar's 26/26 A (Billy 2026-12-01)`,
+  [DEYE_SG06_10K.id]: `${UNVERIFIED} SUN-7-12K-SG06LP1-EU-CM3 (deyeinverter.com, 2026-09-11); 36/18/18 A held to 18 A per MPPT`,
+  [DEYE_SG06_12K.id]: `${UNVERIFIED} SUN-7-12K-SG06LP1-EU-CM3 (deyeinverter.com, 2026-09-11); 36/36/18 A held to 18 A per MPPT`,
+  [DEYE_AM3_16K.id]: `${UNVERIFIED} SUN-12-18K-SG01LP1-EU-AM3-P (deyeinverter.com, 2026-09-11)`,
+  [DEYE_AM3_18K.id]: `${UNVERIFIED} SUN-12-18K-SG01LP1-EU-AM3-P (deyeinverter.com, 2026-09-11)`
+};
+
 // src/catalog/ph-warranty.ts
 var PH_WARRANTY = {
   tcl: { status: "unknown" },
@@ -1858,11 +1982,11 @@ function recommendPanel(panels, prices) {
     const p2 = unitPrice(picked, x.id);
     return [p2 == null ? 1 : 0, x.tier1 ? 0 : 1, p2 == null ? 0 : p2 / x.watts];
   };
-  return [...panels].sort((a, b) => cmp(score(a), score(b)))[0];
+  return [...panels].sort((a, b2) => cmp(score(a), score(b2)))[0];
 }
 function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   if (!panels.length) return void 0;
-  const avoid = (input.avoidBrands ?? []).map((b) => b.toLowerCase());
+  const avoid = (input.avoidBrands ?? []).map((b2) => b2.toLowerCase());
   const raw = panels.map((panel) => {
     let n = 0;
     let kWp = 0;
@@ -1890,9 +2014,9 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   });
   const maxKwp = Math.max(...raw.map((x) => x.kWp));
   const ranked = raw.map((x) => ({ ...x, fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 })).sort(
-    (a, b) => cmp(
+    (a, b2) => cmp(
       [a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
-      [b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, b.phpPerW ?? 0]
+      [b2.eligibility, b2.fitsRoof ? 0 : 1, b2.phpPerW == null ? 1 : 0, b2.shortOfMinQty ? 1 : 0, b2.phpPerW ?? 0]
     )
   );
   const best = ranked[0];
@@ -1917,7 +2041,7 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
 function batteryFit(battery, inverters, supplyPhase) {
   const fits = suitableInverters(inverters, supplyPhase, battery);
   if (fits.some((x) => x.compatibleBatteryIds.includes(battery.id))) return "pass";
-  const brands = (battery.inverterBrandsListed ?? []).map((b) => b.toLowerCase());
+  const brands = (battery.inverterBrandsListed ?? []).map((b2) => b2.toLowerCase());
   if (fits.some((x) => brands.includes(x.brand.toLowerCase()))) return "warn";
   return "fail";
 }
@@ -1927,14 +2051,14 @@ function batteryScore(x, inverters, supplyPhase, prices) {
   return [FIT_RANK[batteryFit(x, inverters, supplyPhase)], p2 == null ? 1 : 0, p2 == null ? 0 : p2 / x.kwh];
 }
 function recommendBattery(batteries, inverters, supplyPhase, prices) {
-  return [...batteries].sort((a, b) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b, inverters, supplyPhase, prices)))[0];
+  return [...batteries].sort((a, b2) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b2, inverters, supplyPhase, prices)))[0];
 }
 function batteryAlternatives(current, batteries, inverters, supplyPhase, prices) {
   const mine = FIT_RANK[batteryFit(current, inverters, supplyPhase)];
-  return batteries.map((battery) => ({ battery, fit: batteryFit(battery, inverters, supplyPhase), unitPricePhp: unitPrice(prices, battery.id) })).filter((x) => x.fit !== "fail" && FIT_RANK[x.fit] < mine).sort((a, b) => cmp(batteryScore(a.battery, inverters, supplyPhase, prices), batteryScore(b.battery, inverters, supplyPhase, prices)));
+  return batteries.map((battery) => ({ battery, fit: batteryFit(battery, inverters, supplyPhase), unitPricePhp: unitPrice(prices, battery.id) })).filter((x) => x.fit !== "fail" && FIT_RANK[x.fit] < mine).sort((a, b2) => cmp(batteryScore(a.battery, inverters, supplyPhase, prices), batteryScore(b2.battery, inverters, supplyPhase, prices)));
 }
-function cmp(a, b) {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+function cmp(a, b2) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b2[i]) return a[i] - b2[i];
   return 0;
 }
 function inverterPrices(offers = []) {
@@ -2037,6 +2161,7 @@ export {
   designDcLimitV,
   deye_2026_11_30_exports as deye,
   deye_sg01lp1_2026_11_30_exports as deye12,
+  deye_2026_12_01_exports as deye202612,
   dyness_2026_11_29_exports as dyness,
   equalSplits,
   equipmentCostPhp,

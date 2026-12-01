@@ -1,12 +1,10 @@
 /**
  * One Solar, Main Quezon City (0947-250-5000): price list dated 2026-11-03, scanned by Billy on his
  * canvass on 2026-12-01. VAT is not stated: prices are used as printed (to confirm, like 1SOLARMAN).
- * Only items the BOM already prices are here, mapped to the engine's item ids. Not used yet:
- * - Deye 1P hybrids (6 kW ₱45,000, 8 kW ₱60,000, 10 kW ₱75,000, 12 kW ₱85,000, 16 kW ₱125,000,
- *   18 kW ₱135,000): the store sells the newer SG06LP1 / SG02LP1 / SG01LP1-AM3 models, which need
- *   their own datasheet entries before they can carry a price.
- * - Trina 620/625/630 W (₱6,000/6,100/6,200), AIKO ABC 640–680 W, Deye WiFi/limiter ₱1,500,
- *   "DC-FUSE" ₱400 (rating not printed), DC MCCB 1000 V 320 A (no 320 A step in DC_MCCB_A).
+ * Items mapped to the engine's item ids. The Deye 1P hybrids are the models in deye-2026-12-01.ts
+ * (matched to the store's MPPT currents, Billy 2026-12-01). Not used yet: Trina 620/625/630 W
+ * (₱6,000/6,100/6,200), AIKO ABC 640–680 W, Deye WiFi/limiter ₱1,500, "DC-FUSE" ₱400 (rating not
+ * printed), DC MCCB 1000 V 320 A (no 320 A step in DC_MCCB_A).
  * Also from 1SOLARMAN (2026-09-26): battery cable 35 / 50 mm² per metre, now that the battery cable
  * line is priced per size.
  */
@@ -18,6 +16,13 @@ const os = (itemId: string, description: string, price: number): PriceEntry => (
 const sm = (itemId: string, description: string, price: number): PriceEntry => ({ itemId, description, unitPricePhp: price, supplier: '1SOLARMAN', priceDate: '2026-09-26' });
 
 export const ONE_SOLAR_OFFERS: PriceEntry[] = [
+  // Deye single-phase LV hybrids (store's price, Billy 2026-12-01: "that's their current price")
+  os('deye-sun-6k-sg06lp1', 'Deye 1P 6 kW hybrid 18/18 A (SUN-6K-SG06LP1)', 45000),
+  os('deye-sun-8k-sg02lp1', 'Deye 1P 8 kW hybrid 26/26 A (SUN-8K-SG02LP1)', 60000),
+  os('deye-sun-10k-sg06lp1', 'Deye 1P 10 kW hybrid 36/18/18 A (SUN-10K-SG06LP1)', 75000),
+  os('deye-sun-12k-sg06lp1', 'Deye 1P 12 kW hybrid 36/36/18 A (SUN-12K-SG06LP1)', 85000),
+  os('deye-sun-16k-sg01lp1-am3', 'Deye 1P 16 kW hybrid 36/36/36 A (SUN-16K-SG01LP1-AM3-P)', 125000),
+  os('deye-sun-18k-sg01lp1-am3', 'Deye 1P 18 kW hybrid 36/36/36 A (SUN-18K-SG01LP1-AM3-P)', 135000),
   // Battery cable: sold as 1 m pieces with a lug pair; the BOM line counts metres, so one piece per metre.
   ...(
     [
