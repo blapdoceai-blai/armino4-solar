@@ -14,6 +14,7 @@ export interface QuoteDoc {
   selected: string;
   draft: boolean;
   draftReasons: string[];
+  sameAs?: { label: string; sameAs: string }[];
   summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null; blocked: boolean; monthlyByPlan?: { planId: string; name: string; monthlyPaymentPhp: number }[] }[];
   system: { label: string; value: string }[];
   equipment: { section: string; items: { description: string; qty: number }[] }[];
@@ -204,6 +205,7 @@ export async function renderQuotePdf(doc: QuoteDoc): Promise<Uint8Array> {
     w.y -= h;
   }
   w.y -= 2;
+  for (const r of doc.sameAs ?? []) w.text(`${r.label} is not shown: it comes out the same as ${r.sameAs} (same equipment and price).`, M, 7.5, { color: MUTED });
   w.text('• = the option this quotation prices in detail. "Covers" is solar production as a share of your use. Payback is on the total price.', M, 7.5, { color: MUTED });
   // Monthly payment per option for each loan or card plan (cash has none).
   const planIds = (doc.summary[0]?.monthlyByPlan ?? []).filter((m) => m.monthlyPaymentPhp > 0).map((m) => m.planId);

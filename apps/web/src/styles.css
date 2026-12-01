@@ -193,7 +193,7 @@ td small.note { display: block; }
 .proposal-link { font-family: ui-monospace, monospace; font-size: 12px; word-break: break-all; }
 .pass-text { color: var(--pass, #15803d); font-weight: 600; }
 .financing-plans input[type="number"] { width: 72px; min-width: 0; flex: none; }
-.financing-plans input:not([type]) { min-width: 140px; }
+.financing-plans input:not([type]) { min-width: 220px; }
 .financing-plans .with-unit span { min-width: 0; }
 
 /* Permits tab */
@@ -210,3 +210,6 @@ td small.note { display: block; }
 .permit-files li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; overflow-wrap: anywhere; }
 .permit-notes { font-size: 13px; margin: 10px 0 0; padding-left: 18px; }
 strong.danger { color: var(--fail); }
+.brownout-loads input[type=text] { width: 100%; min-width: 220px; }
+.brownout-loads input[type=number] { width: 80px; }
+td.warn { color: var(--warn); }

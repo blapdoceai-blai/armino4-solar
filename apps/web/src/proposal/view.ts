@@ -27,6 +27,7 @@ export interface PublicProposal {
     client: { name: string; address: string | null };
     recommended: Label;
     options: PublicOption[];
+    sameAs?: { label: Label; sameAs: Label }[];
     notes: string | null;
     disclaimers: string[];
   };

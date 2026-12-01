@@ -34,6 +34,8 @@ export interface ProposalContent {
   client: { name: string; address: string | null };
   recommended: Label;
   options: ProposalOption[];
+  /** Options not shown because they come out the same as another (e.g. Best = Better when the roof is full). */
+  sameAs?: { label: Label; sameAs: Label }[];
   notes: string | null;
   disclaimers: string[];
 }
@@ -45,6 +47,7 @@ interface QuoteDocument {
   validUntil: string;
   company: { name: string; address?: string | null; contact?: string | null };
   client: { name: string; address?: string | null };
+  sameAs?: { label: string; sameAs: string }[];
   summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null }[];
   system: Row[];
   equipment: ProposalOption['equipment'];
@@ -83,6 +86,7 @@ export function buildProposalContent(
 
   const options: ProposalOption[] = opts
     .filter((o) => (LABELS as readonly string[]).includes(o.label))
+    .filter((o) => !(main.sameAs ?? []).some((r) => r.label === o.label))
     .map((o) => {
       const d = docs.get(o.label)!;
       const s = d.summary.find((x) => x.label === o.label)!;
@@ -112,6 +116,7 @@ export function buildProposalContent(
     client: { name: main.client.name, address: main.client.address ?? null },
     recommended: selected as Label,
     options,
+    ...(main.sameAs?.length ? { sameAs: main.sameAs as { label: Label; sameAs: Label }[] } : {}),
     notes: main.notes,
     disclaimers: main.disclaimers,
   };

@@ -90,6 +90,11 @@ export function ProposalPage({ token }: { token: string }) {
             </button>
           ))}
         </div>
+        {(c.sameAs ?? []).map((r) => (
+          <p key={r.label} className="muted small">
+            {r.label} is not shown: for your home it comes out the same as {r.sameAs} (same equipment and price).
+          </p>
+        ))}
       </section>
 
       <OptionDetail o={opt} />

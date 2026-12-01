@@ -118,6 +118,21 @@ Deno.test('an engineer override clears the draft and is printed with the name', 
   assertEquals(doc.overrides[0]!.by, 'Engr. Test, PRC 0000');
 });
 
+Deno.test('brownout backup hours come from the saved design (results.brownout)', () => {
+  const { rows, ids } = revBRows();
+  const input = quoteInput(ids.Best!, rows, terms(), 'Q-261201-TEST');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  const line = doc.system.find((x) => x.label === 'Brownout backup');
+  assertMatch(line!.value, /^About \d+ (hours|days) for your chosen loads/);
+  assert(doc.summary.every((s) => /; brownout backup (≈ \d+ (h|days)|under 1 hour)$/.test(s.battery)));
+  // A design saved before 2026-12-01 has no results.brownout: no line, no error.
+  for (const d of rows.designs) delete (d.results as Record<string, unknown>).brownout;
+  const old = quoteInput(ids.Best!, rows, terms(), 'Q-261201-OLD');
+  assert(typeof old !== 'string');
+  assert(!engine.buildQuoteDocument(old).system.some((x) => x.label === 'Brownout backup'));
+});
+
 Deno.test('renders an A4 PDF with the peso sign', async () => {
   const { rows, ids } = revBRows();
   const input = quoteInput(ids.Better!, rows, { ...terms(), warranties: { workmanship: '2 years on installation' }, notes: 'Includes delivery within Metro Manila.' }, 'Q-261129-TEST');

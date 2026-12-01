@@ -1,5 +1,6 @@
 import { INVERTER_CURRENTS } from './catalog/inverter-currents-2026-11-30.js';
 import { specificYield } from './assumptions.js';
+import { brownoutBackup, type BrownoutBackup } from './backup.js';
 import { batteryCapBySurplus, batteryKwhForTarget, nightCoverage, type NightCoverage } from './battery.js';
 import { runSafetyChecks } from './checks.js';
 import type { Consumption } from './consumption.js';
@@ -66,6 +67,8 @@ export interface DesignOption {
   unstrung: ArrayOnSurface[];
   night: NightCoverage;
   socAt6pm: number;
+  /** How long the battery carries the ticked brownout loads (null: no battery or no loads ticked). */
+  brownout: BrownoutBackup | null;
   checks: CheckResult[];
   /** The siteless max was hit before the target. */
   limitedBySite: boolean;
@@ -296,6 +299,7 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
     unstrung,
     night: nightCoverage({ capacityKwh: batteryKwh, socAt6pm, nightLoadKwh: c.nightKwh, assumptions: a }),
     socAt6pm,
+    brownout: brownoutBackup({ batteryKwh, socAt6pm, inverterKw: inverter.acKw, assumptions: a }),
     checks,
     limitedBySite,
     skippedSurfaces: skipped,
