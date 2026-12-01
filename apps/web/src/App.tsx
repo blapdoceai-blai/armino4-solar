@@ -85,9 +85,11 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     }
   };
 
-  const save = async () => {
-    if (!cloud || !p) return;
-    if (c?.preliminary) {
+  const save = () => (p ? saveProjectState(p) : Promise.resolve());
+
+  const saveProjectState = async (p: ProjectState) => {
+    if (!cloud) return;
+    if (compute(p, compat).preliminary) {
       setSaveState({ kind: 'error', message: "Add the client's roof, wall or carport surfaces before saving. Until then the design is only the bill's recommendation." });
       return;
     }
@@ -102,6 +104,28 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     } catch (e) {
       setSaveState({ kind: 'error', message: (e as Error).message });
     }
+  };
+
+  /**
+   * Billy 2026-12-01: after new datasheets and prices arrive, redo a client's design in one tap.
+   * Drops the panel / inverter / battery picks so each option takes the recommended equipment from
+   * today's catalog, reruns the three options and their checks, and saves (the server sizes again
+   * with today's catalog and prices).
+   */
+  const redesign = async () => {
+    if (!p) return;
+    const custom = !!(p.panelId || p.batteryId || p.inverterId);
+    if (
+      !window.confirm(
+        `Redesign ${p.clientName || 'this client'} with the latest equipment and prices?` +
+          (custom ? ' Your own panel, inverter and battery picks will be replaced by the recommended ones.' : '') +
+          (cloud ? ' The design is saved again.' : ''),
+      )
+    )
+      return;
+    const next: ProjectState = { ...p, panelId: '', batteryId: '', inverterId: undefined };
+    setP(next);
+    if (cloud && canEdit && next.cloud) await saveProjectState(next);
   };
 
   const policy: OverridePolicy = cloud
@@ -232,7 +256,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} c={c} />
           </div>
         )}
-        {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
+        {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} redesign={canEdit ? redesign : undefined} busy={saveState.kind === 'saving'} />}
         {p && c && tab === 'checks' && (v ? (
             <ChecksScreen
               v={v}

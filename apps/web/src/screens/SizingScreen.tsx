@@ -7,9 +7,12 @@ interface Props {
   c: Computed;
   set: (fn: (p: ProjectState) => ProjectState) => void;
   goto: (tab: 'setup' | 'checks' | 'bom') => void;
+  /** Redo the design with the recommended equipment from today's catalog, and save. */
+  redesign?: () => void;
+  busy?: boolean;
 }
 
-export function SizingScreen({ p, c, set, goto }: Props) {
+export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
   const a = p.assumptions;
   const cons = c.consumption;
   const { panel, battery } = c.eq;
@@ -30,6 +33,19 @@ export function SizingScreen({ p, c, set, goto }: Props) {
           </button>
         </small>
       </section>
+
+      {redesign && (
+        <section className="card row-between">
+          <p className="muted small">
+            New datasheets and price lists change what the app recommends. Redesign picks the recommended panel, inverter and battery from
+            today's catalog for every option, runs the sizing and safety checks again{p.cloud ? ', and saves' : ''}.
+            {p.panelId || p.batteryId || p.inverterId ? ' Your own equipment picks are replaced.' : ''}
+          </p>
+          <button className="primary small" disabled={busy} onClick={redesign}>
+            {busy ? 'Saving…' : 'Redesign with latest equipment'}
+          </button>
+        </section>
+      )}
 
       {c.error && <div className="banner fail">Sizing failed: {c.error}</div>}
       {c.preliminary && (
