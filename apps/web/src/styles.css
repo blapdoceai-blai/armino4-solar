@@ -154,3 +154,8 @@ td small.note { display: block; }
 .runner-ups li {
   margin: 0.1rem 0;
 }
+
+/* Permit drawings (Phase 2) */
+.sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
+.sheet-preview { background: #fff; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
+.sheet-preview svg { display: block; width: 100%; height: auto; }

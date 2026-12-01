@@ -68,7 +68,20 @@ export interface ProjectState {
   bomExtra: Record<string, BomLine[]>;
   /** Quote terms (markup, labour, permits, contingency, validity, warranties). Not part of the design. */
   quoteTerms?: QuoteTermsInput;
+  /** Permit drawing settings (title block and cable runs). Not part of the design. */
+  drawing?: DrawingInfo;
   cloud?: CloudLink;
+}
+
+/** Title-block fields and estimated one-way cable runs for the permit drawings (E-7 voltage drop). */
+export interface DrawingInfo {
+  siteAddress?: string;
+  revision?: string;
+  /** YYYY-MM-DD; blank = today. */
+  date?: string;
+  pvStringM?: number;
+  batteryM?: number;
+  acM?: number;
 }
 
 export type QuoteTermsInput = Omit<QuoteTerms, 'issuedOn'> & {

@@ -12,10 +12,11 @@ import { ChecksScreen, type OverridePolicy } from './screens/ChecksScreen';
 import { BomScreen } from './screens/BomScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
 import { QuoteScreen } from './screens/QuoteScreen';
+import { DrawingsScreen } from './screens/DrawingsScreen';
 import { BillsCard } from './screens/BillsCard';
 import { priceSourcesText } from './price-sources';
 
-type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote';
+type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
@@ -23,6 +24,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'checks', name: 'Safety checks' },
   { id: 'bom', name: 'Purchasing list' },
   { id: 'quote', name: 'Quote' },
+  { id: 'drawings', name: 'Drawings' },
 ];
 
 export function App() {
@@ -75,7 +77,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           : (fromDb.cloud?.notice ?? null),
       );
       const next = useDraft ? { ...draft!, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
-      setP(draft?.quoteTerms ? { ...next, quoteTerms: draft.quoteTerms } : next);
+      setP({ ...next, ...(draft?.quoteTerms ? { quoteTerms: draft.quoteTerms } : {}), ...(draft?.drawing ? { drawing: draft.drawing } : {}) });
       setSaveState({ kind: 'idle' });
       setTab(next.surfaces.length ? 'sizing' : 'setup');
     } catch (e) {
@@ -269,6 +271,21 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} clientName={p.clientName} companyName={cloud?.profile.companyName} /> : <Empty error={c.error} />)}
         {p && c && tab === 'quote' &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
+        {p && c && tab === 'drawings' &&
+          (v ? (
+            <DrawingsScreen
+              p={p}
+              c={c}
+              v={v}
+              set={set}
+              goto={setTab}
+              companyName={cloud?.profile.companyName}
+              canEdit={canEdit}
+              cloud={cloud && p.cloud ? { db: cloud.db, clientId: p.cloud.clientId } : undefined}
+            />
+          ) : (
+            <Empty error={c.error} />
+          ))}
       </main>
       <footer className="muted">
         {cloud

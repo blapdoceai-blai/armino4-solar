@@ -28,3 +28,4 @@ export * as datasheets202612 from './catalog/datasheets-2026-12-01.js';
 export { PH_WARRANTY, phWarrantyOf } from './catalog/ph-warranty.js';
 export * from './project.js';
 export * from './persist.js';
+export * from './drawings/index.js';

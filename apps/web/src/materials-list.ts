@@ -1,4 +1,5 @@
 import type { BomLine, BomSection } from '@armino4/solar-engine';
+import { printHtml } from './print';
 
 /**
  * Materials list for the contractor's purchasing staff (Billy 2026-12-01): every item, quantity
@@ -91,18 +92,5 @@ ${companyName ? `<span>Contractor</span><strong>${esc(companyName)}</strong>` : 
 
 /** Opens the browser's print dialog for the list (Save as PDF or print). */
 export function printMaterialsList(input: MaterialsListInput): void {
-  const frame = document.createElement('iframe');
-  frame.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0';
-  document.body.appendChild(frame);
-  const doc = frame.contentDocument!;
-  doc.open();
-  doc.write(materialsListHtml(input));
-  doc.close();
-  const w = frame.contentWindow!;
-  const done = () => setTimeout(() => frame.remove(), 1000);
-  w.addEventListener('afterprint', done);
-  setTimeout(() => {
-    w.focus();
-    w.print();
-  }, 100);
+  printHtml(materialsListHtml(input));
 }
