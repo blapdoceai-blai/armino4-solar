@@ -4,8 +4,8 @@
  * values and only add a certification list). Priced on the Solar Pricelist (see offers-2026-11-30.ts).
  *
  * - HYD-6K/8K-LS1-PRO (datasheet V2.2, 2026-07-22): MPPT 1 takes 2 strings / 32 A / Isc 40 A,
- *   MPPT 2 takes 1 string / 20 A / Isc 25 A. The engine models MPPTs as equal, so they are entered
- *   at the smaller MPPT (1 string, 20 A, Isc 25 A).
+ *   MPPT 2 takes 1 string / 20 A / Isc 25 A. Since 2026-12-01 each MPPT carries its own limits
+ *   (`mppts`); the shared fields hold the smaller MPPT.
  * - HYD-10K/12K-LS1 (datasheet V1.2, 2025-12-02): 2 MPPTs × 2 strings, 40 A / Isc 50 A each.
  * - Both datasheets refer to a separate "SOFAR inverter Model compatible battery list", which we
  *   don't have yet, so no battery is confirmed on the inverter side.
@@ -30,11 +30,15 @@ export const SOFAR_HYD_6K_LS1_PRO: InverterSpec = {
   id: 'sofar-hyd-6k-ls1-pro',
   model: 'SOFAR HYD-6K-LS1-PRO 6 kW',
   acKw: 6,
-  inputsPerMppt: 1, // really 2 + 1: entered as the smaller MPPT
+  inputsPerMppt: 1, // smaller MPPT; `mppts` has both (2 + 1)
   mpptRangeV: [60, 435],
   maxDcV: 500,
   maxInputCurrentPerMpptA: 20,
   maxIscPerMpptA: 25,
+  mppts: [
+    { inputs: 2, maxInputCurrentA: 32, maxIscA: 40 },
+    { inputs: 1, maxInputCurrentA: 20, maxIscA: 25 },
+  ],
   maxPvKwp: 12,
 };
 export const SOFAR_HYD_8K_LS1_PRO: InverterSpec = { ...SOFAR_HYD_6K_LS1_PRO, compatibleBatteryIds: [], id: 'sofar-hyd-8k-ls1-pro', model: 'SOFAR HYD-8K-LS1-PRO 8 kW', acKw: 8, maxPvKwp: 16 };

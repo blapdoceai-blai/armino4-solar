@@ -1630,11 +1630,15 @@ var SOFAR_HYD_6K_LS1_PRO = {
   model: "SOFAR HYD-6K-LS1-PRO 6 kW",
   acKw: 6,
   inputsPerMppt: 1,
-  // really 2 + 1: entered as the smaller MPPT
+  // smaller MPPT; `mppts` has both (2 + 1)
   mpptRangeV: [60, 435],
   maxDcV: 500,
   maxInputCurrentPerMpptA: 20,
   maxIscPerMpptA: 25,
+  mppts: [
+    { inputs: 2, maxInputCurrentA: 32, maxIscA: 40 },
+    { inputs: 1, maxInputCurrentA: 20, maxIscA: 25 }
+  ],
   maxPvKwp: 12
 };
 var SOFAR_HYD_8K_LS1_PRO = { ...SOFAR_HYD_6K_LS1_PRO, compatibleBatteryIds: [], id: "sofar-hyd-8k-ls1-pro", model: "SOFAR HYD-8K-LS1-PRO 8 kW", acKw: 8, maxPvKwp: 16 };
