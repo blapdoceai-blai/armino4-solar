@@ -1,4 +1,4 @@
-import { BACKUP_LOAD_PRESETS, backupDailyKwh, backupRunningKw, DEFAULT_BACKUP_EFFICIENCY, hoursText, type BackupLoad } from '@armino4/solar-engine';
+import { BACKUP_LOAD_PRESETS, backupDailyKwh, backupRunningKw, DEFAULT_BACKUP_EFFICIENCY, atLeastHoursText, hoursText, type BackupLoad } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { num, pct } from '../format';
 import type { ProjectState } from '../state';
@@ -108,9 +108,9 @@ export function BrownoutCard({ p, c, set }: Props) {
             <tr>
               <th>Option</th>
               <th>Battery</th>
+              <th>All running (the client sees this)</th>
               <th>Typical use</th>
-              <th>Everything on at once</th>
-              <th>Brownout at 6 pm</th>
+              <th>Typical, from 6 pm</th>
               <th>Inverter backup output</th>
             </tr>
           </thead>
@@ -124,9 +124,9 @@ export function BrownoutCard({ p, c, set }: Props) {
                   {b ? (
                     <>
                       <td>
-                        <strong>{hoursText(b.hoursTypical)}</strong>
+                        <strong>{atLeastHoursText(b.hoursAllOn)}</strong>
                       </td>
-                      <td>{hoursText(b.hoursAllOn)}</td>
+                      <td>{hoursText(b.hoursTypical)}</td>
                       <td>{hoursText(b.hoursFrom6pm)}</td>
                       <td className={b.overInverter ? 'warn' : ''}>
                         {num(b.runningKw, 2)} of {o.inverter.acKw} kW{b.overInverter ? ': over, not all can run together' : ''}
@@ -144,8 +144,8 @@ export function BrownoutCard({ p, c, set }: Props) {
         <p className="note warn">No loads ticked. The backup checks use the flat backup load under Assumptions ({a.backupLoadKw} kW).</p>
       )}
       <small className="muted">
-        From a full battery: battery kWh × {pct(a.batteryDoD)} usable × {pct(eff)} battery-to-AC, divided by the ticked loads (typical use = kWh/day ÷ 24).
-        "At 6 pm" starts from the battery's charge at sunset on an average day. Only the battery is counted; daytime sun adds more. The ticked total is
+        From a full battery: battery kWh × {pct(a.batteryDoD)} usable × {pct(eff)} battery-to-AC, divided by the ticked loads. The quote, proposal and option cards
+        show only "all running" (every ticked load on at once, rounded down), the worst case. Typical use (kWh/day ÷ 24) is for your own judgement. "From 6 pm" starts from the battery's charge at sunset on an average day. Only the battery is counted; daytime sun adds more. The ticked total is
         also the backup load checked against the inverter and batteries.
       </small>
     </section>

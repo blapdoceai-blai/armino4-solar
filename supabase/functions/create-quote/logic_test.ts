@@ -124,8 +124,8 @@ Deno.test('brownout backup hours come from the saved design (results.brownout)',
   assert(typeof input !== 'string');
   const doc = engine.buildQuoteDocument(input);
   const line = doc.system.find((x) => x.label === 'Brownout backup');
-  assertMatch(line!.value, /^About \d+ (hours|days) for your chosen loads/);
-  assert(doc.summary.every((s) => /; brownout backup (≈ \d+ (h|days)|under 1 hour)$/.test(s.battery)));
+  assertMatch(line!.value, /^At least \d+ (hours|days) with your chosen loads \(\d+\.\d kW\) all running/);
+  assert(doc.summary.every((s) => /; brownout backup at least \d+ (h|days)$/.test(s.battery)));
   // A design saved before 2026-12-01 has no results.brownout: no line, no error.
   for (const d of rows.designs) delete (d.results as Record<string, unknown>).brownout;
   const old = quoteInput(ids.Best!, rows, terms(), 'Q-261201-OLD');

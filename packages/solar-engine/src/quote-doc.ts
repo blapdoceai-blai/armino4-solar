@@ -7,7 +7,7 @@
 import type { OptionLabel } from './sizing.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
 import { panelLabel } from './production.js';
-import { hoursText } from './backup.js';
+import { atLeastHoursText } from './backup.js';
 import { DEFAULT_FINANCING_PLANS, financingRows, FINANCING_AS_OF, type FinancingPlan, type FinancingRow } from './financing.js';
 
 /**
@@ -290,11 +290,14 @@ export function repeatedOptions<T extends { label: string }>(opts: T[], key: (o:
 const systemLine = (o: QuoteOptionInput) => `${o.panels} × ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
 const batteryLine = (o: QuoteOptionInput) =>
   o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} × ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : 'None';
-/** "; brownout backup ≈ 21 h" for the comparison table. */
+/**
+ * Clients see only the worst case, every chosen load running at once (Billy 2026-12-01: the typical-use
+ * figure next to it was confusing). Typical use stays on the installer's Sizing tab.
+ */
 const brownoutShort = (o: QuoteOptionInput) =>
-  o.batteryCount > 0 && o.brownout ? `; brownout backup ${hoursText(o.brownout.hoursTypical).replace(/^about /, '≈ ').replace(/ hours?$/, ' h')}` : '';
+  o.batteryCount > 0 && o.brownout ? `; brownout backup ${atLeastHoursText(o.brownout.hoursAllOn).replace(/ hours?$/, " h")}` : '';
 const brownoutLine = (b: QuoteBrownout) =>
-  `${hoursText(b.hoursTypical).replace(/^about/, 'About')} for your chosen loads at typical use, from a full battery; ${hoursText(b.hoursAllOn)} if everything runs at once (${b.runningKw.toFixed(1)} kW)` +
+  `${atLeastHoursText(b.hoursAllOn).replace(/^at/, 'At').replace(/^under/, 'Under')} with your chosen loads (${b.runningKw.toFixed(1)} kW) all running, from a full battery` +
   (b.runningKw > b.inverterKw + 1e-9 ? `. Warning: that is more than the inverter's ${b.inverterKw} kW backup output, so not everything can run together.` : '.');
 const nightLine = (o: QuoteOptionInput) =>
   o.batteryCount === 0
@@ -418,7 +421,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
           : 'Zero export: savings count only energy used on site, no net metering.'),
       ...(sel.batteryCount > 0 && sel.brownout
         ? [
-            `Brownout backup counts the battery only (daytime sun adds more): battery kWh × ${pct(i.assumptions.batteryDoD ?? 0.9)} usable × ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC, against ${sel.brownout.dailyKwh.toFixed(1)} kWh/day for ${sel.brownout.loadNames.join(', ')}.`,
+            `Brownout backup assumes every chosen load runs at once (${sel.brownout.loadNames.join(', ')}), so most brownouts last longer; it counts the battery only (daytime sun adds more): battery kWh × ${pct(i.assumptions.batteryDoD ?? 0.9)} usable × ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC.`,
           ]
         : []),
       ...(loanPlans.length

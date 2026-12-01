@@ -12,6 +12,7 @@ import {
   DEFAULT_TERMS,
   goodwe6k,
   hoursText,
+  atLeastHoursText,
   quoteBrownoutFrom,
   quoteOptionFromProject,
   type BackupLoad,
@@ -79,6 +80,11 @@ describe('brownout loads (2026-12-01)', () => {
     expect(hoursText(1.2)).toBe('about 1 hour');
     expect(hoursText(20.6)).toBe('about 21 hours');
     expect(hoursText(60)).toBe('about 2 days');
+    // Clients see the worst case, rounded down.
+    expect(atLeastHoursText(9.7)).toBe('at least 9 hours');
+    expect(atLeastHoursText(1.9)).toBe('at least 1 hour');
+    expect(atLeastHoursText(0.5)).toBe('under 1 hour');
+    expect(atLeastHoursText(71)).toBe('at least 2 days');
   });
 });
 
@@ -109,9 +115,11 @@ describe('brownout hours per option, quote and proposal', () => {
       quoteNo: 'Q-1',
     });
     const line = doc.system.find((x) => x.label === 'Brownout backup')!;
-    expect(line.value).toMatch(/^About \d+ (hours|days) for your chosen loads at typical use, from a full battery; about \d+ hours if everything runs at once \(1\.4 kW\)\.$/);
-    expect(doc.summary.every((s) => /; brownout backup (≈ \d+ (h|days)|under 1 hour)$/.test(s.battery))).toBe(true);
-    expect(doc.assumptions.some((x) => x.startsWith('Brownout backup counts the battery only') && x.includes('Refrigerator'))).toBe(true);
+    // Billy 2026-12-01: one number for clients, the worst case (all chosen loads running).
+    expect(line.value).toMatch(/^At least \d+ (hours|days) with your chosen loads \(1\.4 kW\) all running, from a full battery\.$/);
+    expect(line.value).not.toMatch(/typical/);
+    expect(doc.summary.every((s) => /; brownout backup at least \d+ (h|days)$/.test(s.battery))).toBe(true);
+    expect(doc.assumptions.some((x) => x.startsWith('Brownout backup assumes every chosen load runs at once') && x.includes('Refrigerator'))).toBe(true);
   });
 
   it('reads results.brownout back from a saved design (Infinity saved as null)', () => {
