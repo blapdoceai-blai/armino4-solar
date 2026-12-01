@@ -71,7 +71,28 @@ export interface DesignOption {
   limitedBySite: boolean;
   /** Surfaces left out because their panels can't be strung on the inverter. */
   skippedSurfaces: SkippedSurface[];
+  /**
+   * The next-best inverters that also take this option's panels and string them all, best first,
+   * other brands first (Billy 2026-12-01: show the 2nd and 3rd recommendation).
+   */
+  inverterRunnerUps: InverterSpec[];
   assumptions: Assumptions;
+}
+
+/** The next `n` after `chosen` in a best-first list, preferring brands not shown yet. */
+export function runnerUps<T>(ranked: T[], chosen: T | undefined, brand: (x: T) => string, n = 2): T[] {
+  const rest = ranked.filter((x) => x !== chosen);
+  const out: T[] = [];
+  const seen = new Set(chosen ? [brand(chosen).toLowerCase()] : []);
+  for (const x of rest) {
+    if (out.length >= n) break;
+    if (!seen.has(brand(x).toLowerCase())) {
+      out.push(x);
+      seen.add(brand(x).toLowerCase());
+    }
+  }
+  for (const x of rest) if (out.length < n && !out.includes(x)) out.push(x);
+  return out;
 }
 
 /**
@@ -131,13 +152,19 @@ export function inverterBatteryFit(i: InverterSpec, b: BatterySpec): 0 | 1 | 2 {
 }
 
 function candidates(input: SizingInput): InverterSpec[] {
+  const ranked = rankedInverters(input);
+  const best = Math.min(...ranked.map((i) => inverterBatteryFit(i, input.battery)));
+  return ranked.filter((i) => inverterBatteryFit(i, input.battery) === best);
+}
+
+/** Every inverter for this supply and battery class: best battery fit first, then the order below. */
+function rankedInverters(input: SizingInput): InverterSpec[] {
   const b = input.battery;
   const fit = (i: InverterSpec) => inverterBatteryFit(i, b);
   const price = (i: InverterSpec) => input.inverterPrices?.[i.id] ?? Infinity;
   const all = input.inverters
     .filter((i) => i.phase === input.supplyPhase && i.batteryClass != null)
     .filter((i) => i.batteryClass === (b.nominalV <= 60 ? 'LV' : 'HV'));
-  const best = Math.min(...all.map(fit));
   // With prices given, a priced inverter always comes before an unpriced one (Billy 2026-11-30:
   // the quote can't go out with a ₱0 inverter), then the smallest that takes the panels. Between two
   // of the same size the better one wins, not the cheaper (Billy 2026-12-01): datasheet-checked specs,
@@ -154,10 +181,9 @@ function candidates(input: SizingInput): InverterSpec[] {
     for (let k = 0; k < a.length; k++) if (a[k] != null && b[k] != null && a[k] !== b[k]) return b[k]! - a[k]!;
     return 0;
   };
-  return all
-    .filter((i) => fit(i) === best)
-    .sort(
+  return [...all].sort(
       (x, y) =>
+        fit(x) - fit(y) ||
         unpriced(x) - unpriced(y) ||
         x.acKw - y.acKw ||
         (x.specsUnverified ? 1 : 0) - (y.specsUnverified ? 1 : 0) ||
@@ -231,6 +257,16 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
   const batteryKwh = batteryCount * unit;
   const inverter = pickInverterForArrays(prod.kWp, arrays, input);
   const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
+  const takesAll = (i: InverterSpec) =>
+    i.maxPvKwp >= prod.kWp && proposeStrings(arrays, surfaces, panel, i, a).unstrung.length === 0;
+  const inverterRunnerUps = runnerUps(
+    // Only inverters the battery maker names (or better), so a runner-up doesn't bring a red check.
+    rankedInverters(input).filter(
+      (i) => i === inverter || (inverterBatteryFit(i, battery) <= Math.max(1, inverterBatteryFit(inverter, battery)) && takesAll(i)),
+    ),
+    inverter,
+    (i) => i.brand,
+  );
   const cutoff = 1 - a.batteryDoD;
   const socAt6pm = Math.min(1, cutoff + (sur * a.chargeEfficiency) / batteryKwh);
   const checks = runSafetyChecks({
@@ -263,6 +299,7 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
     checks,
     limitedBySite,
     skippedSurfaces: skipped,
+    inverterRunnerUps,
     assumptions: a,
   };
 }
