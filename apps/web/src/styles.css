@@ -159,3 +159,7 @@ td small.note { display: block; }
 .sheet-tabs { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 10px; }
 .sheet-preview { background: #fff; border: 1px solid #ccc; border-radius: 4px; overflow: hidden; }
 .sheet-preview svg { display: block; width: 100%; height: auto; }
+.pass-text { color: var(--pass, #15803d); font-weight: 600; }
+.financing-plans input[type="number"] { width: 72px; min-width: 0; flex: none; }
+.financing-plans input:not([type]) { min-width: 140px; }
+.financing-plans .with-unit span { min-width: 0; }
