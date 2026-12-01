@@ -1095,7 +1095,7 @@ function buildBom(i) {
   if (i.battery && i.batteryCount > 0) {
     const b = batteryProtection(i.inverter, i.battery, i.batteryCount);
     const amps = `${Math.round(b.currentA)} A \xD7 1.25 = ${Math.round(b.needA)} A`;
-    add(elsewhere("battery-cable", `Battery cable ${b.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection"));
+    add(elsewhere("battery-cable", `Battery cable ${b.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection", [`battery-cable-${b.mm2}`]));
     add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b.mccbA}`, ...b.mccbA === 250 ? ["battery-mccb"] : []]));
     add(elsewhere("battery-fuse", `Class T / NH fuse ${b.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
     if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b.mccbA)} A for parallel battery packs`, 1, "protection"));
@@ -1283,10 +1283,44 @@ var offers_2026_11_30_exports = {};
 __export(offers_2026_11_30_exports, {
   OFFERS: () => OFFERS,
   ONESOLARMAN: () => ONESOLARMAN,
+  ONE_SOLAR_OFFERS: () => ONE_SOLAR_OFFERS,
   PROTECTION_SIZE_OFFERS: () => PROTECTION_SIZE_OFFERS,
   SOLAR_PRICELIST: () => SOLAR_PRICELIST,
   VAT: () => VAT
 });
+
+// src/catalog/onesolar-2026-11-03.ts
+var ONE_SOLAR = "One Solar (Main Quezon City)";
+var OS_DATE = "2026-11-03";
+var os = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: ONE_SOLAR, priceDate: OS_DATE });
+var sm = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: "1SOLARMAN", priceDate: "2026-09-26" });
+var ONE_SOLAR_OFFERS = [
+  // Battery cable: sold as 1 m pieces with a lug pair; the BOM line counts metres, so one piece per metre.
+  ...[
+    [16, 800],
+    [25, 1e3],
+    [35, 1200],
+    [50, 1500],
+    [70, 2300]
+  ].map(([mm2, price]) => os(`battery-cable-${mm2}`, `Battery cable ${mm2} mm\xB2, 1 m with lug pair`, price)),
+  sm("battery-cable-35", "LEADER battery cable 35 mm\xB2 black/red, per metre (lugs extra)", 580),
+  sm("battery-cable-50", "LEADER battery cable 50 mm\xB2 black/red, per metre (lugs extra)", 600),
+  // Battery DC MCCBs rated 96 V (enough for a 51.2 V battery)
+  os("battery-mccb-125", "Suntree DC-2P-BR-96V-125A MCCB", 1800),
+  os("battery-mccb-160", "Suntree DC-2P-MCCB-96V-160A", 2500),
+  os("battery-mccb-225", "Suntree DC-2P-MCCB-96V-225A", 3500),
+  os("dc-spd-800v", "Suntree DC-2P-SPD-800V", 1e3),
+  os("battery-busbar", "Battery combiner box 400 A", 9500),
+  // AC
+  ...[20, 32, 63].map((a) => os(`ac-mcb-${a}`, `Suntree AC-2P breaker ${a} A`, 400)),
+  os("thhn-5.5", "THHN 5.5 mm\xB2, per metre", 80),
+  os("thhn-8", "THHN 8.0 mm\xB2, per metre", 100),
+  os("thhn-8-green", "THHN 8.0 mm\xB2, per metre (green to confirm)", 100),
+  // Earthing
+  os("ground-rod", "Grounding rod 16 mm \xD7 3 m", 1200)
+];
+
+// src/catalog/offers-2026-11-30.ts
 var VAT = 0.12;
 var SOLAR_PRICELIST = "Solar Pricelist (supplier name to confirm)";
 var ONESOLARMAN = "1SOLARMAN";
@@ -1300,7 +1334,7 @@ var sp = (itemId, what, exVat) => ({
   supplier: SOLAR_PRICELIST,
   priceDate: SP_DATE
 });
-var sm = (itemId, description, price, minQty) => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE, ...minQty ? { minQty } : {} });
+var sm2 = (itemId, description, price, minQty) => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE, ...minQty ? { minQty } : {} });
 var BASE_OFFERS = [
   // SOEASY mounting set (one supplier for the whole set: PRICE_GROUPS)
   sp("goomax-rail-2400", "SOEASY aluminium rail 2.4 m", 480),
@@ -1320,26 +1354,26 @@ var BASE_OFFERS = [
   sp("sofar-hyd-12k-ls1", "SOFAR HYD-12K-LS1 hybrid inverter", 72e3),
   sp("sofar-sf-16kwh-l1-plus", "SOFAR 16 kWh 314 Ah 51.2 V LiFePO4 battery", 92e3),
   // 1SOLARMAN
-  sm("jinko-tiger-neo-565", "JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)", 5400),
-  sm("astronergy-n7-625", "Astronergy N7 625 W N-type bifacial (by the pallet of 36)", 5400, 36),
-  sm("astronergy-n7-630", "Astronergy N7 630 W N-type bifacial (by the pallet of 36)", 5900, 36),
-  sm("dah-640", "DAH 640 W N-type bifacial (by the pallet of 37)", 5900, 37),
-  sm("leader-dc6-red-100m", "DC cable LEADER 6 mm\xB2 red DC1500V, 100 m", 7200),
-  sm("leader-dc6-black-100m", "DC cable LEADER 6 mm\xB2 black DC1500V, 100 m", 7200),
-  sm("leader-dc4-red-100m", "DC cable LEADER 4 mm\xB2 red DC1500V, 100 m", 5500),
-  sm("leader-dc4-black-100m", "DC cable LEADER 4 mm\xB2 black DC1500V, 100 m", 5500),
-  sm("dc4-twin-100m", "DC cable LEADER 4 mm\xB2 twin-core, 100 m", 9500),
-  sm("dc6-twin-100m", "DC cable LEADER 6 mm\xB2 twin-core, 100 m", 13200),
-  sm("dc-isolator", "Suntree DC isolator SISO-40MC-DC1KV2P32A", 2500),
-  sm("dc-spd-600v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 600V", 1e3),
-  sm("dc-spd-800v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 800V", 1300),
-  sm("battery-mccb", "Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P", 3900),
-  sm("ac-mcb-63", "Suntree 63A AC MCB 2P SCB8-63-AC400V2P", 540)
+  sm2("jinko-tiger-neo-565", "JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)", 5400),
+  sm2("astronergy-n7-625", "Astronergy N7 625 W N-type bifacial (by the pallet of 36)", 5400, 36),
+  sm2("astronergy-n7-630", "Astronergy N7 630 W N-type bifacial (by the pallet of 36)", 5900, 36),
+  sm2("dah-640", "DAH 640 W N-type bifacial (by the pallet of 37)", 5900, 37),
+  sm2("leader-dc6-red-100m", "DC cable LEADER 6 mm\xB2 red DC1500V, 100 m", 7200),
+  sm2("leader-dc6-black-100m", "DC cable LEADER 6 mm\xB2 black DC1500V, 100 m", 7200),
+  sm2("leader-dc4-red-100m", "DC cable LEADER 4 mm\xB2 red DC1500V, 100 m", 5500),
+  sm2("leader-dc4-black-100m", "DC cable LEADER 4 mm\xB2 black DC1500V, 100 m", 5500),
+  sm2("dc4-twin-100m", "DC cable LEADER 4 mm\xB2 twin-core, 100 m", 9500),
+  sm2("dc6-twin-100m", "DC cable LEADER 6 mm\xB2 twin-core, 100 m", 13200),
+  sm2("dc-isolator", "Suntree DC isolator SISO-40MC-DC1KV2P32A", 2500),
+  sm2("dc-spd-600v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 600V", 1e3),
+  sm2("dc-spd-800v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 800V", 1300),
+  sm2("battery-mccb", "Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P", 3900),
+  sm2("ac-mcb-63", "Suntree 63A AC MCB 2P SCB8-63-AC400V2P", 540)
 ];
 var PROTECTION_SIZE_OFFERS = [
-  ...[16, 20, 25].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 360)),
-  ...[32, 40, 50].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 540)),
-  ...[80, 100, 125].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-125-AC400V2P`, 810)),
+  ...[16, 20, 25].map((a) => sm2(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 360)),
+  ...[32, 40, 50].map((a) => sm2(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 540)),
+  ...[80, 100, 125].map((a) => sm2(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-125-AC400V2P`, 810)),
   ...[
     [125, 3500, "250HPV/2"],
     [160, 3600, "250HPV/2"],
@@ -1349,9 +1383,9 @@ var PROTECTION_SIZE_OFFERS = [
     [250, 3900, "250HPV/2"],
     [300, 4200, "320HPV/2"],
     [350, 9500, "320HPV/2"]
-  ].map(([a, price, f]) => sm(`battery-mccb-${a}`, `Suntree ${a}A DC MCCB 2P 1000V SM8-${f}-DC1KV2P`, price))
+  ].map(([a, price, f]) => sm2(`battery-mccb-${a}`, `Suntree ${a}A DC MCCB 2P 1000V SM8-${f}-DC1KV2P`, price))
 ];
-var OFFERS = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS];
+var OFFERS = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS, ...ONE_SOLAR_OFFERS];
 
 // src/catalog/datasheets-2026-11-30.ts
 var datasheets_2026_11_30_exports = {};

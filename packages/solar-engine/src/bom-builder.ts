@@ -179,7 +179,7 @@ export function buildBom(i: BomBuilderInput): Bom {
   if (i.battery && i.batteryCount > 0) {
     const b = batteryProtection(i.inverter, i.battery, i.batteryCount);
     const amps = `${Math.round(b.currentA)} A × 1.25 = ${Math.round(b.needA)} A`;
-    add(elsewhere('battery-cable', `Battery cable ${b.mm2} mm² flexible copper (${amps}; ≈ ${b.cableA} A at 40 °C), red + black, < 2 m each, equal lengths — m`, 4 * i.batteryCount, 'protection'));
+    add(elsewhere('battery-cable', `Battery cable ${b.mm2} mm² flexible copper (${amps}; ≈ ${b.cableA} A at 40 °C), red + black, < 2 m each, equal lengths — m`, 4 * i.batteryCount, 'protection', [`battery-cable-${b.mm2}`]));
     add(elsewhere('battery-mccb', `DC MCCB 2-pole ${b.mccbA} A at inverter (${amps})`, 1, 'protection', [`battery-mccb-${b.mccbA}`, ...(b.mccbA === 250 ? ['battery-mccb'] : [])]));
     add(elsewhere('battery-fuse', `Class T / NH fuse ${b.fuseA} A with holder, per battery (≥ 1.25 × battery max current)`, i.batteryCount, 'protection'));
     if (i.batteryCount > 1) add(elsewhere('battery-busbar', `Busbar ≥ ${Math.max(400, b.mccbA)} A for parallel battery packs`, 1, 'protection'));

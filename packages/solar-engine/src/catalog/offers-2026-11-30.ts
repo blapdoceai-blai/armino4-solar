@@ -6,6 +6,7 @@
  * GoodWe models, MC4 per piece or pair) are left out until confirmed.
  */
 import type { PriceEntry } from '../bom.js';
+import { ONE_SOLAR_OFFERS } from './onesolar-2026-11-03.js';
 
 export const VAT = 0.12;
 export const SOLAR_PRICELIST = 'Solar Pricelist (supplier name to confirm)';
@@ -81,4 +82,7 @@ export const PROTECTION_SIZE_OFFERS: PriceEntry[] = [
   ).map(([a, price, f]) => sm(`battery-mccb-${a}`, `Suntree ${a}A DC MCCB 2P 1000V SM8-${f}-DC1KV2P`, price)),
 ];
 
-export const OFFERS: PriceEntry[] = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS];
+/** One Solar QC (2026-11-03) and per-size battery cable: seeded by migration 22 (gen-onesolar-seed.ts). */
+export { ONE_SOLAR_OFFERS };
+
+export const OFFERS: PriceEntry[] = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS, ...ONE_SOLAR_OFFERS];
