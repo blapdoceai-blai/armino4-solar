@@ -1088,7 +1088,7 @@ function buildBom(i) {
   const mppts = new Set(i.strings.map((s) => s.mppt)).size;
   const maxVoc = Math.max(0, ...i.strings.map((s) => stringVocCold(s.series, i.panel, i.assumptions)));
   const fuse = stringFuseA(i.panel);
-  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection"));
+  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection", fuse ? [`pv-string-fuse-${fuse}`] : []));
   add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
@@ -1282,6 +1282,7 @@ var DYNESS_BATTERIES = [DYNESS_DL5, DYNESS_STACK_LV, DYNESS_POWERDEPOT_G2, DYNES
 var offers_2026_11_30_exports = {};
 __export(offers_2026_11_30_exports, {
   OFFERS: () => OFFERS,
+  OFFERS_2026_12: () => OFFERS_2026_12,
   ONESOLARMAN: () => ONESOLARMAN,
   ONE_SOLAR_OFFERS: () => ONE_SOLAR_OFFERS,
   PROTECTION_SIZE_OFFERS: () => PROTECTION_SIZE_OFFERS,
@@ -1325,6 +1326,38 @@ var ONE_SOLAR_OFFERS = [
   os("thhn-8-green", "THHN 8.0 mm\xB2, per metre (green to confirm)", 100),
   // Earthing
   os("ground-rod", "Grounding rod 16 mm \xD7 3 m", 1200)
+];
+
+// src/catalog/offers-2026-12-01.ts
+var IAN_SOLAR = "IAN Solar";
+var SUNGRID = "Sungrid Energy Corp";
+var ian = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: IAN_SOLAR, priceDate: "2026-10-26" });
+var sg = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: SUNGRID, priceDate: "2026-09-23" });
+var OFFERS_2026_12 = [
+  // Panels and battery with datasheets in the app
+  ian("ja-625", "JA Solar JAM66D45-625/LB 625 W (Manila branches)", 6050),
+  ian("ja-630", "JA Solar JAM66D45-630/LB 630 W (Manila branches)", 6050),
+  ian("ja-720", "JA Solar JAM66D46-720/LB 720 W (Manila branches)", 6650),
+  ian("dyness-dl5.0f", "Dyness DL5.0F 51.2 V 100 Ah IP20", 43e3),
+  // Protection
+  ian("pv-string-fuse-20", "Suntree fuse 1P 1000 V 20 A", 300),
+  ian("pv-string-fuse-25", "Suntree fuse 1P 1000 V 25 A", 300),
+  ian("dc-isolator", "Suntree isolator 32 A 4P 1000 V", 1300),
+  ian("battery-mccb-160", "Suntree DC breaker 2P 160 A 500 V", 2200),
+  ian("battery-mccb-200", "Suntree DC breaker 2P 200 A 1000 V", 3e3),
+  ian("battery-mccb-250", "Suntree DC breaker 2P 250 A 500 V", 2400),
+  ...[32, 63].map((a) => ian(`ac-mcb-${a}`, `Suntree AC breaker 2P ${a} A 400 V`, 250)),
+  ...[16, 20, 25, 32, 40].map((a) => sg(`ac-mcb-${a}`, `CHINT AC MCB YCB7-63N 2P ${a} A`, 180)),
+  ...[50, 63].map((a) => sg(`ac-mcb-${a}`, `CHINT AC MCB YCB7-63N 2P ${a} A`, 200)),
+  // Wire (per metre)
+  ian("battery-cable-25", "JOCA battery wire 25 mm\xB2 red/black, per metre", 211),
+  ian("battery-cable-50", "JOCA battery wire 50 mm\xB2 red/black, per metre", 547),
+  ian("thhn-5.5", "Euro Wires THHN 5.5 mm\xB2, per metre", 72),
+  ian("thhn-8", "Euro Wires THHN 8.0 mm\xB2, per metre", 112),
+  ian("thhn-14", "Hypertech THHN 14 mm\xB2, per metre", 205),
+  ian("thhn-22", "Hypertech THHN 22 mm\xB2, per metre", 320),
+  // DC
+  ian("mc4-6mm-pair", "MC4 connector, male and female (pair)", 40)
 ];
 
 // src/catalog/offers-2026-11-30.ts
@@ -1392,7 +1425,7 @@ var PROTECTION_SIZE_OFFERS = [
     [350, 9500, "320HPV/2"]
   ].map(([a, price, f]) => sm2(`battery-mccb-${a}`, `Suntree ${a}A DC MCCB 2P 1000V SM8-${f}-DC1KV2P`, price))
 ];
-var OFFERS = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS, ...ONE_SOLAR_OFFERS];
+var OFFERS = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS, ...ONE_SOLAR_OFFERS, ...OFFERS_2026_12];
 
 // src/catalog/datasheets-2026-11-30.ts
 var datasheets_2026_11_30_exports = {};
@@ -1859,6 +1892,56 @@ var SOURCES8 = {
   [DEYE_AM3_18K.id]: `${UNVERIFIED} SUN-12-18K-SG01LP1-EU-AM3-P (deyeinverter.com, 2026-09-11)`
 };
 
+// src/catalog/datasheets-2026-12-01.ts
+var datasheets_2026_12_01_exports = {};
+__export(datasheets_2026_12_01_exports, {
+  DATASHEET_PANELS_2026_12: () => DATASHEET_PANELS_2026_12,
+  IAN_660: () => IAN_660,
+  JA_630: () => JA_630,
+  JA_720: () => JA_720,
+  SOURCES: () => SOURCES9
+});
+var jaD45 = { brand: "JA Solar", tempCoeffVocPct: -0.25, tempCoeffPmaxPct: -0.29, maxSeriesFuseA: 35, lengthMm: 2382, widthMm: 1134, tier1: true };
+var JA_630 = { ...jaD45, id: "ja-630", model: "JA Solar JAM66D45-630/LB N-type bifacial", watts: 630, vocV: 48.9, vmpV: 40.7, iscA: 16.18, impA: 15.48 };
+var JA_720 = {
+  id: "ja-720",
+  brand: "JA Solar",
+  model: "JA Solar JAM66D46-720/LB N-type bifacial",
+  watts: 720,
+  vocV: 49,
+  vmpV: 41.19,
+  iscA: 18.59,
+  impA: 17.48,
+  tempCoeffVocPct: -0.25,
+  tempCoeffPmaxPct: -0.29,
+  maxSeriesFuseA: 35,
+  lengthMm: 2384,
+  widthMm: 1303,
+  tier1: true
+};
+var IAN_660 = {
+  id: "ian-660-144bc",
+  brand: "IAN Solar",
+  model: "IAN Solar IAN660-144BCDG 660 W N-type BC bifacial",
+  watts: 660,
+  vocV: 54.2,
+  vmpV: 45.5,
+  iscA: 15.18,
+  impA: 14.51,
+  tempCoeffVocPct: -0.22,
+  tempCoeffPmaxPct: -0.26,
+  maxSeriesFuseA: 30,
+  lengthMm: 2382,
+  widthMm: 1134,
+  tier1: false
+};
+var DATASHEET_PANELS_2026_12 = [JA_630, JA_720, IAN_660];
+var SOURCES9 = {
+  [JA_630.id]: "JA Solar datasheet JAM66D45 LB Global-EN-20241105A (PDF from Billy 2026-12-01)",
+  [JA_720.id]: "JA Solar datasheet JAM66D46 LB Global-EN-20241112A (PDF from Billy 2026-12-01)",
+  [IAN_660.id]: "IAN Solar datasheet IAN-144BC dual-glass 655\u2013685 W, ID202602001 (PDF from Billy 2026-12-01)"
+};
+
 // src/catalog/ph-warranty.ts
 var PH_WARRANTY = {
   tcl: { status: "unknown" },
@@ -1984,6 +2067,7 @@ function recommendPanel(panels, prices) {
   };
   return [...panels].sort((a, b2) => cmp(score(a), score(b2)))[0];
 }
+var STANDARD_PANEL_WIDTH_MM = 1140;
 function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   if (!panels.length) return void 0;
   const avoid = (input.avoidBrands ?? []).map((b2) => b2.toLowerCase());
@@ -2012,11 +2096,13 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
       phpPerW: pr ? pr.unitPricePhp / panel.watts : null
     };
   });
-  const maxKwp = Math.max(...raw.map((x) => x.kWp));
-  const ranked = raw.map((x) => ({ ...x, fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 })).sort(
+  const large = (p2) => p2.widthMm > STANDARD_PANEL_WIDTH_MM;
+  const standard = raw.filter((x) => !large(x.panel));
+  const maxKwp = Math.max(...(standard.length ? standard : raw).map((x) => x.kWp));
+  const ranked = raw.map((x) => ({ ...x, largeFormat: large(x.panel), fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 })).sort(
     (a, b2) => cmp(
-      [a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
-      [b2.eligibility, b2.fitsRoof ? 0 : 1, b2.phpPerW == null ? 1 : 0, b2.shortOfMinQty ? 1 : 0, b2.phpPerW ?? 0]
+      [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
+      [b2.largeFormat ? 1 : 0, b2.eligibility, b2.fitsRoof ? 0 : 1, b2.phpPerW == null ? 1 : 0, b2.shortOfMinQty ? 1 : 0, b2.phpPerW ?? 0]
     )
   );
   const best = ranked[0];
@@ -2028,13 +2114,16 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   if (best.phpPerW != null)
     parts.push(`lowest price per watt that fits the roof: ${peso2(best.phpPerW)}/W (${peso2(best.unitPricePhp)} each for ${best.panels} panels, ${best.supplier})`);
   else parts.push("no supplier price yet");
-  const cheaperNoFit = ranked.filter((x) => x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  const cheaperNoFit = ranked.filter((x) => !x.largeFormat && x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   let reason = parts.join(", ") + ".";
   if (cheaperNoFit.length)
     reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(", ")}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   if (pallet.length && !best.shortOfMinQty)
     reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.shortOfMinQty}+ pcs)`).join(", ")}.`;
+  const bigger = ranked.filter((x) => x.largeFormat && !best.largeFormat && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  if (bigger.length)
+    reason += ` Cheaper per watt but larger format, so not picked automatically (choose it and re-count the surface): ${bigger.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.panel.lengthMm} \xD7 ${x.panel.widthMm} mm)`).join(", ")}.`;
   if (best.shortOfMinQty) reason += ` Only a price from ${best.shortOfMinQty} pcs exists: ask for the per-piece price.`;
   return { panel: best.panel, reason, ranked };
 }
@@ -2135,6 +2224,7 @@ export {
   PRICE_GROUPS,
   RECOMMENDED_LABOR,
   RECOMMENDED_PERMITS,
+  STANDARD_PANEL_WIDTH_MM,
   StringAllocator,
   acProtection,
   backupChecks,
@@ -2157,6 +2247,7 @@ export {
   consumptionFromMonthlyKwh,
   dah_2026_11_30_exports as dah,
   datasheets_2026_11_30_exports as datasheets,
+  datasheets_2026_12_01_exports as datasheets202612,
   defaultOrientationFactor,
   designDcLimitV,
   deye_2026_11_30_exports as deye,

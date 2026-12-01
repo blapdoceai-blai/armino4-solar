@@ -225,6 +225,8 @@ export interface PanelCandidate {
   kWp: number;
   /** The roof takes about as much power with this panel as with the best one (within 5 %). */
   fitsRoof: boolean;
+  /** Wider than the 1,134 mm modules surfaces are counted in (e.g. 2384 × 1303 mm 700 W class). */
+  largeFormat: boolean;
   /** Price for this job's quantity, with its supplier; null = no price. */
   unitPricePhp: number | null;
   supplier: string | null;
@@ -245,7 +247,11 @@ export interface PanelRecommendation {
  * The rule for a design (Billy, 2026-11-30): Tier 1 brands with PH warranty support first, the
  * price for the quantity this job needs (a pallet price only from a full pallet), panels that fit
  * the roof, then the lowest ₱ per watt.
+ * Large-format panels (wider than STANDARD_PANEL_WIDTH_MM) are never picked automatically (2026-12-01):
+ * a surface's panel count is measured in standard 1,134 mm modules, so a wider one may not fit the same
+ * count. The installer can still choose one and re-count the surface.
  */
+export const STANDARD_PANEL_WIDTH_MM = 1140;
 export function recommendPanelForJob(
   input: Omit<ProjectInput, 'panel' | 'bomEdits' | 'bomExtra'>,
   panels: PanelSpec[],
@@ -279,13 +285,15 @@ export function recommendPanelForJob(
       phpPerW: pr ? pr.unitPricePhp / panel.watts : null,
     };
   });
-  const maxKwp = Math.max(...raw.map((x) => x.kWp));
+  const large = (p: PanelSpec) => p.widthMm > STANDARD_PANEL_WIDTH_MM;
+  const standard = raw.filter((x) => !large(x.panel));
+  const maxKwp = Math.max(...(standard.length ? standard : raw).map((x) => x.kWp));
   const ranked: PanelCandidate[] = raw
-    .map((x) => ({ ...x, fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 }))
+    .map((x) => ({ ...x, largeFormat: large(x.panel), fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 }))
     .sort((a, b) =>
       cmp(
-        [a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
-        [b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, b.phpPerW ?? 0],
+        [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
+        [b.largeFormat ? 1 : 0, b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, b.phpPerW ?? 0],
       ),
     );
   const best = ranked[0]!;
@@ -301,13 +309,16 @@ export function recommendPanelForJob(
   if (best.phpPerW != null)
     parts.push(`lowest price per watt that fits the roof: ${peso(best.phpPerW)}/W (${peso(best.unitPricePhp!)} each for ${best.panels} panels, ${best.supplier})`);
   else parts.push('no supplier price yet');
-  const cheaperNoFit = ranked.filter((x) => x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  const cheaperNoFit = ranked.filter((x) => !x.largeFormat && x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   let reason = parts.join(', ') + '.';
   if (cheaperNoFit.length)
     reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(', ')}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   if (pallet.length && !best.shortOfMinQty)
     reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.shortOfMinQty}+ pcs)`).join(', ')}.`;
+  const bigger = ranked.filter((x) => x.largeFormat && !best.largeFormat && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  if (bigger.length)
+    reason += ` Cheaper per watt but larger format, so not picked automatically (choose it and re-count the surface): ${bigger.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.panel.lengthMm} × ${x.panel.widthMm} mm)`).join(', ')}.`;
   if (best.shortOfMinQty) reason += ` Only a price from ${best.shortOfMinQty} pcs exists: ask for the per-piece price.`;
   return { panel: best.panel, reason, ranked };
 }

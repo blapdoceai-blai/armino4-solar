@@ -172,7 +172,7 @@ export function buildBom(i: BomBuilderInput): Bom {
   const mppts = new Set(i.strings.map((s) => s.mppt)).size;
   const maxVoc = Math.max(0, ...i.strings.map((s) => stringVocCold(s.series, i.panel, i.assumptions)));
   const fuse = stringFuseA(i.panel);
-  add(elsewhere('pv-string-fuse', fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : 'gPV string fuse — no standard size fits, check panel datasheet', 2 * nStrings, 'protection'));
+  add(elsewhere('pv-string-fuse', fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : 'gPV string fuse — no standard size fits, check panel datasheet', 2 * nStrings, 'protection', fuse ? [`pv-string-fuse-${fuse}`] : []));
   add(elsewhere('dc-isolator', 'DC isolator 1000 V, ≥ 32 A, 2-pole', mppts, 'protection'));
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere('dc-spd', `DC SPD Type 2, Ucpv ≥ ${spdV} V, Imax 40 kA`, mppts, 'protection', [...(spdV <= 600 ? ['dc-spd-600v'] : []), ...(spdV <= 800 ? ['dc-spd-800v'] : [])]));

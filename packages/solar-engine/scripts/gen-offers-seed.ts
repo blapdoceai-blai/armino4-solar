@@ -4,14 +4,14 @@
  */
 import { writeFileSync } from 'node:fs';
 import * as cat from '../src/catalog/primetech-2026-11-28.js';
-import { OFFERS as ALL_OFFERS, PROTECTION_SIZE_OFFERS, ONE_SOLAR_OFFERS } from '../src/catalog/offers-2026-11-30.js';
+import { OFFERS as ALL_OFFERS, PROTECTION_SIZE_OFFERS, ONE_SOLAR_OFFERS, OFFERS_2026_12 } from '../src/catalog/offers-2026-11-30.js';
 import { SOURCES } from '../src/catalog/datasheets-2026-11-30.js';
 import { SOURCES as SOFAR_SOURCES } from '../src/catalog/sofar-2026-11-30.js';
 
 /** Offers for the datasheet models are seeded by migration 10 (gen-datasheets-seed.ts). */
 /** Offers for the datasheet models are seeded by migration 10 (gen-datasheets-seed.ts); breaker sizes by migration 20. */
 const later = new Set(PROTECTION_SIZE_OFFERS.map((o) => o.itemId));
-const OFFERS = ALL_OFFERS.filter((o) => !ONE_SOLAR_OFFERS.includes(o) && !(o.itemId in SOURCES) && !(o.itemId in SOFAR_SOURCES) && !later.has(o.itemId));
+const OFFERS = ALL_OFFERS.filter((o) => !ONE_SOLAR_OFFERS.includes(o) && !OFFERS_2026_12.includes(o) && !(o.itemId in SOURCES) && !(o.itemId in SOFAR_SOURCES) && !later.has(o.itemId));
 
 const out = process.argv[2];
 if (!out) throw new Error('usage: gen-offers-seed <output.sql>');

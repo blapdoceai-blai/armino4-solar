@@ -9,6 +9,7 @@ import {
   deye,
   deye12,
   deye202612,
+  datasheets202612,
   jinko590,
   pickPrices,
   DEFAULT_ASSUMPTIONS,
@@ -85,7 +86,7 @@ export const OFFERS = [...catalog.PRICES, ...offers.OFFERS];
 /** One price per item without a job quantity (pallet prices left out where a per-piece price exists). */
 export const PRICES = pickPrices(OFFERS);
 
-export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS, ...dah.DAH_PANELS, ...jinko590.JINKO_590_PANELS];
+export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS, ...dah.DAH_PANELS, ...jinko590.JINKO_590_PANELS, ...datasheets202612.DATASHEET_PANELS_2026_12];
 export const INVERTERS = [...goodwe6k.GOODWE_6K_INVERTERS, ...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, ...sofar.SOFAR_INVERTERS, ...deye.DEYE_INVERTERS, ...deye12.DEYE_SG01LP1_INVERTERS, ...deye202612.DEYE_2026_12_INVERTERS, catalog.GOODWE_GW12K_ET];
 export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES, ...sofar.SOFAR_BATTERIES];
 

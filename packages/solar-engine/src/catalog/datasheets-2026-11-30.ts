@@ -53,7 +53,7 @@ export const TRINA_VERTEX_N_610: PanelSpec = {
   tier1: true,
 };
 
-/** JA Solar JAM66D45-625/LB, datasheet Global-EN-20250707C. Voc and Imp read from a scrambled table: check the sheet. */
+/** JA Solar JAM66D45-625/LB, datasheet Global-EN-20250707C; checked 2026-12-01 against Global-EN-20241105A (same values). */
 export const JA_625: PanelSpec = {
   id: 'ja-625',
   brand: 'JA Solar',
