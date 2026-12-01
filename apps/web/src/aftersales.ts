@@ -369,6 +369,10 @@ export interface TicketRecord {
   chargeable: boolean;
   createdAt?: string;
   updatedAt?: string | null;
+  /** 'portal' = the client reported it on their portal link (migration 30). */
+  source?: 'staff' | 'portal';
+  /** Mobile number the client typed on the portal. */
+  reporterContact?: string | null;
 }
 
 export const isOpen = (t: Pick<TicketRecord, 'status'>) => t.status !== 'resolved' && t.status !== 'closed';
