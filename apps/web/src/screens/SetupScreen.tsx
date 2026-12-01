@@ -1,4 +1,4 @@
-import { batteryFill, batteryFit, catalog, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
+import { batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { skippedLines } from '../skipped-text';
@@ -223,7 +223,7 @@ function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState;
 }
 
 const FIT_NOTE = { pass: '', warn: ' · confirm with inverter maker', fail: ' · not on inverter list' } as const;
-const panelName = (x: PanelSpec) => `${x.brand} ${x.watts} W${x.tier1 ? ' · Tier 1' : ''}`;
+const panelName = (x: PanelSpec) => `${panelLabel(x)}${x.tier1 ? ' · Tier 1' : ''}`;
 /** Price for this job's quantity, and ₱/W (falls back to the list price). */
 const jobPrice = (eq: Equipment, x: PanelSpec) => {
   const c = eq.panelRanking.find((r) => r.panel.id === x.id);
@@ -432,7 +432,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
             </tbody>
           </table>
           <small>
-            From {Math.round(p.monthlyKwh).toLocaleString('en-PH')} kWh a month with {eq.panel.brand} {eq.panel.watts} W panels, assuming a south-facing or flat roof with room for
+            From {Math.round(p.monthlyKwh).toLocaleString('en-PH')} kWh a month with {panelLabel(eq.panel)} panels, assuming a south-facing or flat roof with room for
             every panel. Next, enter the roof, walls or carport the client really has: the final panel count is what fits there, and that count is used in sizing.
             {c.rec.some((r) => r.cappedByInverter) ? ' Some options hit the inverter’s PV limit before reaching the target.' : ''}
           </small>

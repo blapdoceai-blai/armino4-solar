@@ -66,11 +66,11 @@ describe('doc 04 acceptance — energy balance', () => {
   });
 });
 
-describe('doc 04 acceptance — strings (real TCL 615 W datasheet, per Billy 2026-11-29)', () => {
+describe('doc 04 acceptance — strings (real TCL TCL-MI615-DT210RP-66NS 615 W datasheet, per Billy 2026-11-29)', () => {
   // Doc 04 lists ≈ 443 V / 28.6 A, which came from a panel with Voc ≈ 54.3 V, Isc 14.3 A.
   // With the TCL datasheet: 8 × 49.2 V × 1.02 = 401.5 V; 2 strings × 15.6 A = 31.2 A.
   const mppts = summariseMppts(STRINGS_24_DOC04, PANEL, A);
-  it('8 × TCL 615 W ≈ 401.5 V cold Voc — under 500 V and under the ES Uniq 560 V standby limit', () => {
+  it('8 × TCL TCL-MI615-DT210RP-66NS 615 W ≈ 401.5 V cold Voc — under 500 V and under the ES Uniq 560 V standby limit', () => {
     within2pct(mppts[0]!.vocColdV, 401.5);
     expect(mppts[0]!.vocColdV).toBeLessThan(500);
   });

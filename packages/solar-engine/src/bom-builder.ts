@@ -1,6 +1,7 @@
 import { minQtyNote, priceLine, totalBom, type Bom, type BomLine, type PriceEntry } from './bom.js';
 import { mountingQuantities, type MountingOptions, type PanelRow, DEFAULT_MOUNTING } from './mounting.js';
 import { stringVocCold } from './strings.js';
+import { panelLabel } from './production.js';
 import { INVERTER_CURRENTS } from './catalog/inverter-currents-2026-11-30.js';
 import type { Assumptions, BatterySpec, InverterSpec, PanelSpec, StringDef } from './types.js';
 
@@ -146,7 +147,7 @@ export function buildBom(i: BomBuilderInput): Bom {
   };
 
   // Main equipment
-  add({ ...priceLine(i.panel.id, i.totalPanels, 'panels', p), description: `${i.panel.brand} ${i.panel.watts} W panel` });
+  add({ ...priceLine(i.panel.id, i.totalPanels, 'panels', p), description: `${panelLabel(i.panel)} panel` });
   add({ ...priceLine(i.inverter.id, 1, 'inverter', p), description: i.inverter.model });
   if (i.battery) add({ ...priceLine(i.battery.id, i.batteryCount, 'battery', p), description: i.battery.model });
 

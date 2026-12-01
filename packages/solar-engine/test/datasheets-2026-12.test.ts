@@ -28,6 +28,6 @@ describe('datasheets of 2026-12-01', () => {
     const r = recommendPanelForJob({ ...job, prices }, [catalog.TCL_615, ...datasheets.DATASHEET_PANELS, JA_630, JA_720], phWarrantyOf)!;
     expect(r.panel.widthMm).toBeLessThanOrEqual(1140);
     expect(r.ranked.find((x) => x.panel.id === 'ja-720')!.largeFormat).toBe(true);
-    expect(r.reason).toContain('JA Solar 720 W (2384 × 1303 mm)');
+    expect(r.reason).toContain('JA Solar JAM66D46-720/LB 720 W (2384 × 1303 mm)');
   });
 });

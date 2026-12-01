@@ -11,6 +11,7 @@ import { rowsFromArrays } from './mounting.js';
 import { savings, type Savings } from './savings.js';
 import { sizeOptions, type DesignOption, type OptionLabel } from './sizing.js';
 import type { Assumptions, BatterySpec, InverterSpec, PanelSpec, Surface, SupplyPhase } from './types.js';
+import { panelLabel } from './production.js';
 
 export const ENGINE_VERSION = '0.2.0';
 
@@ -319,15 +320,15 @@ export function recommendPanelForJob(
     (x) => x !== best && !x.largeFormat && x.eligibility === best.eligibility && x.fitsRoof && !x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW,
   );
   if (cheaperFit.length)
-    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/°C` : ''}, ${peso(x.phpPerW!)}/W)`).join(', ')}.`;
+    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/°C` : ''}, ${peso(x.phpPerW!)}/W)`).join(', ')}.`;
   if (cheaperNoFit.length)
-    reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(', ')}.`;
+    reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(', ')}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   if (pallet.length && !best.shortOfMinQty)
-    reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.shortOfMinQty}+ pcs)`).join(', ')}.`;
+    reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${panelLabel(x.panel)} (${x.shortOfMinQty}+ pcs)`).join(', ')}.`;
   const bigger = ranked.filter((x) => x.largeFormat && !best.largeFormat && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   if (bigger.length)
-    reason += ` Cheaper per watt but larger format, so not picked automatically (choose it and re-count the surface): ${bigger.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.panel.lengthMm} × ${x.panel.widthMm} mm)`).join(', ')}.`;
+    reason += ` Cheaper per watt but larger format, so not picked automatically (choose it and re-count the surface): ${bigger.map((x) => `${panelLabel(x.panel)} (${x.panel.lengthMm} × ${x.panel.widthMm} mm)`).join(', ')}.`;
   if (best.shortOfMinQty) reason += ` Only a price from ${best.shortOfMinQty} pcs exists: ask for the per-piece price.`;
   return { panel: best.panel, reason, ranked };
 }

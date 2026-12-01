@@ -5,7 +5,7 @@ import { A, ARRAYS_28, PANEL, INVERTER, ROWS_28, SURFACES } from './fixtures.js'
 const { PRICES, TIANNENG_16 } = catalog;
 
 describe('BOM builder', () => {
-  it('string fuse 25 A for the TCL 615 W (1.56 × 15.6 = 24.3 A, ≤ 30 A max fuse)', () => {
+  it('string fuse 25 A for the TCL TCL-MI615-DT210RP-66NS 615 W (1.56 × 15.6 = 24.3 A, ≤ 30 A max fuse)', () => {
     expect(stringFuseA(PANEL)).toBe(25);
   });
   it('12 kW at 48 V ≈ 250 A × 1.25 → 120 mm² battery cable without datasheet currents', () => {

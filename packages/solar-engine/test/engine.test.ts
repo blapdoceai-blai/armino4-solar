@@ -73,7 +73,7 @@ describe('PV sizing', () => {
   });
 });
 
-describe('safety checks with the purchased equipment (TCL 615 W + GoodWe ES Uniq 12 kW)', () => {
+describe('safety checks with the purchased equipment (TCL TCL-MI615-DT210RP-66NS 615 W + GoodWe ES Uniq 12 kW)', () => {
   it('doc 04 layout (2 strings paralleled per input) fails the 16 A per-input limit and mixes wall with roof', () => {
     const r = checks(STRINGS_24_DOC04, 24);
     expect(status(r, 'INPUT_CURRENT_MPPT1_IN1')).toBe('fail');

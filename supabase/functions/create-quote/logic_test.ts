@@ -101,7 +101,7 @@ Deno.test('saved rows become a quote: Better priced, all three options compared,
   assert(typeof input !== 'string');
   const doc = engine.buildQuoteDocument(input);
   assertEquals(doc.summary.map((s) => s.label), ['Good', 'Better', 'Best']);
-  assertEquals(doc.summary[1]!.system, '24 × TCL 615 W = 14.76 kWp');
+  assertEquals(doc.summary[1]!.system, '24 × TCL TCL-MI615-DT210RP-66NS 615 W = 14.76 kWp');
   assert(doc.draft);
   assertEquals(doc.validUntil, '2026-12-14');
   const equipment = rows.lines.filter((l) => l.design_id === ids.Better).reduce((s, l) => s + Number(l.unit_price ?? 0) * Number(l.qty), 0);

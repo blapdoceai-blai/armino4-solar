@@ -55,3 +55,19 @@ export function offset(prodMonthlyKwh: number, usageMonthlyKwh: number): number 
 export function surplus(prodDailyKwh: number, dayLoadKwh: number): number {
   return Math.max(0, prodDailyKwh - dayLoadKwh);
 }
+
+/**
+ * The manufacturer's model code inside a panel's catalog name, e.g. "JAM66D45-630/LB" from
+ * "JA Solar JAM66D45-630/LB N-type bifacial": the first word of 5+ characters with a capital
+ * letter and a digit. Empty when the name has none.
+ */
+export function panelCode(p: { brand: string; model: string }): string {
+  const words = (p.model.startsWith(`${p.brand} `) ? p.model.slice(p.brand.length) : p.model).trim().split(/\s+/);
+  return words.find((w) => w.length >= 5 && /[A-Z]/.test(w) && /\d/.test(w)) ?? '';
+}
+
+/** Panel name for screens, BOM and quotes: brand, full model code and the watts it is designed at (Billy 2026-12-01). */
+export function panelLabel(p: { brand: string; model: string; watts: number }): string {
+  const code = panelCode(p);
+  return `${p.brand}${code ? ` ${code}` : ''} ${p.watts} W`;
+}

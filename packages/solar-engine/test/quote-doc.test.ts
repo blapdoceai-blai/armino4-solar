@@ -53,7 +53,7 @@ describe('buildQuoteDocument', () => {
   it('shows all three options with the same terms, and the system, savings, warranties and disclaimers', () => {
     const doc = buildQuoteDocument(input());
     expect(doc.summary.map((s) => s.label)).toEqual(['Good', 'Better', 'Best']);
-    expect(doc.summary[1]!.system).toBe('24 × TCL 615 W = 14.76 kWp');
+    expect(doc.summary[1]!.system).toBe('24 × TCL TCL-MI615-DT210RP-66NS 615 W = 14.76 kWp');
     expect(doc.summary[2]!.totalPhp).toBeGreaterThan(doc.summary[1]!.totalPhp);
     expect(doc.summary[1]!.paybackYears).toBeCloseTo(doc.totals.totalPhp / (options[1]!.monthlySavingPhp * 12), 1);
     expect(doc.equipment[0]).toEqual({ section: 'Solar panels', items: [{ description: expect.stringContaining('TCL'), qty: 24 }] });
