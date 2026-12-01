@@ -13,10 +13,11 @@ import { BomScreen } from './screens/BomScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
 import { QuoteScreen } from './screens/QuoteScreen';
 import { DrawingsScreen } from './screens/DrawingsScreen';
+import { PermitsScreen } from './screens/PermitsScreen';
 import { BillsCard } from './screens/BillsCard';
 import { priceSourcesText } from './price-sources';
 
-type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings';
+type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
@@ -25,6 +26,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'bom', name: 'Purchasing list' },
   { id: 'quote', name: 'Quote' },
   { id: 'drawings', name: 'Drawings' },
+  { id: 'permits', name: 'Permits' },
 ];
 
 export function App() {
@@ -165,7 +167,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           }),
       };
 
-  const tabs = TABS.filter((t) => (cloud ? true : t.id !== 'clients')).filter((t) => t.id === 'clients' || p);
+  const tabs = TABS.filter((t) => (cloud ? t.id !== 'permits' || !!p?.cloud : t.id !== 'clients' && t.id !== 'permits')).filter((t) => t.id === 'clients' || p);
 
   return (
     <div className="app">
@@ -282,6 +284,20 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               companyName={cloud?.profile.companyName}
               canEdit={canEdit}
               cloud={cloud && p.cloud ? { db: cloud.db, clientId: p.cloud.clientId } : undefined}
+            />
+          ) : (
+            <Empty error={c.error} />
+          ))}
+        {p && c && tab === 'permits' && cloud && p.cloud &&
+          (v ? (
+            <PermitsScreen
+              p={p}
+              c={c}
+              v={v}
+              set={set}
+              goto={setTab}
+              companyName={cloud.profile.companyName}
+              cloud={{ db: cloud.db, companyId: cloud.profile.companyId, clientId: p.cloud.clientId, canEdit }}
             />
           ) : (
             <Empty error={c.error} />
