@@ -5,8 +5,7 @@
  * Only items the app designs with or the BOM prices. Recorded but not used (no datasheet in the app,
  * or a different item): Solis hybrids S6-EH1P6K/8K-L-PLUS ₱43,000/59,000, S6-EH1P10K-L-PLUS ₱68,000,
  * S6-EH1P12K/16K/18K03-NV-YD-L ₱82,000/113,000/130,000; Solis grid-tie S6-GR1P10K03-NV-ND ₱47,000;
- * IAN 670 W (132-cell) ₱6,350; JA 725 W ₱6,650; Dyness DL5.0C ₱43,000, PowerBrick SC/Max (16.076 kWh)
- * ₱111,000, PowerBrick Plus ₱115,000; Pylontech FB-L-5.12 ₱42,000, FB-L-16 ₱113,000; Solis IntelliHouse
+ * IAN 670 W (132-cell) ₱6,350; JA 725 W ₱6,650; Dyness DL5.0C ₱43,000; Pylontech FB-L-5.12 ₱42,000, FB-L-16 ₱113,000; Solis IntelliHouse
  * 16 kWh ₱134,000; Growatt (Sungrid) SPH/SPM/SPE hybrids and Hope 16.0LM; grounding rod & clamp ₱500
  * (size not stated); Sungrid THHN (150 m boxes only) and battery cable (10 m + 10 m only).
  */
@@ -23,6 +22,10 @@ export const OFFERS_2026_12: PriceEntry[] = [
   ian('ja-630', 'JA Solar JAM66D45-630/LB 630 W (Manila branches)', 6050),
   ian('ja-720', 'JA Solar JAM66D46-720/LB 720 W (Manila branches)', 6650),
   ian('dyness-dl5.0f', 'Dyness DL5.0F 51.2 V 100 Ah IP20', 43000),
+  // PowerBrick datasheets arrived later on 2026-12-01 (dyness-powerbrick-2026-12-01.ts).
+  ian('dyness-powerbrick-max', 'Dyness PowerBrick SC/Max 51.2 V 314 Ah 16.076 kWh', 111000),
+  ian('dyness-powerbrick-sc', 'Dyness PowerBrick SC/Max 51.2 V 314 Ah 16.076 kWh', 111000),
+  ian('dyness-powerbrick-plus', 'Dyness PowerBrick Plus 51.2 V 314 Ah 16.076 kWh IP65', 115000),
   // Protection
   ian('pv-string-fuse-20', 'Suntree fuse 1P 1000 V 20 A', 300),
   ian('pv-string-fuse-25', 'Suntree fuse 1P 1000 V 25 A', 300),

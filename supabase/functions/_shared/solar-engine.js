@@ -126,6 +126,19 @@ function minSeries(panel, inv, a) {
   const need = inv.mpptRangeV[0] * (1 + a.mpptMinMargin);
   return Math.max(1, Math.ceil(need / (panel.vmpV * hotVmpFactor(panel, a))));
 }
+function mpptLimits(inv, mppt) {
+  const o = inv.mppts?.[mppt - 1];
+  return {
+    inputs: o?.inputs ?? inv.inputsPerMppt,
+    maxInputCurrentA: o?.maxInputCurrentA ?? inv.maxInputCurrentPerMpptA,
+    maxIscA: o?.maxIscA ?? inv.maxIscPerMpptA
+  };
+}
+function totalInputs(inv) {
+  let n = 0;
+  for (let m = 1; m <= inv.mpptCount; m++) n += mpptLimits(inv, m).inputs;
+  return n;
+}
 function summariseMppts(strings, panel, a) {
   const mppts = [...new Set(strings.map((s) => s.mppt))].sort((x, y) => x - y);
   return mppts.map((m) => {
@@ -174,31 +187,32 @@ var StringAllocator = class {
    * (each string still on its own input, each MPPT holding one string length and one orientation).
    */
   fit(surface, n) {
-    const cap = this.inv.inputsPerMppt;
-    const compatible = (s, len) => s.used === 0 || s.len === len && s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface));
+    const cap = (s) => mpptLimits(this.inv, s.mppt).inputs;
+    const maxA = (s) => mpptLimits(this.inv, s.mppt).maxInputCurrentA;
+    const compatible = (s, len) => s.used === 0 || s.len === len && s.used < cap(s) && s.surfaces.every((x) => sameOrientation(x, surface));
     const splits = equalSplits(n, this.nMin, this.nMax);
-    const clipped = (k, used = 0) => (used + k) * this.panel.impA > this.inv.maxInputCurrentPerMpptA;
-    const perMppt = Math.floor(this.inv.maxInputCurrentPerMpptA / this.panel.impA);
+    const clipped = (s, k) => (s.used + k) * this.panel.impA > maxA(s);
     let fallback = null;
     for (const { k, len } of splits) {
-      const empty = this.slots.find((s) => s.used === 0 && k <= cap);
+      const empties = this.slots.filter((s) => s.used === 0 && k <= cap(s));
+      const empty = [...empties].sort((x, y) => cap(x) - cap(y) || maxA(x) - maxA(y)).find((s) => !clipped(s, k)) ?? empties[0];
       if (empty) {
-        if (!clipped(k)) return { len, parts: [{ mppt: empty.mppt, k }] };
+        if (!clipped(empty, k)) return { len, parts: [{ mppt: empty.mppt, k }] };
         fallback ??= { len, parts: [{ mppt: empty.mppt, k }] };
         continue;
       }
-      const shared = this.slots.find((s) => s.len === len && s.used + k <= cap && s.surfaces.every((x) => sameOrientation(x, surface)));
+      const shared = this.slots.find((s) => s.used > 0 && s.len === len && s.used + k <= cap(s) && s.surfaces.every((x) => sameOrientation(x, surface)));
       if (shared) {
-        if (!clipped(k, shared.used)) return { len, parts: [{ mppt: shared.mppt, k }] };
+        if (!clipped(shared, k)) return { len, parts: [{ mppt: shared.mppt, k }] };
         fallback ??= { len, parts: [{ mppt: shared.mppt, k }] };
       }
     }
-    const limit = Math.max(1, Math.min(cap, perMppt));
+    const limit = (s) => Math.max(1, Math.min(cap(s), Math.floor(maxA(s) / this.panel.impA)));
     for (const { k, len } of splits) {
       const take = /* @__PURE__ */ new Map();
       let left = k;
       const order = [...this.slots.filter((s) => s.used === 0), ...this.slots.filter((s) => s.used > 0)].filter((s) => compatible(s, len));
-      for (const room of [(s) => Math.max(0, limit - s.used), (s) => cap - s.used]) {
+      for (const room of [(s) => Math.max(0, limit(s) - s.used), (s) => cap(s) - s.used]) {
         for (const s of order) {
           if (left === 0) break;
           const n2 = Math.min(left, room(s) - (take.get(s.mppt) ?? 0));
@@ -209,15 +223,14 @@ var StringAllocator = class {
         }
       }
       const parts = [...take].map(([mppt, n2]) => ({ mppt, k: n2 }));
-      const clippedParts = parts.filter((x) => clipped(x.k, this.slots[x.mppt - 1].used)).length;
+      const clippedParts = parts.filter((x) => clipped(this.slots[x.mppt - 1], x.k)).length;
       if (left === 0 && parts.length > 1 && (!fallback || clippedParts === 0)) return { len, parts };
     }
     return fallback;
   }
   /** An MPPT is free, or one already holds only panels facing the same way and has an input left. */
   hasRoomFor(surface) {
-    const cap = this.inv.inputsPerMppt;
-    return this.slots.some((s) => s.used === 0 || s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface)));
+    return this.slots.some((s) => s.used === 0 || s.used < mpptLimits(this.inv, s.mppt).inputs && s.surfaces.every((x) => sameOrientation(x, surface)));
   }
   place(surface, n) {
     const f = this.fit(surface, n);
@@ -358,23 +371,24 @@ function runSafetyChecks(c) {
     const maxVmpStc = Math.max(...m.strings.map((s) => s.series * panel.vmpV));
     if (maxVmpStc > inv.mpptRangeV[1])
       push({ code: `VMP_HIGH_MPPT${m.mppt}`, status: "fail", value: r1(maxVmpStc), limit: inv.mpptRangeV[1], message: `MPPT ${m.mppt}: Vmp ${r1(maxVmpStc)} V above MPPT max.` });
+    const lim = mpptLimits(inv, m.mppt);
     push({
       code: `ISC_MPPT${m.mppt}`,
-      status: m.iscTotalA <= inv.maxIscPerMpptA ? "pass" : "fail",
+      status: m.iscTotalA <= lim.maxIscA ? "pass" : "fail",
       value: r1(m.iscTotalA),
-      limit: inv.maxIscPerMpptA,
-      message: `MPPT ${m.mppt}: ${m.strings.length} string(s), Isc ${r1(m.iscTotalA)} A vs max ${inv.maxIscPerMpptA} A.`
+      limit: lim.maxIscA,
+      message: `MPPT ${m.mppt}: ${m.strings.length} string(s), Isc ${r1(m.iscTotalA)} A vs max ${lim.maxIscA} A.`
     });
     push({
       code: `IMP_MPPT${m.mppt}`,
-      status: m.impTotalA <= inv.maxInputCurrentPerMpptA ? "pass" : "warn",
+      status: m.impTotalA <= lim.maxInputCurrentA ? "pass" : "warn",
       value: r1(m.impTotalA),
-      limit: inv.maxInputCurrentPerMpptA,
-      message: `MPPT ${m.mppt}: operating current ${r1(m.impTotalA)} A vs max input ${inv.maxInputCurrentPerMpptA} A${m.impTotalA > inv.maxInputCurrentPerMpptA ? " (clipped)" : ""}.`
+      limit: lim.maxInputCurrentA,
+      message: `MPPT ${m.mppt}: operating current ${r1(m.impTotalA)} A vs max input ${lim.maxInputCurrentA} A${m.impTotalA > lim.maxInputCurrentA ? " (clipped)" : ""}.`
     });
     for (const p2 of m.perInput) {
-      if (p2.input > inv.inputsPerMppt)
-        push({ code: `INPUT_EXISTS_MPPT${m.mppt}`, status: "fail", value: p2.input, limit: inv.inputsPerMppt, message: `MPPT ${m.mppt} has only ${inv.inputsPerMppt} input(s).` });
+      if (p2.input > lim.inputs)
+        push({ code: `INPUT_EXISTS_MPPT${m.mppt}`, status: "fail", value: p2.input, limit: lim.inputs, message: `MPPT ${m.mppt} has only ${lim.inputs} input(s).` });
       if (inv.maxInputCurrentPerInputA != null && p2.impA > inv.maxInputCurrentPerInputA)
         push({
           code: `INPUT_CURRENT_MPPT${m.mppt}_IN${p2.input}`,
@@ -501,7 +515,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     end += 4;
   }
   const railRuns = 2 * lengths.length;
-  const base4 = {
+  const base5 = {
     rails,
     splices,
     lFeet,
@@ -524,7 +538,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     groundingLugs: railRuns,
     earthingClips: sp2(mid),
     railRuns,
-    base: base4,
+    base: base5,
     rowLengthsMm: lengths
   };
 }
@@ -1278,6 +1292,35 @@ var DYNESS_POWERBOX_G3 = { ...base, id: "dyness-powerbox-g3", model: "Dyness Pow
 var DYNESS_POWERBRICK_MAX20 = { ...base, id: "dyness-powerbrick-max20", model: "Dyness PowerBrick Max20 20.07 kWh (392 Ah) 51.2 V IP20", ah: 392, kwh: 20.07, maxChargeA: 210, maxDischargeA: 210, ip: "IP20" };
 var DYNESS_BATTERIES = [DYNESS_DL5, DYNESS_STACK_LV, DYNESS_POWERDEPOT_G2, DYNESS_POWERBOX_G3, DYNESS_POWERBRICK_MAX20];
 
+// src/catalog/dyness-powerbrick-2026-12-01.ts
+var dyness_powerbrick_2026_12_01_exports = {};
+__export(dyness_powerbrick_2026_12_01_exports, {
+  DYNESS_POWERBRICKS: () => DYNESS_POWERBRICKS,
+  DYNESS_POWERBRICK_MAX: () => DYNESS_POWERBRICK_MAX,
+  DYNESS_POWERBRICK_PLUS: () => DYNESS_POWERBRICK_PLUS,
+  DYNESS_POWERBRICK_SC: () => DYNESS_POWERBRICK_SC,
+  SOURCES: () => SOURCES
+});
+var base2 = {
+  brand: "Dyness",
+  nominalV: 51.2,
+  ah: 314,
+  kwh: 16.08,
+  maxChargeA: 200,
+  maxDischargeA: 200,
+  knownBrand: true,
+  inverterBrandsListed: ["SMA", "Victron Energy", "Ingeteam", "Solis", "GoodWe", "Growatt", "Solplanet", "Luxpower", "Deye", "Sungrow"]
+};
+var DYNESS_POWERBRICK_MAX = { ...base2, id: "dyness-powerbrick-max", model: "Dyness PowerBrick Max 16.08 kWh (314 Ah) 51.2 V IP20", ip: "IP20" };
+var DYNESS_POWERBRICK_SC = { ...base2, id: "dyness-powerbrick-sc", model: "Dyness PowerBrick SC 16.08 kWh (314 Ah) 51.2 V IP20", ip: "IP20" };
+var DYNESS_POWERBRICK_PLUS = { ...base2, id: "dyness-powerbrick-plus", model: "Dyness PowerBrick Plus 16.08 kWh (314 Ah) 51.2 V IP65", ip: "IP65" };
+var DYNESS_POWERBRICKS = [DYNESS_POWERBRICK_MAX, DYNESS_POWERBRICK_SC, DYNESS_POWERBRICK_PLUS];
+var SOURCES = {
+  [DYNESS_POWERBRICK_MAX.id]: "Dyness datasheet PowerBrick Max 20260520-EN (PDF from Billy 2026-12-01)",
+  [DYNESS_POWERBRICK_SC.id]: "Dyness datasheet PowerBrick SC 20260520-EN (PDF from Billy 2026-12-01)",
+  [DYNESS_POWERBRICK_PLUS.id]: "Dyness datasheet PowerBrick Plus 20260520-EN (PDF from Billy 2026-12-01)"
+};
+
 // src/catalog/offers-2026-11-30.ts
 var offers_2026_11_30_exports = {};
 __export(offers_2026_11_30_exports, {
@@ -1339,6 +1382,10 @@ var OFFERS_2026_12 = [
   ian("ja-630", "JA Solar JAM66D45-630/LB 630 W (Manila branches)", 6050),
   ian("ja-720", "JA Solar JAM66D46-720/LB 720 W (Manila branches)", 6650),
   ian("dyness-dl5.0f", "Dyness DL5.0F 51.2 V 100 Ah IP20", 43e3),
+  // PowerBrick datasheets arrived later on 2026-12-01 (dyness-powerbrick-2026-12-01.ts).
+  ian("dyness-powerbrick-max", "Dyness PowerBrick SC/Max 51.2 V 314 Ah 16.076 kWh", 111e3),
+  ian("dyness-powerbrick-sc", "Dyness PowerBrick SC/Max 51.2 V 314 Ah 16.076 kWh", 111e3),
+  ian("dyness-powerbrick-plus", "Dyness PowerBrick Plus 51.2 V 314 Ah 16.076 kWh IP65", 115e3),
   // Protection
   ian("pv-string-fuse-20", "Suntree fuse 1P 1000 V 20 A", 300),
   ian("pv-string-fuse-25", "Suntree fuse 1P 1000 V 25 A", 300),
@@ -1439,7 +1486,7 @@ __export(datasheets_2026_11_30_exports, {
   GOODWE_ES_UNIQ_8K: () => GOODWE_ES_UNIQ_8K,
   JA_625: () => JA_625,
   JINKO_TIGER_NEO_565: () => JINKO_TIGER_NEO_565,
-  SOURCES: () => SOURCES,
+  SOURCES: () => SOURCES2,
   TRINA_VERTEX_N_610: () => TRINA_VERTEX_N_610
 });
 var AE_METEOR_620 = {
@@ -1545,7 +1592,7 @@ var GOODWE_ES_UNIQ_10K = {
   maxPvKwp: 20
 };
 var DATASHEET_INVERTERS = [GOODWE_ES_UNIQ_8K, GOODWE_ES_UNIQ_10K];
-var SOURCES = {
+var SOURCES2 = {
   "ae-meteor-620": "AE Solar datasheet AE CMER-132BDS Ver. 24.11.1, read 2026-11-30",
   "trina-vertex-n-610-635": "Trina datasheet TSM-NEG19RC.20 TSM_AUS_EN_2025_C, read 2026-11-30",
   "ja-625": "JA Solar datasheet JAM66D45 LB Global-EN-20250707C, read 2026-11-30",
@@ -1566,7 +1613,7 @@ __export(sofar_2026_11_30_exports, {
   SOFAR_HYD_6K_LS1_PRO: () => SOFAR_HYD_6K_LS1_PRO,
   SOFAR_HYD_8K_LS1_PRO: () => SOFAR_HYD_8K_LS1_PRO,
   SOFAR_INVERTERS: () => SOFAR_INVERTERS,
-  SOURCES: () => SOURCES2
+  SOURCES: () => SOURCES3
 });
 var ls1 = {
   brand: "SOFAR",
@@ -1620,7 +1667,7 @@ var SOFAR_16KWH = {
   inverterBrandsListed: ["SOFAR"]
 };
 var SOFAR_BATTERIES = [SOFAR_16KWH];
-var SOURCES2 = {
+var SOURCES3 = {
   "sofar-hyd-6k-ls1-pro": "SOFAR datasheet HYD-3-8K-LS1-PRO V2.2 2026-07-22 (INT), from Billy 2026-11-30",
   "sofar-hyd-8k-ls1-pro": "SOFAR datasheet HYD-3-8K-LS1-PRO V2.2 2026-07-22 (INT), from Billy 2026-11-30",
   "sofar-hyd-10k-ls1": "SOFAR datasheet HYD-10-12K-LS1 V1.2 2025-12-02 (INT), from Billy 2026-11-30",
@@ -1633,7 +1680,7 @@ var dah_2026_11_30_exports = {};
 __export(dah_2026_11_30_exports, {
   DAH_640: () => DAH_640,
   DAH_PANELS: () => DAH_PANELS,
-  SOURCES: () => SOURCES3
+  SOURCES: () => SOURCES4
 });
 var DAH_640 = {
   id: "dah-640",
@@ -1654,7 +1701,7 @@ var DAH_640 = {
   tier1: false
 };
 var DAH_PANELS = [DAH_640];
-var SOURCES3 = {
+var SOURCES4 = {
   "dah-640": "DAH Solar datasheet DHN-78X16/DG(BW) 600\u2013620 W (photo from Billy 2026-11-30); designed as the 610 W bin"
 };
 
@@ -1663,7 +1710,7 @@ var goodwe_6k_2026_11_30_exports = {};
 __export(goodwe_6k_2026_11_30_exports, {
   GOODWE_6K_INVERTERS: () => GOODWE_6K_INVERTERS,
   GOODWE_ES_UNIQ_6K: () => GOODWE_ES_UNIQ_6K,
-  SOURCES: () => SOURCES4
+  SOURCES: () => SOURCES5
 });
 var GOODWE_ES_UNIQ_6K = {
   id: "goodwe-hybrid-6k",
@@ -1686,7 +1733,7 @@ var GOODWE_ES_UNIQ_6K = {
   tier1OrKnownBrand: true
 };
 var GOODWE_6K_INVERTERS = [GOODWE_ES_UNIQ_6K];
-var SOURCES4 = {
+var SOURCES5 = {
   "goodwe-hybrid-6k": "GoodWe ES Uniq datasheet V2.1 GW6000-ES-C10 (PDF from Billy 2026-11-30); model to confirm with Prime Tech"
 };
 
@@ -1697,9 +1744,9 @@ __export(deye_2026_11_30_exports, {
   DEYE_6K: () => DEYE_6K,
   DEYE_8K: () => DEYE_8K,
   DEYE_INVERTERS: () => DEYE_INVERTERS,
-  SOURCES: () => SOURCES5
+  SOURCES: () => SOURCES6
 });
-var base2 = {
+var base3 = {
   brand: "Deye",
   phase: "single",
   batteryClass: "LV",
@@ -1710,12 +1757,12 @@ var base2 = {
   compatibleBatteryIds: [],
   tier1OrKnownBrand: true
 };
-var DEYE_6K = { ...base2, id: "deye-sun-6k-sg05lp1", model: "Deye SUN-6K-SG05LP1-EU-AM2-P 6 kW", acKw: 6, inputsPerMppt: 1, maxInputCurrentPerMpptA: 18, maxIscPerMpptA: 27, maxPvKwp: 12 };
-var DEYE_8K = { ...base2, id: "deye-sun-8k-sg05lp1", model: "Deye SUN-8K-SG05LP1-EU-AM2-P 8 kW", acKw: 8, inputsPerMppt: 2, maxInputCurrentPerMpptA: 32, maxIscPerMpptA: 48, maxPvKwp: 16 };
-var DEYE_10K = { ...base2, id: "deye-sun-10k-sg05lp1", model: "Deye SUN-10K-SG05LP1-EU-AM2-P 10 kW", acKw: 10, inputsPerMppt: 2, maxInputCurrentPerMpptA: 32, maxIscPerMpptA: 48, maxPvKwp: 20 };
+var DEYE_6K = { ...base3, id: "deye-sun-6k-sg05lp1", model: "Deye SUN-6K-SG05LP1-EU-AM2-P 6 kW", acKw: 6, inputsPerMppt: 1, maxInputCurrentPerMpptA: 18, maxIscPerMpptA: 27, maxPvKwp: 12 };
+var DEYE_8K = { ...base3, id: "deye-sun-8k-sg05lp1", model: "Deye SUN-8K-SG05LP1-EU-AM2-P 8 kW", acKw: 8, inputsPerMppt: 2, maxInputCurrentPerMpptA: 32, maxIscPerMpptA: 48, maxPvKwp: 16 };
+var DEYE_10K = { ...base3, id: "deye-sun-10k-sg05lp1", model: "Deye SUN-10K-SG05LP1-EU-AM2-P 10 kW", acKw: 10, inputsPerMppt: 2, maxInputCurrentPerMpptA: 32, maxIscPerMpptA: 48, maxPvKwp: 20 };
 var DEYE_INVERTERS = [DEYE_6K, DEYE_8K, DEYE_10K];
 var SRC = "Deye datasheet SUN-3.6-10K-SG05LP1-EU-AM2-P 2026-09-11 (PDF from Billy 2026-11-30)";
-var SOURCES5 = Object.fromEntries(DEYE_INVERTERS.map((x) => [x.id, SRC]));
+var SOURCES6 = Object.fromEntries(DEYE_INVERTERS.map((x) => [x.id, SRC]));
 
 // src/catalog/deye-sg01lp1-2026-11-30.ts
 var deye_sg01lp1_2026_11_30_exports = {};
@@ -1724,9 +1771,9 @@ __export(deye_sg01lp1_2026_11_30_exports, {
   DEYE_14K: () => DEYE_14K,
   DEYE_16K: () => DEYE_16K,
   DEYE_SG01LP1_INVERTERS: () => DEYE_SG01LP1_INVERTERS,
-  SOURCES: () => SOURCES6
+  SOURCES: () => SOURCES7
 });
-var base3 = {
+var base4 = {
   brand: "Deye",
   phase: "single",
   batteryClass: "LV",
@@ -1740,19 +1787,19 @@ var base3 = {
   compatibleBatteryIds: [],
   tier1OrKnownBrand: true
 };
-var DEYE_12K = { ...base3, id: "deye-sun-12k-sg01lp1", model: "Deye SUN-12K-SG01LP1-EU 12 kW", acKw: 12, maxPvKwp: 15.6 };
-var DEYE_14K = { ...base3, id: "deye-sun-14k-sg01lp1", model: "Deye SUN-14K-SG01LP1-EU 14 kW", acKw: 14, maxPvKwp: 18.2 };
-var DEYE_16K = { ...base3, id: "deye-sun-16k-sg01lp1", model: "Deye SUN-16K-SG01LP1-EU 16 kW", acKw: 16, maxPvKwp: 20.8 };
+var DEYE_12K = { ...base4, id: "deye-sun-12k-sg01lp1", model: "Deye SUN-12K-SG01LP1-EU 12 kW", acKw: 12, maxPvKwp: 15.6 };
+var DEYE_14K = { ...base4, id: "deye-sun-14k-sg01lp1", model: "Deye SUN-14K-SG01LP1-EU 14 kW", acKw: 14, maxPvKwp: 18.2 };
+var DEYE_16K = { ...base4, id: "deye-sun-16k-sg01lp1", model: "Deye SUN-16K-SG01LP1-EU 16 kW", acKw: 16, maxPvKwp: 20.8 };
 var DEYE_SG01LP1_INVERTERS = [DEYE_12K, DEYE_14K, DEYE_16K];
 var SRC2 = "Deye datasheet SUN-12/14/16K-SG01LP1-EU 2024-04-16 (PDF from Billy 2026-11-30)";
-var SOURCES6 = Object.fromEntries(DEYE_SG01LP1_INVERTERS.map((x) => [x.id, SRC2]));
+var SOURCES7 = Object.fromEntries(DEYE_SG01LP1_INVERTERS.map((x) => [x.id, SRC2]));
 
 // src/catalog/jinko-590-2026-11-30.ts
 var jinko_590_2026_11_30_exports = {};
 __export(jinko_590_2026_11_30_exports, {
   JINKO_590_PANELS: () => JINKO_590_PANELS,
   JINKO_TIGER_NEO_590: () => JINKO_TIGER_NEO_590,
-  SOURCES: () => SOURCES7
+  SOURCES: () => SOURCES8
 });
 var JINKO_TIGER_NEO_590 = {
   id: "jinko-tiger-neo-590",
@@ -1771,7 +1818,7 @@ var JINKO_TIGER_NEO_590 = {
   tier1: true
 };
 var JINKO_590_PANELS = [JINKO_TIGER_NEO_590];
-var SOURCES7 = {
+var SOURCES8 = {
   [JINKO_TIGER_NEO_590.id]: "JinKo datasheet JKM570-590N-72HL4-(V)-F5-EN (PDF from Billy 2026-11-30)"
 };
 
@@ -1785,7 +1832,7 @@ __export(deye_2026_12_01_exports, {
   DEYE_SG06_10K: () => DEYE_SG06_10K,
   DEYE_SG06_12K: () => DEYE_SG06_12K,
   DEYE_SG06_6K: () => DEYE_SG06_6K,
-  SOURCES: () => SOURCES8
+  SOURCES: () => SOURCES9
 });
 var b = {
   brand: "Deye",
@@ -1797,6 +1844,8 @@ var b = {
   compatibleBatteryIds: [],
   tier1OrKnownBrand: true
 };
+var big = { inputs: 2, maxInputCurrentA: 36, maxIscA: 54 };
+var small = { inputs: 1, maxInputCurrentA: 18, maxIscA: 27 };
 var DEYE_SG06_6K = {
   ...b,
   id: "deye-sun-6k-sg06lp1",
@@ -1806,10 +1855,11 @@ var DEYE_SG06_6K = {
   inputsPerMppt: 1,
   maxInputCurrentPerMpptA: 18,
   maxIscPerMpptA: 27,
-  maxPvKwp: 7.8,
-  maxAcOutputA: 30,
+  maxPvKwp: 12,
+  maxAcOutputA: 28.7,
   maxAcInputA: 30,
-  maxBatteryCurrentA: 140
+  acPassThroughA: 40,
+  maxBatteryCurrentA: 135
 };
 var DEYE_SG02_8K = {
   ...b,
@@ -1821,75 +1871,82 @@ var DEYE_SG02_8K = {
   maxInputCurrentPerMpptA: 26,
   maxIscPerMpptA: 44,
   maxPvKwp: 10.4,
-  maxAcOutputA: 36.4,
+  maxAcOutputA: 38.3,
   maxAcInputA: 40,
   maxBatteryCurrentA: 190
 };
 var DEYE_SG06_10K = {
   ...b,
   id: "deye-sun-10k-sg06lp1",
-  model: "Deye SUN-10K-SG06LP1-EU-CM3 10 kW (specs unverified)",
+  model: "Deye SUN-10K-SG06LP1-EU-CM3 10 kW",
   acKw: 10,
   mpptCount: 3,
   inputsPerMppt: 1,
   maxInputCurrentPerMpptA: 18,
   maxIscPerMpptA: 27,
-  maxPvKwp: 13,
-  maxAcOutputA: 45.5,
+  mppts: [big, small, small],
+  maxPvKwp: 20,
+  maxAcOutputA: 47.9,
   maxAcInputA: 50,
-  maxBatteryCurrentA: 210
+  acPassThroughA: 65,
+  maxBatteryCurrentA: 220
 };
 var DEYE_SG06_12K = {
   ...b,
   id: "deye-sun-12k-sg06lp1",
-  model: "Deye SUN-12K-SG06LP1-EU-CM3 12 kW (specs unverified)",
+  model: "Deye SUN-12K-SG06LP1-EU-CM3 12 kW",
   acKw: 12,
   mpptCount: 3,
   inputsPerMppt: 1,
   maxInputCurrentPerMpptA: 18,
   maxIscPerMpptA: 27,
-  maxPvKwp: 15.6,
-  maxAcOutputA: 54.6,
+  mppts: [big, big, small],
+  maxPvKwp: 24,
+  maxAcOutputA: 57.4,
   maxAcInputA: 60,
+  acPassThroughA: 70,
   maxBatteryCurrentA: 250
 };
 var DEYE_AM3_16K = {
   ...b,
   id: "deye-sun-16k-sg01lp1-am3",
-  model: "Deye SUN-16K-SG01LP1-EU-AM3-P 16 kW (specs unverified)",
+  model: "Deye SUN-16K-SG01LP1-EU-AM3-P 16 kW",
   acKw: 16,
   mpptCount: 3,
   inputsPerMppt: 2,
   maxInputCurrentPerMpptA: 36,
   maxIscPerMpptA: 54,
-  maxPvKwp: 20.8,
-  maxAcOutputA: 72.8,
+  maxPvKwp: 32,
+  maxAcOutputA: 76.6,
   maxAcInputA: 80,
+  acPassThroughA: 100,
   maxBatteryCurrentA: 290
 };
 var DEYE_AM3_18K = {
   ...b,
   id: "deye-sun-18k-sg01lp1-am3",
-  model: "Deye SUN-18K-SG01LP1-EU-AM3-P 18 kW (specs unverified)",
+  model: "Deye SUN-18K-SG01LP1-EU-AM3-P 18 kW",
   acKw: 18,
   mpptCount: 3,
   inputsPerMppt: 2,
   maxInputCurrentPerMpptA: 36,
   maxIscPerMpptA: 54,
-  maxPvKwp: 23.4,
-  maxAcOutputA: 81.9,
+  maxPvKwp: 36,
+  maxAcOutputA: 86.1,
   maxAcInputA: 90,
+  acPassThroughA: 200,
   maxBatteryCurrentA: 380
 };
 var DEYE_2026_12_INVERTERS = [DEYE_SG06_6K, DEYE_SG02_8K, DEYE_SG06_10K, DEYE_SG06_12K, DEYE_AM3_16K, DEYE_AM3_18K];
-var UNVERIFIED = "UNVERIFIED: best reading of the Deye datasheet";
-var SOURCES8 = {
-  [DEYE_SG06_6K.id]: `${UNVERIFIED} SUN-3-6K-SG06LP1-EU-CM2 (deyeinverter.com, 2026-09-11); model matched to One Solar's 18/18 A (Billy 2026-12-01)`,
-  [DEYE_SG02_8K.id]: `${UNVERIFIED} SUN-7.6-12K-SG02LP1-EU-AM2 (deyeinverter.com, 2026-09-11); model matched to One Solar's 26/26 A (Billy 2026-12-01)`,
-  [DEYE_SG06_10K.id]: `${UNVERIFIED} SUN-7-12K-SG06LP1-EU-CM3 (deyeinverter.com, 2026-09-11); 36/18/18 A held to 18 A per MPPT`,
-  [DEYE_SG06_12K.id]: `${UNVERIFIED} SUN-7-12K-SG06LP1-EU-CM3 (deyeinverter.com, 2026-09-11); 36/36/18 A held to 18 A per MPPT`,
-  [DEYE_AM3_16K.id]: `${UNVERIFIED} SUN-12-18K-SG01LP1-EU-AM3-P (deyeinverter.com, 2026-09-11)`,
-  [DEYE_AM3_18K.id]: `${UNVERIFIED} SUN-12-18K-SG01LP1-EU-AM3-P (deyeinverter.com, 2026-09-11)`
+var SG06 = "Deye datasheet SUN-7/7.6/8/10/12K-SG06LP1-EU-CM3 2026-07-06 (PDF from Billy 2026-12-01)";
+var AM3 = "Deye datasheet SUN-12/14/16/18K-SG01LP1-EU-AM3-P 2026-09-11 (PDF from Billy 2026-12-01)";
+var SOURCES9 = {
+  [DEYE_SG06_6K.id]: "UNVERIFIED: no SG06LP1 6 kW datasheet yet; values from the SUN-6K-SG05LP1-EU-AM2-P sheet (same 18+18 A, One Solar list); verify from the box label",
+  [DEYE_SG02_8K.id]: "UNVERIFIED: no SG02LP1 datasheet yet; best reading of SUN-7.6-12K-SG02LP1-EU-AM2 online; model matched to One Solar's 26/26 A (Billy 2026-12-01)",
+  [DEYE_SG06_10K.id]: SG06,
+  [DEYE_SG06_12K.id]: SG06,
+  [DEYE_AM3_16K.id]: AM3,
+  [DEYE_AM3_18K.id]: AM3
 };
 
 // src/catalog/datasheets-2026-12-01.ts
@@ -1899,7 +1956,7 @@ __export(datasheets_2026_12_01_exports, {
   IAN_660: () => IAN_660,
   JA_630: () => JA_630,
   JA_720: () => JA_720,
-  SOURCES: () => SOURCES9
+  SOURCES: () => SOURCES10
 });
 var jaD45 = { brand: "JA Solar", tempCoeffVocPct: -0.25, tempCoeffPmaxPct: -0.29, maxSeriesFuseA: 35, lengthMm: 2382, widthMm: 1134, tier1: true };
 var JA_630 = { ...jaD45, id: "ja-630", model: "JA Solar JAM66D45-630/LB N-type bifacial", watts: 630, vocV: 48.9, vmpV: 40.7, iscA: 16.18, impA: 15.48 };
@@ -1936,7 +1993,7 @@ var IAN_660 = {
   tier1: false
 };
 var DATASHEET_PANELS_2026_12 = [JA_630, JA_720, IAN_660];
-var SOURCES9 = {
+var SOURCES10 = {
   [JA_630.id]: "JA Solar datasheet JAM66D45 LB Global-EN-20241105A (PDF from Billy 2026-12-01)",
   [JA_720.id]: "JA Solar datasheet JAM66D46 LB Global-EN-20241112A (PDF from Billy 2026-12-01)",
   [IAN_660.id]: "IAN Solar datasheet IAN-144BC dual-glass 655\u2013685 W, ID202602001 (PDF from Billy 2026-12-01)"
@@ -2254,6 +2311,7 @@ export {
   deye_sg01lp1_2026_11_30_exports as deye12,
   deye_2026_12_01_exports as deye202612,
   dyness_2026_11_29_exports as dyness,
+  dyness_powerbrick_2026_12_01_exports as dynessPowerbrick,
   equalSplits,
   equipmentCostPhp,
   fillSurfaces,
@@ -2267,6 +2325,7 @@ export {
   minSeries,
   minimumKwp,
   mountingQuantities,
+  mpptLimits,
   nightCoverage,
   offers_2026_11_30_exports as offers,
   offset,
@@ -2304,6 +2363,7 @@ export {
   surplus,
   toDesignBundle,
   totalBom,
+  totalInputs,
   unresolvedReds,
   withAssumptions,
   withCompatibility
