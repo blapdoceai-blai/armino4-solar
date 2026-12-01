@@ -117,6 +117,25 @@ Deno.test('a quote becomes a proposal with every saved option at its own price',
   assert((better.financing?.length ?? 0) > 1);
 });
 
+Deno.test('an option that repeats another is left off the client page', () => {
+  const { rows, ids } = revBRows();
+  for (const c of rows.checks) if (c.status === 'fail') Object.assign(c, { overridden_by: 'u1', override_reason: 'Confirmed in writing', overridden_at: '2026-11-29T02:00:00Z' });
+  // Roof full: Best saved with the same equipment and purchasing list as Better.
+  const better = rows.designs.find((d) => d.id === ids.Better)!;
+  const best = rows.designs.find((d) => d.id === ids.Best)!;
+  Object.assign(best, { results: better.results, battery_count: better.battery_count, battery_id: better.battery_id });
+  rows.arrays = rows.arrays.filter((a) => a.design_id !== best.id).concat(rows.arrays.filter((a) => a.design_id === better.id).map((a) => ({ ...a, design_id: best.id })));
+  rows.lines = rows.lines.filter((l) => l.design_id !== best.id).concat(rows.lines.filter((l) => l.design_id === better.id).map((l) => ({ ...l, design_id: best.id })));
+  const input = quoteInput(ids.Better!, rows, terms(), 'Q');
+  if (typeof input === 'string') throw new Error(input);
+  const total = engine.buildQuoteDocument(input).totals.totalPhp;
+  const c = buildProposalContent(input, { quoteNo: 'Q', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: total }, build);
+  assert(typeof c !== 'string', String(c));
+  assertEquals(c.options.map((o) => o.label), ['Good', 'Better']);
+  assertEquals(c.sameAs, [{ label: 'Best', sameAs: 'Better' }]);
+  assertEquals(c.recommended, 'Better');
+});
+
 Deno.test('a draft quote or moved prices cannot become a proposal', () => {
   const { rows, ids } = revBRows();
   const input = quoteInput(ids.Better!, rows, terms(), 'Q');
