@@ -61,10 +61,10 @@ function consumptionFromBillPhp(billPhp, a) {
 function consumptionFromBills(bills, a) {
   const recent = bills.slice(-12);
   if (recent.length === 0) throw new Error("At least one bill is required");
-  const kwhs = recent.map((b) => {
-    if (b.kwh != null) return b.kwh;
-    if (b.amountPhp != null) return b.amountPhp / a.ratePhpPerKwh;
-    throw new Error(`Bill ${b.period} has neither kWh nor amount`);
+  const kwhs = recent.map((b2) => {
+    if (b2.kwh != null) return b2.kwh;
+    if (b2.amountPhp != null) return b2.amountPhp / a.ratePhpPerKwh;
+    throw new Error(`Bill ${b2.period} has neither kWh nor amount`);
   });
   const avg = kwhs.reduce((s, x) => s + x, 0) / kwhs.length;
   return consumptionFromMonthlyKwh(avg, a);
@@ -281,42 +281,42 @@ function runSafetyChecks(c) {
     }
   );
   if (c.battery) {
-    const b = c.battery;
-    const bClass = b.nominalV <= 60 ? "LV" : "HV";
+    const b2 = c.battery;
+    const bClass = b2.nominalV <= 60 ? "LV" : "HV";
     if (!inv.batteryClass) {
       push({ code: "BATTERY_CLASS", status: "fail", value: bClass, limit: "none", message: `${inv.model} is grid-tie only \u2014 it cannot run a battery.` });
     } else if (inv.batteryClass !== bClass) {
       push({
         code: "BATTERY_CLASS",
         status: "fail",
-        value: `${bClass} (${b.nominalV} V)`,
+        value: `${bClass} (${b2.nominalV} V)`,
         limit: inv.batteryClass,
-        message: `${inv.model} needs a ${inv.batteryClass} battery; ${b.model} is ${bClass} ${b.nominalV} V.`
+        message: `${inv.model} needs a ${inv.batteryClass} battery; ${b2.model} is ${bClass} ${b2.nominalV} V.`
       });
     } else {
-      push({ code: "BATTERY_CLASS", status: "pass", value: `${bClass} (${b.nominalV} V)`, limit: inv.batteryClass, message: `Battery voltage class matches (${bClass}).` });
+      push({ code: "BATTERY_CLASS", status: "pass", value: `${bClass} (${b2.nominalV} V)`, limit: inv.batteryClass, message: `Battery voltage class matches (${bClass}).` });
     }
     if (inv.batteryVoltageRangeV) {
       const [lo, hi] = inv.batteryVoltageRangeV;
-      const ok = b.nominalV >= lo && b.nominalV <= hi;
+      const ok = b2.nominalV >= lo && b2.nominalV <= hi;
       push({
         code: "BATTERY_VOLTAGE",
         status: ok ? "pass" : "fail",
-        value: b.nominalV,
+        value: b2.nominalV,
         limit: `${lo}\u2013${hi} V`,
-        message: ok ? `Battery ${b.nominalV} V is inside the inverter's battery range.` : `Battery ${b.nominalV} V is outside ${lo}\u2013${hi} V.`
+        message: ok ? `Battery ${b2.nominalV} V is inside the inverter's battery range.` : `Battery ${b2.nominalV} V is outside ${lo}\u2013${hi} V.`
       });
     }
-    const listed = inv.compatibleBatteryIds.includes(b.id);
-    const claimed = !listed && (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === inv.brand.toLowerCase());
+    const listed = inv.compatibleBatteryIds.includes(b2.id);
+    const claimed = !listed && (b2.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === inv.brand.toLowerCase());
     push({
       code: "BATTERY_COMPAT",
       status: listed ? "pass" : claimed ? "warn" : "fail",
-      value: b.model,
+      value: b2.model,
       limit: "inverter compatibility list",
-      message: listed ? `${b.model} is on the ${inv.model} compatibility list.` : claimed ? `${b.brand}'s datasheet lists ${inv.brand} as compatible, but ${b.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
+      message: listed ? `${b2.model} is on the ${inv.model} compatibility list.` : claimed ? `${b2.brand}'s datasheet lists ${inv.brand} as compatible, but ${b2.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b2.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
     });
-    if (!b.knownBrand) push({ code: "BRAND_BATTERY", status: "warn", value: b.brand, message: `Battery brand ${b.brand} is unknown \u2014 verify PH warranty support.` });
+    if (!b2.knownBrand) push({ code: "BRAND_BATTERY", status: "warn", value: b2.brand, message: `Battery brand ${b2.brand} is unknown \u2014 verify PH warranty support.` });
   }
   const avoid = (c.avoidBrands ?? []).map((x) => x.toLowerCase());
   if (avoid.includes(panel.brand.toLowerCase()))
@@ -596,7 +596,7 @@ function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
     const ok = xs.filter((o) => !o.minQty || (qty[id] ?? 0) >= o.minQty);
     byItem.set(id, ok.length ? ok : xs);
   }
-  const best = (xs) => [...xs].sort((a, b) => a.unitPricePhp - b.unitPricePhp || b.priceDate.localeCompare(a.priceDate))[0];
+  const best = (xs) => [...xs].sort((a, b2) => a.unitPricePhp - b2.unitPricePhp || b2.priceDate.localeCompare(a.priceDate))[0];
   const chosen = /* @__PURE__ */ new Map();
   for (const g of groups) {
     const items = Object.keys(g.basket);
@@ -604,7 +604,7 @@ function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
     const full = suppliers.filter((s) => items.every((id) => byItem.get(id)?.some((o) => o.supplier === s))).map((s) => {
       const set = items.map((id) => best(byItem.get(id).filter((o) => o.supplier === s)));
       return { set, cost: set.reduce((sum, o) => sum + o.unitPricePhp * g.basket[o.itemId], 0) };
-    }).sort((a, b) => a.cost - b.cost)[0];
+    }).sort((a, b2) => a.cost - b2.cost)[0];
     for (const o of full?.set ?? []) chosen.set(o.itemId, o);
   }
   for (const [id, xs] of byItem) if (!chosen.has(id)) chosen.set(id, best(xs));
@@ -861,14 +861,14 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   }
   return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9, skipped };
 }
-function inverterBatteryFit(i, b) {
-  return i.compatibleBatteryIds.includes(b.id) ? 0 : (b.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
+function inverterBatteryFit(i, b2) {
+  return i.compatibleBatteryIds.includes(b2.id) ? 0 : (b2.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
 }
 function candidates(input) {
-  const b = input.battery;
-  const fit = (i) => inverterBatteryFit(i, b);
+  const b2 = input.battery;
+  const fit = (i) => inverterBatteryFit(i, b2);
   const price = (i) => input.inverterPrices?.[i.id] ?? Infinity;
-  const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b.nominalV <= 60 ? "LV" : "HV"));
+  const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b2.nominalV <= 60 ? "LV" : "HV"));
   const best = Math.min(...all.map(fit));
   const unpriced = (i) => input.inverterPrices && input.inverterPrices[i.id] == null ? 1 : 0;
   return all.filter((i) => fit(i) === best).sort((x, y) => unpriced(x) - unpriced(y) || x.acKw - y.acKw || price(x) - price(y));
@@ -1047,8 +1047,8 @@ function batteryProtection(inv, battery, batteryCount) {
   };
 }
 function batteryCableMm2(inverterKw) {
-  const b = batteryProtection({ id: "", acKw: inverterKw }, void 0, 1);
-  return { currentA: b.currentA, mm2: b.mm2 };
+  const b2 = batteryProtection({ id: "", acKw: inverterKw }, void 0, 1);
+  return { currentA: b2.currentA, mm2: b2.mm2 };
 }
 function acProtection(inv) {
   const rated = inv.acKw * 1e3 / 230;
@@ -1088,17 +1088,17 @@ function buildBom(i) {
   const mppts = new Set(i.strings.map((s) => s.mppt)).size;
   const maxVoc = Math.max(0, ...i.strings.map((s) => stringVocCold(s.series, i.panel, i.assumptions)));
   const fuse = stringFuseA(i.panel);
-  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection"));
+  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection", fuse ? [`pv-string-fuse-${fuse}`] : []));
   add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
   if (i.battery && i.batteryCount > 0) {
-    const b = batteryProtection(i.inverter, i.battery, i.batteryCount);
-    const amps = `${Math.round(b.currentA)} A \xD7 1.25 = ${Math.round(b.needA)} A`;
-    add(elsewhere("battery-cable", `Battery cable ${b.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection"));
-    add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b.mccbA}`, ...b.mccbA === 250 ? ["battery-mccb"] : []]));
-    add(elsewhere("battery-fuse", `Class T / NH fuse ${b.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
-    if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b.mccbA)} A for parallel battery packs`, 1, "protection"));
+    const b2 = batteryProtection(i.inverter, i.battery, i.batteryCount);
+    const amps = `${Math.round(b2.currentA)} A \xD7 1.25 = ${Math.round(b2.needA)} A`;
+    add(elsewhere("battery-cable", `Battery cable ${b2.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b2.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection", [`battery-cable-${b2.mm2}`]));
+    add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b2.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b2.mccbA}`, ...b2.mccbA === 250 ? ["battery-mccb"] : []]));
+    add(elsewhere("battery-fuse", `Class T / NH fuse ${b2.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
+    if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b2.mccbA)} A for parallel battery packs`, 1, "protection"));
   }
   const ac = acProtection(i.inverter);
   const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
@@ -1282,11 +1282,85 @@ var DYNESS_BATTERIES = [DYNESS_DL5, DYNESS_STACK_LV, DYNESS_POWERDEPOT_G2, DYNES
 var offers_2026_11_30_exports = {};
 __export(offers_2026_11_30_exports, {
   OFFERS: () => OFFERS,
+  OFFERS_2026_12: () => OFFERS_2026_12,
   ONESOLARMAN: () => ONESOLARMAN,
+  ONE_SOLAR_OFFERS: () => ONE_SOLAR_OFFERS,
   PROTECTION_SIZE_OFFERS: () => PROTECTION_SIZE_OFFERS,
   SOLAR_PRICELIST: () => SOLAR_PRICELIST,
   VAT: () => VAT
 });
+
+// src/catalog/onesolar-2026-11-03.ts
+var ONE_SOLAR = "One Solar (Main Quezon City)";
+var OS_DATE = "2026-11-03";
+var os = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: ONE_SOLAR, priceDate: OS_DATE });
+var sm = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: "1SOLARMAN", priceDate: "2026-09-26" });
+var ONE_SOLAR_OFFERS = [
+  // Deye single-phase LV hybrids (store's price, Billy 2026-12-01: "that's their current price")
+  os("deye-sun-6k-sg06lp1", "Deye 1P 6 kW hybrid 18/18 A (SUN-6K-SG06LP1)", 45e3),
+  os("deye-sun-8k-sg02lp1", "Deye 1P 8 kW hybrid 26/26 A (SUN-8K-SG02LP1)", 6e4),
+  os("deye-sun-10k-sg06lp1", "Deye 1P 10 kW hybrid 36/18/18 A (SUN-10K-SG06LP1)", 75e3),
+  os("deye-sun-12k-sg06lp1", "Deye 1P 12 kW hybrid 36/36/18 A (SUN-12K-SG06LP1)", 85e3),
+  os("deye-sun-16k-sg01lp1-am3", "Deye 1P 16 kW hybrid 36/36/36 A (SUN-16K-SG01LP1-AM3-P)", 125e3),
+  os("deye-sun-18k-sg01lp1-am3", "Deye 1P 18 kW hybrid 36/36/36 A (SUN-18K-SG01LP1-AM3-P)", 135e3),
+  // Battery cable: sold as 1 m pieces with a lug pair; the BOM line counts metres, so one piece per metre.
+  ...[
+    [16, 800],
+    [25, 1e3],
+    [35, 1200],
+    [50, 1500],
+    [70, 2300]
+  ].map(([mm2, price]) => os(`battery-cable-${mm2}`, `Battery cable ${mm2} mm\xB2, 1 m with lug pair`, price)),
+  sm("battery-cable-35", "LEADER battery cable 35 mm\xB2 black/red, per metre (lugs extra)", 580),
+  sm("battery-cable-50", "LEADER battery cable 50 mm\xB2 black/red, per metre (lugs extra)", 600),
+  // Battery DC MCCBs rated 96 V (enough for a 51.2 V battery)
+  os("battery-mccb-125", "Suntree DC-2P-BR-96V-125A MCCB", 1800),
+  os("battery-mccb-160", "Suntree DC-2P-MCCB-96V-160A", 2500),
+  os("battery-mccb-225", "Suntree DC-2P-MCCB-96V-225A", 3500),
+  os("dc-spd-800v", "Suntree DC-2P-SPD-800V", 1e3),
+  os("battery-busbar", "Battery combiner box 400 A", 9500),
+  // AC
+  ...[20, 32, 63].map((a) => os(`ac-mcb-${a}`, `Suntree AC-2P breaker ${a} A`, 400)),
+  os("thhn-5.5", "THHN 5.5 mm\xB2, per metre", 80),
+  os("thhn-8", "THHN 8.0 mm\xB2, per metre", 100),
+  os("thhn-8-green", "THHN 8.0 mm\xB2, per metre (green to confirm)", 100),
+  // Earthing
+  os("ground-rod", "Grounding rod 16 mm \xD7 3 m", 1200)
+];
+
+// src/catalog/offers-2026-12-01.ts
+var IAN_SOLAR = "IAN Solar";
+var SUNGRID = "Sungrid Energy Corp";
+var ian = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: IAN_SOLAR, priceDate: "2026-10-26" });
+var sg = (itemId, description, price) => ({ itemId, description, unitPricePhp: price, supplier: SUNGRID, priceDate: "2026-09-23" });
+var OFFERS_2026_12 = [
+  // Panels and battery with datasheets in the app
+  ian("ja-625", "JA Solar JAM66D45-625/LB 625 W (Manila branches)", 6050),
+  ian("ja-630", "JA Solar JAM66D45-630/LB 630 W (Manila branches)", 6050),
+  ian("ja-720", "JA Solar JAM66D46-720/LB 720 W (Manila branches)", 6650),
+  ian("dyness-dl5.0f", "Dyness DL5.0F 51.2 V 100 Ah IP20", 43e3),
+  // Protection
+  ian("pv-string-fuse-20", "Suntree fuse 1P 1000 V 20 A", 300),
+  ian("pv-string-fuse-25", "Suntree fuse 1P 1000 V 25 A", 300),
+  ian("dc-isolator", "Suntree isolator 32 A 4P 1000 V", 1300),
+  ian("battery-mccb-160", "Suntree DC breaker 2P 160 A 500 V", 2200),
+  ian("battery-mccb-200", "Suntree DC breaker 2P 200 A 1000 V", 3e3),
+  ian("battery-mccb-250", "Suntree DC breaker 2P 250 A 500 V", 2400),
+  ...[32, 63].map((a) => ian(`ac-mcb-${a}`, `Suntree AC breaker 2P ${a} A 400 V`, 250)),
+  ...[16, 20, 25, 32, 40].map((a) => sg(`ac-mcb-${a}`, `CHINT AC MCB YCB7-63N 2P ${a} A`, 180)),
+  ...[50, 63].map((a) => sg(`ac-mcb-${a}`, `CHINT AC MCB YCB7-63N 2P ${a} A`, 200)),
+  // Wire (per metre)
+  ian("battery-cable-25", "JOCA battery wire 25 mm\xB2 red/black, per metre", 211),
+  ian("battery-cable-50", "JOCA battery wire 50 mm\xB2 red/black, per metre", 547),
+  ian("thhn-5.5", "Euro Wires THHN 5.5 mm\xB2, per metre", 72),
+  ian("thhn-8", "Euro Wires THHN 8.0 mm\xB2, per metre", 112),
+  ian("thhn-14", "Hypertech THHN 14 mm\xB2, per metre", 205),
+  ian("thhn-22", "Hypertech THHN 22 mm\xB2, per metre", 320),
+  // DC
+  ian("mc4-6mm-pair", "MC4 connector, male and female (pair)", 40)
+];
+
+// src/catalog/offers-2026-11-30.ts
 var VAT = 0.12;
 var SOLAR_PRICELIST = "Solar Pricelist (supplier name to confirm)";
 var ONESOLARMAN = "1SOLARMAN";
@@ -1300,7 +1374,7 @@ var sp = (itemId, what, exVat) => ({
   supplier: SOLAR_PRICELIST,
   priceDate: SP_DATE
 });
-var sm = (itemId, description, price, minQty) => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE, ...minQty ? { minQty } : {} });
+var sm2 = (itemId, description, price, minQty) => ({ itemId, description, unitPricePhp: price, supplier: ONESOLARMAN, priceDate: SM_DATE, ...minQty ? { minQty } : {} });
 var BASE_OFFERS = [
   // SOEASY mounting set (one supplier for the whole set: PRICE_GROUPS)
   sp("goomax-rail-2400", "SOEASY aluminium rail 2.4 m", 480),
@@ -1320,26 +1394,26 @@ var BASE_OFFERS = [
   sp("sofar-hyd-12k-ls1", "SOFAR HYD-12K-LS1 hybrid inverter", 72e3),
   sp("sofar-sf-16kwh-l1-plus", "SOFAR 16 kWh 314 Ah 51.2 V LiFePO4 battery", 92e3),
   // 1SOLARMAN
-  sm("jinko-tiger-neo-565", "JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)", 5400),
-  sm("astronergy-n7-625", "Astronergy N7 625 W N-type bifacial (by the pallet of 36)", 5400, 36),
-  sm("astronergy-n7-630", "Astronergy N7 630 W N-type bifacial (by the pallet of 36)", 5900, 36),
-  sm("dah-640", "DAH 640 W N-type bifacial (by the pallet of 37)", 5900, 37),
-  sm("leader-dc6-red-100m", "DC cable LEADER 6 mm\xB2 red DC1500V, 100 m", 7200),
-  sm("leader-dc6-black-100m", "DC cable LEADER 6 mm\xB2 black DC1500V, 100 m", 7200),
-  sm("leader-dc4-red-100m", "DC cable LEADER 4 mm\xB2 red DC1500V, 100 m", 5500),
-  sm("leader-dc4-black-100m", "DC cable LEADER 4 mm\xB2 black DC1500V, 100 m", 5500),
-  sm("dc4-twin-100m", "DC cable LEADER 4 mm\xB2 twin-core, 100 m", 9500),
-  sm("dc6-twin-100m", "DC cable LEADER 6 mm\xB2 twin-core, 100 m", 13200),
-  sm("dc-isolator", "Suntree DC isolator SISO-40MC-DC1KV2P32A", 2500),
-  sm("dc-spd-600v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 600V", 1e3),
-  sm("dc-spd-800v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 800V", 1300),
-  sm("battery-mccb", "Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P", 3900),
-  sm("ac-mcb-63", "Suntree 63A AC MCB 2P SCB8-63-AC400V2P", 540)
+  sm2("jinko-tiger-neo-565", "JinKo Tiger Neo 565 W N-type mono-facial (Cebu branch)", 5400),
+  sm2("astronergy-n7-625", "Astronergy N7 625 W N-type bifacial (by the pallet of 36)", 5400, 36),
+  sm2("astronergy-n7-630", "Astronergy N7 630 W N-type bifacial (by the pallet of 36)", 5900, 36),
+  sm2("dah-640", "DAH 640 W N-type bifacial (by the pallet of 37)", 5900, 37),
+  sm2("leader-dc6-red-100m", "DC cable LEADER 6 mm\xB2 red DC1500V, 100 m", 7200),
+  sm2("leader-dc6-black-100m", "DC cable LEADER 6 mm\xB2 black DC1500V, 100 m", 7200),
+  sm2("leader-dc4-red-100m", "DC cable LEADER 4 mm\xB2 red DC1500V, 100 m", 5500),
+  sm2("leader-dc4-black-100m", "DC cable LEADER 4 mm\xB2 black DC1500V, 100 m", 5500),
+  sm2("dc4-twin-100m", "DC cable LEADER 4 mm\xB2 twin-core, 100 m", 9500),
+  sm2("dc6-twin-100m", "DC cable LEADER 6 mm\xB2 twin-core, 100 m", 13200),
+  sm2("dc-isolator", "Suntree DC isolator SISO-40MC-DC1KV2P32A", 2500),
+  sm2("dc-spd-600v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 600V", 1e3),
+  sm2("dc-spd-800v", "Suntree DC SPD 2P SUP2H1-PV-DC1KV2P2040KA 800V", 1300),
+  sm2("battery-mccb", "Suntree 250A DC MCCB 2P 1000V SM8-250HPV/2-DC1KV2P", 3900),
+  sm2("ac-mcb-63", "Suntree 63A AC MCB 2P SCB8-63-AC400V2P", 540)
 ];
 var PROTECTION_SIZE_OFFERS = [
-  ...[16, 20, 25].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 360)),
-  ...[32, 40, 50].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 540)),
-  ...[80, 100, 125].map((a) => sm(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-125-AC400V2P`, 810)),
+  ...[16, 20, 25].map((a) => sm2(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 360)),
+  ...[32, 40, 50].map((a) => sm2(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-63-AC400V2P`, 540)),
+  ...[80, 100, 125].map((a) => sm2(`ac-mcb-${a}`, `Suntree ${a}A AC MCB 2P SCB8-125-AC400V2P`, 810)),
   ...[
     [125, 3500, "250HPV/2"],
     [160, 3600, "250HPV/2"],
@@ -1349,9 +1423,9 @@ var PROTECTION_SIZE_OFFERS = [
     [250, 3900, "250HPV/2"],
     [300, 4200, "320HPV/2"],
     [350, 9500, "320HPV/2"]
-  ].map(([a, price, f]) => sm(`battery-mccb-${a}`, `Suntree ${a}A DC MCCB 2P 1000V SM8-${f}-DC1KV2P`, price))
+  ].map(([a, price, f]) => sm2(`battery-mccb-${a}`, `Suntree ${a}A DC MCCB 2P 1000V SM8-${f}-DC1KV2P`, price))
 ];
-var OFFERS = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS];
+var OFFERS = [...BASE_OFFERS, ...PROTECTION_SIZE_OFFERS, ...ONE_SOLAR_OFFERS, ...OFFERS_2026_12];
 
 // src/catalog/datasheets-2026-11-30.ts
 var datasheets_2026_11_30_exports = {};
@@ -1701,6 +1775,173 @@ var SOURCES7 = {
   [JINKO_TIGER_NEO_590.id]: "JinKo datasheet JKM570-590N-72HL4-(V)-F5-EN (PDF from Billy 2026-11-30)"
 };
 
+// src/catalog/deye-2026-12-01.ts
+var deye_2026_12_01_exports = {};
+__export(deye_2026_12_01_exports, {
+  DEYE_2026_12_INVERTERS: () => DEYE_2026_12_INVERTERS,
+  DEYE_AM3_16K: () => DEYE_AM3_16K,
+  DEYE_AM3_18K: () => DEYE_AM3_18K,
+  DEYE_SG02_8K: () => DEYE_SG02_8K,
+  DEYE_SG06_10K: () => DEYE_SG06_10K,
+  DEYE_SG06_12K: () => DEYE_SG06_12K,
+  DEYE_SG06_6K: () => DEYE_SG06_6K,
+  SOURCES: () => SOURCES8
+});
+var b = {
+  brand: "Deye",
+  phase: "single",
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  mpptRangeV: [150, 425],
+  maxDcV: 500,
+  compatibleBatteryIds: [],
+  tier1OrKnownBrand: true
+};
+var DEYE_SG06_6K = {
+  ...b,
+  id: "deye-sun-6k-sg06lp1",
+  model: "Deye SUN-6K-SG06LP1-EU 6 kW (specs unverified)",
+  acKw: 6,
+  mpptCount: 2,
+  inputsPerMppt: 1,
+  maxInputCurrentPerMpptA: 18,
+  maxIscPerMpptA: 27,
+  maxPvKwp: 7.8,
+  maxAcOutputA: 30,
+  maxAcInputA: 30,
+  maxBatteryCurrentA: 140
+};
+var DEYE_SG02_8K = {
+  ...b,
+  id: "deye-sun-8k-sg02lp1",
+  model: "Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)",
+  acKw: 8,
+  mpptCount: 2,
+  inputsPerMppt: 2,
+  maxInputCurrentPerMpptA: 26,
+  maxIscPerMpptA: 44,
+  maxPvKwp: 10.4,
+  maxAcOutputA: 36.4,
+  maxAcInputA: 40,
+  maxBatteryCurrentA: 190
+};
+var DEYE_SG06_10K = {
+  ...b,
+  id: "deye-sun-10k-sg06lp1",
+  model: "Deye SUN-10K-SG06LP1-EU-CM3 10 kW (specs unverified)",
+  acKw: 10,
+  mpptCount: 3,
+  inputsPerMppt: 1,
+  maxInputCurrentPerMpptA: 18,
+  maxIscPerMpptA: 27,
+  maxPvKwp: 13,
+  maxAcOutputA: 45.5,
+  maxAcInputA: 50,
+  maxBatteryCurrentA: 210
+};
+var DEYE_SG06_12K = {
+  ...b,
+  id: "deye-sun-12k-sg06lp1",
+  model: "Deye SUN-12K-SG06LP1-EU-CM3 12 kW (specs unverified)",
+  acKw: 12,
+  mpptCount: 3,
+  inputsPerMppt: 1,
+  maxInputCurrentPerMpptA: 18,
+  maxIscPerMpptA: 27,
+  maxPvKwp: 15.6,
+  maxAcOutputA: 54.6,
+  maxAcInputA: 60,
+  maxBatteryCurrentA: 250
+};
+var DEYE_AM3_16K = {
+  ...b,
+  id: "deye-sun-16k-sg01lp1-am3",
+  model: "Deye SUN-16K-SG01LP1-EU-AM3-P 16 kW (specs unverified)",
+  acKw: 16,
+  mpptCount: 3,
+  inputsPerMppt: 2,
+  maxInputCurrentPerMpptA: 36,
+  maxIscPerMpptA: 54,
+  maxPvKwp: 20.8,
+  maxAcOutputA: 72.8,
+  maxAcInputA: 80,
+  maxBatteryCurrentA: 290
+};
+var DEYE_AM3_18K = {
+  ...b,
+  id: "deye-sun-18k-sg01lp1-am3",
+  model: "Deye SUN-18K-SG01LP1-EU-AM3-P 18 kW (specs unverified)",
+  acKw: 18,
+  mpptCount: 3,
+  inputsPerMppt: 2,
+  maxInputCurrentPerMpptA: 36,
+  maxIscPerMpptA: 54,
+  maxPvKwp: 23.4,
+  maxAcOutputA: 81.9,
+  maxAcInputA: 90,
+  maxBatteryCurrentA: 380
+};
+var DEYE_2026_12_INVERTERS = [DEYE_SG06_6K, DEYE_SG02_8K, DEYE_SG06_10K, DEYE_SG06_12K, DEYE_AM3_16K, DEYE_AM3_18K];
+var UNVERIFIED = "UNVERIFIED: best reading of the Deye datasheet";
+var SOURCES8 = {
+  [DEYE_SG06_6K.id]: `${UNVERIFIED} SUN-3-6K-SG06LP1-EU-CM2 (deyeinverter.com, 2026-09-11); model matched to One Solar's 18/18 A (Billy 2026-12-01)`,
+  [DEYE_SG02_8K.id]: `${UNVERIFIED} SUN-7.6-12K-SG02LP1-EU-AM2 (deyeinverter.com, 2026-09-11); model matched to One Solar's 26/26 A (Billy 2026-12-01)`,
+  [DEYE_SG06_10K.id]: `${UNVERIFIED} SUN-7-12K-SG06LP1-EU-CM3 (deyeinverter.com, 2026-09-11); 36/18/18 A held to 18 A per MPPT`,
+  [DEYE_SG06_12K.id]: `${UNVERIFIED} SUN-7-12K-SG06LP1-EU-CM3 (deyeinverter.com, 2026-09-11); 36/36/18 A held to 18 A per MPPT`,
+  [DEYE_AM3_16K.id]: `${UNVERIFIED} SUN-12-18K-SG01LP1-EU-AM3-P (deyeinverter.com, 2026-09-11)`,
+  [DEYE_AM3_18K.id]: `${UNVERIFIED} SUN-12-18K-SG01LP1-EU-AM3-P (deyeinverter.com, 2026-09-11)`
+};
+
+// src/catalog/datasheets-2026-12-01.ts
+var datasheets_2026_12_01_exports = {};
+__export(datasheets_2026_12_01_exports, {
+  DATASHEET_PANELS_2026_12: () => DATASHEET_PANELS_2026_12,
+  IAN_660: () => IAN_660,
+  JA_630: () => JA_630,
+  JA_720: () => JA_720,
+  SOURCES: () => SOURCES9
+});
+var jaD45 = { brand: "JA Solar", tempCoeffVocPct: -0.25, tempCoeffPmaxPct: -0.29, maxSeriesFuseA: 35, lengthMm: 2382, widthMm: 1134, tier1: true };
+var JA_630 = { ...jaD45, id: "ja-630", model: "JA Solar JAM66D45-630/LB N-type bifacial", watts: 630, vocV: 48.9, vmpV: 40.7, iscA: 16.18, impA: 15.48 };
+var JA_720 = {
+  id: "ja-720",
+  brand: "JA Solar",
+  model: "JA Solar JAM66D46-720/LB N-type bifacial",
+  watts: 720,
+  vocV: 49,
+  vmpV: 41.19,
+  iscA: 18.59,
+  impA: 17.48,
+  tempCoeffVocPct: -0.25,
+  tempCoeffPmaxPct: -0.29,
+  maxSeriesFuseA: 35,
+  lengthMm: 2384,
+  widthMm: 1303,
+  tier1: true
+};
+var IAN_660 = {
+  id: "ian-660-144bc",
+  brand: "IAN Solar",
+  model: "IAN Solar IAN660-144BCDG 660 W N-type BC bifacial",
+  watts: 660,
+  vocV: 54.2,
+  vmpV: 45.5,
+  iscA: 15.18,
+  impA: 14.51,
+  tempCoeffVocPct: -0.22,
+  tempCoeffPmaxPct: -0.26,
+  maxSeriesFuseA: 30,
+  lengthMm: 2382,
+  widthMm: 1134,
+  tier1: false
+};
+var DATASHEET_PANELS_2026_12 = [JA_630, JA_720, IAN_660];
+var SOURCES9 = {
+  [JA_630.id]: "JA Solar datasheet JAM66D45 LB Global-EN-20241105A (PDF from Billy 2026-12-01)",
+  [JA_720.id]: "JA Solar datasheet JAM66D46 LB Global-EN-20241112A (PDF from Billy 2026-12-01)",
+  [IAN_660.id]: "IAN Solar datasheet IAN-144BC dual-glass 655\u2013685 W, ID202602001 (PDF from Billy 2026-12-01)"
+};
+
 // src/catalog/ph-warranty.ts
 var PH_WARRANTY = {
   tcl: { status: "unknown" },
@@ -1824,11 +2065,12 @@ function recommendPanel(panels, prices) {
     const p2 = unitPrice(picked, x.id);
     return [p2 == null ? 1 : 0, x.tier1 ? 0 : 1, p2 == null ? 0 : p2 / x.watts];
   };
-  return [...panels].sort((a, b) => cmp(score(a), score(b)))[0];
+  return [...panels].sort((a, b2) => cmp(score(a), score(b2)))[0];
 }
+var STANDARD_PANEL_WIDTH_MM = 1140;
 function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   if (!panels.length) return void 0;
-  const avoid = (input.avoidBrands ?? []).map((b) => b.toLowerCase());
+  const avoid = (input.avoidBrands ?? []).map((b2) => b2.toLowerCase());
   const raw = panels.map((panel) => {
     let n = 0;
     let kWp = 0;
@@ -1854,11 +2096,13 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
       phpPerW: pr ? pr.unitPricePhp / panel.watts : null
     };
   });
-  const maxKwp = Math.max(...raw.map((x) => x.kWp));
-  const ranked = raw.map((x) => ({ ...x, fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 })).sort(
-    (a, b) => cmp(
-      [a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
-      [b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, b.phpPerW ?? 0]
+  const large = (p2) => p2.widthMm > STANDARD_PANEL_WIDTH_MM;
+  const standard = raw.filter((x) => !large(x.panel));
+  const maxKwp = Math.max(...(standard.length ? standard : raw).map((x) => x.kWp));
+  const ranked = raw.map((x) => ({ ...x, largeFormat: large(x.panel), fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 })).sort(
+    (a, b2) => cmp(
+      [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
+      [b2.largeFormat ? 1 : 0, b2.eligibility, b2.fitsRoof ? 0 : 1, b2.phpPerW == null ? 1 : 0, b2.shortOfMinQty ? 1 : 0, b2.phpPerW ?? 0]
     )
   );
   const best = ranked[0];
@@ -1870,20 +2114,23 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   if (best.phpPerW != null)
     parts.push(`lowest price per watt that fits the roof: ${peso2(best.phpPerW)}/W (${peso2(best.unitPricePhp)} each for ${best.panels} panels, ${best.supplier})`);
   else parts.push("no supplier price yet");
-  const cheaperNoFit = ranked.filter((x) => x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  const cheaperNoFit = ranked.filter((x) => !x.largeFormat && x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   let reason = parts.join(", ") + ".";
   if (cheaperNoFit.length)
     reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(", ")}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   if (pallet.length && !best.shortOfMinQty)
     reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.shortOfMinQty}+ pcs)`).join(", ")}.`;
+  const bigger = ranked.filter((x) => x.largeFormat && !best.largeFormat && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
+  if (bigger.length)
+    reason += ` Cheaper per watt but larger format, so not picked automatically (choose it and re-count the surface): ${bigger.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.panel.lengthMm} \xD7 ${x.panel.widthMm} mm)`).join(", ")}.`;
   if (best.shortOfMinQty) reason += ` Only a price from ${best.shortOfMinQty} pcs exists: ask for the per-piece price.`;
   return { panel: best.panel, reason, ranked };
 }
 function batteryFit(battery, inverters, supplyPhase) {
   const fits = suitableInverters(inverters, supplyPhase, battery);
   if (fits.some((x) => x.compatibleBatteryIds.includes(battery.id))) return "pass";
-  const brands = (battery.inverterBrandsListed ?? []).map((b) => b.toLowerCase());
+  const brands = (battery.inverterBrandsListed ?? []).map((b2) => b2.toLowerCase());
   if (fits.some((x) => brands.includes(x.brand.toLowerCase()))) return "warn";
   return "fail";
 }
@@ -1893,14 +2140,14 @@ function batteryScore(x, inverters, supplyPhase, prices) {
   return [FIT_RANK[batteryFit(x, inverters, supplyPhase)], p2 == null ? 1 : 0, p2 == null ? 0 : p2 / x.kwh];
 }
 function recommendBattery(batteries, inverters, supplyPhase, prices) {
-  return [...batteries].sort((a, b) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b, inverters, supplyPhase, prices)))[0];
+  return [...batteries].sort((a, b2) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b2, inverters, supplyPhase, prices)))[0];
 }
 function batteryAlternatives(current, batteries, inverters, supplyPhase, prices) {
   const mine = FIT_RANK[batteryFit(current, inverters, supplyPhase)];
-  return batteries.map((battery) => ({ battery, fit: batteryFit(battery, inverters, supplyPhase), unitPricePhp: unitPrice(prices, battery.id) })).filter((x) => x.fit !== "fail" && FIT_RANK[x.fit] < mine).sort((a, b) => cmp(batteryScore(a.battery, inverters, supplyPhase, prices), batteryScore(b.battery, inverters, supplyPhase, prices)));
+  return batteries.map((battery) => ({ battery, fit: batteryFit(battery, inverters, supplyPhase), unitPricePhp: unitPrice(prices, battery.id) })).filter((x) => x.fit !== "fail" && FIT_RANK[x.fit] < mine).sort((a, b2) => cmp(batteryScore(a.battery, inverters, supplyPhase, prices), batteryScore(b2.battery, inverters, supplyPhase, prices)));
 }
-function cmp(a, b) {
-  for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i] - b[i];
+function cmp(a, b2) {
+  for (let i = 0; i < a.length; i++) if (a[i] !== b2[i]) return a[i] - b2[i];
   return 0;
 }
 function inverterPrices(offers = []) {
@@ -1977,6 +2224,7 @@ export {
   PRICE_GROUPS,
   RECOMMENDED_LABOR,
   RECOMMENDED_PERMITS,
+  STANDARD_PANEL_WIDTH_MM,
   StringAllocator,
   acProtection,
   backupChecks,
@@ -1999,10 +2247,12 @@ export {
   consumptionFromMonthlyKwh,
   dah_2026_11_30_exports as dah,
   datasheets_2026_11_30_exports as datasheets,
+  datasheets_2026_12_01_exports as datasheets202612,
   defaultOrientationFactor,
   designDcLimitV,
   deye_2026_11_30_exports as deye,
   deye_sg01lp1_2026_11_30_exports as deye12,
+  deye_2026_12_01_exports as deye202612,
   dyness_2026_11_29_exports as dyness,
   equalSplits,
   equipmentCostPhp,

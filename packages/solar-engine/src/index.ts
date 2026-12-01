@@ -22,6 +22,8 @@ export * as goodwe6k from './catalog/goodwe-6k-2026-11-30.js';
 export * as deye from './catalog/deye-2026-11-30.js';
 export * as deye12 from './catalog/deye-sg01lp1-2026-11-30.js';
 export * as jinko590 from './catalog/jinko-590-2026-11-30.js';
+export * as deye202612 from './catalog/deye-2026-12-01.js';
+export * as datasheets202612 from './catalog/datasheets-2026-12-01.js';
 export { PH_WARRANTY, phWarrantyOf } from './catalog/ph-warranty.js';
 export * from './project.js';
 export * from './persist.js';

@@ -7,21 +7,23 @@ describe('equipment recommendation', () => {
   it('a new project follows the recommendation', () => {
     const e = equipment(referenceProject());
     expect(e.panelAuto && e.batteryAuto).toBe(true);
-    // 24 panels: the Astronergy pallet price (36+) doesn't apply and JinKo 565 W gives less power on
-    // this roof, so TCL is the lowest ₱/W that fits (rule of 2026-11-30).
-    expect(e.panel.id).toBe('tcl-615');
+    // 24 panels: JA 630 at IAN Solar ₱6,050 is the lowest ₱/W that fits (2026-12-01). JinKo 565 W gives
+    // less power, the Astronergy 630 W price needs a pallet, and the JA 720 W is large format.
+    expect(e.panel.id).toBe('ja-630');
     expect(e.panelReason).toContain('PH warranty support not confirmed');
-    expect(e.panelReason).toContain('Astronergy 625 W (36+ pcs)');
+    expect(e.panelReason).toContain('Astronergy 630 W (36+ pcs)');
     expect(e.panelReason).toContain('JinKo 565 W');
+    expect(e.panelReason).toContain('larger format, so not picked automatically');
+    expect(e.panelReason).toContain('JA Solar 720 W (2384 × 1303 mm)');
     // SOFAR 16 kWh names SOFAR inverters (yellow) and has a price; Dyness (yellow) has none; Tianneng is red.
     expect(e.battery.id).toBe('sofar-sf-16kwh-l1-plus');
     expect(e.batteryAlternatives).toEqual([]);
   });
   it('an unpriced battery needs a price before the quote', () => {
-    const c = compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f' });
+    const c = compute({ ...referenceProject(), batteryId: 'dyness-stack-lv' });
     const v = c.options[1]!;
     expect(unpricedMainItems(v.bom.lines, [c.eq.battery.id])).toEqual([c.eq.battery.model]);
-    const typed = compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f', bomEdits: { [`Better:${c.eq.battery.id}`]: { unitPricePhp: 60000 } } });
+    const typed = compute({ ...referenceProject(), batteryId: 'dyness-stack-lv', bomEdits: { [`Better:${c.eq.battery.id}`]: { unitPricePhp: 60000 } } });
     expect(unpricedMainItems(typed.options[1]!.bom.lines, [c.eq.battery.id])).toEqual([]);
   });
   it('choosing Tianneng gives a red check with compatible alternatives', () => {
