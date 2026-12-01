@@ -1,4 +1,4 @@
-import { hoursText, panelLabel } from '@armino4/solar-engine';
+import { hoursText, panelLabel, repeatedOptions } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
@@ -19,6 +19,13 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
   const a = p.assumptions;
   const cons = c.consumption;
   const { panel, battery } = c.eq;
+  const repeats = repeatedOptions(
+    c.options.map((v) => ({ label: v.option.label, v })),
+    ({ v }) => [v.option.production.panels, v.option.inverter.id, v.option.batteryCount, Math.round(v.bom.totalPhp)].join('|'),
+    p.selectedOption,
+  );
+  const roofSpace = p.surfaces.reduce((s, x) => s + (x.maxPanels ?? 0), 0);
+  const roofFull = (o: (typeof c.options)[number]['option']) => roofSpace > 0 && o.production.panels >= roofSpace;
   return (
     <div className="stack">
       <section className="card">
@@ -57,9 +64,21 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
         </div>
       )}
 
+      {/* An option that comes out the same as another (e.g. Best = Better when the roof is full) shows once. */}
       <div className="options">
         {c.options.map((v) => {
           const o = v.option;
+          const repeat = repeats.find((r) => r.label === o.label);
+          if (repeat)
+            return (
+              <section key={o.label} className="card option">
+                <h2>{o.label}</h2>
+                <p className="muted">
+                  Same as {repeat.sameAs}: same panels, inverter, battery and cost{roofFull(o) ? ', because the roof is full' : ''}. It is left off the quote PDF and the
+                  client's proposal page.
+                </p>
+              </section>
+            );
           const fails = v.checks.filter((x) => x.blocking).length;
           const warns = v.checks.filter((x) => x.status === 'warn').length;
           const selected = p.selectedOption === o.label;

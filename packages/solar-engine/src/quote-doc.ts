@@ -193,6 +193,8 @@ export interface QuoteDocument {
   draft: boolean;
   draftReasons: string[];
   summary: QuoteOptionSummary[];
+  /** Options left out of the summary because they repeat another one (same equipment and price). */
+  sameAs: { label: string; sameAs: string }[];
   system: { label: string; value: string }[];
   equipment: { section: string; items: { description: string; qty: number }[] }[];
   price: { label: string; amountPhp: number }[];
@@ -265,6 +267,26 @@ export const paybackYears = (totalPhp: number, monthlySavingPhp: number) =>
 
 export const unresolvedReds = (o: QuoteOptionInput) => o.checks.filter((c) => c.status === 'fail' && !c.override);
 
+/**
+ * Options that would only repeat an earlier one (same equipment and the same price), e.g. Best = Better
+ * when the roof is full. Each repeat maps to the option it repeats. The option in `keep` (the quoted one)
+ * is never the one dropped: when it repeats an earlier option, the earlier one is dropped instead.
+ */
+export function repeatedOptions<T extends { label: string }>(opts: T[], key: (o: T) => string, keep?: string): { label: string; sameAs: string }[] {
+  const groups = new Map<string, T[]>();
+  for (const o of opts) {
+    const k = key(o);
+    groups.set(k, [...(groups.get(k) ?? []), o]);
+  }
+  const out: { label: string; sameAs: string }[] = [];
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const kept = g.find((o) => o.label === keep) ?? g[0]!;
+    for (const o of g) if (o !== kept) out.push({ label: o.label, sameAs: kept.label });
+  }
+  return out.sort((a, b) => opts.findIndex((o) => o.label === a.label) - opts.findIndex((o) => o.label === b.label));
+}
+
 const systemLine = (o: QuoteOptionInput) => `${o.panels} × ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
 const batteryLine = (o: QuoteOptionInput) =>
   o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} × ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : 'None';
@@ -300,6 +322,11 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   const totals = optionTotals(sel, t);
   const reds = unresolvedReds(sel);
   const finRows = financingRows(totals.totalPhp, sel.monthlySavingPhp, plans);
+  const repeats = repeatedOptions(
+    i.options,
+    (o) => [systemLine(o), batteryLine(o), o.inverterName, Math.round(optionTotals(o, t).totalPhp)].join('|'),
+    sel.label,
+  );
   const loanPlans = plans.filter((p) => p.enabled !== false && p.kind !== 'cash');
 
   const sections = new Map<string, { description: string; qty: number }[]>();
@@ -323,7 +350,8 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     selected: sel.label,
     draft: reds.length > 0,
     draftReasons: reds.map((c) => c.message),
-    summary: i.options.map((o) => {
+    sameAs: repeats,
+    summary: i.options.filter((o) => !repeats.some((r) => r.label === o.label)).map((o) => {
       const ot = optionTotals(o, t);
       return {
         label: o.label,
