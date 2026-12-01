@@ -30,7 +30,8 @@
     "gen:deye12": "esbuild scripts/gen-deye-sg01lp1-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-deye12.mjs --log-level=warning && node node_modules/.cache/gen-deye12.mjs ../../supabase/migrations/20261130000018_deye_12_16k.sql",
     "gen:jinko590": "esbuild scripts/gen-jinko590-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-jinko590.mjs --log-level=warning && node node_modules/.cache/gen-jinko590.mjs ../../supabase/migrations/20261130000019_jinko_590.sql",
     "gen:protection": "esbuild scripts/gen-protection-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-protection.mjs --log-level=warning && node node_modules/.cache/gen-protection.mjs ../../supabase/migrations/20261130000020_protection_sizes.sql",
-    "gen:onesolar": "esbuild scripts/gen-onesolar-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-onesolar.mjs --log-level=warning && node node_modules/.cache/gen-onesolar.mjs ../../supabase/migrations/20261201000022_onesolar_prices.sql"
+    "gen:onesolar": "esbuild scripts/gen-onesolar-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-onesolar.mjs --log-level=warning && node node_modules/.cache/gen-onesolar.mjs ../../supabase/migrations/20261201000022_onesolar_prices.sql",
+    "gen:deyeverified": "esbuild scripts/gen-deye-verified-seed.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/gen-deyeverified.mjs --log-level=warning && node node_modules/.cache/gen-deyeverified.mjs ../../supabase/migrations/20261201000023_deye_verified_powerbrick.sql"
   },
   "license": "UNLICENSED",
   "private": true,

@@ -2,13 +2,15 @@
  * Writes migration 22: One Solar (Main Quezon City) prices of 2026-11-03 for accessories the BOM prices,
  * plus battery cable priced per size (1 Dec 2026, Billy's canvass).
  * Run: npm run gen:onesolar -w @armino4/solar-engine
+ * Do not re-run over migration 22 after 2026-12-01: the Deye specs it copied were corrected in migration 23.
  */
 import { writeFileSync } from 'node:fs';
 import { ONE_SOLAR_OFFERS as OS_OFFERS } from '../src/catalog/onesolar-2026-11-03.js';
 import { OFFERS_2026_12 } from '../src/catalog/offers-2026-12-01.js';
 import { DATASHEET_PANELS_2026_12, SOURCES as PANEL_SOURCES } from '../src/catalog/datasheets-2026-12-01.js';
 
-const ONE_SOLAR_OFFERS = [...OS_OFFERS, ...OFFERS_2026_12];
+// PowerBrick prices go in migration 23 (gen-deye-verified-seed.ts), with their datasheets.
+const ONE_SOLAR_OFFERS = [...OS_OFFERS, ...OFFERS_2026_12.filter((o) => !o.itemId.startsWith('dyness-powerbrick'))];
 import { DEYE_2026_12_INVERTERS, SOURCES } from '../src/catalog/deye-2026-12-01.js';
 
 const out = process.argv[2];

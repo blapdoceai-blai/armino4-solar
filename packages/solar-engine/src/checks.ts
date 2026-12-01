@@ -1,4 +1,4 @@
-import { designDcLimitV, stringVocCold, summariseMppts } from './strings.js';
+import { designDcLimitV, mpptLimits, stringVocCold, summariseMppts } from './strings.js';
 import type {
   Assumptions,
   BatterySpec,
@@ -170,23 +170,24 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
     if (maxVmpStc > inv.mpptRangeV[1])
       push({ code: `VMP_HIGH_MPPT${m.mppt}`, status: 'fail', value: r1(maxVmpStc), limit: inv.mpptRangeV[1], message: `MPPT ${m.mppt}: Vmp ${r1(maxVmpStc)} V above MPPT max.` });
 
+    const lim = mpptLimits(inv, m.mppt);
     push({
       code: `ISC_MPPT${m.mppt}`,
-      status: m.iscTotalA <= inv.maxIscPerMpptA ? 'pass' : 'fail',
+      status: m.iscTotalA <= lim.maxIscA ? 'pass' : 'fail',
       value: r1(m.iscTotalA),
-      limit: inv.maxIscPerMpptA,
-      message: `MPPT ${m.mppt}: ${m.strings.length} string(s), Isc ${r1(m.iscTotalA)} A vs max ${inv.maxIscPerMpptA} A.`,
+      limit: lim.maxIscA,
+      message: `MPPT ${m.mppt}: ${m.strings.length} string(s), Isc ${r1(m.iscTotalA)} A vs max ${lim.maxIscA} A.`,
     });
     push({
       code: `IMP_MPPT${m.mppt}`,
-      status: m.impTotalA <= inv.maxInputCurrentPerMpptA ? 'pass' : 'warn',
+      status: m.impTotalA <= lim.maxInputCurrentA ? 'pass' : 'warn',
       value: r1(m.impTotalA),
-      limit: inv.maxInputCurrentPerMpptA,
-      message: `MPPT ${m.mppt}: operating current ${r1(m.impTotalA)} A vs max input ${inv.maxInputCurrentPerMpptA} A${m.impTotalA > inv.maxInputCurrentPerMpptA ? ' (clipped)' : ''}.`,
+      limit: lim.maxInputCurrentA,
+      message: `MPPT ${m.mppt}: operating current ${r1(m.impTotalA)} A vs max input ${lim.maxInputCurrentA} A${m.impTotalA > lim.maxInputCurrentA ? ' (clipped)' : ''}.`,
     });
     for (const p of m.perInput) {
-      if (p.input > inv.inputsPerMppt)
-        push({ code: `INPUT_EXISTS_MPPT${m.mppt}`, status: 'fail', value: p.input, limit: inv.inputsPerMppt, message: `MPPT ${m.mppt} has only ${inv.inputsPerMppt} input(s).` });
+      if (p.input > lim.inputs)
+        push({ code: `INPUT_EXISTS_MPPT${m.mppt}`, status: 'fail', value: p.input, limit: lim.inputs, message: `MPPT ${m.mppt} has only ${lim.inputs} input(s).` });
       if (inv.maxInputCurrentPerInputA != null && p.impA > inv.maxInputCurrentPerInputA)
         push({
           code: `INPUT_CURRENT_MPPT${m.mppt}_IN${p.input}`,

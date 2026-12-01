@@ -76,7 +76,7 @@ export function SizingScreen({ p, c, set, goto }: Props) {
                   {o.inverter.model}
                 </dd>
                 <dt>Strings</dt>
-                <dd>{o.strings.length ? wiringText(o.strings, p.surfaces, o.inverter.inputsPerMppt).join('; ') : 'none'}</dd>
+                <dd>{o.strings.length ? wiringText(o.strings, p.surfaces, o.inverter.mppts?.map((x) => x.inputs) ?? o.inverter.inputsPerMppt).join('; ') : 'none'}</dd>
                 <dt>Battery</dt>
                 <dd>
                   {o.batteryCount} × {battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}

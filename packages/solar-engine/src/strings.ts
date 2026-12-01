@@ -29,6 +29,23 @@ export function minSeries(panel: PanelSpec, inv: InverterSpec, a: Assumptions): 
   return Math.max(1, Math.ceil(need / (panel.vmpV * hotVmpFactor(panel, a))));
 }
 
+/** Inputs and current limits of one MPPT (1-based), from `mppts` when the trackers differ. */
+export function mpptLimits(inv: InverterSpec, mppt: number): { inputs: number; maxInputCurrentA: number; maxIscA: number } {
+  const o = inv.mppts?.[mppt - 1];
+  return {
+    inputs: o?.inputs ?? inv.inputsPerMppt,
+    maxInputCurrentA: o?.maxInputCurrentA ?? inv.maxInputCurrentPerMpptA,
+    maxIscA: o?.maxIscA ?? inv.maxIscPerMpptA,
+  };
+}
+
+/** Total string inputs on the inverter. */
+export function totalInputs(inv: InverterSpec): number {
+  let n = 0;
+  for (let m = 1; m <= inv.mpptCount; m++) n += mpptLimits(inv, m).inputs;
+  return n;
+}
+
 export interface MpptSummary {
   mppt: number;
   strings: StringDef[];
@@ -108,37 +125,40 @@ export class StringAllocator {
    * (each string still on its own input, each MPPT holding one string length and one orientation).
    */
   fit(surface: Surface, n: number): { len: number; parts: { mppt: number; k: number }[] } | null {
-    const cap = this.inv.inputsPerMppt;
+    // Per-tracker limits: most inverters have identical MPPTs; Deye SG06LP1-CM3 has one 36 A / 2-input
+    // tracker and 18 A / 1-input ones (datasheet 2026-07-06).
+    const cap = (s: MpptSlot) => mpptLimits(this.inv, s.mppt).inputs;
+    const maxA = (s: MpptSlot) => mpptLimits(this.inv, s.mppt).maxInputCurrentA;
     const compatible = (s: MpptSlot, len: number) =>
-      s.used === 0 || (s.len === len && s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface)));
+      s.used === 0 || (s.len === len && s.used < cap(s) && s.surfaces.every((x) => sameOrientation(x, surface)));
     const splits = equalSplits(n, this.nMin, this.nMax);
     // Strings that together exceed one MPPT's operating current would be clipped there; spread them
     // over free MPPTs instead when the inverter has them (Deye SG01LP1: 3 × 26 A, 2026-11-30).
-    const clipped = (k: number, used = 0) => (used + k) * this.panel.impA > this.inv.maxInputCurrentPerMpptA;
-    const perMppt = Math.floor(this.inv.maxInputCurrentPerMpptA / this.panel.impA);
+    const clipped = (s: MpptSlot, k: number) => (s.used + k) * this.panel.impA > maxA(s);
     let fallback: { len: number; parts: { mppt: number; k: number }[] } | null = null;
     for (const { k, len } of splits) {
-      // prefer an empty MPPT, then a compatible partly-used one
-      const empty = this.slots.find((s) => s.used === 0 && k <= cap);
+      // prefer an empty MPPT (the smallest one that carries the strings unclipped), then a compatible partly-used one
+      const empties = this.slots.filter((s) => s.used === 0 && k <= cap(s));
+      const empty = [...empties].sort((x, y) => cap(x) - cap(y) || maxA(x) - maxA(y)).find((s) => !clipped(s, k)) ?? empties[0];
       if (empty) {
-        if (!clipped(k)) return { len, parts: [{ mppt: empty.mppt, k }] };
+        if (!clipped(empty, k)) return { len, parts: [{ mppt: empty.mppt, k }] };
         fallback ??= { len, parts: [{ mppt: empty.mppt, k }] };
         continue;
       }
-      const shared = this.slots.find((s) => s.len === len && s.used + k <= cap && s.surfaces.every((x) => sameOrientation(x, surface)));
+      const shared = this.slots.find((s) => s.used > 0 && s.len === len && s.used + k <= cap(s) && s.surfaces.every((x) => sameOrientation(x, surface)));
       if (shared) {
-        if (!clipped(k, shared.used)) return { len, parts: [{ mppt: shared.mppt, k }] };
+        if (!clipped(shared, k)) return { len, parts: [{ mppt: shared.mppt, k }] };
         fallback ??= { len, parts: [{ mppt: shared.mppt, k }] };
       }
     }
     // Spread a large surface: first up to what each MPPT carries without clipping (at least one
     // string each), then top up to the input count. 3 strings on a 3-MPPT Deye go 1+1+1, not 2+1.
-    const limit = Math.max(1, Math.min(cap, perMppt));
+    const limit = (s: MpptSlot) => Math.max(1, Math.min(cap(s), Math.floor(maxA(s) / this.panel.impA)));
     for (const { k, len } of splits) {
       const take = new Map<number, number>();
       let left = k;
       const order = [...this.slots.filter((s) => s.used === 0), ...this.slots.filter((s) => s.used > 0)].filter((s) => compatible(s, len));
-      for (const room of [(s: MpptSlot) => Math.max(0, limit - s.used), (s: MpptSlot) => cap - s.used]) {
+      for (const room of [(s: MpptSlot) => Math.max(0, limit(s) - s.used), (s: MpptSlot) => cap(s) - s.used]) {
         for (const s of order) {
           if (left === 0) break;
           const n = Math.min(left, room(s) - (take.get(s.mppt) ?? 0));
@@ -149,7 +169,7 @@ export class StringAllocator {
         }
       }
       const parts = [...take].map(([mppt, n]) => ({ mppt, k: n }));
-      const clippedParts = parts.filter((x) => clipped(x.k, this.slots[x.mppt - 1]!.used)).length;
+      const clippedParts = parts.filter((x) => clipped(this.slots[x.mppt - 1]!, x.k)).length;
       if (left === 0 && parts.length > 1 && (!fallback || clippedParts === 0)) return { len, parts };
     }
     return fallback;
@@ -157,8 +177,7 @@ export class StringAllocator {
 
   /** An MPPT is free, or one already holds only panels facing the same way and has an input left. */
   hasRoomFor(surface: Surface): boolean {
-    const cap = this.inv.inputsPerMppt;
-    return this.slots.some((s) => s.used === 0 || (s.used < cap && s.surfaces.every((x) => sameOrientation(x, surface))));
+    return this.slots.some((s) => s.used === 0 || (s.used < mpptLimits(this.inv, s.mppt).inputs && s.surfaces.every((x) => sameOrientation(x, surface))));
   }
 
   place(surface: Surface, n: number): boolean {

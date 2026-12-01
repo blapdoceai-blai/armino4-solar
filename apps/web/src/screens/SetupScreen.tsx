@@ -138,7 +138,7 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
           {' · '}
           {v.option.inverter.model}
           <ul className="wiring">
-            {wiringText(v.option.strings, surfaces, v.option.inverter.inputsPerMppt).map((t) => (
+            {wiringText(v.option.strings, surfaces, v.option.inverter.mppts?.map((x) => x.inputs) ?? v.option.inverter.inputsPerMppt).map((t) => (
               <li key={t}>{t}</li>
             ))}
             {v.option.unstrung.map((u) => (

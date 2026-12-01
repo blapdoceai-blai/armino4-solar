@@ -88,6 +88,12 @@ export interface InverterSpec {
   maxIscPerMpptA: number;
   /** Max operating current per string input, A (GoodWe ES Uniq: 16 A). */
   maxInputCurrentPerInputA?: number;
+  /**
+   * Trackers that differ from each other (Deye SUN-10K-SG06LP1-EU-CM3: 36 + 18 + 18 A, 2 + 1 + 1 strings),
+   * MPPT 1 first. Each entry replaces inputsPerMppt and the two per-MPPT currents for that tracker;
+   * those fields then hold the smallest tracker's values.
+   */
+  mppts?: { inputs: number; maxInputCurrentA: number; maxIscA: number }[];
   /** Max PV array size, kWp. */
   maxPvKwp: number;
   /** Datasheet max AC output current, A (protection sizing; else rated kW ÷ 230 V). */
