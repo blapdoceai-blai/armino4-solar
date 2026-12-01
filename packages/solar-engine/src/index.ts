@@ -8,6 +8,7 @@ export * from './battery.js';
 export * from './mounting.js';
 export * from './bom.js';
 export * from './savings.js';
+export * from './financing.js';
 export * from './quote.js';
 export * from './quote-doc.js';
 export * from './sizing.js';

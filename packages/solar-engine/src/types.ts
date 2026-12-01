@@ -44,7 +44,19 @@ export interface Assumptions {
   rainyFactor: number;
   /** Essential loads on the backup panel, kW (Billy 2026-11-30: backup is an essential-loads panel, not the whole house). */
   backupLoadKw: number;
+  /**
+   * What happens to surplus solar that the house and battery can't use (2026-12-01).
+   * 'zero' (default, doc 02 §9): no export, the surplus is wasted.
+   * 'net-metering': exported to Meralco under net metering and credited at exportCreditPhpPerKwh.
+   */
+  exportMode: ExportMode;
+  /** Net-metering credit per exported kWh. ERC rules credit exports at the DU's blended generation cost, not the retail rate. */
+  exportCreditPhpPerKwh: number;
+  /** Month the export credit was looked up (ISO). */
+  exportCreditDate: string;
 }
+
+export type ExportMode = 'zero' | 'net-metering';
 
 export interface PanelSpec {
   id: string;

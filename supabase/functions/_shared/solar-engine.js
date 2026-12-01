@@ -28,7 +28,13 @@ var DEFAULT_ASSUMPTIONS = {
   rainyFactor: 0.2,
   // 30 Nov 2026: essential-loads panel (lights, ref, wifi, fans, one 1 HP aircon). A typical figure, not
   // measured; enter the client's real loads.
-  backupLoadKw: 3
+  backupLoadKw: 3,
+  // 1 Dec 2026: zero export stays the default (doc 02 §9, doc 04). Net metering (RA 9513, ERC net-metering rules)
+  // credits each exported kWh at the DU's blended generation cost, not the retail rate. Proxy: Meralco's
+  // generation charge for November 2026, ₱10.6349/kWh (Meralco GC table 11-2026). Re-check monthly.
+  exportMode: "zero",
+  exportCreditPhpPerKwh: 10.63,
+  exportCreditDate: "2026-11"
 };
 function withAssumptions(overrides = {}) {
   return { ...DEFAULT_ASSUMPTIONS, ...overrides };
@@ -471,7 +477,8 @@ function secondBattery(p2) {
   const one = p2.unitKwh * a.batteryDoD;
   const cap = p2.capAtNightNeed ? p2.nightNeedKwh : Infinity;
   const extra = Math.max(0, Math.min(into, 2 * one, cap) - Math.min(into, one, cap));
-  const monthlySavingPhp = extra * a.ratePhpPerKwh * a.daysPerMonth;
+  const perKwh = a.exportMode === "net-metering" ? Math.max(0, a.ratePhpPerKwh - Math.max(0, a.exportCreditPhpPerKwh) / a.chargeEfficiency) : a.ratePhpPerKwh;
+  const monthlySavingPhp = extra * perKwh * a.daysPerMonth;
   const paybackYears2 = monthlySavingPhp > 0 ? p2.unitPricePhp / (monthlySavingPhp * 12) : Infinity;
   const verdict = paybackYears2 <= 2.5 ? "worth it" : paybackYears2 <= 4 ? "borderline" : "not worth it";
   return {
@@ -634,23 +641,160 @@ function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
 }
 
 // src/savings.ts
+var isNetMetering = (a) => a.exportMode === "net-metering";
 function savings(p2) {
   const a = p2.assumptions;
+  const net = isNetMetering(a);
   const direct = Math.min(p2.productionKwhPerDay, p2.dayLoadKwh);
   const surplus2 = Math.max(0, p2.productionKwhPerDay - p2.dayLoadKwh);
   const shifted = Math.min(surplus2 * a.chargeEfficiency, p2.batteryKwh * a.batteryDoD, p2.nightLoadKwh);
   const self = direct + shifted;
-  const monthlySavingPhp = self * a.ratePhpPerKwh * a.daysPerMonth;
+  const leftOver = Math.max(0, surplus2 - shifted / a.chargeEfficiency);
   const usage = p2.dayLoadKwh + p2.nightLoadKwh;
+  const selfUseSavingPhp = self * a.ratePhpPerKwh * a.daysPerMonth;
+  const exported = net ? leftOver : 0;
+  const importsPhp = Math.max(0, usage - self) * a.ratePhpPerKwh * a.daysPerMonth;
+  const rawCredit = exported * Math.max(0, a.exportCreditPhpPerKwh) * a.daysPerMonth;
+  const exportCreditMonthlyPhp = Math.min(rawCredit, importsPhp);
+  const capped = net && rawCredit > importsPhp + 1e-9;
+  const credited = rawCredit > 0 ? exported * (exportCreditMonthlyPhp / rawCredit) : 0;
+  const monthlySavingPhp = selfUseSavingPhp + exportCreditMonthlyPhp;
+  const billPhp = usage * a.ratePhpPerKwh * a.daysPerMonth;
   return {
     directKwhPerDay: direct,
     shiftedKwhPerDay: shifted,
     selfConsumedKwhPerDay: self,
-    wastedKwhPerDay: Math.max(0, surplus2 - shifted / a.chargeEfficiency),
+    wastedKwhPerDay: net ? Math.max(0, exported - credited) : leftOver,
+    exportedKwhPerDay: exported,
+    exportCreditMonthlyPhp,
+    exportCreditCapped: capped,
+    selfUseSavingPhp,
     monthlySavingPhp,
-    billCoverage: usage > 0 ? self / usage : 0,
-    paybackYears: monthlySavingPhp > 0 ? p2.installedCostPhp / (monthlySavingPhp * 12) : Infinity
+    billCoverage: billPhp > 0 ? monthlySavingPhp / billPhp : 0,
+    paybackYears: monthlySavingPhp > 0 ? p2.installedCostPhp / (monthlySavingPhp * 12) : Infinity,
+    exportMode: net ? "net-metering" : "zero"
   };
+}
+
+// src/financing.ts
+var FINANCING_AS_OF = "2026-12-01";
+var DEFAULT_FINANCING_PLANS = [
+  { id: "cash", name: "Cash", kind: "cash", rate: 0, rateBasis: "annual", termMonths: 0, downPaymentPct: 1, source: "Full payment", enabled: true },
+  {
+    // context.ph 28 Jul 2026: "fixed interest rates as low as 5.99 percent for the first year"; its example
+    // (₱1M over 10 years ≈ ₱11,090/mo) matches 5.99 %/yr amortised. bpi.com.ph solar mortgage page (1 Dec 2026):
+    // Top-Up Equity Loan from ₱400,000, 1 to 20 years; Multi-Purpose Loan from ₱200,000, 1 to 5 years.
+    id: "bpi",
+    name: "BPI solar loan",
+    kind: "loan",
+    rate: 0.0599,
+    rateBasis: "annual",
+    termMonths: 120,
+    downPaymentPct: 0,
+    source: "BPI solar mortgage: from 5.99%/yr fixed for year 1, then repriced; from \u20B1400,000, up to 20 years (bpi.com.ph and context.ph, checked 1 Dec 2026)",
+    enabled: true
+  },
+  {
+    // rcbc.com/solar-power-loans and /home-solar-panel-financing (1 Dec 2026): personal loan up to ₱5M, up to 60 months.
+    // RCBC does not publish the rate. 1 %/month add-on is a placeholder, so this plan starts switched off.
+    id: "rcbc",
+    name: "RCBC solar loan",
+    kind: "loan",
+    rate: 0.01,
+    rateBasis: "addOnMonthly",
+    termMonths: 60,
+    downPaymentPct: 0,
+    source: "RCBC personal loan for solar: up to \u20B15M, up to 60 months (rcbc.com, checked 1 Dec 2026). Rate not published: 1%/mo add-on is a placeholder until RCBC confirms",
+    enabled: false
+  },
+  {
+    // rcbc.com/solar-power-loans (1 Dec 2026): "0% installment for up to 36 months" at partner solar merchants.
+    // BPI FlexipayZero at solar merchants: up to 24 months. Only works if the installer is a partner merchant.
+    id: "card0",
+    name: "0% card installment",
+    kind: "card",
+    rate: 0,
+    rateBasis: "addOnMonthly",
+    termMonths: 36,
+    downPaymentPct: 0,
+    source: "Credit card 0% installment at partner solar merchants: RCBC up to 36 months, BPI up to 24 months (checked 1 Dec 2026); needs a merchant tie-up and enough card limit",
+    enabled: true
+  }
+];
+var r2 = (x) => Math.round(x * 100) / 100;
+var clamp01 = (x) => Math.min(1, Math.max(0, Number.isFinite(x) ? x : 0));
+function monthlyPayment(amount, plan) {
+  const n = Math.round(plan.termMonths);
+  if (amount <= 0 || n <= 0) return 0;
+  const rate = Math.max(0, plan.rate);
+  if (plan.rateBasis === "addOnMonthly") return amount * (1 / n + rate);
+  const i = rate / 12;
+  if (i === 0) return amount / n;
+  return amount * i / (1 - Math.pow(1 + i, -n));
+}
+var planTermsText = (p2) => {
+  if (p2.kind === "cash") return "Full price upfront";
+  const pctTxt = `${Math.round(p2.rate * 1e4) / 100}%`;
+  const rate = p2.rate === 0 ? "0% interest" : p2.rateBasis === "annual" ? `${pctTxt}/yr` : `${pctTxt}/mo add-on`;
+  const dp = p2.downPaymentPct > 0 ? `, ${Math.round(p2.downPaymentPct * 100)}% down` : "";
+  return `${rate}, ${Math.round(p2.termMonths)} mo${dp}`;
+};
+function financingRows(totalPhp, monthlySavingPhp, plans) {
+  return plans.filter((p2) => p2.enabled !== false).map((p2) => {
+    const cash = p2.kind === "cash" || p2.termMonths <= 0;
+    const downPaymentPhp = cash ? totalPhp : totalPhp * clamp01(p2.downPaymentPct);
+    const principal = totalPhp - downPaymentPhp;
+    const financedPhp = principal * (1 + Math.max(0, p2.feePct ?? 0));
+    const termMonths = cash ? 0 : Math.round(p2.termMonths);
+    const pay = cash ? 0 : monthlyPayment(financedPhp, p2);
+    const totalPaid = downPaymentPhp + pay * termMonths;
+    return {
+      planId: p2.id,
+      name: p2.name,
+      kind: p2.kind,
+      termMonths,
+      downPaymentPhp: r2(downPaymentPhp),
+      financedPhp: r2(financedPhp),
+      monthlyPaymentPhp: r2(pay),
+      totalPaidPhp: r2(totalPaid),
+      costOfCreditPhp: r2(Math.max(0, totalPaid - totalPhp)),
+      monthlySavingPhp: r2(monthlySavingPhp),
+      netMonthlyPhp: r2(pay - monthlySavingPhp),
+      terms: planTermsText(p2)
+    };
+  });
+}
+function parseFinancingPlans(x) {
+  if (!Array.isArray(x)) return "financing must be a list";
+  if (x.length > 8) return "financing: at most 8 plans";
+  const out = [];
+  for (const [k, raw] of x.entries()) {
+    const o = raw && typeof raw === "object" ? raw : {};
+    const name = typeof o.name === "string" ? o.name.trim().slice(0, 60) : "";
+    const kind = o.kind === "cash" || o.kind === "loan" || o.kind === "card" ? o.kind : null;
+    const rateBasis = o.rateBasis === "annual" || o.rateBasis === "addOnMonthly" ? o.rateBasis : null;
+    const num = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
+    const rate = num(o.rate, 0, 1);
+    const termMonths = num(o.termMonths, 0, 360);
+    const downPaymentPct = num(o.downPaymentPct, 0, 1);
+    const feePct = o.feePct == null ? 0 : num(o.feePct, 0, 0.5);
+    if (!name || !kind || !rateBasis || rate === null || termMonths === null || downPaymentPct === null || feePct === null)
+      return `financing[${k}] needs name, kind (cash/loan/card), rateBasis (annual/addOnMonthly), rate 0\u20131, termMonths 0\u2013360, downPaymentPct 0\u20131`;
+    if (kind !== "cash" && termMonths < 1) return `financing[${k}]: termMonths must be at least 1`;
+    out.push({
+      id: typeof o.id === "string" && o.id ? o.id.slice(0, 40) : `plan${k + 1}`,
+      name,
+      kind,
+      rate,
+      rateBasis,
+      termMonths: Math.round(termMonths),
+      downPaymentPct,
+      ...feePct ? { feePct } : {},
+      ...typeof o.source === "string" && o.source.trim() ? { source: o.source.trim().slice(0, 200) } : {},
+      enabled: o.enabled !== false
+    });
+  }
+  return out;
 }
 
 // src/quote.ts
@@ -705,12 +849,12 @@ var SECTION_NAMES = {
 };
 var peso = (x) => "\u20B1" + x.toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 var pct = (x) => `${Math.round(x * 100)}%`;
-var r2 = (x) => Math.round(x * 100) / 100;
+var r22 = (x) => Math.round(x * 100) / 100;
 var to12h = (hhmm) => {
   const [h, m] = hhmm.split(":").map(Number);
   return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
-var equipmentCostPhp = (o) => r2(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
+var equipmentCostPhp = (o) => r22(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
 var optionLaborPhp = (o, t) => t.laborRates ? standardLaborPhp(t.laborRates, o.kWp, o.equipmentPhp ?? 0) : t.laborPhp;
 var optionPermitsPhp = (o, t) => t.permitRates ? standardPermitsPhp(t.permitRates, o.equipmentPhp ?? 0) : t.permitsPhp;
 function optionTotals(o, t) {
@@ -730,12 +874,21 @@ var unresolvedReds = (o) => o.checks.filter((c) => c.status === "fail" && !c.ove
 var systemLine = (o) => `${o.panels} \xD7 ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
 var batteryLine = (o) => o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} \xD7 ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : "None";
 var nightLine = (o) => o.batteryCount === 0 ? "No battery" : o.lastsNight ? "Whole night (6 pm to 6 am) on an average day" : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ""}`;
+var financingLine = (r) => {
+  if (r.kind === "cash" || r.termMonths === 0) return { label: r.name, value: `${peso(r.downPaymentPhp)} upfront; saves ${peso(r.monthlySavingPhp)}/month from day one` };
+  const down = r.downPaymentPhp > 0 ? `${peso(r.downPaymentPhp)} down, then ` : "";
+  const net = r.netMonthlyPhp <= 0 ? `the saving covers it with ${peso(-r.netMonthlyPhp)}/month to spare` : `about ${peso(r.netMonthlyPhp)}/month more than the saving`;
+  return { label: `${r.name} (${r.terms})`, value: `${down}${peso(r.monthlyPaymentPhp)}/month; saves ${peso(r.monthlySavingPhp)}/month, so ${net}` };
+};
 function buildQuoteDocument(i) {
   const t = i.terms;
+  const plans = t.financing ?? DEFAULT_FINANCING_PLANS;
   const sel = i.options.find((o) => o.label === i.selected);
   if (!sel) throw new Error(`Option ${i.selected} is not saved`);
   const totals = optionTotals(sel, t);
   const reds = unresolvedReds(sel);
+  const finRows = financingRows(totals.totalPhp, sel.monthlySavingPhp, plans);
+  const loanPlans = plans.filter((p2) => p2.enabled !== false && p2.kind !== "cash");
   const sections = /* @__PURE__ */ new Map();
   for (const l of sel.lines) {
     if (l.qty <= 0) continue;
@@ -745,6 +898,7 @@ function buildQuoteDocument(i) {
   }
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
+  const netMetering = i.assumptions.exportMode === "net-metering";
   const manuf = "Per manufacturer's warranty";
   return {
     quoteNo: i.quoteNo,
@@ -765,7 +919,8 @@ function buildQuoteDocument(i) {
         monthlySavingPhp: o.monthlySavingPhp,
         totalPhp: ot.totalPhp,
         paybackYears: paybackYears(ot.totalPhp, o.monthlySavingPhp),
-        blocked: unresolvedReds(o).length > 0
+        blocked: unresolvedReds(o).length > 0,
+        monthlyByPlan: financingRows(ot.totalPhp, o.monthlySavingPhp, plans).map((r) => ({ planId: r.planId, name: r.name, monthlyPaymentPhp: r.monthlyPaymentPhp }))
       };
     }),
     system: [
@@ -778,7 +933,7 @@ function buildQuoteDocument(i) {
     ],
     equipment: [...sections].map(([section, items]) => ({ section, items })),
     price: [
-      { label: "Equipment and materials", amountPhp: r2(totals.equipmentPhp + totals.markupPhp) },
+      { label: "Equipment and materials", amountPhp: r22(totals.equipmentPhp + totals.markupPhp) },
       { label: "Installation labour", amountPhp: totals.laborPhp },
       { label: "Permits and processing", amountPhp: totals.permitsPhp },
       { label: "Contingency", amountPhp: totals.contingencyPhp }
@@ -787,12 +942,20 @@ function buildQuoteDocument(i) {
     savings: [
       { label: "Current bill", value: `${peso(i.monthlyBillPhp)}/month (${Math.round(i.monthlyUseKwh).toLocaleString("en-PH")} kWh)` },
       { label: "Estimated saving", value: `${peso(sel.monthlySavingPhp)}/month, ${peso(sel.monthlySavingPhp * 12)}/year` },
+      ...netMetering && (sel.exportCreditMonthlyPhp ?? 0) > 0 ? [
+        {
+          label: "Net-metering credit",
+          value: `${peso(sel.exportCreditMonthlyPhp)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString("en-PH")} kWh/month sent to Meralco`
+        }
+      ] : [],
       { label: "Share of the bill covered", value: pct(sel.billCoverage) },
       {
         label: "Simple payback",
         value: paybackYears(totals.totalPhp, sel.monthlySavingPhp) != null ? `${paybackYears(totals.totalPhp, sel.monthlySavingPhp)} years on the total price` : "n/a"
       }
     ],
+    financingRows: finRows,
+    financing: finRows.map(financingLine),
     overrides: sel.checks.filter((c) => c.status === "fail" && c.override).map((c) => ({ message: c.message, by: c.override.by, reason: c.override.reason, at: c.override.at.slice(0, 10) })),
     warranties: [
       { label: "Solar panels", value: w.panels?.trim() || manuf },
@@ -802,7 +965,10 @@ function buildQuoteDocument(i) {
     ],
     assumptions: [
       `Meralco rate \u20B1${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
-      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. Zero export: savings count only energy used on site, no net metering.`,
+      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. ` + (netMetering ? `Net metering: surplus solar is sent to Meralco and credited at \u20B1${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? "date not set"}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.` : "Zero export: savings count only energy used on site, no net metering."),
+      ...loanPlans.length ? [
+        `Monthly payments are estimates from published bank offers (${loanPlans.map((p2) => p2.source ?? p2.name).join("; ")}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`
+      ] : [],
       `Equipment prices as of ${[...new Set(sel.lines.map((l) => l.priceDate).filter(Boolean))].sort().pop() ?? i.terms.issuedOn}.${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ""}`
     ],
     notes: t.notes?.trim() || null,
@@ -835,6 +1001,8 @@ function quoteOptionFromProject(po, ctx) {
     lastsNight: o.night.lastsNight,
     monthlySavingPhp: po.savings.monthlySavingPhp,
     billCoverage: po.savings.billCoverage,
+    exportedKwhPerDay: po.savings.exportedKwhPerDay ?? 0,
+    exportCreditMonthlyPhp: po.savings.exportCreditMonthlyPhp ?? 0,
     lines: po.bom.lines.map((l) => ({
       description: l.description,
       section: l.section,
@@ -2327,7 +2495,7 @@ function inverterPrices(offers = []) {
 // src/persist.ts
 var str = (x) => x === void 0 || x === null ? null : String(x);
 var r12 = (x) => Math.round(x * 10) / 10;
-var r22 = (x) => Math.round(x * 100) / 100;
+var r23 = (x) => Math.round(x * 100) / 100;
 function toDesignBundle(r, ctx) {
   return {
     client_id: ctx.clientId,
@@ -2362,7 +2530,7 @@ function toDesignBundle(r, ctx) {
         series_count: s.series,
         parallel_count: 1,
         voc: r12(stringVocCold(s.series, ctx.panel, o.assumptions)),
-        isc: r22(ctx.panel.iscA)
+        isc: r23(ctx.panel.iscA)
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
       bom_lines: bom.lines.map((l, i) => ({
@@ -3268,10 +3436,12 @@ export {
   CLASS_T_FUSES_A,
   DC_MCCB_A,
   DEFAULT_ASSUMPTIONS,
+  DEFAULT_FINANCING_PLANS,
   DEFAULT_MOUNTING,
   DEFAULT_RUNS,
   DEFAULT_TERMS,
   ENGINE_VERSION,
+  FINANCING_AS_OF,
   IDEAL_ROOF,
   PAGE_H,
   PAGE_W,
@@ -3323,15 +3493,19 @@ export {
   equalSplits,
   equipmentCostPhp,
   fillSurfaces,
+  financingLine,
+  financingRows,
   goodwe_6k_2026_11_30_exports as goodwe6k,
   hotVmpFactor,
   inverterBatteryFit,
   inverterPrices,
+  isNetMetering,
   jinko_590_2026_11_30_exports as jinko590,
   maxSeries,
   minQtyNote,
   minSeries,
   minimumKwp,
+  monthlyPayment,
   mountingQuantities,
   mpptLimits,
   namedStrings,
@@ -3344,9 +3518,11 @@ export {
   panelCode,
   panelLabel,
   panelsForKwp,
+  parseFinancingPlans,
   paybackYears,
   phWarrantyOf,
   pickPrices,
+  planTermsText,
   priceLine,
   production,
   proposeStrings,

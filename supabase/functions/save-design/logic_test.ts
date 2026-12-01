@@ -65,6 +65,15 @@ Deno.test('drops unknown and out-of-range assumptions', () => {
   assert(r.assumptions.ratePhpPerKwh === (engine.DEFAULT_ASSUMPTIONS as any).ratePhpPerKwh, 'negative rate kept');
 });
 
+Deno.test('export mode: only zero or net-metering get through', () => {
+  const ok = parseRequest({ ...body, assumptions: { ...(body.assumptions as object), exportMode: 'net-metering', exportCreditPhpPerKwh: 10.63 } }) as SaveRequest;
+  assert(ok.assumptions.exportMode === 'net-metering' && ok.assumptions.exportCreditPhpPerKwh === 10.63, 'net metering dropped');
+  const bad = parseRequest({ ...body, assumptions: { ...(body.assumptions as object), exportMode: 'sell-at-retail' } }) as SaveRequest;
+  assert(bad.assumptions.exportMode === 'zero', 'unknown export mode kept');
+  const old = parseRequest({ ...body, assumptions: { ratePhpPerKwh: 16 } }) as SaveRequest;
+  assert(old.assumptions.exportMode === 'zero', 'missing export mode is not zero');
+});
+
 Deno.test('database rows give the same designs as the engine fixture', () => {
   const b = designBundle(parseRequest(body) as SaveRequest, rows);
   assert(typeof b !== 'string', String(b));

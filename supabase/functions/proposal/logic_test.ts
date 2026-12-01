@@ -112,7 +112,9 @@ Deno.test('a quote becomes a proposal with every saved option at its own price',
   assert(c.disclaimers.some((d) => /PEE/.test(d)));
   // Nobody's personal name reaches the client page (engineer overrides stay off it).
   assert(!JSON.stringify(c).includes('Engr. Test'));
-  assertEquals(better.financing, undefined);
+  // Monthly payment rows from the engine (PR #40) come through per option.
+  assertEquals(better.financing?.[0]?.label, 'Cash');
+  assert((better.financing?.length ?? 0) > 1);
 });
 
 Deno.test('a draft quote or moved prices cannot become a proposal', () => {

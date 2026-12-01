@@ -24,7 +24,10 @@
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
         "rainyFactor": 0.2,
-        "backupLoadKw": 3
+        "backupLoadKw": 3,
+        "exportMode": "zero",
+        "exportCreditPhpPerKwh": 10.63,
+        "exportCreditDate": "2026-11"
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -74,9 +77,14 @@
           "shiftedKwhPerDay": 10.208700000000002,
           "selfConsumedKwhPerDay": 41.5287,
           "wastedKwhPerDay": 0,
+          "exportedKwhPerDay": 0,
+          "exportCreditMonthlyPhp": 0,
+          "exportCreditCapped": false,
+          "selfUseSavingPhp": 20955.38202,
           "monthlySavingPhp": 20955.38202,
-          "billCoverage": 0.7955689655172413,
-          "paybackYears": 1.4154677131801898
+          "billCoverage": 0.7955689655172414,
+          "paybackYears": 1.4154677131801898,
+          "exportMode": "zero"
         },
         "bomTotalPhp": 355940,
         "bomSectionTotals": {
@@ -523,7 +531,10 @@
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
         "rainyFactor": 0.2,
-        "backupLoadKw": 3
+        "backupLoadKw": 3,
+        "exportMode": "zero",
+        "exportCreditPhpPerKwh": 10.63,
+        "exportCreditDate": "2026-11"
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -578,9 +589,14 @@
           "shiftedKwhPerDay": 14.4,
           "selfConsumedKwhPerDay": 45.72,
           "wastedKwhPerDay": 6.658105263157896,
+          "exportedKwhPerDay": 0,
+          "exportCreditMonthlyPhp": 0,
+          "exportCreditCapped": false,
+          "selfUseSavingPhp": 23070.312,
           "monthlySavingPhp": 23070.312,
-          "billCoverage": 0.8758620689655172,
-          "paybackYears": 1.4208917792991558
+          "billCoverage": 0.8758620689655173,
+          "paybackYears": 1.4208917792991558,
+          "exportMode": "zero"
         },
         "bomTotalPhp": 393365,
         "bomSectionTotals": {
@@ -1048,7 +1064,10 @@
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
         "rainyFactor": 0.2,
-        "backupLoadKw": 3
+        "backupLoadKw": 3,
+        "exportMode": "zero",
+        "exportCreditPhpPerKwh": 10.63,
+        "exportCreditDate": "2026-11"
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -1103,9 +1122,14 @@
           "shiftedKwhPerDay": 20.7252,
           "selfConsumedKwhPerDay": 52.0452,
           "wastedKwhPerDay": 0,
+          "exportedKwhPerDay": 0,
+          "exportCreditMonthlyPhp": 0,
+          "exportCreditCapped": false,
+          "selfUseSavingPhp": 26262.00792,
           "monthlySavingPhp": 26262.00792,
-          "billCoverage": 0.9970344827586206,
-          "paybackYears": 1.5972534720541405
+          "billCoverage": 0.9970344827586207,
+          "paybackYears": 1.5972534720541405,
+          "exportMode": "zero"
         },
         "bomTotalPhp": 503365,
         "bomSectionTotals": {

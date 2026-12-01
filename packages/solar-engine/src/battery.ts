@@ -66,7 +66,7 @@ export interface SecondBatteryResult {
 /**
  * Doc 02 §6, exactly as written:
  * extra = min(surplus × eff, 2 × cap × DoD) − min(surplus × eff, cap × DoD)
- * payback = price ÷ (extra × rate × 30 × 12). ≤ 2.5 yr worth it; 2.5–4 borderline; > 4 not.
+ * payback = price ÷ (extra × rate × 30 × 12). Under net metering the rate becomes rate − credit ÷ eff. ≤ 2.5 yr worth it; 2.5–4 borderline; > 4 not.
  *
  * Note: the doc formula does not cap the shifted energy at the night need. Set
  * `capAtNightNeed` to also limit it (more conservative); default false to match doc 04.
@@ -84,7 +84,11 @@ export function secondBattery(p: {
   const one = p.unitKwh * a.batteryDoD;
   const cap = p.capAtNightNeed ? p.nightNeedKwh : Infinity;
   const extra = Math.max(0, Math.min(into, 2 * one, cap) - Math.min(into, one, cap));
-  const monthlySavingPhp = extra * a.ratePhpPerKwh * a.daysPerMonth;
+  // Net metering (2026-12-01): each kWh the 2nd battery shifts would otherwise have been exported and
+  // credited, so it is worth only the rate minus the credit lost on the extra/eff kWh that charged it.
+  const perKwh =
+    a.exportMode === 'net-metering' ? Math.max(0, a.ratePhpPerKwh - Math.max(0, a.exportCreditPhpPerKwh) / a.chargeEfficiency) : a.ratePhpPerKwh;
+  const monthlySavingPhp = extra * perKwh * a.daysPerMonth;
   const paybackYears = monthlySavingPhp > 0 ? p.unitPricePhp / (monthlySavingPhp * 12) : Infinity;
   const verdict: Verdict = paybackYears <= 2.5 ? 'worth it' : paybackYears <= 4 ? 'borderline' : 'not worth it';
   return {

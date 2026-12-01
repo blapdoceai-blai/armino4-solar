@@ -7,6 +7,7 @@ import { peso, peso2, pct } from '../format';
 import { defaultTerms, type ProjectState, type QuoteTermsInput } from '../state';
 import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
 import { ProposalsCard } from './ProposalsCard';
+import { FinancingCard } from './FinancingCard';
 import { effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
 
 interface Props {
@@ -252,7 +253,19 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             price). Payback here is on the client price.
           </p>
         )}
+        <p className="muted small">
+          {p.assumptions.exportMode === 'net-metering'
+            ? `Savings include the net-metering credit for exported surplus at ₱${p.assumptions.exportCreditPhpPerKwh.toFixed(2)}/kWh (${p.assumptions.exportCreditDate}). The quote says so and adds a "Net-metering credit" line. Change it under Project & assumptions.`
+            : 'Savings assume zero export (no net metering). Switch to net metering under Project & assumptions if the client will apply for it.'}
+        </p>
       </section>
+
+      <FinancingCard
+        plans={t.financing}
+        onChange={(financing) => upd({ financing })}
+        options={rows.map((r) => ({ label: r.label, totalPhp: r.totals.totalPhp, saving: r.saving }))}
+        selected={p.selectedOption}
+      />
 
       <section className="card">
         <h2>Warranties and notes</h2>
