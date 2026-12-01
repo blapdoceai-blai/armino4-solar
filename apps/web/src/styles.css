@@ -195,3 +195,18 @@ td small.note { display: block; }
 .financing-plans input[type="number"] { width: 72px; min-width: 0; flex: none; }
 .financing-plans input:not([type]) { min-width: 140px; }
 .financing-plans .with-unit span { min-width: 0; }
+
+/* Permits tab */
+.permit-auto { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; padding: 8px 0; border-bottom: 1px solid var(--line); }
+.permit-auto:last-child { border-bottom: 0; }
+.permit-step.dim { opacity: .7; }
+.permit-title { font-weight: 600; font-size: 16px; text-decoration: none; color: var(--text); text-align: left; }
+.permit-reqs { list-style: none; padding: 0; margin: 12px 0 0; display: flex; flex-direction: column; gap: 6px; }
+.permit-reqs > li { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px 12px; padding: 6px 0; border-bottom: 1px dashed var(--line); }
+.permit-req { flex-direction: row; align-items: flex-start; gap: 8px; color: var(--text); font-size: 14px; flex: 1 1 320px; min-width: 0; }
+.permit-req input { margin-top: 3px; }
+.permit-reqs > li.done .permit-req > span { color: var(--muted); }
+.permit-files { list-style: none; padding: 0; margin: 0; font-size: 13px; flex-basis: 100%; }
+.permit-files li { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; overflow-wrap: anywhere; }
+.permit-notes { font-size: 13px; margin: 10px 0 0; padding-left: 18px; }
+strong.danger { color: var(--fail); }

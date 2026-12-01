@@ -3,6 +3,7 @@
 `run.sh` starts a throwaway Postgres 16 and loads small stand-ins for Supabase's `auth` and `storage` schemas (`supabase_stubs.sql`). It applies `../migrations` once into a template database. Then it runs each `*_test.sql` file in its own fresh copy:
 
 - `rls_test.sql`: row-level security as different users (owner, sales, engineer, crew, client portal, another company).
+- `permits_test.sql`: permit steps and files (migration 27) stay inside the company, files sit under `<company>/<client>/`, crew read only, portal clients see nothing.
 - `design_bundle_test.sql`: designs can only be written by the server through `save_design_bundle`. It also checks that overrides carry over on a re-save, quoted designs are archived, cross-company saves are refused, the catalog seed is present and `start_company` works.
 
 ```
