@@ -5,6 +5,7 @@ export * from './production.js';
 export * from './strings.js';
 export * from './checks.js';
 export * from './battery.js';
+export * from './backup.js';
 export * from './mounting.js';
 export * from './bom.js';
 export * from './savings.js';

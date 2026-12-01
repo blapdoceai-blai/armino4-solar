@@ -64,6 +64,7 @@ export function toDesignBundle(
         batteryFillsOnAverageDay: o.batteryFillsOnAverageDay,
         night: o.night,
         socAt6pm: o.socAt6pm,
+        brownout: o.brownout ?? null,
         limitedBySite: o.limitedBySite,
         unstrung: o.unstrung,
         savings,

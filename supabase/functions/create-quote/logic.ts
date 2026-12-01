@@ -33,6 +33,7 @@ interface EngineApi {
   buildQuoteDocument(input: unknown): QuoteDocument;
   panelLabel(p: { brand: string; model: string; watts: number }): string;
   parseFinancingPlans(x: unknown): unknown[] | string;
+  quoteBrownoutFrom(x: unknown): unknown;
 }
 export const engine = engineJs as unknown as EngineApi;
 
@@ -170,6 +171,7 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       billCoverage: n(at(r, 'savings', 'billCoverage')),
       exportedKwhPerDay: n(at(r, 'savings', 'exportedKwhPerDay')),
       exportCreditMonthlyPhp: n(at(r, 'savings', 'exportCreditMonthlyPhp')),
+      brownout: engine.quoteBrownoutFrom(at(r, 'brownout')),
       lines: rows.lines
         .filter((l) => l.design_id === d.id)
         .sort((a, b) => a.sort_order - b.sort_order)
@@ -205,6 +207,7 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       peakSunHours: n(a.peakSunHours),
       derating: n(a.derating),
       nightShare: n(a.nightShare),
+      batteryDoD: a.batteryDoD == null ? 0.9 : n(a.batteryDoD),
       exportMode: a.exportMode === 'net-metering' ? 'net-metering' : 'zero',
       exportCreditPhpPerKwh: n(a.exportCreditPhpPerKwh),
       exportCreditDate: String(a.exportCreditDate ?? ''),

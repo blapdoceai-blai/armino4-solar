@@ -45,6 +45,13 @@ export interface Assumptions {
   /** Essential loads on the backup panel, kW (Billy 2026-11-30: backup is an essential-loads panel, not the whole house). */
   backupLoadKw: number;
   /**
+   * Loads the client keeps running in a brownout (2026-12-01). The ticked ones' running total replaces
+   * backupLoadKw in the backup checks and drawings, and sets the brownout hours per option.
+   */
+  backupLoads?: BackupLoad[];
+  /** Battery-to-AC efficiency in backup (battery discharge × inverter). Default 0.95. */
+  backupEfficiency?: number;
+  /**
    * What happens to surplus solar that the house and battery can't use (2026-12-01).
    * 'zero' (default, doc 02 §9): no export, the surplus is wasted.
    * 'net-metering': exported to Meralco under net metering and credited at exportCreditPhpPerKwh.
@@ -57,6 +64,21 @@ export interface Assumptions {
 }
 
 export type ExportMode = 'zero' | 'net-metering';
+
+/** One appliance on the brownout list. */
+export interface BackupLoad {
+  id: string;
+  name: string;
+  /** Running watts each. */
+  watts: number;
+  qty: number;
+  /** Hours used on a typical day (a ref's compressor runs about 10 of 24). */
+  hoursPerDay: number;
+  /** Ticked: kept running in a brownout. */
+  on: boolean;
+  /** Has a motor or compressor (start surge). */
+  motor?: boolean;
+}
 
 export interface PanelSpec {
   id: string;
