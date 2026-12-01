@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { panelLabel } from '@armino4/solar-engine';
+import { atLeastHoursText, panelLabel } from '@armino4/solar-engine';
 import type { Computed, OptionView } from '../compute';
 import type { ProjectState } from '../state';
 import { drawingInfo } from './DrawingsScreen';
@@ -50,6 +50,8 @@ import {
 } from '../cloud/aftersales';
 import { photoDataUrl, photoUrls } from '../cloud/installation';
 import { printHtml } from '../print';
+import type { PortalSummary } from '../portal/view';
+import { PortalCard } from './PortalCard';
 
 interface Props {
   p: ProjectState;
@@ -180,6 +182,37 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
     void run(`k:${t.id}`, () => saveTicket(db, next), false);
   };
 
+  const systemText = [
+    `${o.production.panels} × ${panelLabel(c.eq.panel)} (${o.production.kWp.toFixed(2)} kWp)`,
+    named(o.inverter.brand, o.inverter.model),
+    hasBattery ? `${o.batteryCount} × ${named(c.eq.battery.brand, c.eq.battery.model)}` : null,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  // What the client's portal page shows about the system (kept in step by the Client portal card).
+  const portalSummary = useMemo<PortalSummary>(
+    () => ({
+      systemText,
+      kWp: Math.round(o.production.kWp * 100) / 100,
+      hasBattery,
+      installedOption: installedOption ?? o.label,
+      backup: hasBattery && o.brownout ? `${atLeastHoursText(o.brownout.hoursAllOn)} with the chosen loads running (from a full battery)` : null,
+      monthlySavingPhp: Math.round(ov.savings.monthlySavingPhp),
+      warranties: suggested.map((w) => ({
+        code: w.code,
+        label: w.label,
+        product: w.product,
+        serials: null,
+        startOn: null,
+        productYears: w.productYears,
+        performanceYears: w.performanceYears,
+        registeredOn: null,
+        notes: null,
+      })),
+    }),
+    [systemText, o, hasBattery, installedOption, ov.savings.monthlySavingPhp, suggested],
+  );
+
   const d = drawingInfo(p);
   const printRecord = () =>
     run(
@@ -192,13 +225,7 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
             clientName: p.clientName,
             siteAddress: d.siteAddress,
             companyName,
-            systemText: [
-              `${o.production.panels} × ${panelLabel(c.eq.panel)} (${o.production.kWp.toFixed(2)} kWp)`,
-              named(o.inverter.brand, o.inverter.model),
-              hasBattery ? `${o.batteryCount} × ${named(c.eq.battery.brand, c.eq.battery.model)}` : null,
-            ]
-              .filter(Boolean)
-              .join(' · '),
+            systemText,
             commissionedOn,
             warranties,
             tasks: tv,
@@ -265,6 +292,8 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
         )}
         {!!installedOption && installedOption !== v.option.label && <small>Installed: {installedOption}. The option picked at the top is not used here.</small>}
       </section>
+
+      <PortalCard db={db} clientId={clientId} clientName={p.clientName} canEdit={canEdit} summary={portalSummary} />
 
       <section className="card">
         <div className="row-between">
@@ -737,13 +766,15 @@ function TicketCard({
           {t.title}
         </button>
         <span className="row">
+          {t.source === 'portal' && <span className="pill warn">From client</span>}
           {t.priority === 'urgent' && <span className="pill fail">Urgent</span>}
           <span className={`pill ${pillOf(t.status)}`}>{TICKET_STATUS_LABEL[t.status]}</span>
         </span>
       </div>
       <small>
         {categoryLabel(t.category)} · reported {t.reportedOn}
-        {t.reportedBy ? ` by ${t.reportedBy}` : ''} · {isOpen(t) ? `open ${age} day${age === 1 ? '' : 's'}` : `resolved ${t.resolvedOn} (${age} day${age === 1 ? '' : 's'})`}
+        {t.reportedBy ? ` by ${t.reportedBy}` : ''}
+        {t.reporterContact ? ` (${t.reporterContact})` : ''} · {isOpen(t) ? `open ${age} day${age === 1 ? '' : 's'}` : `resolved ${t.resolvedOn} (${age} day${age === 1 ? '' : 's'})`}
         {t.visitOn ? ` · visit ${t.visitOn}` : ''}
         {photos.length ? ` · ${photos.length} photo${photos.length > 1 ? 's' : ''}` : ''}
       </small>
@@ -833,6 +864,7 @@ function TicketCard({
                     )}
                     <figcaption>
                       {ph.caption ?? ph.createdAt.slice(0, 10)}
+                      {ph.fromClient ? ' · from client' : ''}
                       {(canEdit || ph.uploadedBy === userId) && (
                         <button className="link danger" onClick={() => removePhoto(ph)} aria-label={`Remove ${ph.name}`}>
                           Remove

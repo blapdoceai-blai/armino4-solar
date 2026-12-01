@@ -6,6 +6,8 @@ import { MAX_PHOTO_BYTES, shrinkPhoto, type InstallPhoto } from './installation'
 
 export interface ServicePhoto extends InstallPhoto {
   ticketId: string;
+  /** Sent by the client from the portal (migration 30). */
+  fromClient?: boolean;
 }
 
 const missing = (msg: string) => /(aftersales_(warranties|tasks|visits)|service_(tickets|photos))/.test(msg) && /does not exist|schema cache/.test(msg);
@@ -36,6 +38,8 @@ const toTicket = (x: any): TicketRecord => ({
   chargeable: !!x.chargeable,
   createdAt: x.created_at,
   updatedAt: x.updated_at,
+  source: x.source === 'portal' ? 'portal' : 'staff',
+  reporterContact: x.reporter_contact ?? null,
 });
 
 export async function loadAfterSales(
@@ -49,8 +53,8 @@ export async function loadAfterSales(
       .eq('client_id', clientId),
     db.from('aftersales_tasks').select('code, every_months, enabled, notes').eq('client_id', clientId),
     db.from('aftersales_visits').select('id, task_code, done_on, done_by, notes, created_by').eq('client_id', clientId).order('done_on', { ascending: false }),
-    db.from('service_tickets').select(TICKET_COLS).eq('client_id', clientId).order('reported_on', { ascending: false }),
-    db.from('service_photos').select('id, ticket_id, path, name, caption, created_at, uploaded_by').eq('client_id', clientId).order('created_at'),
+    db.from('service_tickets').select('*').eq('client_id', clientId).order('reported_on', { ascending: false }),
+    db.from('service_photos').select('*').eq('client_id', clientId).order('created_at'),
     db.from('install_jobs').select('option_label, end_on, commissioned_on').eq('client_id', clientId).maybeSingle(),
   ]);
   const err = w.error ?? t.error ?? v.error ?? k.error ?? p.error;
@@ -80,6 +84,7 @@ export async function loadAfterSales(
       caption: x.caption,
       createdAt: x.created_at,
       uploadedBy: x.uploaded_by,
+      fromClient: !!x.from_client,
     })),
     // The installation tracker may not be set up; after-sales then waits for a start date.
     commissionedOn: j.error ? null : (j.data?.commissioned_on ?? null),
