@@ -871,6 +871,20 @@ function optionTotals(o, t) {
 }
 var paybackYears = (totalPhp, monthlySavingPhp) => monthlySavingPhp > 0 ? Math.round(totalPhp / (monthlySavingPhp * 12) * 10) / 10 : null;
 var unresolvedReds = (o) => o.checks.filter((c) => c.status === "fail" && !c.override);
+function repeatedOptions(opts, key, keep) {
+  const groups = /* @__PURE__ */ new Map();
+  for (const o of opts) {
+    const k = key(o);
+    groups.set(k, [...groups.get(k) ?? [], o]);
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const kept = g.find((o) => o.label === keep) ?? g[0];
+    for (const o of g) if (o !== kept) out.push({ label: o.label, sameAs: kept.label });
+  }
+  return out.sort((a, b2) => opts.findIndex((o) => o.label === a.label) - opts.findIndex((o) => o.label === b2.label));
+}
 var systemLine = (o) => `${o.panels} \xD7 ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
 var batteryLine = (o) => o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} \xD7 ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : "None";
 var nightLine = (o) => o.batteryCount === 0 ? "No battery" : o.lastsNight ? "Whole night (6 pm to 6 am) on an average day" : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ""}`;
@@ -888,6 +902,11 @@ function buildQuoteDocument(i) {
   const totals = optionTotals(sel, t);
   const reds = unresolvedReds(sel);
   const finRows = financingRows(totals.totalPhp, sel.monthlySavingPhp, plans);
+  const repeats = repeatedOptions(
+    i.options,
+    (o) => [systemLine(o), batteryLine(o), o.inverterName, Math.round(optionTotals(o, t).totalPhp)].join("|"),
+    sel.label
+  );
   const loanPlans = plans.filter((p2) => p2.enabled !== false && p2.kind !== "cash");
   const sections = /* @__PURE__ */ new Map();
   for (const l of sel.lines) {
@@ -909,7 +928,8 @@ function buildQuoteDocument(i) {
     selected: sel.label,
     draft: reds.length > 0,
     draftReasons: reds.map((c) => c.message),
-    summary: i.options.map((o) => {
+    sameAs: repeats,
+    summary: i.options.filter((o) => !repeats.some((r) => r.label === o.label)).map((o) => {
       const ot = optionTotals(o, t);
       return {
         label: o.label,
@@ -3532,6 +3552,7 @@ export {
   recommendBattery,
   recommendPanel,
   recommendPanelForJob,
+  repeatedOptions,
   rowLengthMm,
   rowsFromArrays,
   runSafetyChecks,

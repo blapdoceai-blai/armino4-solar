@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildQuoteDocument, catalog, computeProject, DEFAULT_TERMS, optionLaborPhp, optionTotals, RECOMMENDED_LABOR, RECOMMENDED_PERMITS, standardPermitsPhp, quoteOptionFromProject, standardLaborPhp, type QuoteDocInput } from '../src/index.js';
+import { buildQuoteDocument, repeatedOptions, catalog, computeProject, DEFAULT_TERMS, optionLaborPhp, optionTotals, RECOMMENDED_LABOR, RECOMMENDED_PERMITS, standardPermitsPhp, quoteOptionFromProject, standardLaborPhp, type QuoteDocInput } from '../src/index.js';
 import { REV_B_INPUT } from './rev-b.js';
 
 const result = computeProject(REV_B_INPUT);
@@ -62,6 +62,24 @@ describe('buildQuoteDocument', () => {
     expect(doc.assumptions[0]).toMatch(/₱16\.82\/kWh \(2026-11\)/);
     // the price snapshot keeps supplier unit prices and dates for the installer
     expect(doc.snapshot.lines.find((l) => l.section === 'panels')).toMatchObject({ unitPricePhp: 6500, priceDate: '2026-11-28' });
+  });
+
+  it('leaves out an option that repeats another (same equipment and price), never the quoted one', () => {
+    expect(buildQuoteDocument(input()).sameAs).toEqual([]);
+    // Roof full: Best ends up the same system as Better.
+    const best = { ...options[1]!, label: 'Best' as const, designId: 'd-Best' };
+    const same = [options[0]!, options[1]!, best];
+    const doc = buildQuoteDocument(input({ options: same }));
+    expect(doc.summary.map((s) => s.label)).toEqual(['Good', 'Better']);
+    expect(doc.sameAs).toEqual([{ label: 'Best', sameAs: 'Better' }]);
+    // Quoting Best itself keeps Best and drops Better instead.
+    const docBest = buildQuoteDocument(input({ options: same, selected: 'Best' }));
+    expect(docBest.summary.map((s) => s.label)).toEqual(['Good', 'Best']);
+    expect(docBest.sameAs).toEqual([{ label: 'Better', sameAs: 'Best' }]);
+    expect(repeatedOptions([{ label: 'Good' }, { label: 'Better' }, { label: 'Best' }], () => 'x')).toEqual([
+      { label: 'Better', sameAs: 'Good' },
+      { label: 'Best', sameAs: 'Good' },
+    ]);
   });
 
   it('optionTotals matches quoteTotals on the purchasing list', () => {
