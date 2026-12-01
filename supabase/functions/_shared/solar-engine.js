@@ -3524,8 +3524,8 @@ function sheetLoads(c) {
   s.text(AREA.x, y, "Voltage drop (copper at 75 \xB0C, \u03C1 = 0.021 \u03A9\xB7mm\xB2/m)", { size: 2.8, weight: "bold" });
   const vdRows = [["Circuit", "Current A", "Length m (one way)", "Size", "Voltage V", "Drop V", "Drop %", "Limit"]];
   const pushVd = (name, i, l, a, v, three, limit) => {
-    const pct2 = voltageDropPct(l, i, a, v, three);
-    vdRows.push([name, n1(i), n1(l), mm2(a), n0(v), n1(pct2 / 100 * v), `${pct2.toFixed(2)} %`, `${limit} % ${pct2 <= limit ? "\u2713" : "\u2717"}`]);
+    const pct3 = voltageDropPct(l, i, a, v, three);
+    vdRows.push([name, n1(i), n1(l), mm2(a), n0(v), n1(pct3 / 100 * v), `${pct3.toFixed(2)} %`, `${limit} % ${pct3 <= limit ? "\u2713" : "\u2717"}`]);
   };
   for (const st of c.strings) pushVd(`PV string ${st.name} (${st.surfaceName}), at hot Vmp`, pv.impA * st.parallel, c.runs.pvStringM, PV_CABLE_MM2, st.vmpHotV, false, 3);
   if (bp) pushVd("Battery \u2192 inverter", bp.currentA, c.runs.batteryM, bp.mm2, c.i.battery.nominalV, false, 2);
@@ -3566,21 +3566,164 @@ html, body { margin: 0; padding: 0; background: #fff; }
 .sheet svg { display: block; width: 297mm; height: 210mm; }
 </style></head><body>${sheets.map((x) => `<div class="sheet">${x.svg}</div>`).join("")}</body></html>`;
 }
+
+// src/commissioning.ts
+var COMMISSIONING_RULES_CHECKED = "2026-12-01";
+var DEFAULT_TC_VOC_PCT = -0.28;
+var EARTH_TARGET_OHM = 5;
+var MATCH_TOLERANCE_V = 5;
+function expectedStrings(strings, panel, surfaces, a) {
+  const sorted = [...strings].sort((x, y) => x.mppt - y.mppt || x.input - y.input);
+  const seen = /* @__PURE__ */ new Map();
+  return sorted.map((s) => {
+    const base5 = `M${s.mppt}-${s.input}`;
+    const n = seen.get(base5) ?? 0;
+    seen.set(base5, n + 1);
+    const letter = String.fromCharCode(97 + n);
+    return {
+      key: `${base5}${letter}`,
+      label: `MPPT ${s.mppt} \xB7 input ${s.input} \xB7 string ${letter}`,
+      mppt: s.mppt,
+      input: s.input,
+      series: s.series,
+      surfaceId: s.surfaceId,
+      surfaceName: surfaces.find((x) => x.id === s.surfaceId)?.name ?? s.surfaceId,
+      vocStcV: s.series * panel.vocV,
+      vocColdV: stringVocCold(s.series, panel, a),
+      iscStcA: panel.iscA
+    };
+  });
+}
+function expectedVocAt(series, panel, moduleTempC) {
+  const tc = panel.tempCoeffVocPct ?? DEFAULT_TC_VOC_PCT;
+  return series * panel.vocV * (1 + tc / 100 * (moduleTempC - 25));
+}
+function expectedIscAt(panel, irradianceWm2) {
+  return panel.iscA * irradianceWm2 / 1e3;
+}
+function insulationTest(maxVocV) {
+  if (maxVocV < 120) return { testV: 250, minMOhm: 0.5 };
+  if (maxVocV <= 500) return { testV: 500, minMOhm: 1 };
+  return { testV: 1e3, minMOhm: 1 };
+}
+var pct2 = (x) => `${x >= 0 ? "+" : ""}${(x * 100).toFixed(1)}%`;
+var f1 = (x) => x.toFixed(1);
+var has = (x) => typeof x === "number" && Number.isFinite(x);
+var RANK = { pass: 0, todo: 1, warn: 2, fail: 3 };
+var worst = (xs) => xs.reduce((w, x) => RANK[x] > RANK[w] ? x : w, "pass");
+function assessString(e, r, panel, inv, maxArrayVocV) {
+  const checks = [];
+  const tempKnown = has(r?.moduleTempC);
+  const expectedVocV = expectedVocAt(e.series, panel, tempKnown ? r.moduleTempC : 25);
+  const expectedIscA = has(r?.irradianceWm2) && r.irradianceWm2 > 0 ? expectedIscAt(panel, r.irradianceWm2) : null;
+  let panelsImplied = null;
+  if (!r || !has(r.vocV)) {
+    checks.push({ code: "VOC", status: "todo", message: `Measure Voc. Expected about ${f1(expectedVocV)} V at 25 \xB0C module temperature.` });
+  } else {
+    const perPanel = expectedVocAt(1, panel, tempKnown ? r.moduleTempC : 25);
+    panelsImplied = r.vocV / perPanel;
+    const dev = r.vocV / expectedVocV - 1;
+    const limit = designDcLimitV(inv);
+    if (r.vocV >= limit) {
+      checks.push({ code: "VOC_LIMIT", status: "fail", message: `${f1(r.vocV)} V is at or over the inverter's ${limit} V limit. Keep the isolator off and recheck the panel count.` });
+    }
+    if (Math.abs(panelsImplied - e.series) >= 0.6) {
+      checks.push({
+        code: "VOC",
+        status: "fail",
+        message: `${f1(r.vocV)} V reads like ${Math.round(panelsImplied)} panels, the design has ${e.series}. Look for a missing, shorted or extra panel, or a wrong connector.`
+      });
+    } else if (Math.abs(dev) <= 0.05) {
+      checks.push({ code: "VOC", status: tempKnown ? "pass" : "warn", message: `${f1(r.vocV)} V vs ${f1(expectedVocV)} V expected (${pct2(dev)}).${tempKnown ? "" : " Enter the module temperature for an exact comparison."}` });
+    } else {
+      checks.push({ code: "VOC", status: "warn", message: `${f1(r.vocV)} V vs ${f1(expectedVocV)} V expected (${pct2(dev)}). More than 5 % off: check the module temperature and the meter, then look for a weak panel.` });
+    }
+  }
+  if (!r || !has(r.iscA)) {
+    checks.push({ code: "ISC", status: "todo", message: "Measure Isc (short-circuit current) with a DC clamp meter or PV tester." });
+  } else if (r.iscA > panel.iscA * 1.25) {
+    checks.push({ code: "ISC", status: "fail", message: `${f1(r.iscA)} A is more than 1.25 \xD7 the panel's ${panel.iscA} A Isc: two strings may be paralleled by mistake.` });
+  } else if (expectedIscA == null) {
+    checks.push({ code: "ISC", status: "warn", message: `${f1(r.iscA)} A. Enter the irradiance (W/m\xB2) to compare with the expected current.` });
+  } else {
+    const dev = r.iscA / expectedIscA - 1;
+    const st = Math.abs(dev) <= 0.1 ? "pass" : Math.abs(dev) <= 0.2 ? "warn" : "fail";
+    checks.push({
+      code: "ISC",
+      status: st,
+      message: `${f1(r.iscA)} A vs ${f1(expectedIscA)} A expected at ${r.irradianceWm2} W/m\xB2 (${pct2(dev)}).${st === "pass" ? "" : " Check for shading, soiling, a bad connector or a low irradiance reading."}`
+    });
+  }
+  const iso = insulationTest(maxArrayVocV);
+  if (!r || !has(r.risoPosMOhm) || !has(r.risoNegMOhm)) {
+    checks.push({ code: "RISO", status: "todo", message: `Test insulation + and \u2212 to earth at ${iso.testV} V DC; at least ${iso.minMOhm} M\u03A9 each.` });
+  } else {
+    const low = Math.min(r.risoPosMOhm, r.risoNegMOhm);
+    checks.push({
+      code: "RISO",
+      status: low >= iso.minMOhm ? "pass" : "fail",
+      message: low >= iso.minMOhm ? `+ ${r.risoPosMOhm} M\u03A9, \u2212 ${r.risoNegMOhm} M\u03A9 at ${iso.testV} V (min ${iso.minMOhm} M\u03A9).` : `${low} M\u03A9 is under ${iso.minMOhm} M\u03A9: find the earth fault (damaged cable, wet connector) before energising.`
+    });
+  }
+  if (!r || r.polarityOk == null) checks.push({ code: "POLARITY", status: "todo", message: "Check polarity at the isolator before connecting." });
+  else checks.push({ code: "POLARITY", status: r.polarityOk ? "pass" : "fail", message: r.polarityOk ? "Polarity correct." : "Polarity reversed: swap before connecting the inverter." });
+  return { expected: e, reading: r, expectedVocV, expectedIscA, panelsImplied, checks, status: worst(checks.map((c) => c.status)) };
+}
+function matchChecks(list) {
+  const out = /* @__PURE__ */ new Map();
+  const groups = /* @__PURE__ */ new Map();
+  for (const s of list) {
+    if (!s.reading || !has(s.reading.vocV)) continue;
+    const g = `${s.expected.mppt}:${s.expected.series}`;
+    groups.set(g, [...groups.get(g) ?? [], s]);
+  }
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const vs = g.map((s) => s.reading.vocV);
+    const spread = Math.max(...vs) - Math.min(...vs);
+    for (const s of g)
+      out.set(s.expected.key, {
+        code: "MATCH",
+        status: spread <= MATCH_TOLERANCE_V ? "pass" : "warn",
+        message: `Strings on MPPT ${s.expected.mppt} differ by ${f1(spread)} V (aim \u2264 ${MATCH_TOLERANCE_V} V).`
+      });
+  }
+  return out;
+}
+function assessStrings(expected, readings, panel, inv) {
+  const maxVoc = Math.max(0, ...expected.map((e) => e.vocColdV));
+  const list = expected.map((e) => assessString(e, readings.find((r) => r.key === e.key) ?? null, panel, inv, maxVoc));
+  const match = matchChecks(list);
+  return list.map((s) => {
+    const m = match.get(s.expected.key);
+    if (!m) return s;
+    const checks = [...s.checks, m];
+    return { ...s, checks, status: worst(checks.map((c) => c.status)) };
+  });
+}
+function assessEarthing(ohm) {
+  if (!has(ohm)) return { status: "todo", message: `Measure the earth electrode with a 3-pole tester; target under ${EARTH_TARGET_OHM} \u03A9.` };
+  return ohm < EARTH_TARGET_OHM ? { status: "pass", message: `${ohm} \u03A9, under the ${EARTH_TARGET_OHM} \u03A9 target.` } : { status: "fail", message: `${ohm} \u03A9 is not under ${EARTH_TARGET_OHM} \u03A9: add a rod or enhancement compound and measure again (E-6).` };
+}
 export {
   AC_BREAKERS_A,
   BACKUP_LOAD_PRESETS,
   BOM_ITEMS,
   CLASS_T_FUSES_A,
+  COMMISSIONING_RULES_CHECKED,
   DC_MCCB_A,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_BACKUP_EFFICIENCY,
   DEFAULT_FINANCING_PLANS,
   DEFAULT_MOUNTING,
   DEFAULT_RUNS,
+  DEFAULT_TC_VOC_PCT,
   DEFAULT_TERMS,
+  EARTH_TARGET_OHM,
   ENGINE_VERSION,
   FINANCING_AS_OF,
   IDEAL_ROOF,
+  MATCH_TOLERANCE_V,
   PAGE_H,
   PAGE_W,
   PEE_DISCLAIMER,
@@ -3593,6 +3736,9 @@ export {
   STANDARD_PANEL_WIDTH_MM,
   StringAllocator,
   acProtection,
+  assessEarthing,
+  assessString,
+  assessStrings,
   atLeastHoursText,
   backupChecks,
   backupDailyKwh,
@@ -3636,16 +3782,21 @@ export {
   egcMm2,
   equalSplits,
   equipmentCostPhp,
+  expectedIscAt,
+  expectedStrings,
+  expectedVocAt,
   fillSurfaces,
   financingLine,
   financingRows,
   goodwe_6k_2026_11_30_exports as goodwe6k,
   hotVmpFactor,
   hoursText,
+  insulationTest,
   inverterBatteryFit,
   inverterPrices,
   isNetMetering,
   jinko_590_2026_11_30_exports as jinko590,
+  matchChecks,
   maxSeries,
   minQtyNote,
   minSeries,
@@ -3703,5 +3854,6 @@ export {
   unresolvedReds,
   voltageDropPct,
   withAssumptions,
-  withCompatibility
+  withCompatibility,
+  worst
 };
