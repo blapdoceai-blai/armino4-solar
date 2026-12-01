@@ -5,6 +5,7 @@
 - `rls_test.sql`: row-level security as different users (owner, sales, engineer, crew, client portal, another company).
 - `permits_test.sql`: permit steps and files (migration 27) stay inside the company, files sit under `<company>/<client>/`, crew read only, portal clients see nothing.
 - `installation_test.sql`: installation jobs, stages, readings and photos (migration 28) apply twice without errors, stay inside the company, crew record work and photos but cannot delete a job or another person's photo, portal clients see nothing.
+- `aftersales_test.sql`: warranties, maintenance tasks and visits, service tickets and photos (migration 29) apply twice without errors, stay inside the company, ticket photos sit under `<company>/<client>/service/` on a ticket of the same client, crew record work but cannot delete a warranty, a ticket or another person's visit or photo, portal clients see nothing.
 - `design_bundle_test.sql`: designs can only be written by the server through `save_design_bundle`. It also checks that overrides carry over on a re-save, quoted designs are archived, cross-company saves are refused, the catalog seed is present and `start_company` works.
 
 ```

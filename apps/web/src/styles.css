@@ -236,3 +236,18 @@ td.warn { color: var(--warn); }
 .install-checks li.warn { color: var(--warn); }
 .install-checks li.todo { color: var(--muted); }
 .install-asbuilt { width: 100%; box-sizing: border-box; }
+
+/* After-sales tab */
+.aftersales-list { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
+.aftersales-item { border: 1px solid var(--line); border-left-width: 4px; border-radius: 6px; padding: 8px 10px; min-width: 0; }
+.aftersales-item.pass { border-left-color: var(--pass); }
+.aftersales-item.warn { border-left-color: var(--warn); }
+.aftersales-item.fail { border-left-color: var(--fail); }
+.aftersales-item textarea, .aftersales-item input:not([type=checkbox]), .aftersales-item select { width: 100%; min-width: 0; box-sizing: border-box; }
+.aftersales-alerts { margin: 8px 0 0; padding-left: 18px; font-size: 13px; text-align: left; }
+.aftersales-alerts li.fail { color: var(--fail); }
+.aftersales-alerts li.warn { color: var(--warn); }
+.aftersales-log { margin-top: 10px; display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.aftersales-log .grid3 { width: 100%; }
+.aftersales-visits { list-style: none; padding: 0; margin: 10px 0 0; font-size: 13px; }
+.aftersales-visits li { display: flex; justify-content: space-between; gap: 8px; padding: 4px 0; border-bottom: 1px dashed var(--line); overflow-wrap: anywhere; }
