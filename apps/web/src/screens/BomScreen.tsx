@@ -3,11 +3,14 @@ import type { BomLine, BomSection } from '@armino4/solar-engine';
 import type { OptionView } from '../compute';
 import { peso, peso2 } from '../format';
 import type { ProjectState } from '../state';
+import { printMaterialsList } from '../materials-list';
 
 interface Props {
   v: OptionView;
   set: (fn: (p: ProjectState) => ProjectState) => void;
   goto: (tab: 'checks') => void;
+  clientName: string;
+  companyName?: string;
 }
 
 const SECTIONS: { id: BomSection; name: string }[] = [
@@ -22,7 +25,7 @@ const SECTIONS: { id: BomSection; name: string }[] = [
   { id: 'other', name: 'Other' },
 ];
 
-export function BomScreen({ v, set, goto }: Props) {
+export function BomScreen({ v, set, goto, clientName, companyName }: Props) {
   const label = v.option.label;
   const editKey = (l: BomLine) => `${label}:${l.itemId}`;
 
@@ -58,9 +61,20 @@ export function BomScreen({ v, set, goto }: Props) {
       <section className="card">
         <div className="row-between">
           <h2>Purchasing list · {label}</h2>
-          <button className="ghost small" onClick={reset}>
-            Reset to engine
-          </button>
+          <div className="row">
+            <button
+              className="small"
+              title="Items, quantities and suppliers for your purchasing staff. No prices."
+              onClick={() =>
+                printMaterialsList({ lines: v.bom.lines, clientName, option: label, companyName, date: new Date().toISOString().slice(0, 10) })
+              }
+            >
+              Print materials list (no prices)
+            </button>
+            <button className="ghost small" onClick={reset}>
+              Reset to engine
+            </button>
+          </div>
         </div>
         <div className="totals">
           <div>
