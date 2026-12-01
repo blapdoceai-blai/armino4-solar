@@ -854,6 +854,20 @@ var INVERTER_CURRENTS = {
 };
 
 // src/sizing.ts
+function runnerUps(ranked, chosen, brand, n = 2) {
+  const rest = ranked.filter((x) => x !== chosen);
+  const out = [];
+  const seen = new Set(chosen ? [brand(chosen).toLowerCase()] : []);
+  for (const x of rest) {
+    if (out.length >= n) break;
+    if (!seen.has(brand(x).toLowerCase())) {
+      out.push(x);
+      seen.add(brand(x).toLowerCase());
+    }
+  }
+  for (const x of rest) if (out.length < n && !out.includes(x)) out.push(x);
+  return out;
+}
 function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   const alloc = new StringAllocator(panel, inv, a);
   const perPanel = panel.watts / 1e3 * specificYield(a);
@@ -893,11 +907,15 @@ function inverterBatteryFit(i, b2) {
   return i.compatibleBatteryIds.includes(b2.id) ? 0 : (b2.inverterBrandsListed ?? []).some((x) => x.toLowerCase() === i.brand.toLowerCase()) ? 1 : 2;
 }
 function candidates(input) {
+  const ranked = rankedInverters(input);
+  const best = Math.min(...ranked.map((i) => inverterBatteryFit(i, input.battery)));
+  return ranked.filter((i) => inverterBatteryFit(i, input.battery) === best);
+}
+function rankedInverters(input) {
   const b2 = input.battery;
   const fit = (i) => inverterBatteryFit(i, b2);
   const price = (i) => input.inverterPrices?.[i.id] ?? Infinity;
   const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b2.nominalV <= 60 ? "LV" : "HV"));
-  const best = Math.min(...all.map(fit));
   const unpriced = (i) => input.inverterPrices && input.inverterPrices[i.id] == null ? 1 : 0;
   const quality = (i) => {
     const t = INVERTER_CURRENTS[i.id];
@@ -909,8 +927,8 @@ function candidates(input) {
     for (let k = 0; k < a.length; k++) if (a[k] != null && b3[k] != null && a[k] !== b3[k]) return b3[k] - a[k];
     return 0;
   };
-  return all.filter((i) => fit(i) === best).sort(
-    (x, y) => unpriced(x) - unpriced(y) || x.acKw - y.acKw || (x.specsUnverified ? 1 : 0) - (y.specsUnverified ? 1 : 0) || better(x, y) || price(x) - price(y)
+  return [...all].sort(
+    (x, y) => fit(x) - fit(y) || unpriced(x) - unpriced(y) || x.acKw - y.acKw || (x.specsUnverified ? 1 : 0) - (y.specsUnverified ? 1 : 0) || better(x, y) || price(x) - price(y)
   );
 }
 function pickInverter(kwp, input) {
@@ -968,6 +986,15 @@ function buildOption(label, targetOffset, input) {
   const batteryKwh = batteryCount * unit;
   const inverter = pickInverterForArrays(prod.kWp, arrays, input);
   const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
+  const takesAll = (i) => i.maxPvKwp >= prod.kWp && proposeStrings(arrays, surfaces, panel, i, a).unstrung.length === 0;
+  const inverterRunnerUps = runnerUps(
+    // Only inverters the battery maker names (or better), so a runner-up doesn't bring a red check.
+    rankedInverters(input).filter(
+      (i) => i === inverter || inverterBatteryFit(i, battery) <= Math.max(1, inverterBatteryFit(inverter, battery)) && takesAll(i)
+    ),
+    inverter,
+    (i) => i.brand
+  );
   const cutoff = 1 - a.batteryDoD;
   const socAt6pm = Math.min(1, cutoff + sur * a.chargeEfficiency / batteryKwh);
   const checks = runSafetyChecks({
@@ -1000,6 +1027,7 @@ function buildOption(label, targetOffset, input) {
     checks,
     limitedBySite,
     skippedSurfaces: skipped,
+    inverterRunnerUps,
     assumptions: a
   };
 }
@@ -2271,7 +2299,10 @@ function batteryScore(x, inverters, supplyPhase, prices) {
   ];
 }
 function recommendBattery(batteries, inverters, supplyPhase, prices) {
-  return [...batteries].sort((a, b2) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b2, inverters, supplyPhase, prices)))[0];
+  return rankBatteries(batteries, inverters, supplyPhase, prices)[0];
+}
+function rankBatteries(batteries, inverters, supplyPhase, prices) {
+  return [...batteries].sort((a, b2) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b2, inverters, supplyPhase, prices)));
 }
 function batteryAlternatives(current, batteries, inverters, supplyPhase, prices) {
   const mine = FIT_RANK[batteryFit(current, inverters, supplyPhase)];
@@ -2417,12 +2448,14 @@ export {
   proposeStrings,
   quoteOptionFromProject,
   quoteTotals,
+  rankBatteries,
   recommendBattery,
   recommendPanel,
   recommendPanelForJob,
   rowLengthMm,
   rowsFromArrays,
   runSafetyChecks,
+  runnerUps,
   sameOrientation,
   savings,
   secondBattery,

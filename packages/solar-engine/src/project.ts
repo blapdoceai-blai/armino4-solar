@@ -384,7 +384,12 @@ function batteryScore(x: BatterySpec, inverters: InverterSpec[], supplyPhase: Su
  * Pass `inverters` already merged with written confirmations (withCompatibility).
  */
 export function recommendBattery(batteries: BatterySpec[], inverters: InverterSpec[], supplyPhase: SupplyPhase, prices: PriceEntry[]): BatterySpec | undefined {
-  return [...batteries].sort((a, b) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b, inverters, supplyPhase, prices)))[0];
+  return rankBatteries(batteries, inverters, supplyPhase, prices)[0];
+}
+
+/** Every battery, best first, by the same rule as recommendBattery. */
+export function rankBatteries(batteries: BatterySpec[], inverters: InverterSpec[], supplyPhase: SupplyPhase, prices: PriceEntry[]): BatterySpec[] {
+  return [...batteries].sort((a, b) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b, inverters, supplyPhase, prices)));
 }
 
 /** Batteries with better compatibility than `current`, best first (for the red BATTERY_COMPAT remark). */

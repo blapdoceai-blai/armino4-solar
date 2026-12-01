@@ -1,4 +1,5 @@
 import type { Computed } from '../compute';
+import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
 import { type ProjectState } from '../state';
 
@@ -73,6 +74,14 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
                 <dt>Panels</dt>
                 <dd>
                   {o.production.panels} × {panel.brand} {panel.watts} W = {num(o.production.kWp, 2)} kWp
+                  <RunnerUps
+                    items={c.eq.panelRunnerUps.map((x) => ({
+                      id: x.panel.id,
+                      text: `${x.panel.brand} ${x.panel.watts} W`,
+                      price: x.unitPricePhp != null ? `${peso(x.unitPricePhp)} each` : 'price TBD',
+                    }))}
+                    use={(id) => set((s) => ({ ...s, panelId: id }))}
+                  />
                 </dd>
                 <dt>Where</dt>
                 <dd>
@@ -90,12 +99,21 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
                 <dt>Inverter</dt>
                 <dd>
                   {o.inverter.model}
+                  <RunnerUps
+                    items={(o.inverterRunnerUps ?? []).map((x) => ({ id: x.id, text: x.model, price: priceText(x.id) }))}
+                    use={(id) => set((s) => ({ ...s, inverterId: id }))}
+                    note="for every option"
+                  />
                 </dd>
                 <dt>Strings</dt>
                 <dd>{o.strings.length ? wiringText(o.strings, p.surfaces, o.inverter.mppts?.map((x) => x.inputs) ?? o.inverter.inputsPerMppt).join('; ') : 'none'}</dd>
                 <dt>Battery</dt>
                 <dd>
                   {o.batteryCount} × {battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}
+                  <RunnerUps
+                    items={c.eq.batteryRunnerUps.map((x) => ({ id: x.id, text: x.model, price: priceText(x.id) }))}
+                    use={(id) => set((s) => ({ ...s, batteryId: id }))}
+                  />
                 </dd>
                 <dt>Night</dt>
                 <dd>
@@ -161,4 +179,31 @@ const MAIN_SECTIONS = new Set(['panels', 'inverter', 'battery']);
 /** Panels, inverter or battery without a price on this option's purchasing list. */
 function mainUnpriced(lines: { section: string; qty: number; unitPricePhp: number | null; description: string }[]): string[] {
   return [...new Set(lines.filter((l) => MAIN_SECTIONS.has(l.section) && l.qty > 0 && l.unitPricePhp == null).map((l) => l.description))];
+}
+
+const priceText = (id: string) => {
+  const x = priceOf(id);
+  return x != null ? peso(x) : 'price TBD';
+};
+
+/**
+ * The 2nd and 3rd recommendation under a line, by the same best-first rule (Billy 2026-12-01).
+ * "Use" makes it the installer's choice; the safety checks run on it like any other pick.
+ */
+function RunnerUps({ items, use, note }: { items: { id: string; text: string; price: string }[]; use: (id: string) => void; note?: string }) {
+  if (!items.length) return null;
+  return (
+    <ol className="runner-ups" start={2}>
+      {items.map((x) => (
+        <li key={x.id}>
+          <span className="muted small">
+            {x.text} · {x.price}
+          </span>{' '}
+          <button className="link small" title={note ? `Use this one ${note}` : 'Use this one'} onClick={() => use(x.id)}>
+            Use
+          </button>
+        </li>
+      ))}
+    </ol>
+  );
 }
