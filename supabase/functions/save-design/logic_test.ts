@@ -74,6 +74,14 @@ Deno.test('export mode: only zero or net-metering get through', () => {
   assert(old.assumptions.exportMode === 'zero', 'missing export mode is not zero');
 });
 
+Deno.test('brownout loads: a cleaned list gets through, anything else keeps the default list', () => {
+  const ok = parseRequest({ ...body, assumptions: { ...(body.assumptions as object), backupLoads: [{ name: 'Fridge', watts: 150, qty: 1, hoursPerDay: 10, on: true }, 'x'] } }) as SaveRequest;
+  const loads = (ok.assumptions as any).backupLoads;
+  assert(loads.length === 1 && loads[0].name === 'Fridge' && loads[0].on === true, 'brownout loads not cleaned');
+  const none = parseRequest({ ...body, assumptions: { ratePhpPerKwh: 16, backupLoads: 'all' } }) as SaveRequest;
+  assert(JSON.stringify((none.assumptions as any).backupLoads) === JSON.stringify((engine.DEFAULT_ASSUMPTIONS as any).backupLoads), 'default list missing');
+});
+
 Deno.test('database rows give the same designs as the engine fixture', () => {
   const b = designBundle(parseRequest(body) as SaveRequest, rows);
   assert(typeof b !== 'string', String(b));

@@ -15,7 +15,7 @@ interface Props {
   c: Computed | null;
 }
 
-type NumKey = { [K in keyof Assumptions]: Assumptions[K] extends number ? K : never }[keyof Assumptions];
+type NumKey = { [K in keyof Assumptions]-?: Assumptions[K] extends number ? K : never }[keyof Assumptions];
 
 const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: string; pct?: boolean }[] = [
   { key: 'ratePhpPerKwh', label: 'Meralco rate', step: 0.01, unit: '₱/kWh' },
@@ -32,7 +32,7 @@ const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: stri
   { key: 'mountingSparesPct', label: 'Mounting spares', step: 0.01, pct: true },
   { key: 'cloudyFactor', label: 'Cloudy day: solar output', step: 0.05, pct: true },
   { key: 'rainyFactor', label: 'Rainy day: solar output', step: 0.05, pct: true },
-  { key: 'backupLoadKw', label: 'Backup load (essential loads panel)', step: 0.5, unit: 'kW' },
+  { key: 'backupLoadKw', label: 'Backup load if no brownout loads are ticked', step: 0.5, unit: 'kW' },
 ];
 
 function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string }) {

@@ -1,3 +1,4 @@
+import { BACKUP_LOAD_PRESETS, DEFAULT_BACKUP_EFFICIENCY } from './backup.js';
 import type { Assumptions, Direction, SurfaceType } from './types.js';
 
 /**
@@ -27,6 +28,9 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
   // 30 Nov 2026: essential-loads panel (lights, ref, wifi, fans, one 1 HP aircon). A typical figure, not
   // measured; enter the client's real loads.
   backupLoadKw: 3,
+  // 1 Dec 2026: brownout loads list (typical PH watts, editable); the ticked ones replace backupLoadKw.
+  backupLoads: BACKUP_LOAD_PRESETS,
+  backupEfficiency: DEFAULT_BACKUP_EFFICIENCY,
   // 1 Dec 2026: zero export stays the default (doc 02 §9, doc 04). Net metering (RA 9513, ERC net-metering rules)
   // credits each exported kWh at the DU's blended generation cost, not the retail rate. Proxy: Meralco's
   // generation charge for November 2026, ₱10.6349/kWh (Meralco GC table 11-2026). Re-check monthly.

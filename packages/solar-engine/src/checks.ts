@@ -1,3 +1,4 @@
+import { backupLoadKwOf } from './backup.js';
 import { designDcLimitV, mpptLimits, stringVocCold, summariseMppts } from './strings.js';
 import type {
   Assumptions,
@@ -34,7 +35,7 @@ const DEFAULT_BACKUP_LOAD_KW = 3;
  * The inverter's backup output and the batteries' discharge current must both carry the backup load.
  */
 export function backupChecks(inv: InverterSpec, a: Assumptions, battery?: BatterySpec, batteryCount = 0): CheckResult[] {
-  const load = a.backupLoadKw ?? DEFAULT_BACKUP_LOAD_KW;
+  const load = backupLoadKwOf({ backupLoadKw: a.backupLoadKw ?? DEFAULT_BACKUP_LOAD_KW, backupLoads: a.backupLoads });
   const out: CheckResult[] = [];
   if (!inv.batteryClass) return out;
   if (load > inv.acKw) {

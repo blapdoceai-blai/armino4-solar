@@ -276,7 +276,7 @@ describe('inverters of the same size', async () => {
 describe('essential-loads backup checks', async () => {
   const { backupChecks, goodwe6k, dyness } = await import('../src/index.js');
   const inv = goodwe6k.GOODWE_ES_UNIQ_6K;
-  const st = (load: number, n = 1) => backupChecks(inv, { ...A, backupLoadKw: load }, dyness.DYNESS_DL5, n).map((r) => `${r.code}:${r.status}`);
+  const st = (load: number, n = 1) => backupChecks(inv, { ...A, backupLoadKw: load, backupLoads: [] }, dyness.DYNESS_DL5, n).map((r) => `${r.code}:${r.status}`);
   it('passes, warns over 80% and fails over the inverter rating', () => {
     expect(st(3)).toEqual(['BACKUP_INVERTER:pass', 'BACKUP_BATTERY:pass']);
     expect(st(5)).toContain('BACKUP_INVERTER:warn');
@@ -287,7 +287,7 @@ describe('essential-loads backup checks', async () => {
     expect(st(5.5, 2)).toContain('BACKUP_BATTERY:pass');
   });
   it('a design saved before the field uses 3 kW', () => {
-    const { backupLoadKw: _, ...old } = A;
+    const { backupLoadKw: _, backupLoads: _l, ...old } = A;
     expect(backupChecks(inv, old as typeof A)[0]!.value).toBe(3);
   });
 });

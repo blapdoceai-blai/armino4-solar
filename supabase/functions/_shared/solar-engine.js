@@ -5,6 +5,88 @@ var __export = (target, all) => {
     __defProp(target, name, { get: all[name], enumerable: true });
 };
 
+// src/backup.ts
+var BACKUP_LOAD_PRESETS = [
+  { id: "lights", name: "LED lights", watts: 10, qty: 8, hoursPerDay: 6, on: true },
+  // Inverter-type 2-door ref: the compressor runs about 10 of 24 hours (≈1.5 kWh/day).
+  { id: "ref", name: "Refrigerator (inverter, 2-door)", watts: 150, qty: 1, hoursPerDay: 10, on: true, motor: true },
+  { id: "router", name: "Wi-Fi router / modem", watts: 15, qty: 1, hoursPerDay: 24, on: true },
+  { id: "fan", name: "Electric fan", watts: 60, qty: 2, hoursPerDay: 8, on: true, motor: true },
+  { id: "tv", name: 'LED TV 43\u201350"', watts: 80, qty: 1, hoursPerDay: 5, on: true },
+  { id: "chargers", name: "Phones and laptop charging", watts: 65, qty: 1, hoursPerDay: 4, on: true },
+  { id: "aircon", name: "Aircon 1 HP inverter (split)", watts: 900, qty: 1, hoursPerDay: 8, on: true, motor: true },
+  { id: "pump", name: "Water pump 0.5 HP", watts: 450, qty: 1, hoursPerDay: 1, on: false, motor: true },
+  { id: "cctv", name: "CCTV / NVR", watts: 40, qty: 1, hoursPerDay: 24, on: false },
+  { id: "pc", name: "Desktop computer", watts: 200, qty: 1, hoursPerDay: 6, on: false },
+  { id: "ricecooker", name: "Rice cooker", watts: 600, qty: 1, hoursPerDay: 1, on: false },
+  { id: "washer", name: "Washing machine", watts: 500, qty: 1, hoursPerDay: 1, on: false, motor: true },
+  { id: "aircon2", name: "Aircon 1.5 HP inverter (split)", watts: 1300, qty: 1, hoursPerDay: 8, on: false, motor: true }
+];
+var DEFAULT_BACKUP_EFFICIENCY = 0.95;
+var ticked = (loads = []) => loads.filter((l) => l.on && l.watts > 0 && l.qty > 0);
+var backupRunningKw = (loads = []) => ticked(loads).reduce((s, l) => s + l.watts * l.qty / 1e3, 0);
+var backupDailyKwh = (loads = []) => ticked(loads).reduce((s, l) => s + l.watts * l.qty * Math.min(24, Math.max(0, l.hoursPerDay)) / 1e3, 0);
+function backupLoadKwOf(a) {
+  const kw = backupRunningKw(a.backupLoads);
+  return kw > 0 ? Math.round(kw * 100) / 100 : a.backupLoadKw ?? 3;
+}
+function brownoutBackup(p2) {
+  const a = p2.assumptions;
+  const loads = ticked(a.backupLoads);
+  if (p2.batteryKwh <= 0 || !loads.length) return null;
+  const eff = a.backupEfficiency ?? DEFAULT_BACKUP_EFFICIENCY;
+  const usableKwh = p2.batteryKwh * a.batteryDoD * eff;
+  const at6pmKwh = Math.max(0, p2.batteryKwh * (p2.socAt6pm - (1 - a.batteryDoD)) * eff);
+  const runningKw = backupRunningKw(loads);
+  const dailyKwh = backupDailyKwh(loads);
+  const averageKw = dailyKwh / 24;
+  const h = (kwh, kw) => kw > 0 ? kwh / kw : Infinity;
+  return {
+    usableKwh,
+    runningKw,
+    averageKw,
+    dailyKwh,
+    hoursTypical: h(usableKwh, averageKw),
+    hoursAllOn: h(usableKwh, runningKw),
+    hoursFrom6pm: h(at6pmKwh, averageKw),
+    inverterKw: p2.inverterKw,
+    overInverter: runningKw > p2.inverterKw + 1e-9,
+    loadNames: loads.map((l) => l.qty > 1 ? `${l.qty} \xD7 ${l.name}` : l.name),
+    efficiency: eff
+  };
+}
+function hoursText(h) {
+  if (!Number.isFinite(h)) return "no limit";
+  if (h < 1) return "under 1 hour";
+  if (h >= 48) return `about ${Math.floor(h / 24)} days`;
+  const r = Math.round(h);
+  return `about ${r} hour${r === 1 ? "" : "s"}`;
+}
+function cleanBackupLoads(raw) {
+  if (!Array.isArray(raw)) return void 0;
+  const num = (x, max) => {
+    const n = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
+    return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0;
+  };
+  return raw.slice(0, 60).flatMap((x, i) => {
+    if (typeof x !== "object" || x === null) return [];
+    const r = x;
+    const name = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
+    if (!name) return [];
+    return [
+      {
+        id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `load-${i}`,
+        name,
+        watts: num(r.watts, 2e4),
+        qty: Math.round(num(r.qty, 100)),
+        hoursPerDay: num(r.hoursPerDay, 24),
+        on: r.on === true,
+        ...r.motor === true ? { motor: true } : {}
+      }
+    ];
+  });
+}
+
 // src/assumptions.ts
 var DEFAULT_ASSUMPTIONS = {
   ratePhpPerKwh: 16.82,
@@ -29,6 +111,9 @@ var DEFAULT_ASSUMPTIONS = {
   // 30 Nov 2026: essential-loads panel (lights, ref, wifi, fans, one 1 HP aircon). A typical figure, not
   // measured; enter the client's real loads.
   backupLoadKw: 3,
+  // 1 Dec 2026: brownout loads list (typical PH watts, editable); the ticked ones replace backupLoadKw.
+  backupLoads: BACKUP_LOAD_PRESETS,
+  backupEfficiency: DEFAULT_BACKUP_EFFICIENCY,
   // 1 Dec 2026: zero export stays the default (doc 02 §9, doc 04). Net metering (RA 9513, ERC net-metering rules)
   // credits each exported kWh at the DU's blended generation cost, not the retail rate. Proxy: Meralco's
   // generation charge for November 2026, ₱10.6349/kWh (Meralco GC table 11-2026). Re-check monthly.
@@ -276,7 +361,7 @@ function proposeStrings(arrays, surfaces, panel, inv, a) {
 var r1 = (x) => Math.round(x * 10) / 10;
 var DEFAULT_BACKUP_LOAD_KW = 3;
 function backupChecks(inv, a, battery, batteryCount = 0) {
-  const load = a.backupLoadKw ?? DEFAULT_BACKUP_LOAD_KW;
+  const load = backupLoadKwOf({ backupLoadKw: a.backupLoadKw ?? DEFAULT_BACKUP_LOAD_KW, backupLoads: a.backupLoads });
   const out = [];
   if (!inv.batteryClass) return out;
   if (load > inv.acKw) {
@@ -836,6 +921,21 @@ var DEFAULT_TERMS = {
   validityDays: 15,
   warranties: {}
 };
+function quoteBrownoutFrom(x) {
+  if (typeof x !== "object" || x === null) return null;
+  const r = x;
+  const n = (v, inf = false) => typeof v === "number" && Number.isFinite(v) ? v : inf && v === null ? Infinity : NaN;
+  const out = {
+    hoursTypical: n(r.hoursTypical, true),
+    hoursAllOn: n(r.hoursAllOn, true),
+    runningKw: n(r.runningKw),
+    dailyKwh: n(r.dailyKwh),
+    inverterKw: n(r.inverterKw),
+    ...typeof r.efficiency === "number" ? { efficiency: r.efficiency } : {},
+    loadNames: Array.isArray(r.loadNames) ? r.loadNames.map(String).slice(0, 60) : []
+  };
+  return [out.hoursTypical, out.hoursAllOn, out.runningKw, out.dailyKwh, out.inverterKw].some((v) => Number.isNaN(v)) ? null : out;
+}
 var SECTION_NAMES = {
   panels: "Solar panels",
   inverter: "Inverter",
@@ -873,6 +973,8 @@ var paybackYears = (totalPhp, monthlySavingPhp) => monthlySavingPhp > 0 ? Math.r
 var unresolvedReds = (o) => o.checks.filter((c) => c.status === "fail" && !c.override);
 var systemLine = (o) => `${o.panels} \xD7 ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
 var batteryLine = (o) => o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} \xD7 ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : "None";
+var brownoutShort = (o) => o.batteryCount > 0 && o.brownout ? `; brownout backup ${hoursText(o.brownout.hoursTypical).replace(/^about /, "\u2248 ").replace(/ hours?$/, " h")}` : "";
+var brownoutLine = (b2) => `${hoursText(b2.hoursTypical).replace(/^about/, "About")} for your chosen loads at typical use, from a full battery; ${hoursText(b2.hoursAllOn)} if everything runs at once (${b2.runningKw.toFixed(1)} kW)` + (b2.runningKw > b2.inverterKw + 1e-9 ? `. Warning: that is more than the inverter's ${b2.inverterKw} kW backup output, so not everything can run together.` : ".");
 var nightLine = (o) => o.batteryCount === 0 ? "No battery" : o.lastsNight ? "Whole night (6 pm to 6 am) on an average day" : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ""}`;
 var financingLine = (r) => {
   if (r.kind === "cash" || r.termMonths === 0) return { label: r.name, value: `${peso(r.downPaymentPhp)} upfront; saves ${peso(r.monthlySavingPhp)}/month from day one` };
@@ -914,7 +1016,7 @@ function buildQuoteDocument(i) {
       return {
         label: o.label,
         system: systemLine(o),
-        battery: batteryLine(o),
+        battery: batteryLine(o) + brownoutShort(o),
         offset: o.offset,
         monthlySavingPhp: o.monthlySavingPhp,
         totalPhp: ot.totalPhp,
@@ -929,7 +1031,8 @@ function buildQuoteDocument(i) {
       { label: "Battery", value: batteryLine(sel) },
       { label: "Expected production", value: `${sel.dailyKwh.toFixed(1)} kWh/day, about ${Math.round(sel.monthlyKwh).toLocaleString("en-PH")} kWh/month` },
       { label: "Share of your use", value: pct(sel.offset) },
-      { label: "Night coverage", value: nightLine(sel) }
+      { label: "Night coverage", value: nightLine(sel) },
+      ...sel.batteryCount > 0 && sel.brownout ? [{ label: "Brownout backup", value: brownoutLine(sel.brownout) }] : []
     ],
     equipment: [...sections].map(([section, items]) => ({ section, items })),
     price: [
@@ -966,6 +1069,9 @@ function buildQuoteDocument(i) {
     assumptions: [
       `Meralco rate \u20B1${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
       `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. ` + (netMetering ? `Net metering: surplus solar is sent to Meralco and credited at \u20B1${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? "date not set"}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.` : "Zero export: savings count only energy used on site, no net metering."),
+      ...sel.batteryCount > 0 && sel.brownout ? [
+        `Brownout backup counts the battery only (daytime sun adds more): battery kWh \xD7 ${pct(i.assumptions.batteryDoD ?? 0.9)} usable \xD7 ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC, against ${sel.brownout.dailyKwh.toFixed(1)} kWh/day for ${sel.brownout.loadNames.join(", ")}.`
+      ] : [],
       ...loanPlans.length ? [
         `Monthly payments are estimates from published bank offers (${loanPlans.map((p2) => p2.source ?? p2.name).join("; ")}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`
       ] : [],
@@ -1003,6 +1109,7 @@ function quoteOptionFromProject(po, ctx) {
     billCoverage: po.savings.billCoverage,
     exportedKwhPerDay: po.savings.exportedKwhPerDay ?? 0,
     exportCreditMonthlyPhp: po.savings.exportCreditMonthlyPhp ?? 0,
+    brownout: o.brownout ?? null,
     lines: po.bom.lines.map((l) => ({
       description: l.description,
       section: l.section,
@@ -1200,6 +1307,7 @@ function buildOption(label, targetOffset, input) {
     unstrung,
     night: nightCoverage({ capacityKwh: batteryKwh, socAt6pm, nightLoadKwh: c.nightKwh, assumptions: a }),
     socAt6pm,
+    brownout: brownoutBackup({ batteryKwh, socAt6pm, inverterKw: inverter.acKw, assumptions: a }),
     checks,
     limitedBySite,
     skippedSurfaces: skipped,
@@ -2516,6 +2624,7 @@ function toDesignBundle(r, ctx) {
         batteryFillsOnAverageDay: o.batteryFillsOnAverageDay,
         night: o.night,
         socAt6pm: o.socAt6pm,
+        brownout: o.brownout ?? null,
         limitedBySite: o.limitedBySite,
         unstrung: o.unstrung,
         savings: savings2,
@@ -2846,7 +2955,7 @@ function sheetGeneral(c) {
     ["Cold Voc factor", `\xD7 ${a.coldVocFactor}`],
     ["Hot cell temperature", `${a.hotCellTempC} \xB0C`],
     ["MPPT minimum margin", `${Math.round(a.mpptMinMargin * 100)} %`],
-    ["Backup (essential) load", `${a.backupLoadKw} kW`],
+    ["Backup (essential) load", `${backupLoadKwOf(a)} kW`],
     ["Protection sizing", "125 % of datasheet current"],
     ["PV run / battery / AC run", `${c.runs.pvStringM} m / ${c.runs.batteryM} m / ${c.runs.acM} m`]
   ]);
@@ -3213,7 +3322,7 @@ function sheetAc(c) {
   const egc = egcMm2(ac.breakerA);
   const poles = c.three ? "4P" : "2P";
   const cond = c.three ? `${mm2(ac.mm2)} 3L+N + ${mm2(egc)} G` : `${mm2(ac.mm2)} L+N + ${mm2(egc)} G`;
-  const backupA = o.assumptions.backupLoadKw * 1e3 / (c.three ? Math.sqrt(3) * 400 : 230);
+  const backupA = backupLoadKwOf(o.assumptions) * 1e3 / (c.three ? Math.sqrt(3) * 400 : 230);
   const rccbA = [25, 40, 63, 80, 100].find((x) => x >= ac.breakerA) ?? 100;
   const s = frame(c, 4, `Meralco \u2192 main panel \u2192 inverter GRID port \xB7 inverter BACK-UP port \u2192 changeover \u2192 essential-loads panel \xB7 every run = ${c.three ? "3L + N + PE" : "L + N + PE"}`);
   const W = { stroke: COLORS.ac, width: 0.55 };
@@ -3231,7 +3340,7 @@ function sheetAc(c) {
   const ways = [
     [`Solar feed ${poles} ${ac.breakerA} A`, "\u2192 inverter GRID"],
     [`Bypass feed ${poles} ${ac.breakerA} A`, "\u2192 changeover II"],
-    ["Non-backup loads", "aircon, range, others"]
+    ["Non-backup loads", "everything not on the brownout list"]
   ];
   ways.forEach((w, k) => s.box(mp.x + 24, mp.y + 4 + k * 14, 20, 9, w, {}, 1.6));
   s.line(mp.x + 19, mp.y + 19.5, mp.x + 22, mp.y + 19.5, { width: 0.4 });
@@ -3259,7 +3368,7 @@ function sheetAc(c) {
   s.box(bk.x + 2, bk.y + 3, 17, 7, [`RCCB ${poles} ${rccbA} A`, "30 mA type A"], {}, 1.5);
   s.box(bk.x + 21, bk.y + 3, 17, 7, ["AC SPD T2", c.three ? "4P 275 V" : "2P 275 V"], {}, 1.5);
   ["Lights", "Outlets", "Ref", "Wi-Fi / CCTV", "Water pump", "Spare"].forEach((t, k) => s.box(bk.x + 2 + k % 2 * 19, bk.y + 13 + Math.floor(k / 2) * 9, 17, 7, [`MCB __ A`, t], {}, 1.5));
-  s.text(bk.x + 2, bk.y + bk.h - 2, `essential loads \u2264 ${o.assumptions.backupLoadKw} kW (\u2248 ${n0(backupA)} A)`, { size: 1.6, fill: COLORS.muted });
+  s.text(bk.x + 2, bk.y + bk.h - 2, `essential loads \u2264 ${backupLoadKwOf(o.assumptions)} kW (\u2248 ${n0(backupA)} A)`, { size: 1.6, fill: COLORS.muted });
   s.line(co.x + co.w / 2, co.y, co.x + co.w / 2, bk.y + bk.h, W);
   s.text(co.x + co.w / 2 + 1, co.y - 3, cond, { size: 1.7, fill: COLORS.ac });
   s.rect(iv.x + 1, iv.y + iv.h + 6, 26, 11, { fill: COLORS.hold, stroke: COLORS.disclaimer, dash: "1 0.7" });
@@ -3361,14 +3470,14 @@ function sheetLoads(c) {
   const bp = c.hasBattery ? batteryProtection(o.inverter, c.i.battery, o.batteryCount) : null;
   const vAc = c.three ? 400 : 230;
   const egcAc = egcMm2(ac.breakerA);
-  const backupA = o.assumptions.backupLoadKw * 1e3 / (c.three ? Math.sqrt(3) * 400 : 230);
+  const backupA = backupLoadKwOf(o.assumptions) * 1e3 / (c.three ? Math.sqrt(3) * 400 : 230);
   const poles = c.three ? "4P" : "2P";
   const s = frame(c, 6, "New circuits added by the solar system \xB7 conductor ampacity and voltage drop \xB7 lengths are estimates until measured on site");
   s.text(AREA.x, AREA.y + 3, "Load schedule (new solar circuits)", { size: 2.8, weight: "bold" });
   const sched = [
     ["Ckt", "Description", "Load", "Volts", "Amps (design)", "Protection", "Conductor", "EGC"],
     ["1", `Solar feed: main panel \u2192 inverter GRID port`, `${n0(o.inverter.acKw * 1e3)} VA`, `${vAc}`, `${n1(ac.currentA)} \xD7 1.25 = ${n1(ac.needA)}`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
-    ["2", "Inverter BACK-UP port \u2192 changeover \u2192 essential-loads panel", `${n0(o.assumptions.backupLoadKw * 1e3)} VA (essential)`, `${vAc}`, `${n1(backupA)} (max ${n1(ac.currentA)})`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
+    ["2", "Inverter BACK-UP port \u2192 changeover \u2192 essential-loads panel", `${n0(backupLoadKwOf(o.assumptions) * 1e3)} VA (essential)`, `${vAc}`, `${n1(backupA)} (max ${n1(ac.currentA)})`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
     ["3", "Bypass feed: main panel \u2192 changeover II", "as ckt 2", `${vAc}`, `${n1(ac.currentA)}`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)]
   ];
   if (bp)
@@ -3432,10 +3541,12 @@ html, body { margin: 0; padding: 0; background: #fff; }
 }
 export {
   AC_BREAKERS_A,
+  BACKUP_LOAD_PRESETS,
   BOM_ITEMS,
   CLASS_T_FUSES_A,
   DC_MCCB_A,
   DEFAULT_ASSUMPTIONS,
+  DEFAULT_BACKUP_EFFICIENCY,
   DEFAULT_FINANCING_PLANS,
   DEFAULT_MOUNTING,
   DEFAULT_RUNS,
@@ -3456,6 +3567,9 @@ export {
   StringAllocator,
   acProtection,
   backupChecks,
+  backupDailyKwh,
+  backupLoadKwOf,
+  backupRunningKw,
   batteryAlternatives,
   batteryCableFor,
   batteryCableMm2,
@@ -3468,10 +3582,12 @@ export {
   batteryProtection,
   billRecommendation,
   blockingFailures,
+  brownoutBackup,
   buildBom,
   buildQuoteDocument,
   primetech_2026_11_28_exports as catalog,
   chosenInverters,
+  cleanBackupLoads,
   computeProject,
   consumptionFromBillPhp,
   consumptionFromBills,
@@ -3497,6 +3613,7 @@ export {
   financingRows,
   goodwe_6k_2026_11_30_exports as goodwe6k,
   hotVmpFactor,
+  hoursText,
   inverterBatteryFit,
   inverterPrices,
   isNetMetering,
@@ -3526,6 +3643,7 @@ export {
   priceLine,
   production,
   proposeStrings,
+  quoteBrownoutFrom,
   quoteOptionFromProject,
   quoteTotals,
   rankBatteries,

@@ -8,6 +8,7 @@
  * (PEC 2017 Art. 6.90, Billy 2026-11-30), wire sizes in THHN / PV1-F mm², and the safety checks.
  * Every sheet carries the PEE seal box and the disclaimer (project instructions, rule 3).
  */
+import { backupLoadKwOf } from '../backup.js';
 import { acProtection, batteryProtection, stringFuseA } from '../bom-builder.js';
 import { rowsFromArrays } from '../mounting.js';
 import { panelLabel } from '../production.js';
@@ -327,7 +328,7 @@ function sheetGeneral(c: Ctx): string {
     ['Cold Voc factor', `× ${a.coldVocFactor}`],
     ['Hot cell temperature', `${a.hotCellTempC} °C`],
     ['MPPT minimum margin', `${Math.round(a.mpptMinMargin * 100)} %`],
-    ['Backup (essential) load', `${a.backupLoadKw} kW`],
+    ['Backup (essential) load', `${backupLoadKwOf(a)} kW`],
     ['Protection sizing', '125 % of datasheet current'],
     ['PV run / battery / AC run', `${c.runs.pvStringM} m / ${c.runs.batteryM} m / ${c.runs.acM} m`],
   ]);
@@ -734,7 +735,7 @@ function sheetAc(c: Ctx): string {
   const egc = egcMm2(ac.breakerA);
   const poles = c.three ? '4P' : '2P';
   const cond = c.three ? `${mm2(ac.mm2)} 3L+N + ${mm2(egc)} G` : `${mm2(ac.mm2)} L+N + ${mm2(egc)} G`;
-  const backupA = (o.assumptions.backupLoadKw * 1000) / (c.three ? Math.sqrt(3) * 400 : 230);
+  const backupA = (backupLoadKwOf(o.assumptions) * 1000) / (c.three ? Math.sqrt(3) * 400 : 230);
   const rccbA = [25, 40, 63, 80, 100].find((x) => x >= ac.breakerA) ?? 100;
   const s = frame(c, 4, `Meralco → main panel → inverter GRID port · inverter BACK-UP port → changeover → essential-loads panel · every run = ${c.three ? '3L + N + PE' : 'L + N + PE'}`);
   const W = { stroke: COLORS.ac, width: 0.55 };
@@ -756,7 +757,7 @@ function sheetAc(c: Ctx): string {
   const ways = [
     [`Solar feed ${poles} ${ac.breakerA} A`, '→ inverter GRID'],
     [`Bypass feed ${poles} ${ac.breakerA} A`, '→ changeover II'],
-    ['Non-backup loads', 'aircon, range, others'],
+    ['Non-backup loads', 'everything not on the brownout list'],
   ];
   ways.forEach((w, k) => s.box(mp.x + 24, mp.y + 4 + k * 14, 20, 9, w, {}, 1.6));
   s.line(mp.x + 19, mp.y + 19.5, mp.x + 22, mp.y + 19.5, { width: 0.4 });
@@ -790,7 +791,7 @@ function sheetAc(c: Ctx): string {
   s.box(bk.x + 2, bk.y + 3, 17, 7, [`RCCB ${poles} ${rccbA} A`, '30 mA type A'], {}, 1.5);
   s.box(bk.x + 21, bk.y + 3, 17, 7, ['AC SPD T2', c.three ? '4P 275 V' : '2P 275 V'], {}, 1.5);
   ['Lights', 'Outlets', 'Ref', 'Wi-Fi / CCTV', 'Water pump', 'Spare'].forEach((t, k) => s.box(bk.x + 2 + (k % 2) * 19, bk.y + 13 + Math.floor(k / 2) * 9, 17, 7, [`MCB __ A`, t], {}, 1.5));
-  s.text(bk.x + 2, bk.y + bk.h - 2, `essential loads ≤ ${o.assumptions.backupLoadKw} kW (≈ ${n0(backupA)} A)`, { size: 1.6, fill: COLORS.muted });
+  s.text(bk.x + 2, bk.y + bk.h - 2, `essential loads ≤ ${backupLoadKwOf(o.assumptions)} kW (≈ ${n0(backupA)} A)`, { size: 1.6, fill: COLORS.muted });
   s.line(co.x + co.w / 2, co.y, co.x + co.w / 2, bk.y + bk.h, W);
   s.text(co.x + co.w / 2 + 1, co.y - 3, cond, { size: 1.7, fill: COLORS.ac });
 
@@ -905,7 +906,7 @@ function sheetLoads(c: Ctx): string {
   const bp = c.hasBattery ? batteryProtection(o.inverter, c.i.battery, o.batteryCount) : null;
   const vAc = c.three ? 400 : 230;
   const egcAc = egcMm2(ac.breakerA);
-  const backupA = (o.assumptions.backupLoadKw * 1000) / (c.three ? Math.sqrt(3) * 400 : 230);
+  const backupA = (backupLoadKwOf(o.assumptions) * 1000) / (c.three ? Math.sqrt(3) * 400 : 230);
   const poles = c.three ? '4P' : '2P';
   const s = frame(c, 6, 'New circuits added by the solar system · conductor ampacity and voltage drop · lengths are estimates until measured on site');
 
@@ -913,7 +914,7 @@ function sheetLoads(c: Ctx): string {
   const sched: string[][] = [
     ['Ckt', 'Description', 'Load', 'Volts', 'Amps (design)', 'Protection', 'Conductor', 'EGC'],
     ['1', `Solar feed: main panel → inverter GRID port`, `${n0(o.inverter.acKw * 1000)} VA`, `${vAc}`, `${n1(ac.currentA)} × 1.25 = ${n1(ac.needA)}`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
-    ['2', 'Inverter BACK-UP port → changeover → essential-loads panel', `${n0(o.assumptions.backupLoadKw * 1000)} VA (essential)`, `${vAc}`, `${n1(backupA)} (max ${n1(ac.currentA)})`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
+    ['2', 'Inverter BACK-UP port → changeover → essential-loads panel', `${n0(backupLoadKwOf(o.assumptions) * 1000)} VA (essential)`, `${vAc}`, `${n1(backupA)} (max ${n1(ac.currentA)})`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
     ['3', 'Bypass feed: main panel → changeover II', 'as ckt 2', `${vAc}`, `${n1(ac.currentA)}`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
   ];
   if (bp)

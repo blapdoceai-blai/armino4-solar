@@ -7,6 +7,7 @@
 import type { OptionLabel } from './sizing.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
 import { panelLabel } from './production.js';
+import { hoursText } from './backup.js';
 import { DEFAULT_FINANCING_PLANS, financingRows, FINANCING_AS_OF, type FinancingPlan, type FinancingRow } from './financing.js';
 
 /**
@@ -86,6 +87,35 @@ export interface QuoteCheck {
   override?: { by: string; reason: string; at: string };
 }
 
+/** The parts of BrownoutBackup the quote needs (read back from designs.results.brownout). */
+export interface QuoteBrownout {
+  hoursTypical: number;
+  hoursAllOn: number;
+  runningKw: number;
+  dailyKwh: number;
+  inverterKw: number;
+  efficiency?: number;
+  loadNames: string[];
+}
+
+/** Read results.brownout from a saved design; null when missing or malformed. */
+export function quoteBrownoutFrom(x: unknown): QuoteBrownout | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const r = x as Record<string, unknown>;
+  // JSON turns Infinity into null: a load list with no hours lasts without limit.
+  const n = (v: unknown, inf = false) => (typeof v === 'number' && Number.isFinite(v) ? v : inf && v === null ? Infinity : NaN);
+  const out = {
+    hoursTypical: n(r.hoursTypical, true),
+    hoursAllOn: n(r.hoursAllOn, true),
+    runningKw: n(r.runningKw),
+    dailyKwh: n(r.dailyKwh),
+    inverterKw: n(r.inverterKw),
+    ...(typeof r.efficiency === 'number' ? { efficiency: r.efficiency } : {}),
+    loadNames: Array.isArray(r.loadNames) ? r.loadNames.map(String).slice(0, 60) : [],
+  };
+  return [out.hoursTypical, out.hoursAllOn, out.runningKw, out.dailyKwh, out.inverterKw].some((v) => Number.isNaN(v)) ? null : out;
+}
+
 /** One saved design (one row of public.designs with its lines and checks). */
 export interface QuoteOptionInput {
   label: OptionLabel;
@@ -109,6 +139,8 @@ export interface QuoteOptionInput {
   /** Net metering only: kWh/day sent to the grid, and its credit per month (included in monthlySavingPhp). */
   exportedKwhPerDay?: number;
   exportCreditMonthlyPhp?: number;
+  /** Brownout backup on the client's ticked loads (absent on designs saved before 2026-12-01, or no loads). */
+  brownout?: QuoteBrownout | null;
   lines: QuoteBomLine[];
   checks: QuoteCheck[];
 }
@@ -124,6 +156,8 @@ export interface QuoteDocInput {
     peakSunHours: number;
     derating: number;
     nightShare: number;
+    /** For the brownout backup note; missing = 90%. */
+    batteryDoD?: number;
     /** Missing = zero export (quotes saved before 2026-12-01). */
     exportMode?: 'zero' | 'net-metering';
     exportCreditPhpPerKwh?: number;
@@ -234,6 +268,12 @@ export const unresolvedReds = (o: QuoteOptionInput) => o.checks.filter((c) => c.
 const systemLine = (o: QuoteOptionInput) => `${o.panels} × ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
 const batteryLine = (o: QuoteOptionInput) =>
   o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} × ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : 'None';
+/** "; brownout backup ≈ 21 h" for the comparison table. */
+const brownoutShort = (o: QuoteOptionInput) =>
+  o.batteryCount > 0 && o.brownout ? `; brownout backup ${hoursText(o.brownout.hoursTypical).replace(/^about /, '≈ ').replace(/ hours?$/, ' h')}` : '';
+const brownoutLine = (b: QuoteBrownout) =>
+  `${hoursText(b.hoursTypical).replace(/^about/, 'About')} for your chosen loads at typical use, from a full battery; ${hoursText(b.hoursAllOn)} if everything runs at once (${b.runningKw.toFixed(1)} kW)` +
+  (b.runningKw > b.inverterKw + 1e-9 ? `. Warning: that is more than the inverter's ${b.inverterKw} kW backup output, so not everything can run together.` : '.');
 const nightLine = (o: QuoteOptionInput) =>
   o.batteryCount === 0
     ? 'No battery'
@@ -288,7 +328,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
       return {
         label: o.label,
         system: systemLine(o),
-        battery: batteryLine(o),
+        battery: batteryLine(o) + brownoutShort(o),
         offset: o.offset,
         monthlySavingPhp: o.monthlySavingPhp,
         totalPhp: ot.totalPhp,
@@ -304,6 +344,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
       { label: 'Expected production', value: `${sel.dailyKwh.toFixed(1)} kWh/day, about ${Math.round(sel.monthlyKwh).toLocaleString('en-PH')} kWh/month` },
       { label: 'Share of your use', value: pct(sel.offset) },
       { label: 'Night coverage', value: nightLine(sel) },
+      ...(sel.batteryCount > 0 && sel.brownout ? [{ label: 'Brownout backup', value: brownoutLine(sel.brownout) }] : []),
     ],
     equipment: [...sections].map(([section, items]) => ({ section, items })),
     price: [
@@ -347,6 +388,11 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
         (netMetering
           ? `Net metering: surplus solar is sent to Meralco and credited at ₱${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? 'date not set'}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.`
           : 'Zero export: savings count only energy used on site, no net metering.'),
+      ...(sel.batteryCount > 0 && sel.brownout
+        ? [
+            `Brownout backup counts the battery only (daytime sun adds more): battery kWh × ${pct(i.assumptions.batteryDoD ?? 0.9)} usable × ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC, against ${sel.brownout.dailyKwh.toFixed(1)} kWh/day for ${sel.brownout.loadNames.join(', ')}.`,
+          ]
+        : []),
       ...(loanPlans.length
         ? [
             `Monthly payments are estimates from published bank offers (${loanPlans.map((p) => p.source ?? p.name).join('; ')}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`,
@@ -396,6 +442,7 @@ export function quoteOptionFromProject(
     billCoverage: po.savings.billCoverage,
     exportedKwhPerDay: po.savings.exportedKwhPerDay ?? 0,
     exportCreditMonthlyPhp: po.savings.exportCreditMonthlyPhp ?? 0,
+    brownout: o.brownout ?? null,
     lines: po.bom.lines.map((l) => ({
       description: l.description,
       section: l.section,

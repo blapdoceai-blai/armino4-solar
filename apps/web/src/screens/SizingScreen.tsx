@@ -1,8 +1,9 @@
-import { panelLabel } from '@armino4/solar-engine';
+import { hoursText, panelLabel } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
 import { type ProjectState } from '../state';
+import { BrownoutCard } from './BrownoutCard';
 
 interface Props {
   p: ProjectState;
@@ -120,6 +121,15 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
                 <dd>
                   Covers {pct(o.night.nightShareCovered)} · {o.night.lastsNight ? 'lasts the night' : `runs out ≈ ${clock12(o.night.runsOutAt)}`}
                 </dd>
+                <dt>Brownout</dt>
+                <dd>
+                  {o.brownout
+                    ? `${hoursText(o.brownout.hoursTypical)} on the ticked loads · ${hoursText(o.brownout.hoursAllOn)} all on`
+                    : o.batteryCount > 0
+                      ? 'no loads ticked'
+                      : 'no battery'}
+                  {o.brownout?.overInverter ? ` (over the ${o.inverter.acKw} kW backup output)` : ''}
+                </dd>
                 <dt>Equipment cost</dt>
                 <dd>{peso(v.bom.totalPhp)}{v.bom.unpricedLines.length ? ` + ${v.bom.unpricedLines.length} items bought elsewhere` : ''}</dd>
                 <dt>Saving</dt>
@@ -168,6 +178,8 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
           );
         })}
       </div>
+      <BrownoutCard p={p} c={c} set={set} />
+
       <small className="muted">
         Saving = energy used straight from the panels plus what the battery shifts to the night, times the rate
         {p.assumptions.exportMode === 'net-metering'
