@@ -158,6 +158,8 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       lastsNight: at(r, 'night', 'lastsNight') === true,
       monthlySavingPhp: n(at(r, 'savings', 'monthlySavingPhp')),
       billCoverage: n(at(r, 'savings', 'billCoverage')),
+      exportedKwhPerDay: n(at(r, 'savings', 'exportedKwhPerDay')),
+      exportCreditMonthlyPhp: n(at(r, 'savings', 'exportCreditMonthlyPhp')),
       lines: rows.lines
         .filter((l) => l.design_id === d.id)
         .sort((a, b) => a.sort_order - b.sort_order)
@@ -193,6 +195,9 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       peakSunHours: n(a.peakSunHours),
       derating: n(a.derating),
       nightShare: n(a.nightShare),
+      exportMode: a.exportMode === 'net-metering' ? 'net-metering' : 'zero',
+      exportCreditPhpPerKwh: n(a.exportCreditPhpPerKwh),
+      exportCreditDate: String(a.exportCreditDate ?? ''),
     },
     options,
     selected: sel.option_label,

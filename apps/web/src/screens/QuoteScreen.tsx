@@ -251,6 +251,11 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             price). Payback here is on the client price.
           </p>
         )}
+        <p className="muted small">
+          {p.assumptions.exportMode === 'net-metering'
+            ? `Savings include the net-metering credit for exported surplus at ₱${p.assumptions.exportCreditPhpPerKwh.toFixed(2)}/kWh (${p.assumptions.exportCreditDate}). The quote says so and adds a "Net-metering credit" line. Change it under Project & assumptions.`
+            : 'Savings assume zero export (no net metering). Switch to net metering under Project & assumptions if the client will apply for it.'}
+        </p>
       </section>
 
       <section className="card">

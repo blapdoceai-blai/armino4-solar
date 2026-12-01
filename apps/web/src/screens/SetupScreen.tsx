@@ -532,6 +532,48 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
             <input value={a.rateDate} onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, rateDate: e.target.value } }))} />
           </label>
         </div>
+        <h3>Surplus solar</h3>
+        <div className="grid3">
+          <label>
+            What happens to surplus
+            <select
+              aria-label="What happens to surplus"
+              value={a.exportMode}
+              onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportMode: e.target.value === 'net-metering' ? 'net-metering' : 'zero' } }))}
+            >
+              <option value="zero">Zero export (no credit)</option>
+              <option value="net-metering">Net metering (Meralco credits exports)</option>
+            </select>
+          </label>
+          {a.exportMode === 'net-metering' && (
+            <>
+              <label>
+                Export credit
+                <div className="with-unit">
+                  <NumberInput
+                    label="Export credit"
+                    value={a.exportCreditPhpPerKwh}
+                    step={0.01}
+                    onChange={(v) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportCreditPhpPerKwh: v } }))}
+                  />
+                  <span>₱/kWh</span>
+                </div>
+              </label>
+              <label>
+                Credit date
+                <input
+                  value={a.exportCreditDate}
+                  onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportCreditDate: e.target.value } }))}
+                />
+              </label>
+            </>
+          )}
+        </div>
+        <small>
+          {a.exportMode === 'net-metering'
+            ? `Net metering: what the house and battery can't use goes to Meralco and is credited at ₱${a.exportCreditPhpPerKwh.toFixed(2)}/kWh (Meralco's generation charge, dated ${a.exportCreditDate}), not the full ₱${a.ratePhpPerKwh.toFixed(2)} rate. Credits only reduce the bill. The client needs Meralco's net-metering approval and a bidirectional meter (systems up to 100 kW).`
+            : 'Zero export: the surplus the battery can’t store is wasted and earns nothing. Switch to net metering if the client will apply for it with Meralco.'}
+        </small>
         <small>
           Effective yield {num(a.peakSunHours * a.derating, 2)} kWh per kWp per day ({a.peakSunHours} h × {Math.round(a.derating * 100)}%).
         </small>

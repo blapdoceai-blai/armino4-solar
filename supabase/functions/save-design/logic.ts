@@ -81,6 +81,7 @@ export function cleanAssumptions(raw: unknown): Json {
       if (n !== null && n >= 0 && n < 1e6) out[k] = n;
     } else if (typeof v === 'string' && typeof raw[k] === 'string') out[k] = String(raw[k]).slice(0, 40);
   }
+  if (out.exportMode !== 'net-metering') out.exportMode = 'zero';
   return out;
 }
 

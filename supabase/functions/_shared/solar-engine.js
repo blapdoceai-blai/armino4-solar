@@ -28,7 +28,13 @@ var DEFAULT_ASSUMPTIONS = {
   rainyFactor: 0.2,
   // 30 Nov 2026: essential-loads panel (lights, ref, wifi, fans, one 1 HP aircon). A typical figure, not
   // measured; enter the client's real loads.
-  backupLoadKw: 3
+  backupLoadKw: 3,
+  // 1 Dec 2026: zero export stays the default (doc 02 §9, doc 04). Net metering (RA 9513, ERC net-metering rules)
+  // credits each exported kWh at the DU's blended generation cost, not the retail rate. Proxy: Meralco's
+  // generation charge for November 2026, ₱10.6349/kWh (Meralco GC table 11-2026). Re-check monthly.
+  exportMode: "zero",
+  exportCreditPhpPerKwh: 10.63,
+  exportCreditDate: "2026-11"
 };
 function withAssumptions(overrides = {}) {
   return { ...DEFAULT_ASSUMPTIONS, ...overrides };
@@ -471,7 +477,8 @@ function secondBattery(p2) {
   const one = p2.unitKwh * a.batteryDoD;
   const cap = p2.capAtNightNeed ? p2.nightNeedKwh : Infinity;
   const extra = Math.max(0, Math.min(into, 2 * one, cap) - Math.min(into, one, cap));
-  const monthlySavingPhp = extra * a.ratePhpPerKwh * a.daysPerMonth;
+  const perKwh = a.exportMode === "net-metering" ? Math.max(0, a.ratePhpPerKwh - Math.max(0, a.exportCreditPhpPerKwh) / a.chargeEfficiency) : a.ratePhpPerKwh;
+  const monthlySavingPhp = extra * perKwh * a.daysPerMonth;
   const paybackYears2 = monthlySavingPhp > 0 ? p2.unitPricePhp / (monthlySavingPhp * 12) : Infinity;
   const verdict = paybackYears2 <= 2.5 ? "worth it" : paybackYears2 <= 4 ? "borderline" : "not worth it";
   return {
@@ -634,22 +641,38 @@ function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
 }
 
 // src/savings.ts
+var isNetMetering = (a) => a.exportMode === "net-metering";
 function savings(p2) {
   const a = p2.assumptions;
+  const net = isNetMetering(a);
   const direct = Math.min(p2.productionKwhPerDay, p2.dayLoadKwh);
   const surplus2 = Math.max(0, p2.productionKwhPerDay - p2.dayLoadKwh);
   const shifted = Math.min(surplus2 * a.chargeEfficiency, p2.batteryKwh * a.batteryDoD, p2.nightLoadKwh);
   const self = direct + shifted;
-  const monthlySavingPhp = self * a.ratePhpPerKwh * a.daysPerMonth;
+  const leftOver = Math.max(0, surplus2 - shifted / a.chargeEfficiency);
   const usage = p2.dayLoadKwh + p2.nightLoadKwh;
+  const selfUseSavingPhp = self * a.ratePhpPerKwh * a.daysPerMonth;
+  const exported = net ? leftOver : 0;
+  const importsPhp = Math.max(0, usage - self) * a.ratePhpPerKwh * a.daysPerMonth;
+  const rawCredit = exported * Math.max(0, a.exportCreditPhpPerKwh) * a.daysPerMonth;
+  const exportCreditMonthlyPhp = Math.min(rawCredit, importsPhp);
+  const capped = net && rawCredit > importsPhp + 1e-9;
+  const credited = rawCredit > 0 ? exported * (exportCreditMonthlyPhp / rawCredit) : 0;
+  const monthlySavingPhp = selfUseSavingPhp + exportCreditMonthlyPhp;
+  const billPhp = usage * a.ratePhpPerKwh * a.daysPerMonth;
   return {
     directKwhPerDay: direct,
     shiftedKwhPerDay: shifted,
     selfConsumedKwhPerDay: self,
-    wastedKwhPerDay: Math.max(0, surplus2 - shifted / a.chargeEfficiency),
+    wastedKwhPerDay: net ? Math.max(0, exported - credited) : leftOver,
+    exportedKwhPerDay: exported,
+    exportCreditMonthlyPhp,
+    exportCreditCapped: capped,
+    selfUseSavingPhp,
     monthlySavingPhp,
-    billCoverage: usage > 0 ? self / usage : 0,
-    paybackYears: monthlySavingPhp > 0 ? p2.installedCostPhp / (monthlySavingPhp * 12) : Infinity
+    billCoverage: billPhp > 0 ? monthlySavingPhp / billPhp : 0,
+    paybackYears: monthlySavingPhp > 0 ? p2.installedCostPhp / (monthlySavingPhp * 12) : Infinity,
+    exportMode: net ? "net-metering" : "zero"
   };
 }
 
@@ -745,6 +768,7 @@ function buildQuoteDocument(i) {
   }
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
+  const netMetering = i.assumptions.exportMode === "net-metering";
   const manuf = "Per manufacturer's warranty";
   return {
     quoteNo: i.quoteNo,
@@ -787,6 +811,12 @@ function buildQuoteDocument(i) {
     savings: [
       { label: "Current bill", value: `${peso(i.monthlyBillPhp)}/month (${Math.round(i.monthlyUseKwh).toLocaleString("en-PH")} kWh)` },
       { label: "Estimated saving", value: `${peso(sel.monthlySavingPhp)}/month, ${peso(sel.monthlySavingPhp * 12)}/year` },
+      ...netMetering && (sel.exportCreditMonthlyPhp ?? 0) > 0 ? [
+        {
+          label: "Net-metering credit",
+          value: `${peso(sel.exportCreditMonthlyPhp)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString("en-PH")} kWh/month sent to Meralco`
+        }
+      ] : [],
       { label: "Share of the bill covered", value: pct(sel.billCoverage) },
       {
         label: "Simple payback",
@@ -802,7 +832,7 @@ function buildQuoteDocument(i) {
     ],
     assumptions: [
       `Meralco rate \u20B1${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
-      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. Zero export: savings count only energy used on site, no net metering.`,
+      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. ` + (netMetering ? `Net metering: surplus solar is sent to Meralco and credited at \u20B1${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? "date not set"}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.` : "Zero export: savings count only energy used on site, no net metering."),
       `Equipment prices as of ${[...new Set(sel.lines.map((l) => l.priceDate).filter(Boolean))].sort().pop() ?? i.terms.issuedOn}.${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ""}`
     ],
     notes: t.notes?.trim() || null,
@@ -835,6 +865,8 @@ function quoteOptionFromProject(po, ctx) {
     lastsNight: o.night.lastsNight,
     monthlySavingPhp: po.savings.monthlySavingPhp,
     billCoverage: po.savings.billCoverage,
+    exportedKwhPerDay: po.savings.exportedKwhPerDay ?? 0,
+    exportCreditMonthlyPhp: po.savings.exportCreditMonthlyPhp ?? 0,
     lines: po.bom.lines.map((l) => ({
       description: l.description,
       section: l.section,
@@ -3327,6 +3359,7 @@ export {
   hotVmpFactor,
   inverterBatteryFit,
   inverterPrices,
+  isNetMetering,
   jinko_590_2026_11_30_exports as jinko590,
   maxSeries,
   minQtyNote,
