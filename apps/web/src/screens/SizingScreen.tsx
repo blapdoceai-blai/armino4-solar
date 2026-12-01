@@ -1,4 +1,4 @@
-import { hoursText, panelLabel, repeatedOptions } from '@armino4/solar-engine';
+import { atLeastHoursText, panelLabel, repeatedOptions } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
@@ -143,7 +143,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
                 <dt>Brownout</dt>
                 <dd>
                   {o.brownout
-                    ? `${hoursText(o.brownout.hoursTypical)} on the ticked loads · ${hoursText(o.brownout.hoursAllOn)} all on`
+                    ? `${atLeastHoursText(o.brownout.hoursAllOn)} with the ticked loads (${num(o.brownout.runningKw, 1)} kW) all running`
                     : o.batteryCount > 0
                       ? 'no loads ticked'
                       : 'no battery'}

@@ -62,6 +62,13 @@ function hoursText(h) {
   const r = Math.round(h);
   return `about ${r} hour${r === 1 ? "" : "s"}`;
 }
+function atLeastHoursText(h) {
+  if (!Number.isFinite(h)) return "no limit";
+  if (h < 1) return "under 1 hour";
+  if (h >= 48) return `at least ${Math.floor(h / 24)} days`;
+  const r = Math.floor(h);
+  return `at least ${r} hour${r === 1 ? "" : "s"}`;
+}
 function cleanBackupLoads(raw) {
   if (!Array.isArray(raw)) return void 0;
   const num = (x, max) => {
@@ -987,8 +994,8 @@ function repeatedOptions(opts, key, keep) {
 }
 var systemLine = (o) => `${o.panels} \xD7 ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
 var batteryLine = (o) => o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} \xD7 ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : "None";
-var brownoutShort = (o) => o.batteryCount > 0 && o.brownout ? `; brownout backup ${hoursText(o.brownout.hoursTypical).replace(/^about /, "\u2248 ").replace(/ hours?$/, " h")}` : "";
-var brownoutLine = (b2) => `${hoursText(b2.hoursTypical).replace(/^about/, "About")} for your chosen loads at typical use, from a full battery; ${hoursText(b2.hoursAllOn)} if everything runs at once (${b2.runningKw.toFixed(1)} kW)` + (b2.runningKw > b2.inverterKw + 1e-9 ? `. Warning: that is more than the inverter's ${b2.inverterKw} kW backup output, so not everything can run together.` : ".");
+var brownoutShort = (o) => o.batteryCount > 0 && o.brownout ? `; brownout backup ${atLeastHoursText(o.brownout.hoursAllOn).replace(/ hours?$/, " h")}` : "";
+var brownoutLine = (b2) => `${atLeastHoursText(b2.hoursAllOn).replace(/^at/, "At").replace(/^under/, "Under")} with your chosen loads (${b2.runningKw.toFixed(1)} kW) all running, from a full battery` + (b2.runningKw > b2.inverterKw + 1e-9 ? `. Warning: that is more than the inverter's ${b2.inverterKw} kW backup output, so not everything can run together.` : ".");
 var nightLine = (o) => o.batteryCount === 0 ? "No battery" : o.lastsNight ? "Whole night (6 pm to 6 am) on an average day" : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ""}`;
 var financingLine = (r) => {
   if (r.kind === "cash" || r.termMonths === 0) return { label: r.name, value: `${peso(r.downPaymentPhp)} upfront; saves ${peso(r.monthlySavingPhp)}/month from day one` };
@@ -1090,7 +1097,7 @@ function buildQuoteDocument(i) {
       `Meralco rate \u20B1${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
       `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. ` + (netMetering ? `Net metering: surplus solar is sent to Meralco and credited at \u20B1${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? "date not set"}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.` : "Zero export: savings count only energy used on site, no net metering."),
       ...sel.batteryCount > 0 && sel.brownout ? [
-        `Brownout backup counts the battery only (daytime sun adds more): battery kWh \xD7 ${pct(i.assumptions.batteryDoD ?? 0.9)} usable \xD7 ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC, against ${sel.brownout.dailyKwh.toFixed(1)} kWh/day for ${sel.brownout.loadNames.join(", ")}.`
+        `Brownout backup assumes every chosen load runs at once (${sel.brownout.loadNames.join(", ")}), so most brownouts last longer; it counts the battery only (daytime sun adds more): battery kWh \xD7 ${pct(i.assumptions.batteryDoD ?? 0.9)} usable \xD7 ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC.`
       ] : [],
       ...loanPlans.length ? [
         `Monthly payments are estimates from published bank offers (${loanPlans.map((p2) => p2.source ?? p2.name).join("; ")}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`
@@ -3586,6 +3593,7 @@ export {
   STANDARD_PANEL_WIDTH_MM,
   StringAllocator,
   acProtection,
+  atLeastHoursText,
   backupChecks,
   backupDailyKwh,
   backupLoadKwOf,

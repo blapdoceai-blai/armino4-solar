@@ -110,6 +110,18 @@ export function hoursText(h: number): string {
   return `about ${r} hour${r === 1 ? '' : 's'}`;
 }
 
+/**
+ * The worst case for clients (Billy 2026-12-01: one number, not two): "at least 10 hours",
+ * rounded down so the client never gets less than promised.
+ */
+export function atLeastHoursText(h: number): string {
+  if (!Number.isFinite(h)) return 'no limit';
+  if (h < 1) return 'under 1 hour';
+  if (h >= 48) return `at least ${Math.floor(h / 24)} days`;
+  const r = Math.floor(h);
+  return `at least ${r} hour${r === 1 ? '' : 's'}`;
+}
+
 /** Keep a list sent from the browser sane (save-design). Undefined when it is not a list. */
 export function cleanBackupLoads(raw: unknown): BackupLoad[] | undefined {
   if (!Array.isArray(raw)) return undefined;
