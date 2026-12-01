@@ -40,12 +40,12 @@ const big = { inputs: 2, maxInputCurrentA: 36, maxIscA: 54 };
 const small = { inputs: 1, maxInputCurrentA: 18, maxIscA: 27 };
 
 export const DEYE_SG06_6K: InverterSpec = {
-  ...b, id: 'deye-sun-6k-sg06lp1', model: 'Deye SUN-6K-SG06LP1-EU 6 kW (specs unverified)', acKw: 6,
+  ...b, id: 'deye-sun-6k-sg06lp1', model: 'Deye SUN-6K-SG06LP1-EU 6 kW (specs unverified)', acKw: 6, specsUnverified: true,
   mpptCount: 2, inputsPerMppt: 1, maxInputCurrentPerMpptA: 18, maxIscPerMpptA: 27, maxPvKwp: 12,
   maxAcOutputA: 28.7, maxAcInputA: 30, acPassThroughA: 40, maxBatteryCurrentA: 135,
 };
 export const DEYE_SG02_8K: InverterSpec = {
-  ...b, id: 'deye-sun-8k-sg02lp1', model: 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)', acKw: 8,
+  ...b, id: 'deye-sun-8k-sg02lp1', model: 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)', acKw: 8, specsUnverified: true,
   mpptCount: 2, inputsPerMppt: 2, maxInputCurrentPerMpptA: 26, maxIscPerMpptA: 44, maxPvKwp: 10.4,
   maxAcOutputA: 38.3, maxAcInputA: 40, maxBatteryCurrentA: 190,
 };

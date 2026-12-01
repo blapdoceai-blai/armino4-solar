@@ -1,4 +1,4 @@
-import { batteryFill, batteryFit, catalog, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec, type Surface } from '@armino4/solar-engine';
+import { batteryFill, batteryFit, catalog, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { skippedLines } from '../skipped-text';
@@ -273,7 +273,7 @@ export function inverterSummary(c: Computed | null | undefined, battery: Equipme
     : opts.map((v) => `${v.option.label}: ${v.option.inverter.model} for ${v.option.production.panels} panels`).join('; ');
   const fits = [...new Set(invs.map((x) => inverterBatteryFit(x, battery)))];
   const fit = fits.length === 1 ? FIT_TEXT[fits[0]!] : 'suits';
-  return { short, reason: `${each}. ${same ? "It is" : "Each is"} the smallest that takes all the panels and ${fit} the ${battery.model}. Between two of the same size, the cheaper one is picked.` };
+  return { short, reason: `${each}. ${same ? "It is" : "Each is"} the smallest that takes all the panels and ${fit} the ${battery.model}. Between two of the same size, the better one is picked: datasheet-checked, more grid-to-load pass-through, more battery current, more MPPTs; price only after that.` };
 }
 
 export function SetupScreen({ p, set, eq, compat, c }: Props) {
@@ -364,6 +364,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
               ))}
               {waiting('battery')}
             </select>
+            {eq.batteryAuto ? <small className="reason">Why: {batteryWhy(eq.recBattery, batteryFit(eq.recBattery, invWithCompat, p.supplyPhase))}</small> : null}
           </label>
           <label>
             Inverter
@@ -393,9 +394,11 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           </div>
         ) : null}
         <small>
-          The app recommends each item. Panels: Tier 1 brands with PH warranty support first, at the price for this job's quantity (a pallet price only from a full pallet), panels that fit the roof, then the lowest price per watt. Batteries: the best fit with the inverter first, even
-          when it costs more, then priced models, then the lowest price per kWh. Pick another model only to
-          override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
+          The app recommends the best equipment, not the cheapest; price only decides between equals. Panels: Tier 1 brands with PH warranty support,
+          that fit the roof, then the most power on this roof, then the least power lost in the heat. Batteries: the best fit with the inverter, a model a
+          supplier sells, a known brand, then the longest life (cycles × depth of discharge), the longest warranty, and outdoor-rated (IP65). Inverters:
+          the smallest that takes all the panels, from a brand the battery maker names; between two of the same size, datasheet-checked specs, more
+          pass-through and battery current, more MPPTs. Pick another model only to override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
           {eq.panelAuto ? '' : ` Panel: you chose ${panelName(eq.panel)} instead of the recommended ${panelName(eq.recPanel)}.`}
           {eq.batteryAuto ? '' : ` Battery: you chose ${eq.battery.model} instead of the recommended ${eq.recBattery.model}.`}
           {p.inverterId && chosenInv ? ` Inverter: every option uses ${chosenInv.model}.` : ''}
@@ -535,4 +538,16 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
       </section>
     </div>
   );
+}
+
+/** One line on why the recommended battery was picked (Billy 2026-12-01: the best, not the cheapest). */
+function batteryWhy(b: BatterySpec, fit: 'pass' | 'warn' | 'fail'): string {
+  const parts = [
+    fit === 'pass' ? 'confirmed on the inverter maker\'s list' : fit === 'warn' ? `${b.brand}'s datasheet names the inverter brand (confirm in writing)` : 'no inverter here confirms it',
+  ];
+  if (b.cycleLife != null && b.dodPct != null) parts.push(`${b.cycleLife.toLocaleString('en-PH')} cycles at ${b.dodPct}% depth of discharge`);
+  else parts.push('cycle life not on file');
+  if (b.warrantyYears != null) parts.push(`${b.warrantyYears}-year warranty`);
+  if (b.ip) parts.push(b.ip === 'IP65' || b.ip === 'IP66' ? `${b.ip}, can go outdoors` : `${b.ip}, indoors only`);
+  return parts.join(', ') + '. Price only decides between equals.';
 }

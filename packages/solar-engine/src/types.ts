@@ -106,6 +106,8 @@ export interface InverterSpec {
   maxBatteryCurrentA?: number;
   /** Battery catalog ids confirmed compatible in writing. */
   compatibleBatteryIds: string[];
+  /** True while the values are a best reading, not checked against the datasheet or box label. */
+  specsUnverified?: boolean;
   tier1OrKnownBrand: boolean;
 }
 
@@ -122,6 +124,12 @@ export interface BatterySpec {
   knownBrand: boolean;
   /** Inverter brands the battery's own datasheet lists as compatible (not the inverter maker's list). */
   inverterBrandsListed?: string[];
+  /** Datasheet cycle life (e.g. 8000), at its stated DoD. */
+  cycleLife?: number;
+  /** Datasheet depth of discharge, % (e.g. 95). */
+  dodPct?: number;
+  /** Product warranty, years. */
+  warrantyYears?: number;
 }
 
 export interface Surface {

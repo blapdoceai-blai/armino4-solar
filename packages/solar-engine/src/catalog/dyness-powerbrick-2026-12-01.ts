@@ -19,6 +19,9 @@ const base = {
   maxChargeA: 200,
   maxDischargeA: 200,
   knownBrand: true,
+  cycleLife: 8000,
+  dodPct: 95,
+  warrantyYears: 10,
   inverterBrandsListed: ['SMA', 'Victron Energy', 'Ingeteam', 'Solis', 'GoodWe', 'Growatt', 'Solplanet', 'Luxpower', 'Deye', 'Sungrow'],
 };
 

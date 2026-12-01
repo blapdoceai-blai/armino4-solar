@@ -72,6 +72,9 @@ export const SOFAR_16KWH: BatterySpec = {
   ip: 'IP65',
   knownBrand: true,
   inverterBrandsListed: ['SOFAR'],
+  cycleLife: 8000,
+  dodPct: 90,
+  warrantyYears: 10,
 };
 
 export const SOFAR_BATTERIES: BatterySpec[] = [SOFAR_16KWH];
