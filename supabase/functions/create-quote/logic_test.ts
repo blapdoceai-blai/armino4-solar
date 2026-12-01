@@ -128,3 +128,22 @@ Deno.test('renders an A4 PDF with the peso sign', async () => {
   const out = Deno.env.get('QUOTE_PDF_OUT');
   if (out) await Deno.writeFile(out, bytes);
 });
+
+Deno.test('financing: optional plans are validated, defaults print when absent', () => {
+  const plans = [{ id: 'bpi', name: 'BPI solar loan', kind: 'loan', rate: 0.0599, rateBasis: 'annual', termMonths: 60, downPaymentPct: 0.1 }];
+  const r = parseRequest({ ...body, financing: plans }, '2026-12-01');
+  assert(typeof r !== 'string');
+  assertEquals((r.terms.financing as { termMonths: number }[])[0]!.termMonths, 60);
+  assertMatch(parseRequest({ ...body, financing: [{ name: 'x' }] }, '2026-12-01') as string, /financing\[0\]/);
+  const { rows, ids } = revBRows();
+  const none = parseRequest(body, '2026-12-01');
+  assert(typeof none !== 'string');
+  const input = quoteInput(ids.Better!, rows, none.terms, 'Q-261201-TEST');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  assertEquals(doc.financing!.length, 3);
+  assertMatch(doc.financing![1]!.label, /BPI solar loan/);
+  const custom = quoteInput(ids.Better!, rows, r.terms, 'Q-261201-TEST');
+  assert(typeof custom !== 'string');
+  assertMatch(engine.buildQuoteDocument(custom).financing![0]!.label, /BPI solar loan \(5\.99%\/yr, 60 mo, 10% down\)/);
+});

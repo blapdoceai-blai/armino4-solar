@@ -7,6 +7,7 @@
 import type { OptionLabel } from './sizing.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
 import { panelLabel } from './production.js';
+import { DEFAULT_FINANCING_PLANS, financingRows, FINANCING_AS_OF, type FinancingPlan, type FinancingRow } from './financing.js';
 
 /**
  * The installer's standard labour price. Labour for an option =
@@ -56,6 +57,8 @@ export interface QuoteTerms {
   /** Free text per item; blank prints "Per manufacturer's warranty". */
   warranties: { panels?: string; inverter?: string; battery?: string; workmanship?: string };
   notes?: string;
+  /** Ways to pay printed on the quote. Absent: DEFAULT_FINANCING_PLANS (dated public offers). [] prints none. */
+  financing?: FinancingPlan[];
 }
 
 export const DEFAULT_TERMS: Omit<QuoteTerms, 'issuedOn'> = {
@@ -141,6 +144,8 @@ export interface QuoteOptionSummary {
   totalPhp: number;
   paybackYears: number | null;
   blocked: boolean;
+  /** Monthly payment per enabled financing plan (cash = 0), same order as QuoteDocument.financingRows. */
+  monthlyByPlan: { planId: string; name: string; monthlyPaymentPhp: number }[];
 }
 
 export interface QuoteDocument {
@@ -159,6 +164,10 @@ export interface QuoteDocument {
   price: { label: string; amountPhp: number }[];
   totals: QuoteTotals;
   savings: { label: string; value: string }[];
+  /** Ways to pay for the priced option, as label/value lines (proposal page, PDF). */
+  financing: { label: string; value: string }[];
+  /** The same, structured. */
+  financingRows: FinancingRow[];
   overrides: { message: string; by: string; reason: string; at: string }[];
   warranties: { label: string; value: string }[];
   assumptions: string[];
@@ -232,12 +241,26 @@ const nightLine = (o: QuoteOptionInput) =>
       ? 'Whole night (6 pm to 6 am) on an average day'
       : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ''}`;
 
+/** "₱11,097/month for 120 months" / "₱1,234,567 upfront". */
+export const financingLine = (r: FinancingRow): { label: string; value: string } => {
+  if (r.kind === 'cash' || r.termMonths === 0) return { label: r.name, value: `${peso(r.downPaymentPhp)} upfront; saves ${peso(r.monthlySavingPhp)}/month from day one` };
+  const down = r.downPaymentPhp > 0 ? `${peso(r.downPaymentPhp)} down, then ` : '';
+  const net =
+    r.netMonthlyPhp <= 0
+      ? `the saving covers it with ${peso(-r.netMonthlyPhp)}/month to spare`
+      : `about ${peso(r.netMonthlyPhp)}/month more than the saving`;
+  return { label: `${r.name} (${r.terms})`, value: `${down}${peso(r.monthlyPaymentPhp)}/month; saves ${peso(r.monthlySavingPhp)}/month, so ${net}` };
+};
+
 export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   const t = i.terms;
+  const plans = t.financing ?? DEFAULT_FINANCING_PLANS;
   const sel = i.options.find((o) => o.label === i.selected);
   if (!sel) throw new Error(`Option ${i.selected} is not saved`);
   const totals = optionTotals(sel, t);
   const reds = unresolvedReds(sel);
+  const finRows = financingRows(totals.totalPhp, sel.monthlySavingPhp, plans);
+  const loanPlans = plans.filter((p) => p.enabled !== false && p.kind !== 'cash');
 
   const sections = new Map<string, { description: string; qty: number }[]>();
   for (const l of sel.lines) {
@@ -271,6 +294,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
         totalPhp: ot.totalPhp,
         paybackYears: paybackYears(ot.totalPhp, o.monthlySavingPhp),
         blocked: unresolvedReds(o).length > 0,
+        monthlyByPlan: financingRows(ot.totalPhp, o.monthlySavingPhp, plans).map((r) => ({ planId: r.planId, name: r.name, monthlyPaymentPhp: r.monthlyPaymentPhp })),
       };
     }),
     system: [
@@ -306,6 +330,8 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
         value: paybackYears(totals.totalPhp, sel.monthlySavingPhp) != null ? `${paybackYears(totals.totalPhp, sel.monthlySavingPhp)} years on the total price` : 'n/a',
       },
     ],
+    financingRows: finRows,
+    financing: finRows.map(financingLine),
     overrides: sel.checks
       .filter((c) => c.status === 'fail' && c.override)
       .map((c) => ({ message: c.message, by: c.override!.by, reason: c.override!.reason, at: c.override!.at.slice(0, 10) })),
@@ -321,6 +347,11 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
         (netMetering
           ? `Net metering: surplus solar is sent to Meralco and credited at ₱${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? 'date not set'}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.`
           : 'Zero export: savings count only energy used on site, no net metering.'),
+      ...(loanPlans.length
+        ? [
+            `Monthly payments are estimates from published bank offers (${loanPlans.map((p) => p.source ?? p.name).join('; ')}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`,
+          ]
+        : []),
       `Equipment prices as of ${[...new Set(sel.lines.map((l) => l.priceDate).filter(Boolean))].sort().pop() ?? i.terms.issuedOn}.${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ''}`,
     ],
     notes: t.notes?.trim() || null,
