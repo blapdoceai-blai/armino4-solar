@@ -87,3 +87,18 @@ describe('Uneven MPPTs (Deye SUN-10K-SG06LP1: 36 + 18 + 18 A)', () => {
     expect(res2.some((r) => r.code === 'INPUT_EXISTS_MPPT2' && r.status === 'fail')).toBe(true);
   });
 });
+
+describe('SOFAR HYD-8K-LS1-PRO uneven MPPTs (2 strings 32 A + 1 string 20 A)', () => {
+  it('can now put two strings on MPPT 1 and checks each MPPT against its own limit', async () => {
+    const { sofar } = await import('../src/index.js');
+    const inv = sofar.SOFAR_HYD_8K_LS1_PRO;
+    const { strings, unstrung } = proposeStrings([{ surfaceId: SURFACES[0]!.id, panels: 24 }], SURFACES, PANEL, inv, A);
+    expect(unstrung).toEqual([]);
+    expect([1, 2].map((m) => strings.filter((s) => s.mppt === m).length)).toEqual([2, 1]);
+    const res = runSafetyChecks({ supplyPhase: 'single', panel: PANEL, inverter: inv, battery: catalog.TIANNENG_16, strings, surfaces: SURFACES, totalPanels: 24, assumptions: A });
+    expect(res.filter((r) => r.code.startsWith('ISC_MPPT')).map((r) => [r.limit, r.status])).toEqual([
+      [40, 'pass'],
+      [25, 'pass'],
+    ]);
+  });
+});

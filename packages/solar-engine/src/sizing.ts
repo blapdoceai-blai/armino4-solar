@@ -1,3 +1,4 @@
+import { INVERTER_CURRENTS } from './catalog/inverter-currents-2026-11-30.js';
 import { specificYield } from './assumptions.js';
 import { batteryCapBySurplus, batteryKwhForTarget, nightCoverage, type NightCoverage } from './battery.js';
 import { runSafetyChecks } from './checks.js';
@@ -138,9 +139,31 @@ function candidates(input: SizingInput): InverterSpec[] {
     .filter((i) => i.batteryClass === (b.nominalV <= 60 ? 'LV' : 'HV'));
   const best = Math.min(...all.map(fit));
   // With prices given, a priced inverter always comes before an unpriced one (Billy 2026-11-30:
-  // the quote can't go out with a ₱0 inverter), then the smallest, then the cheaper.
+  // the quote can't go out with a ₱0 inverter), then the smallest that takes the panels. Between two
+  // of the same size the better one wins, not the cheaper (Billy 2026-12-01): datasheet-checked specs,
+  // more grid-to-load pass-through, more battery current, more MPPTs; price only last.
   const unpriced = (i: InverterSpec) => (input.inverterPrices && input.inverterPrices[i.id] == null ? 1 : 0);
-  return all.filter((i) => fit(i) === best).sort((x, y) => unpriced(x) - unpriced(y) || x.acKw - y.acKw || price(x) - price(y));
+  const quality = (i: InverterSpec) => {
+    const t = INVERTER_CURRENTS[i.id];
+    return [i.acPassThroughA ?? t?.acPassThroughA, i.maxBatteryCurrentA ?? t?.maxBatteryCurrentA, i.mpptCount] as const;
+  };
+  // Higher is better; a value missing on either side (not entered from the datasheet) is skipped.
+  const better = (x: InverterSpec, y: InverterSpec) => {
+    const a = quality(x);
+    const b = quality(y);
+    for (let k = 0; k < a.length; k++) if (a[k] != null && b[k] != null && a[k] !== b[k]) return b[k]! - a[k]!;
+    return 0;
+  };
+  return all
+    .filter((i) => fit(i) === best)
+    .sort(
+      (x, y) =>
+        unpriced(x) - unpriced(y) ||
+        x.acKw - y.acKw ||
+        (x.specsUnverified ? 1 : 0) - (y.specsUnverified ? 1 : 0) ||
+        better(x, y) ||
+        price(x) - price(y),
+    );
 }
 
 function pickInverter(kwp: number, input: SizingInput): InverterSpec {
@@ -160,10 +183,27 @@ function pickInverterForArrays(kwp: number, arrays: { surfaceId: string; panels:
   return fallback;
 }
 
+function provisionalInverter(targetDailyKwh: number, input: SizingInput): InverterSpec {
+  const fits = candidates(input);
+  const first = pickInverter(Infinity, input);
+  const largestPerBrand = [...new Set(fits.map((i) => i.brand))].map((brand) => fits.filter((i) => i.brand === brand).at(-1)!);
+  const placed = (inv: InverterSpec) =>
+    fillSurfaces(targetDailyKwh, input.surfaces, input.panel, inv, input.assumptions).arrays.reduce((n, x) => n + x.panels, 0);
+  let best = first;
+  let most = placed(first);
+  for (const inv of largestPerBrand) {
+    const n = placed(inv);
+    if (n > most) [best, most] = [inv, n];
+  }
+  return best;
+}
+
 function buildOption(label: OptionLabel, targetOffset: number, input: SizingInput): DesignOption {
   const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
-  // First pass with the largest suitable inverter to get string rules, then pick the real inverter.
-  const provisional = pickInverter(Infinity, input);
+  // First pass with a large suitable inverter to get string rules, then pick the real inverter.
+  // Brands string differently (Deye's MPPT starts at 150 V, so a 4-panel string can't go on it), so
+  // the largest of each brand is tried and the one that places the most panels sets the layout.
+  const provisional = provisionalInverter(c.dailyKwh * targetOffset, input);
   let { arrays, limitedBySite, skipped } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
   let prod = production(arrays, surfaces, panel, a);
   let sur = surplus(prod.dailyKwh, c.dayKwh);

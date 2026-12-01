@@ -839,6 +839,20 @@ function quoteOptionFromProject(po, ctx) {
   };
 }
 
+// src/catalog/inverter-currents-2026-11-30.ts
+var INVERTER_CURRENTS = {
+  "deye-sun-12k-sg01lp1": { maxAcOutputA: 57.4, maxAcInputA: 60, acPassThroughA: 100, maxBatteryCurrentA: 220 },
+  "deye-sun-14k-sg01lp1": { maxAcOutputA: 67, maxAcInputA: 70, acPassThroughA: 100, maxBatteryCurrentA: 250 },
+  "deye-sun-16k-sg01lp1": { maxAcOutputA: 76.5, maxAcInputA: 80, acPassThroughA: 100, maxBatteryCurrentA: 290 },
+  "deye-sun-6k-sg05lp1": { maxAcOutputA: 28.7, maxAcInputA: 30, acPassThroughA: 40, maxBatteryCurrentA: 135 },
+  "deye-sun-8k-sg05lp1": { maxAcOutputA: 38.3, maxAcInputA: 40, acPassThroughA: 50, maxBatteryCurrentA: 190 },
+  "deye-sun-10k-sg05lp1": { maxAcOutputA: 47.9, maxAcInputA: 50, acPassThroughA: 50, maxBatteryCurrentA: 210 },
+  "goodwe-hybrid-6k": { maxAcOutputA: 30, maxAcInputA: 40, maxBatteryCurrentA: 140 },
+  "goodwe-hybrid-8k": { maxAcOutputA: 40, maxAcInputA: 75, maxBatteryCurrentA: 160 },
+  "goodwe-hybrid-10k": { maxAcOutputA: 50, maxAcInputA: 75, maxBatteryCurrentA: 200 },
+  "goodwe-gw12k-es-c10": { maxAcOutputA: 60, maxAcInputA: 75, maxBatteryCurrentA: 240 }
+};
+
 // src/sizing.ts
 function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   const alloc = new StringAllocator(panel, inv, a);
@@ -885,7 +899,19 @@ function candidates(input) {
   const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b2.nominalV <= 60 ? "LV" : "HV"));
   const best = Math.min(...all.map(fit));
   const unpriced = (i) => input.inverterPrices && input.inverterPrices[i.id] == null ? 1 : 0;
-  return all.filter((i) => fit(i) === best).sort((x, y) => unpriced(x) - unpriced(y) || x.acKw - y.acKw || price(x) - price(y));
+  const quality = (i) => {
+    const t = INVERTER_CURRENTS[i.id];
+    return [i.acPassThroughA ?? t?.acPassThroughA, i.maxBatteryCurrentA ?? t?.maxBatteryCurrentA, i.mpptCount];
+  };
+  const better = (x, y) => {
+    const a = quality(x);
+    const b3 = quality(y);
+    for (let k = 0; k < a.length; k++) if (a[k] != null && b3[k] != null && a[k] !== b3[k]) return b3[k] - a[k];
+    return 0;
+  };
+  return all.filter((i) => fit(i) === best).sort(
+    (x, y) => unpriced(x) - unpriced(y) || x.acKw - y.acKw || (x.specsUnverified ? 1 : 0) - (y.specsUnverified ? 1 : 0) || better(x, y) || price(x) - price(y)
+  );
 }
 function pickInverter(kwp, input) {
   const fits = candidates(input);
@@ -901,9 +927,22 @@ function pickInverterForArrays(kwp, arrays, input) {
   }
   return fallback;
 }
+function provisionalInverter(targetDailyKwh, input) {
+  const fits = candidates(input);
+  const first = pickInverter(Infinity, input);
+  const largestPerBrand = [...new Set(fits.map((i) => i.brand))].map((brand) => fits.filter((i) => i.brand === brand).at(-1));
+  const placed = (inv) => fillSurfaces(targetDailyKwh, input.surfaces, input.panel, inv, input.assumptions).arrays.reduce((n, x) => n + x.panels, 0);
+  let best = first;
+  let most = placed(first);
+  for (const inv of largestPerBrand) {
+    const n = placed(inv);
+    if (n > most) [best, most] = [inv, n];
+  }
+  return best;
+}
 function buildOption(label, targetOffset, input) {
   const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
-  const provisional = pickInverter(Infinity, input);
+  const provisional = provisionalInverter(c.dailyKwh * targetOffset, input);
   let { arrays, limitedBySite, skipped } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
   let prod = production(arrays, surfaces, panel, a);
   let sur = surplus(prod.dailyKwh, c.dayKwh);
@@ -972,20 +1011,6 @@ function sizeOptions(input) {
     buildOption("Best", a.targetOffsetBest, input)
   ];
 }
-
-// src/catalog/inverter-currents-2026-11-30.ts
-var INVERTER_CURRENTS = {
-  "deye-sun-12k-sg01lp1": { maxAcOutputA: 57.4, maxAcInputA: 60, acPassThroughA: 100, maxBatteryCurrentA: 220 },
-  "deye-sun-14k-sg01lp1": { maxAcOutputA: 67, maxAcInputA: 70, acPassThroughA: 100, maxBatteryCurrentA: 250 },
-  "deye-sun-16k-sg01lp1": { maxAcOutputA: 76.5, maxAcInputA: 80, acPassThroughA: 100, maxBatteryCurrentA: 290 },
-  "deye-sun-6k-sg05lp1": { maxAcOutputA: 28.7, maxAcInputA: 30, acPassThroughA: 40, maxBatteryCurrentA: 135 },
-  "deye-sun-8k-sg05lp1": { maxAcOutputA: 38.3, maxAcInputA: 40, acPassThroughA: 50, maxBatteryCurrentA: 190 },
-  "deye-sun-10k-sg05lp1": { maxAcOutputA: 47.9, maxAcInputA: 50, acPassThroughA: 50, maxBatteryCurrentA: 210 },
-  "goodwe-hybrid-6k": { maxAcOutputA: 30, maxAcInputA: 40, maxBatteryCurrentA: 140 },
-  "goodwe-hybrid-8k": { maxAcOutputA: 40, maxAcInputA: 75, maxBatteryCurrentA: 160 },
-  "goodwe-hybrid-10k": { maxAcOutputA: 50, maxAcInputA: 75, maxBatteryCurrentA: 200 },
-  "goodwe-gw12k-es-c10": { maxAcOutputA: 60, maxAcInputA: 75, maxBatteryCurrentA: 240 }
-};
 
 // src/bom-builder.ts
 var BOM_ITEMS = {
@@ -1285,7 +1310,20 @@ __export(dyness_2026_11_29_exports, {
   DYNESS_STACK_LV: () => DYNESS_STACK_LV
 });
 var base = { brand: "Dyness", nominalV: 51.2, knownBrand: true, inverterBrandsListed: ["GoodWe"] };
-var DYNESS_DL5 = { ...base, id: "dyness-dl5.0f", model: "Dyness DL5.0F 5.12 kWh (100 Ah) 51.2 V IP20", ah: 100, kwh: 5.12, maxChargeA: 75, maxDischargeA: 100, ip: "IP20" };
+var DYNESS_DL5 = {
+  ...base,
+  id: "dyness-dl5.0f",
+  model: "Dyness DL5.0F 5.12 kWh (100 Ah) 51.2 V IP20",
+  ah: 100,
+  kwh: 5.12,
+  maxChargeA: 75,
+  maxDischargeA: 100,
+  ip: "IP20",
+  inverterBrandsListed: ["SMA", "Schneider", "Victron Energy", "Ingeteam", "Solis", "GoodWe", "Growatt", "Solplanet", "Luxpower", "Deye", "APsystems"],
+  cycleLife: 8e3,
+  dodPct: 95,
+  warrantyYears: 10
+};
 var DYNESS_STACK_LV = { ...base, id: "dyness-stack-lv", model: "Dyness STACK LV module 5.12 kWh (100 Ah) 51.2 V IP20", ah: 100, kwh: 5.12, maxChargeA: 75, maxDischargeA: 100, ip: "IP20" };
 var DYNESS_POWERDEPOT_G2 = { ...base, id: "dyness-powerdepot-g2", model: "Dyness PowerDepot G2 5.12 kWh (100 Ah) 51.2 V IP66", ah: 100, kwh: 5.12, maxChargeA: 75, maxDischargeA: 100, ip: "IP66" };
 var DYNESS_POWERBOX_G3 = { ...base, id: "dyness-powerbox-g3", model: "Dyness Powerbox G3 10.24 kWh (200 Ah) 51.2 V IP65", ah: 200, kwh: 10.24, maxChargeA: 100, maxDischargeA: 200, ip: "IP65" };
@@ -1309,6 +1347,9 @@ var base2 = {
   maxChargeA: 200,
   maxDischargeA: 200,
   knownBrand: true,
+  cycleLife: 8e3,
+  dodPct: 95,
+  warrantyYears: 10,
   inverterBrandsListed: ["SMA", "Victron Energy", "Ingeteam", "Solis", "GoodWe", "Growatt", "Solplanet", "Luxpower", "Deye", "Sungrow"]
 };
 var DYNESS_POWERBRICK_MAX = { ...base2, id: "dyness-powerbrick-max", model: "Dyness PowerBrick Max 16.08 kWh (314 Ah) 51.2 V IP20", ip: "IP20" };
@@ -1630,11 +1671,15 @@ var SOFAR_HYD_6K_LS1_PRO = {
   model: "SOFAR HYD-6K-LS1-PRO 6 kW",
   acKw: 6,
   inputsPerMppt: 1,
-  // really 2 + 1: entered as the smaller MPPT
+  // smaller MPPT; `mppts` has both (2 + 1)
   mpptRangeV: [60, 435],
   maxDcV: 500,
   maxInputCurrentPerMpptA: 20,
   maxIscPerMpptA: 25,
+  mppts: [
+    { inputs: 2, maxInputCurrentA: 32, maxIscA: 40 },
+    { inputs: 1, maxInputCurrentA: 20, maxIscA: 25 }
+  ],
   maxPvKwp: 12
 };
 var SOFAR_HYD_8K_LS1_PRO = { ...SOFAR_HYD_6K_LS1_PRO, compatibleBatteryIds: [], id: "sofar-hyd-8k-ls1-pro", model: "SOFAR HYD-8K-LS1-PRO 8 kW", acKw: 8, maxPvKwp: 16 };
@@ -1664,7 +1709,10 @@ var SOFAR_16KWH = {
   maxDischargeA: 200,
   ip: "IP65",
   knownBrand: true,
-  inverterBrandsListed: ["SOFAR"]
+  inverterBrandsListed: ["SOFAR"],
+  cycleLife: 8e3,
+  dodPct: 90,
+  warrantyYears: 10
 };
 var SOFAR_BATTERIES = [SOFAR_16KWH];
 var SOURCES3 = {
@@ -1851,6 +1899,7 @@ var DEYE_SG06_6K = {
   id: "deye-sun-6k-sg06lp1",
   model: "Deye SUN-6K-SG06LP1-EU 6 kW (specs unverified)",
   acKw: 6,
+  specsUnverified: true,
   mpptCount: 2,
   inputsPerMppt: 1,
   maxInputCurrentPerMpptA: 18,
@@ -1866,6 +1915,7 @@ var DEYE_SG02_8K = {
   id: "deye-sun-8k-sg02lp1",
   model: "Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)",
   acKw: 8,
+  specsUnverified: true,
   mpptCount: 2,
   inputsPerMppt: 2,
   maxInputCurrentPerMpptA: 26,
@@ -2125,6 +2175,7 @@ function recommendPanel(panels, prices) {
   return [...panels].sort((a, b2) => cmp(score(a), score(b2)))[0];
 }
 var STANDARD_PANEL_WIDTH_MM = 1140;
+var heatLoss = (p2) => Math.abs(p2.tempCoeffPmaxPct ?? -0.4);
 function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   if (!panels.length) return void 0;
   const avoid = (input.avoidBrands ?? []).map((b2) => b2.toLowerCase());
@@ -2158,8 +2209,8 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   const maxKwp = Math.max(...(standard.length ? standard : raw).map((x) => x.kWp));
   const ranked = raw.map((x) => ({ ...x, largeFormat: large(x.panel), fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 })).sort(
     (a, b2) => cmp(
-      [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
-      [b2.largeFormat ? 1 : 0, b2.eligibility, b2.fitsRoof ? 0 : 1, b2.phpPerW == null ? 1 : 0, b2.shortOfMinQty ? 1 : 0, b2.phpPerW ?? 0]
+      [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, -Math.round(a.kWp * 10), heatLoss(a.panel), a.phpPerW ?? 0],
+      [b2.largeFormat ? 1 : 0, b2.eligibility, b2.fitsRoof ? 0 : 1, b2.phpPerW == null ? 1 : 0, b2.shortOfMinQty ? 1 : 0, -Math.round(b2.kWp * 10), heatLoss(b2.panel), b2.phpPerW ?? 0]
     )
   );
   const best = ranked[0];
@@ -2168,11 +2219,17 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   parts.push(
     best.eligibility === 0 ? "Tier 1 with PH warranty support" : best.eligibility === 1 ? "Tier 1 (PH warranty support not confirmed yet)" : "No Tier 1 panel with PH warranty support is available: verify the brand"
   );
-  if (best.phpPerW != null)
-    parts.push(`lowest price per watt that fits the roof: ${peso2(best.phpPerW)}/W (${peso2(best.unitPricePhp)} each for ${best.panels} panels, ${best.supplier})`);
+  parts.push(`the most power on this roof (${best.kWp.toFixed(2)} kWp)`);
+  if (best.panel.tempCoeffPmaxPct != null) parts.push(`${Math.abs(best.panel.tempCoeffPmaxPct)}%/\xB0C power loss in the heat`);
+  if (best.phpPerW != null) parts.push(`${peso2(best.unitPricePhp)} each for ${best.panels} panels (${peso2(best.phpPerW)}/W, ${best.supplier})`);
   else parts.push("no supplier price yet");
   const cheaperNoFit = ranked.filter((x) => !x.largeFormat && x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   let reason = parts.join(", ") + ".";
+  const cheaperFit = ranked.filter(
+    (x) => x !== best && !x.largeFormat && x.eligibility === best.eligibility && x.fitsRoof && !x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW
+  );
+  if (cheaperFit.length)
+    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/\xB0C` : ""}, ${peso2(x.phpPerW)}/W)`).join(", ")}.`;
   if (cheaperNoFit.length)
     reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(", ")}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
@@ -2192,9 +2249,26 @@ function batteryFit(battery, inverters, supplyPhase) {
   return "fail";
 }
 var FIT_RANK = { pass: 0, warn: 1, fail: 2 };
+function batteryLifetimeCycles(x) {
+  return x.cycleLife != null && x.dodPct != null ? Math.round(x.cycleLife * x.dodPct / 100) : null;
+}
+function batteryOutdoorRated(x) {
+  const n = Number(/IP(\d\d)/i.exec(x.ip ?? "")?.[1] ?? 0);
+  return n >= 65;
+}
 function batteryScore(x, inverters, supplyPhase, prices) {
   const p2 = unitPrice(prices, x.id);
-  return [FIT_RANK[batteryFit(x, inverters, supplyPhase)], p2 == null ? 1 : 0, p2 == null ? 0 : p2 / x.kwh];
+  const life = batteryLifetimeCycles(x);
+  return [
+    FIT_RANK[batteryFit(x, inverters, supplyPhase)],
+    p2 == null ? 1 : 0,
+    x.knownBrand ? 0 : 1,
+    life == null ? 1 : 0,
+    -(life ?? 0),
+    -(x.warrantyYears ?? 0),
+    batteryOutdoorRated(x) ? 0 : 1,
+    p2 == null ? 0 : p2 / x.kwh
+  ];
 }
 function recommendBattery(batteries, inverters, supplyPhase, prices) {
   return [...batteries].sort((a, b2) => cmp(batteryScore(a, inverters, supplyPhase, prices), batteryScore(b2, inverters, supplyPhase, prices)))[0];
@@ -2291,6 +2365,8 @@ export {
   batteryFill,
   batteryFit,
   batteryKwhForTarget,
+  batteryLifetimeCycles,
+  batteryOutdoorRated,
   batteryProtection,
   billRecommendation,
   blockingFailures,

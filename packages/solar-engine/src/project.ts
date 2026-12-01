@@ -244,14 +244,17 @@ export interface PanelRecommendation {
 }
 
 /**
- * The rule for a design (Billy, 2026-11-30): Tier 1 brands with PH warranty support first, the
- * price for the quantity this job needs (a pallet price only from a full pallet), panels that fit
- * the roof, then the lowest ₱ per watt.
+ * The rule for a design: Tier 1 brands with PH warranty support first (Billy, 2026-11-30), panels
+ * that fit the roof, priced for the quantity this job needs (a pallet price only from a full pallet).
+ * Then the best, not the cheapest (Billy, 2026-12-01): the most kWp on this roof, then the smallest
+ * power loss in the heat (temperature coefficient of Pmax), and only then the lowest ₱ per watt.
  * Large-format panels (wider than STANDARD_PANEL_WIDTH_MM) are never picked automatically (2026-12-01):
  * a surface's panel count is measured in standard 1,134 mm modules, so a wider one may not fit the same
  * count. The installer can still choose one and re-count the surface.
  */
 export const STANDARD_PANEL_WIDTH_MM = 1140;
+/** Power lost per °C above 25 °C, as a positive number (unknown = 0.40 %/°C, worse than any datasheet so far). */
+const heatLoss = (p: PanelSpec) => Math.abs(p.tempCoeffPmaxPct ?? -0.4);
 export function recommendPanelForJob(
   input: Omit<ProjectInput, 'panel' | 'bomEdits' | 'bomExtra'>,
   panels: PanelSpec[],
@@ -292,8 +295,8 @@ export function recommendPanelForJob(
     .map((x) => ({ ...x, largeFormat: large(x.panel), fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 }))
     .sort((a, b) =>
       cmp(
-        [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, a.phpPerW ?? 0],
-        [b.largeFormat ? 1 : 0, b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, b.phpPerW ?? 0],
+        [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, -Math.round(a.kWp * 10), heatLoss(a.panel), a.phpPerW ?? 0],
+        [b.largeFormat ? 1 : 0, b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, -Math.round(b.kWp * 10), heatLoss(b.panel), b.phpPerW ?? 0],
       ),
     );
   const best = ranked[0]!;
@@ -306,11 +309,17 @@ export function recommendPanelForJob(
         ? 'Tier 1 (PH warranty support not confirmed yet)'
         : 'No Tier 1 panel with PH warranty support is available: verify the brand',
   );
-  if (best.phpPerW != null)
-    parts.push(`lowest price per watt that fits the roof: ${peso(best.phpPerW)}/W (${peso(best.unitPricePhp!)} each for ${best.panels} panels, ${best.supplier})`);
+  parts.push(`the most power on this roof (${best.kWp.toFixed(2)} kWp)`);
+  if (best.panel.tempCoeffPmaxPct != null) parts.push(`${Math.abs(best.panel.tempCoeffPmaxPct)}%/°C power loss in the heat`);
+  if (best.phpPerW != null) parts.push(`${peso(best.unitPricePhp!)} each for ${best.panels} panels (${peso(best.phpPerW)}/W, ${best.supplier})`);
   else parts.push('no supplier price yet');
   const cheaperNoFit = ranked.filter((x) => !x.largeFormat && x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   let reason = parts.join(', ') + '.';
+  const cheaperFit = ranked.filter(
+    (x) => x !== best && !x.largeFormat && x.eligibility === best.eligibility && x.fitsRoof && !x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW,
+  );
+  if (cheaperFit.length)
+    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/°C` : ''}, ${peso(x.phpPerW!)}/W)`).join(', ')}.`;
   if (cheaperNoFit.length)
     reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(', ')}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
@@ -337,15 +346,41 @@ export function batteryFit(battery: BatterySpec, inverters: InverterSpec[], supp
 
 const FIT_RANK = { pass: 0, warn: 1, fail: 2 } as const;
 
+/** Lifetime energy per kWh of capacity: cycle life × depth of discharge (8000 × 95% = 7,600). */
+export function batteryLifetimeCycles(x: BatterySpec): number | null {
+  return x.cycleLife != null && x.dodPct != null ? Math.round((x.cycleLife * x.dodPct) / 100) : null;
+}
+
+/** IP65 or better: can be installed outdoors or in a garage. */
+export function batteryOutdoorRated(x: BatterySpec): boolean {
+  const n = Number(/IP(\d\d)/i.exec(x.ip ?? '')?.[1] ?? 0);
+  return n >= 65;
+}
+
 function batteryScore(x: BatterySpec, inverters: InverterSpec[], supplyPhase: SupplyPhase, prices: PriceEntry[]): readonly number[] {
   const p = unitPrice(prices, x.id);
-  return [FIT_RANK[batteryFit(x, inverters, supplyPhase)], p == null ? 1 : 0, p == null ? 0 : p / x.kwh];
+  const life = batteryLifetimeCycles(x);
+  return [
+    FIT_RANK[batteryFit(x, inverters, supplyPhase)],
+    p == null ? 1 : 0,
+    x.knownBrand ? 0 : 1,
+    life == null ? 1 : 0,
+    -(life ?? 0),
+    -(x.warrantyYears ?? 0),
+    batteryOutdoorRated(x) ? 0 : 1,
+    p == null ? 0 : p / x.kwh,
+  ];
 }
 
 /**
- * The battery the app recommends: the best compatibility first, even when it costs more (Billy,
- * 2026-11-30), then priced models, then the lowest ₱ per kWh. A recommended battery without a
- * price needs one before the quote (the web app asks for it).
+ * The battery the app recommends. Billy 2026-12-01: "I want the best among them, not the price."
+ * 1. Compatibility with the inverter (confirmed > the battery maker names the brand > not listed).
+ * 2. Sold by a supplier (has a price): a model nobody sells us can't go on a quote.
+ * 3. Known brand.
+ * 4. Lifetime from the datasheet: cycle life × depth of discharge (unknown ranks last).
+ * 5. Longer warranty.
+ * 6. Outdoor-rated (IP65 or better).
+ * 7. Only then the lower ₱ per kWh.
  * Pass `inverters` already merged with written confirmations (withCompatibility).
  */
 export function recommendBattery(batteries: BatterySpec[], inverters: InverterSpec[], supplyPhase: SupplyPhase, prices: PriceEntry[]): BatterySpec | undefined {
