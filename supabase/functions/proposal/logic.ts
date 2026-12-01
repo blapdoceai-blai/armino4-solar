@@ -1,0 +1,308 @@
+// Pure logic for the proposal function: freeze a quote into what the client sees, check what the
+// client sends, and build/read PayMongo checkout bodies. No I/O here (tested in logic_test.ts).
+
+// deno-lint-ignore no-explicit-any
+type J = Record<string, any>;
+const isObj = (x: unknown): x is J => typeof x === 'object' && x !== null && !Array.isArray(x);
+export const LABELS = ['Good', 'Better', 'Best'] as const;
+export type Label = (typeof LABELS)[number];
+type Row = { label: string; value: string };
+
+/** One option as the client sees it. Prices are the installer's quote prices, frozen. */
+export interface ProposalOption {
+  label: Label;
+  designId: string;
+  available: boolean;
+  headline: { system: string; battery: string; offset: number; monthlySavingPhp: number; paybackYears: number | null };
+  totalPhp: number;
+  system: Row[];
+  equipment: { section: string; items: { description: string; qty: number }[] }[];
+  price: { label: string; amountPhp: number }[];
+  savings: Row[];
+  /** Monthly payment plans, when the engine's quote document carries them. */
+  financing?: Row[];
+  warranties: Row[];
+  assumptions: string[];
+}
+
+export interface ProposalContent {
+  version: 1;
+  quoteNo: string;
+  issuedOn: string;
+  validUntil: string;
+  company: { name: string; address: string | null; contact: string | null };
+  client: { name: string; address: string | null };
+  recommended: Label;
+  options: ProposalOption[];
+  notes: string | null;
+  disclaimers: string[];
+}
+
+/** The parts of the engine's QuoteDocument read here. */
+interface QuoteDocument {
+  draft: boolean;
+  selected: string;
+  validUntil: string;
+  company: { name: string; address?: string | null; contact?: string | null };
+  client: { name: string; address?: string | null };
+  summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null }[];
+  system: Row[];
+  equipment: ProposalOption['equipment'];
+  price: { label: string; amountPhp: number }[];
+  totals: { totalPhp: number };
+  savings: Row[];
+  financing?: Row[];
+  warranties: Row[];
+  assumptions: string[];
+  notes: string | null;
+  disclaimers: string[];
+}
+
+const rows = (x: unknown): Row[] | undefined =>
+  Array.isArray(x) ? x.filter((r) => isObj(r) && typeof r.label === 'string').map((r) => ({ label: String(r.label), value: String(r.value ?? '') })) : undefined;
+
+/**
+ * Runs the engine once per saved option (each as the "selected" one, with the quote's own terms) and
+ * keeps what the client needs. The quote's option must still price exactly as quoted, otherwise
+ * prices moved since the quote and the installer should make a new one.
+ */
+export function buildProposalContent(
+  input: J,
+  quote: { quoteNo: string; issuedOn: string; validUntil: string; totalPhp: number },
+  build: (input: J) => QuoteDocument,
+): ProposalContent | string {
+  const opts = (Array.isArray(input.options) ? input.options : []) as { label: string; designId: string }[];
+  const selected = String(input.selected);
+  const docs = new Map<string, QuoteDocument>();
+  for (const o of opts) docs.set(o.label, build({ ...input, selected: o.label }));
+  const main = docs.get(selected);
+  if (!main) return 'The quoted option is not saved any more. Save the design and make a new quote.';
+  if (main.draft) return 'This quote is a DRAFT (red safety checks). Fix the checks or have an engineer override them, then make a new quote.';
+  if (Math.abs(main.totals.totalPhp - quote.totalPhp) > 0.5)
+    return `Prices changed since quote ${quote.quoteNo} (now ₱${main.totals.totalPhp.toLocaleString('en-PH')}). Make a new quote, then send the link.`;
+
+  const options: ProposalOption[] = opts
+    .filter((o) => (LABELS as readonly string[]).includes(o.label))
+    .map((o) => {
+      const d = docs.get(o.label)!;
+      const s = d.summary.find((x) => x.label === o.label)!;
+      const financing = rows(d.financing);
+      return {
+        label: o.label as Label,
+        designId: o.designId,
+        available: !d.draft,
+        headline: { system: s.system, battery: s.battery, offset: s.offset, monthlySavingPhp: s.monthlySavingPhp, paybackYears: s.paybackYears },
+        totalPhp: d.totals.totalPhp,
+        system: d.system,
+        equipment: d.equipment,
+        price: d.price,
+        savings: d.savings,
+        ...(financing && financing.length ? { financing } : {}),
+        warranties: d.warranties,
+        assumptions: d.assumptions,
+      };
+    });
+
+  return {
+    version: 1,
+    quoteNo: quote.quoteNo,
+    issuedOn: quote.issuedOn,
+    validUntil: quote.validUntil,
+    company: { name: main.company.name, address: main.company.address ?? null, contact: main.company.contact ?? null },
+    client: { name: main.client.name, address: main.client.address ?? null },
+    recommended: selected as Label,
+    options,
+    notes: main.notes,
+    disclaimers: main.disclaimers,
+  };
+}
+
+/** JSON with sorted keys, so the hash is the same after Postgres jsonb reorders them. */
+export function stableStringify(x: unknown): string {
+  if (Array.isArray(x)) return `[${x.map(stableStringify).join(',')}]`;
+  if (isObj(x))
+    return `{${Object.keys(x)
+      .filter((k) => x[k] !== undefined)
+      .sort()
+      .map((k) => `${JSON.stringify(k)}:${stableStringify(x[k])}`)
+      .join(',')}}`;
+  return JSON.stringify(x);
+}
+
+export async function sha256Hex(text: string): Promise<string> {
+  const d = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text)));
+  return [...d].map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/** 32 random bytes, base64url: 43 characters nobody can guess. */
+export function newToken(): string {
+  const b = crypto.getRandomValues(new Uint8Array(32));
+  return btoa(String.fromCharCode(...b)).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+export const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
+
+/** Deposit in whole pesos. */
+export const depositPhp = (totalPhp: number, pct: number) => Math.round(totalPhp * pct);
+
+export const peso = (x: number) => '₱' + x.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+export function consentText(p: { company: string; option: string; totalPhp: number; quoteNo: string; depositPhp: number }): string {
+  return (
+    `I accept the ${p.option} option of ${p.company.endsWith('s') ? `${p.company}'` : `${p.company}'s`} quotation ${p.quoteNo} for ${peso(p.totalPhp)}, as shown on this page, ` +
+    (p.depositPhp > 0 ? `and agree to pay a deposit of ${peso(p.depositPhp)}. ` : '. ') +
+    'The final design is subject to a site survey. I agree that signing on this screen has the same effect as my handwritten signature ' +
+    '(Republic Act 8792, the Electronic Commerce Act).'
+  );
+}
+
+const EMAIL = /^[^\s@]{1,64}@[^\s@]{1,190}\.[^\s@]{2,}$/;
+const PNG_MAGIC = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+export const MAX_SIGNATURE_BYTES = 300_000;
+
+export interface AcceptRequest {
+  option: Label;
+  name: string;
+  email: string | null;
+  signature: Uint8Array;
+}
+
+/** Checks the client's accept form. The signature is a PNG data URL drawn on the page. */
+export function parseAccept(body: J): AcceptRequest | string {
+  const option = body.option;
+  if (typeof option !== 'string' || !(LABELS as readonly string[]).includes(option)) return 'Choose an option first';
+  const name = typeof body.name === 'string' ? body.name.trim().replace(/\s+/g, ' ') : '';
+  if (name.length < 2 || name.length > 120) return 'Type your full name';
+  const email = typeof body.email === 'string' && body.email.trim() ? body.email.trim().toLowerCase() : null;
+  if (email && (email.length > 254 || !EMAIL.test(email))) return 'That email address does not look right';
+  if (body.agree !== true) return 'Tick the box to agree to the terms';
+  const sig = typeof body.signature === 'string' ? body.signature : '';
+  const m = /^data:image\/png;base64,([A-Za-z0-9+/=]+)$/.exec(sig);
+  if (!m) return 'Sign in the box first';
+  let bytes: Uint8Array;
+  try {
+    bytes = Uint8Array.from(atob(m[1]), (c) => c.charCodeAt(0));
+  } catch {
+    return 'Sign in the box first';
+  }
+  if (bytes.length > MAX_SIGNATURE_BYTES) return 'The signature image is too large. Clear it and sign again.';
+  if (bytes.length < 100 || PNG_MAGIC.some((b, i) => bytes[i] !== b)) return 'Sign in the box first';
+  return { option: option as Label, name, email, signature: bytes };
+}
+
+export interface ProposalRow {
+  id: string;
+  token: string;
+  content: ProposalContent;
+  status: 'open' | 'accepted' | 'paid' | 'withdrawn';
+  deposit_pct: number | string;
+  expires_on: string;
+  accepted_option: string | null;
+  accepted_total_php: number | string | null;
+  deposit_php: number | string | null;
+  signer_name: string | null;
+  signed_at: string | null;
+  checkout_id: string | null;
+  paid_at: string | null;
+  paid_amount_php: number | string | null;
+  paid_method: string | null;
+}
+
+/** What the public page gets: the frozen content without internal ids, plus where the proposal stands. */
+export function publicView(r: ProposalRow, today: string, pay: { online: boolean; instructions: string | null }) {
+  const expired = r.status === 'open' && today > r.expires_on;
+  return {
+    content: { ...r.content, options: r.content.options.map(({ designId: _d, ...o }) => o) },
+    status: expired ? 'expired' : r.status,
+    depositPct: Number(r.deposit_pct),
+    accepted: r.signed_at
+      ? {
+          option: r.accepted_option,
+          totalPhp: Number(r.accepted_total_php),
+          depositPhp: Number(r.deposit_php ?? 0),
+          signerName: r.signer_name,
+          signedAt: r.signed_at,
+        }
+      : null,
+    paid: r.paid_at ? { at: r.paid_at, amountPhp: Number(r.paid_amount_php ?? 0), method: r.paid_method } : null,
+    payment: { online: pay.online, instructions: pay.instructions },
+    // The exact words the client agrees to per option; the page shows them and sends them back.
+    terms: Object.fromEntries(
+      r.content.options.map((o) => {
+        const dep = depositPhp(o.totalPhp, Number(r.deposit_pct));
+        return [o.label, { depositPhp: dep, consent: consentText({ company: r.content.company.name, option: o.label, totalPhp: o.totalPhp, quoteNo: r.content.quoteNo, depositPhp: dep }) }];
+      }),
+    ),
+  };
+}
+
+// ---------------------------------------------------------------- PayMongo
+
+/** PayMongo amounts are whole centavos (₱1 = 100). */
+export const centavos = (php: number) => Math.round(php * 100);
+
+/** Methods on the PayMongo page; only those enabled on the installer's account work. Override with PAYMONGO_METHODS. */
+export const DEFAULT_METHODS = ['qrph', 'gcash', 'paymaya', 'card'];
+export function paymentMethods(env: string | undefined): string[] {
+  const list = (env ?? '').split(',').map((s) => s.trim()).filter((s) => /^[a-z_]+$/.test(s));
+  return list.length ? [...new Set(list)] : DEFAULT_METHODS;
+}
+
+/** Only the app's own address (APP_URL, comma-separated) or localhost may be a return address. */
+export function returnBase(origin: string | null, appUrls: string | undefined): string {
+  const allowed = (appUrls ?? 'https://armino4-solar.pages.dev').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  const o = (origin ?? '').replace(/\/+$/, '');
+  if (o && (allowed.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o))) return o;
+  return allowed[0];
+}
+
+export const KEY = /^sk_(test|live)_[A-Za-z0-9]{8,}$/;
+
+export function depositCheckoutBody(p: {
+  proposalId: string;
+  token: string;
+  company: string;
+  option: string;
+  quoteNo: string;
+  depositPhp: number;
+  depositPct: number;
+  email: string | null;
+  name: string;
+  methods: string[];
+  base: string;
+}) {
+  const attributes: J = {
+    line_items: [
+      {
+        name: `Deposit: ${p.option} solar system`,
+        description: `${Math.round(p.depositPct * 100)}% deposit on quotation ${p.quoteNo}`,
+        amount: centavos(p.depositPhp),
+        currency: 'PHP',
+        quantity: 1,
+      },
+    ],
+    payment_method_types: p.methods,
+    description: `Deposit to ${p.company} for quotation ${p.quoteNo}`.slice(0, 255),
+    reference_number: p.proposalId,
+    send_email_receipt: !!p.email,
+    show_description: true,
+    show_line_items: true,
+    success_url: `${p.base}/p/${p.token}?paid=1`,
+    cancel_url: `${p.base}/p/${p.token}`,
+    metadata: { proposal_id: p.proposalId, kind: 'proposal_deposit' },
+  };
+  attributes.billing = { name: p.name, ...(p.email ? { email: p.email } : {}) };
+  return { data: { attributes } };
+}
+
+/** A retrieved checkout session (GET /v2/checkout_sessions/{id}): the paid payment, if any. */
+export function readPaidSession(body: J): { amountPhp: number; method: string | null; paidAt: string } | null {
+  const payments: J[] = Array.isArray(body?.data?.attributes?.payments) ? body.data.attributes.payments : [];
+  const p = payments.find((x) => x?.attributes?.status === 'paid');
+  if (!p) return null;
+  const paidAt = Number(p.attributes.paid_at);
+  return {
+    amountPhp: Number(p.attributes.amount) / 100,
+    method: p.attributes.source?.type ?? p.attributes.payment_method_type ?? null,
+    paidAt: Number.isFinite(paidAt) && paidAt > 0 ? new Date(paidAt * 1000).toISOString() : new Date().toISOString(),
+  };
+}

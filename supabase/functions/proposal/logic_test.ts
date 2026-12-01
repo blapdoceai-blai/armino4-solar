@@ -1,0 +1,208 @@
+import { assert, assertEquals, assertMatch } from 'jsr:@std/assert@1';
+import * as engineJs from '../_shared/solar-engine.js';
+import { engine, parseRequest, quoteInput, type QuoteRows } from '../create-quote/logic.ts';
+import {
+  buildProposalContent,
+  consentText,
+  depositCheckoutBody,
+  depositPhp,
+  KEY,
+  newToken,
+  parseAccept,
+  publicView,
+  readPaidSession,
+  returnBase,
+  sha256Hex,
+  stableStringify,
+  TOKEN,
+  type ProposalRow,
+} from './logic.ts';
+
+// deno-lint-ignore no-explicit-any
+const E = engineJs as any;
+const ID = '11111111-2222-3333-4444-555555555555';
+const body = { design_id: ID, markup_pct: 0.2, labor_php: 60000, permits_php: 15000, contingency_pct: 0.05, validity_days: 15 };
+
+// Saved rows shaped like the database, from the Rev B engine run.
+function revBRows(): { rows: QuoteRows; ids: Record<string, string> } {
+  const input = {
+    monthlyKwh: 1566,
+    supplyPhase: 'single',
+    assumptions: { ...E.DEFAULT_ASSUMPTIONS },
+    surfaces: [
+      { id: 's1', name: 'Roof 1', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 16, panelsPerRow: 7 },
+      { id: 's2', name: 'Roof 2', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 4, panelsPerRow: 4 },
+      { id: 's3', name: 'Carport', type: 'carport', direction: 'unknown', orientationFactor: 1, maxPanels: 4, panelsPerRow: 4 },
+    ],
+    panel: E.catalog.TCL_615,
+    battery: E.catalog.TIANNENG_16,
+    inverters: [E.catalog.GOODWE_ES_UNIQ_12K, E.catalog.GOODWE_GW12K_ET],
+    prices: E.catalog.PRICES,
+    avoidBrands: E.catalog.AVOID_BRANDS,
+  };
+  const bundle = E.toDesignBundle(E.computeProject(input), {
+    clientId: 'c',
+    siteId: 's',
+    panel: E.catalog.TCL_615,
+    batteryId: 'tianneng-16kwh',
+    knownItemIds: () => true,
+  });
+  const ids: Record<string, string> = {};
+  const rows: QuoteRows = {
+    company: { name: 'Test Installer Co', brand_name: null, address: 'Quezon City', contact: '0917 000 0000' },
+    client: { name: 'Reference residence', address: 'Las Piñas City', contact: null },
+    designs: [],
+    arrays: [],
+    items: [
+      { id: 'p', brand: 'TCL', model: E.catalog.TCL_615.model, specs: E.catalog.TCL_615 },
+      { id: 'i', brand: 'GoodWe', model: E.catalog.GOODWE_ES_UNIQ_12K.model, specs: {} },
+      { id: 'b', brand: 'Tianneng', model: E.catalog.TIANNENG_16.model, specs: {} },
+    ],
+    lines: [],
+    checks: [],
+    people: [{ user_id: 'u1', full_name: 'Engr. Test', prc_license: '0000' }],
+  };
+  // deno-lint-ignore no-explicit-any
+  bundle.designs.forEach((d: any, k: number) => {
+    const id = `d${k}`;
+    ids[d.option_label] = id;
+    rows.designs.push({ id, option_label: d.option_label, assumptions: d.assumptions, results: d.results, inverter_id: 'i', battery_id: d.battery_key ? 'b' : null, battery_count: d.battery_count });
+    // deno-lint-ignore no-explicit-any
+    for (const a of d.arrays) rows.arrays.push({ design_id: id, panel_id: 'p', count: a.count });
+    // deno-lint-ignore no-explicit-any
+    for (const l of d.bom_lines) rows.lines.push({ design_id: id, description: l.description, section: l.section, qty: String(l.qty), unit_price: l.unit_price == null ? null : String(l.unit_price), price_date: l.price_date, supplier_name: l.supplier_name, sort_order: l.sort_order });
+    // deno-lint-ignore no-explicit-any
+    for (const c of d.checks) rows.checks.push({ design_id: id, check_code: c.check_code, status: c.status, message: c.message, overridden_by: null, override_reason: null, overridden_at: null });
+  });
+  return { rows, ids };
+}
+
+const terms = () => {
+  const r = parseRequest(body, '2026-11-29');
+  if (typeof r === 'string') throw new Error(r);
+  return r.terms;
+};
+
+// deno-lint-ignore no-explicit-any
+const build = (i: any) => engine.buildQuoteDocument(i) as any;
+
+function overridden() {
+  const { rows, ids } = revBRows();
+  for (const c of rows.checks) if (c.status === 'fail') Object.assign(c, { overridden_by: 'u1', override_reason: 'Confirmed in writing', overridden_at: '2026-11-29T02:00:00Z' });
+  const input = quoteInput(ids.Better!, rows, terms(), 'Q-261129-TEST');
+  if (typeof input === 'string') throw new Error(input);
+  const total = engine.buildQuoteDocument(input).totals.totalPhp;
+  return { input, ids, total };
+}
+
+Deno.test('a quote becomes a proposal with every saved option at its own price', () => {
+  const { input, ids, total } = overridden();
+  const c = buildProposalContent(input, { quoteNo: 'Q-261129-TEST', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: total }, build);
+  assert(typeof c !== 'string', String(c));
+  assertEquals(c.recommended, 'Better');
+  assertEquals(c.options.map((o) => o.label), ['Good', 'Better', 'Best']);
+  const better = c.options.find((o) => o.label === 'Better')!;
+  assertEquals(better.designId, ids.Better);
+  assertEquals(better.totalPhp, total);
+  assert(better.available);
+  // Each option is priced as if it were the quoted one, so the three totals differ.
+  assertEquals(new Set(c.options.map((o) => o.totalPhp)).size, 3);
+  assertEquals(c.company.name, 'Test Installer Co');
+  assertEquals(c.client, { name: 'Reference residence', address: 'Las Piñas City' });
+  assert(c.disclaimers.some((d) => /PEE/.test(d)));
+  // Nobody's personal name reaches the client page (engineer overrides stay off it).
+  assert(!JSON.stringify(c).includes('Engr. Test'));
+  assertEquals(better.financing, undefined);
+});
+
+Deno.test('a draft quote or moved prices cannot become a proposal', () => {
+  const { rows, ids } = revBRows();
+  const input = quoteInput(ids.Better!, rows, terms(), 'Q');
+  assert(typeof input !== 'string');
+  const r = buildProposalContent(input, { quoteNo: 'Q', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: 1 }, build);
+  assertMatch(String(r), /DRAFT/);
+  const o = overridden();
+  const moved = buildProposalContent(o.input, { quoteNo: 'Q-1', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: o.total + 500 }, build);
+  assertMatch(String(moved), /Prices changed since quote Q-1/);
+});
+
+Deno.test('monthly payment rows from the engine are kept when present', () => {
+  const { input, total } = overridden();
+  const withFin = (i: unknown) => ({ ...build(i), financing: [{ label: 'Bank loan 5 years', value: '₱9,000/month' }] });
+  const c = buildProposalContent(input, { quoteNo: 'Q', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: total }, withFin);
+  assert(typeof c !== 'string');
+  assertEquals(c.options[0]!.financing, [{ label: 'Bank loan 5 years', value: '₱9,000/month' }]);
+});
+
+Deno.test('hash ignores key order; tokens are long and random', async () => {
+  assertEquals(stableStringify({ b: 1, a: [{ d: 2, c: null }] }), '{"a":[{"c":null,"d":2}],"b":1}');
+  assertEquals(await sha256Hex(stableStringify({ a: 1, b: 2 })), await sha256Hex(stableStringify({ b: 2, a: 1 })));
+  const t = newToken();
+  assertEquals(t.length, 43);
+  assert(TOKEN.test(t));
+  assert(t !== newToken());
+  assert(!TOKEN.test('short'));
+});
+
+const PNG = 'data:image/png;base64,' + btoa(String.fromCharCode(0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, ...new Array(200).fill(1)));
+
+Deno.test('the accept form needs an option, a name, agreement and a drawn signature', () => {
+  const ok = { option: 'Better', name: '  Juan   dela Cruz ', email: 'Juan@Example.com', agree: true, signature: PNG };
+  const a = parseAccept(ok);
+  assert(typeof a !== 'string');
+  assertEquals(a.name, 'Juan dela Cruz');
+  assertEquals(a.email, 'juan@example.com');
+  assertEquals(parseAccept({ ...ok, option: 'Premium' }), 'Choose an option first');
+  assertEquals(parseAccept({ ...ok, name: 'J' }), 'Type your full name');
+  assertEquals(parseAccept({ ...ok, agree: false }), 'Tick the box to agree to the terms');
+  assertEquals(parseAccept({ ...ok, signature: 'data:image/png;base64,AAAA' }), 'Sign in the box first');
+  assertEquals(parseAccept({ ...ok, signature: 'data:image/jpeg;base64,AAAA' }), 'Sign in the box first');
+  assertEquals(parseAccept({ ...ok, email: 'not-an-email' }), 'That email address does not look right');
+  assertEquals((parseAccept({ ...ok, email: '' }) as { email: unknown }).email, null);
+});
+
+Deno.test('deposit, consent text and the public view', () => {
+  assertEquals(depositPhp(1_000_000.55, 0.3), 300000);
+  const consent = consentText({ company: 'Test Installer Co', option: 'Better', totalPhp: 1000000, quoteNo: 'Q-1', depositPhp: 300000 });
+  assertMatch(consent, /Better option of Test Installer Co's quotation Q-1 for ₱1,000,000\.00/);
+  assertMatch(consent, /deposit of ₱300,000\.00/);
+  assertMatch(consent, /Republic Act 8792/);
+  const { input, total } = overridden();
+  const content = buildProposalContent(input, { quoteNo: 'Q', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: total }, build);
+  assert(typeof content !== 'string');
+  const row: ProposalRow = {
+    id: 'x', token: 't', content, status: 'open', deposit_pct: '0.3000', expires_on: '2026-12-14',
+    accepted_option: null, accepted_total_php: null, deposit_php: null, signer_name: null, signed_at: null,
+    checkout_id: null, paid_at: null, paid_amount_php: null, paid_method: null,
+  };
+  const v = publicView(row, '2026-12-01', { online: true, instructions: null });
+  assertEquals(v.status, 'open');
+  assertEquals(v.depositPct, 0.3);
+  assertEquals(v.terms.Better!.depositPhp, depositPhp(total, 0.3));
+  assertMatch(v.terms.Better!.consent, /Better option of Test Installer Co's quotation Q /);
+  assert(!JSON.stringify(v).includes('designId'));
+  assertEquals(publicView(row, '2026-12-15', { online: true, instructions: null }).status, 'expired');
+  const signed = { ...row, status: 'accepted' as const, accepted_option: 'Better', accepted_total_php: '1000000.00', deposit_php: '300000.00', signer_name: 'Juan', signed_at: '2026-12-01T04:00:00Z' };
+  assertEquals(publicView(signed, '2026-12-20', { online: false, instructions: 'BDO 0000' }).status, 'accepted');
+  assertEquals(publicView(signed, '2026-12-01', { online: false, instructions: 'BDO 0000' }).accepted?.depositPhp, 300000);
+});
+
+Deno.test('PayMongo: deposit checkout body, paid session, keys and return address', () => {
+  const b = depositCheckoutBody({
+    proposalId: 'pid', token: 'tok', company: 'Test Installer Co', option: 'Better', quoteNo: 'Q-1', depositPhp: 300000, depositPct: 0.3,
+    email: null, name: 'Juan', methods: ['gcash'], base: 'https://armino4-solar.pages.dev',
+  });
+  const a = b.data.attributes;
+  assertEquals(a.line_items[0].amount, 30_000_000);
+  assertEquals(a.success_url, 'https://armino4-solar.pages.dev/p/tok?paid=1');
+  assertEquals(a.reference_number, 'pid');
+  assertEquals(a.send_email_receipt, false);
+  assertEquals(a.billing, { name: 'Juan' });
+  assertEquals(readPaidSession({ data: { attributes: { payments: [{ attributes: { status: 'failed', amount: 100 } }] } } }), null);
+  const paid = readPaidSession({ data: { attributes: { payments: [{ attributes: { status: 'paid', amount: 30_000_000, paid_at: 1764561600, source: { type: 'gcash' } } }] } } });
+  assertEquals(paid, { amountPhp: 300000, method: 'gcash', paidAt: '2025-12-01T04:00:00.000Z' });
+  assert(KEY.test('sk_test_abcDEF123456'));
+  assert(!KEY.test('pk_test_abcDEF123456'));
+  assertEquals(returnBase('https://evil.example', undefined), 'https://armino4-solar.pages.dev');
+  assertEquals(returnBase('http://localhost:5173', undefined), 'http://localhost:5173');
+});

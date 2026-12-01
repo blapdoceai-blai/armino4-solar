@@ -6,6 +6,7 @@ import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
 import { defaultTerms, type ProjectState, type QuoteTermsInput } from '../state';
 import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
+import { ProposalsCard } from './ProposalsCard';
 import { effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
 
 interface Props {
@@ -358,6 +359,10 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
           </div>
         )}
       </section>
+
+      {cloud && clientId && (
+        <ProposalsCard db={cloud.db} clientId={clientId} companyId={cloud.companyId} quotes={quotes} canEdit={cloud.canEdit} isOwner={cloud.isOwner} onChanged={refresh} />
+      )}
     </div>
   );
 }
