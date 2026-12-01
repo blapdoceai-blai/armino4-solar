@@ -106,6 +106,9 @@ export interface QuoteOptionInput {
   lastsNight: boolean;
   monthlySavingPhp: number;
   billCoverage: number;
+  /** Net metering only: kWh/day sent to the grid, and its credit per month (included in monthlySavingPhp). */
+  exportedKwhPerDay?: number;
+  exportCreditMonthlyPhp?: number;
   lines: QuoteBomLine[];
   checks: QuoteCheck[];
 }
@@ -115,7 +118,17 @@ export interface QuoteDocInput {
   client: { name: string; address?: string | null; contact?: string | null };
   monthlyUseKwh: number;
   monthlyBillPhp: number;
-  assumptions: { ratePhpPerKwh: number; rateDate: string; peakSunHours: number; derating: number; nightShare: number };
+  assumptions: {
+    ratePhpPerKwh: number;
+    rateDate: string;
+    peakSunHours: number;
+    derating: number;
+    nightShare: number;
+    /** Missing = zero export (quotes saved before 2026-12-01). */
+    exportMode?: 'zero' | 'net-metering';
+    exportCreditPhpPerKwh?: number;
+    exportCreditDate?: string;
+  };
   options: QuoteOptionInput[];
   selected: OptionLabel;
   terms: QuoteTerms;
@@ -258,6 +271,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   }
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
+  const netMetering = i.assumptions.exportMode === 'net-metering';
   const manuf = "Per manufacturer's warranty";
 
   return {
@@ -302,6 +316,14 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     savings: [
       { label: 'Current bill', value: `${peso(i.monthlyBillPhp)}/month (${Math.round(i.monthlyUseKwh).toLocaleString('en-PH')} kWh)` },
       { label: 'Estimated saving', value: `${peso(sel.monthlySavingPhp)}/month, ${peso(sel.monthlySavingPhp * 12)}/year` },
+      ...(netMetering && (sel.exportCreditMonthlyPhp ?? 0) > 0
+        ? [
+            {
+              label: 'Net-metering credit',
+              value: `${peso(sel.exportCreditMonthlyPhp!)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString('en-PH')} kWh/month sent to Meralco`,
+            },
+          ]
+        : []),
       { label: 'Share of the bill covered', value: pct(sel.billCoverage) },
       {
         label: 'Simple payback',
@@ -321,7 +343,10 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     ],
     assumptions: [
       `Meralco rate ₱${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
-      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. Zero export: savings count only energy used on site, no net metering.`,
+      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. ` +
+        (netMetering
+          ? `Net metering: surplus solar is sent to Meralco and credited at ₱${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? 'date not set'}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.`
+          : 'Zero export: savings count only energy used on site, no net metering.'),
       ...(loanPlans.length
         ? [
             `Monthly payments are estimates from published bank offers (${loanPlans.map((p) => p.source ?? p.name).join('; ')}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`,
@@ -369,6 +394,8 @@ export function quoteOptionFromProject(
     lastsNight: o.night.lastsNight,
     monthlySavingPhp: po.savings.monthlySavingPhp,
     billCoverage: po.savings.billCoverage,
+    exportedKwhPerDay: po.savings.exportedKwhPerDay ?? 0,
+    exportCreditMonthlyPhp: po.savings.exportCreditMonthlyPhp ?? 0,
     lines: po.bom.lines.map((l) => ({
       description: l.description,
       section: l.section,

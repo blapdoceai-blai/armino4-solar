@@ -126,6 +126,16 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
                 <dd>
                   {peso(v.savings.monthlySavingPhp)}/month · covers {pct(v.savings.billCoverage)} of the bill
                 </dd>
+                <dt>Surplus</dt>
+                <dd>
+                  {v.savings.exportMode === 'net-metering'
+                    ? v.savings.exportedKwhPerDay > 0
+                      ? `${num(v.savings.exportedKwhPerDay)} kWh/day to Meralco · credit ${peso(v.savings.exportCreditMonthlyPhp)}/month${v.savings.exportCreditCapped ? ' (capped at the rest of the bill)' : ''}`
+                      : 'none exported'
+                    : v.savings.wastedKwhPerDay > 0.05
+                      ? `${num(v.savings.wastedKwhPerDay)} kWh/day wasted (zero export)`
+                      : 'none wasted'}
+                </dd>
                 <dt>Payback</dt>
                 <dd>
                   {/* An unpriced panel, inverter or battery makes the cost (and payback) far too low: don't show it (2026-11-30). */}
@@ -159,7 +169,11 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
         })}
       </div>
       <small className="muted">
-        Saving = energy used straight from the panels plus what the battery shifts to the night, times the rate (zero export, no net metering). Payback here is on
+        Saving = energy used straight from the panels plus what the battery shifts to the night, times the rate
+        {p.assumptions.exportMode === 'net-metering'
+          ? `, plus the net-metering credit for exported surplus at ₱${p.assumptions.exportCreditPhpPerKwh.toFixed(2)}/kWh (${p.assumptions.exportCreditDate})`
+          : ' (zero export, no net metering)'}
+        . Payback here is on
         equipment cost only; labour, permits and markup come in the quote.
       </small>
     </div>

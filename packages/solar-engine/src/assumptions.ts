@@ -27,6 +27,12 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
   // 30 Nov 2026: essential-loads panel (lights, ref, wifi, fans, one 1 HP aircon). A typical figure, not
   // measured; enter the client's real loads.
   backupLoadKw: 3,
+  // 1 Dec 2026: zero export stays the default (doc 02 §9, doc 04). Net metering (RA 9513, ERC net-metering rules)
+  // credits each exported kWh at the DU's blended generation cost, not the retail rate. Proxy: Meralco's
+  // generation charge for November 2026, ₱10.6349/kWh (Meralco GC table 11-2026). Re-check monthly.
+  exportMode: 'zero',
+  exportCreditPhpPerKwh: 10.63,
+  exportCreditDate: '2026-11',
 };
 
 export function withAssumptions(overrides: Partial<Assumptions> = {}): Assumptions {
