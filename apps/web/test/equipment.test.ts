@@ -11,10 +11,10 @@ describe('equipment recommendation', () => {
     // less power, the Astronergy 630 W price needs a pallet, and the JA 720 W is large format.
     expect(e.panel.id).toBe('ja-630');
     expect(e.panelReason).toContain('PH warranty support not confirmed');
-    expect(e.panelReason).toContain('Astronergy 630 W (36+ pcs)');
-    expect(e.panelReason).toContain('JinKo 565 W');
+    expect(e.panelReason).toContain('Astronergy CHSM66RN(DG)/F-BH 630 W (36+ pcs)');
+    expect(e.panelReason).toContain('JinKo JKM565N-72HL4-(V) 565 W');
     expect(e.panelReason).toContain('larger format, so not picked automatically');
-    expect(e.panelReason).toContain('JA Solar 720 W (2384 × 1303 mm)');
+    expect(e.panelReason).toContain('JA Solar JAM66D46-720/LB 720 W (2384 × 1303 mm)');
     // SOFAR 16 kWh names SOFAR inverters (yellow) and has a price; Dyness (yellow) has none; Tianneng is red.
     expect(e.battery.id).toBe('dyness-powerbrick-plus'); // best: 8000 cycles at 95% DoD, 10 years, IP65 (Billy 2026-12-01)
     expect(e.batteryAlternatives).toEqual([]);

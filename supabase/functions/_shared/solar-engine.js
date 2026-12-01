@@ -104,6 +104,14 @@ function offset(prodMonthlyKwh, usageMonthlyKwh) {
 function surplus(prodDailyKwh, dayLoadKwh) {
   return Math.max(0, prodDailyKwh - dayLoadKwh);
 }
+function panelCode(p2) {
+  const words = (p2.model.startsWith(`${p2.brand} `) ? p2.model.slice(p2.brand.length) : p2.model).trim().split(/\s+/);
+  return words.find((w) => w.length >= 5 && /[A-Z]/.test(w) && /\d/.test(w)) ?? "";
+}
+function panelLabel(p2) {
+  const code = panelCode(p2);
+  return `${p2.brand}${code ? ` ${code}` : ""} ${p2.watts} W`;
+}
 
 // src/strings.ts
 function designDcLimitV(inv) {
@@ -811,7 +819,7 @@ function quoteOptionFromProject(po, ctx) {
   return {
     label: o.label,
     designId: ctx.designId,
-    panelName: `${ctx.panel.brand} ${ctx.panel.watts} W`,
+    panelName: panelLabel(ctx.panel),
     panelWatts: ctx.panel.watts,
     panels: o.production.panels,
     kWp: o.production.kWp,
@@ -1135,7 +1143,7 @@ function buildBom(i) {
     const pr = priceIds.map((id) => p2.find((x) => x.itemId === id)).find(Boolean);
     return pr ? { itemId, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate, ...minQtyNote(pr, qty) } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
   };
-  add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${i.panel.brand} ${i.panel.watts} W panel` });
+  add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${panelLabel(i.panel)} panel` });
   add({ ...priceLine(i.inverter.id, 1, "inverter", p2), description: i.inverter.model });
   if (i.battery) add({ ...priceLine(i.battery.id, i.batteryCount, "battery", p2), description: i.battery.model });
   const m = mountingQuantities(i.rows, i.panel, i.mounting ?? DEFAULT_MOUNTING);
@@ -2257,15 +2265,15 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
     (x) => x !== best && !x.largeFormat && x.eligibility === best.eligibility && x.fitsRoof && !x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW
   );
   if (cheaperFit.length)
-    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/\xB0C` : ""}, ${peso2(x.phpPerW)}/W)`).join(", ")}.`;
+    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/\xB0C` : ""}, ${peso2(x.phpPerW)}/W)`).join(", ")}.`;
   if (cheaperNoFit.length)
-    reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(", ")}.`;
+    reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(", ")}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   if (pallet.length && !best.shortOfMinQty)
-    reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.shortOfMinQty}+ pcs)`).join(", ")}.`;
+    reason += ` Cheaper only by the pallet, more than this job needs: ${pallet.map((x) => `${panelLabel(x.panel)} (${x.shortOfMinQty}+ pcs)`).join(", ")}.`;
   const bigger = ranked.filter((x) => x.largeFormat && !best.largeFormat && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   if (bigger.length)
-    reason += ` Cheaper per watt but larger format, so not picked automatically (choose it and re-count the surface): ${bigger.map((x) => `${x.panel.brand} ${x.panel.watts} W (${x.panel.lengthMm} \xD7 ${x.panel.widthMm} mm)`).join(", ")}.`;
+    reason += ` Cheaper per watt but larger format, so not picked automatically (choose it and re-count the surface): ${bigger.map((x) => `${panelLabel(x.panel)} (${x.panel.lengthMm} \xD7 ${x.panel.widthMm} mm)`).join(", ")}.`;
   if (best.shortOfMinQty) reason += ` Only a price from ${best.shortOfMinQty} pcs exists: ask for the per-piece price.`;
   return { panel: best.panel, reason, ranked };
 }
@@ -2439,6 +2447,8 @@ export {
   optionLaborPhp,
   optionPermitsPhp,
   optionTotals,
+  panelCode,
+  panelLabel,
   panelsForKwp,
   paybackYears,
   phWarrantyOf,

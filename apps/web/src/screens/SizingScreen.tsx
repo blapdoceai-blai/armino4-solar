@@ -1,3 +1,4 @@
+import { panelLabel } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
@@ -73,11 +74,11 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
               <dl>
                 <dt>Panels</dt>
                 <dd>
-                  {o.production.panels} × {panel.brand} {panel.watts} W = {num(o.production.kWp, 2)} kWp
+                  {o.production.panels} × {panelLabel(panel)} = {num(o.production.kWp, 2)} kWp
                   <RunnerUps
                     items={c.eq.panelRunnerUps.map((x) => ({
                       id: x.panel.id,
-                      text: `${x.panel.brand} ${x.panel.watts} W`,
+                      text: panelLabel(x.panel),
                       price: x.unitPricePhp != null ? `${peso(x.unitPricePhp)} each` : 'price TBD',
                     }))}
                     use={(id) => set((s) => ({ ...s, panelId: id }))}

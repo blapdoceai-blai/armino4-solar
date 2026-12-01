@@ -29,6 +29,7 @@ interface QuoteDocument extends QuoteDoc {
 }
 interface EngineApi {
   buildQuoteDocument(input: unknown): QuoteDocument;
+  panelLabel(p: { brand: string; model: string; watts: number }): string;
 }
 export const engine = engineJs as unknown as EngineApi;
 
@@ -141,7 +142,7 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
     return {
       label: d.option_label,
       designId: d.id,
-      panelName: panel ? `${panel.brand} ${watts} W` : 'Panel',
+      panelName: panel ? engine.panelLabel({ brand: String(panel.brand), model: String(panel.model ?? ''), watts }) : 'Panel',
       panelWatts: watts,
       panels: arrays.reduce((s, a) => s + a.count, 0),
       kWp: n(at(r, 'production', 'kWp')),

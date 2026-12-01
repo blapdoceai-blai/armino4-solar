@@ -6,6 +6,7 @@
  */
 import type { OptionLabel } from './sizing.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
+import { panelLabel } from './production.js';
 
 /**
  * The installer's standard labour price. Labour for an option =
@@ -321,7 +322,7 @@ export function quoteOptionFromProject(
   return {
     label: o.label,
     designId: ctx.designId,
-    panelName: `${ctx.panel.brand} ${ctx.panel.watts} W`,
+    panelName: panelLabel(ctx.panel),
     panelWatts: ctx.panel.watts,
     panels: o.production.panels,
     kWp: o.production.kWp,
