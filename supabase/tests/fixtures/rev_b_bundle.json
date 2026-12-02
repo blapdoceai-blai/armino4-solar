@@ -140,7 +140,9 @@
         "backupEfficiency": 0.95,
         "exportMode": "zero",
         "exportCreditPhpPerKwh": 10.63,
-        "exportCreditDate": "2026-11"
+        "exportCreditDate": "2026-11",
+        "usageSource": "bill",
+        "loadAllowance": 0.1
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -781,7 +783,9 @@
         "backupEfficiency": 0.95,
         "exportMode": "zero",
         "exportCreditPhpPerKwh": 10.63,
-        "exportCreditDate": "2026-11"
+        "exportCreditDate": "2026-11",
+        "usageSource": "bill",
+        "loadAllowance": 0.1
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -1448,7 +1452,9 @@
         "backupEfficiency": 0.95,
         "exportMode": "zero",
         "exportCreditPhpPerKwh": 10.63,
-        "exportCreditDate": "2026-11"
+        "exportCreditDate": "2026-11",
+        "usageSource": "bill",
+        "loadAllowance": 0.1
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",

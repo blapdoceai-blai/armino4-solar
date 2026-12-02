@@ -162,6 +162,10 @@ export interface QuoteDocInput {
     exportMode?: 'zero' | 'net-metering';
     exportCreditPhpPerKwh?: number;
     exportCreditDate?: string;
+    /** 'appliances': no bill history, use estimated from the load list (2026-12-02). */
+    usageSource?: 'bill' | 'appliances';
+    loadList?: unknown[];
+    loadAllowance?: number;
   };
   options: QuoteOptionInput[];
   selected: OptionLabel;
@@ -431,7 +435,12 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     ],
     assumptions: [
       `Meralco rate ₱${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
-      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. ` +
+      ...(i.assumptions.usageSource === 'appliances' && i.assumptions.loadList?.length
+        ? [
+            `No bill history: monthly use is estimated from the client's appliance list (watts × hours × use factor, plus ${pct(i.assumptions.loadAllowance ?? 0.1)} for unlisted loads). Real use can differ; the design should be checked against the first months of bills.`,
+          ]
+        : []),
+      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use${i.assumptions.usageSource === 'appliances' && i.assumptions.loadList?.length ? ' (from the appliance list)' : ''}. ` +
         (netMetering
           ? `Net metering: surplus solar is sent to Meralco and credited at ₱${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? 'date not set'}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.`
           : 'Zero export: savings count only energy used on site, no net metering.'),

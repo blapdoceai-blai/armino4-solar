@@ -225,6 +225,12 @@ td small.note { display: block; }
 strong.danger { color: var(--fail); }
 .brownout-loads input[type=text] { width: 100%; min-width: 220px; }
 .brownout-loads input[type=number] { width: 80px; }
+.load-list input[type=text] { width: 100%; min-width: 220px; }
+.load-list td:first-child { min-width: 220px; }
+.load-list input[type=number] { width: 72px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: none; color: inherit; padding: 6px 12px; }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
 td.warn { color: var(--warn); }
 
 /* Installation tab */
@@ -386,3 +392,8 @@ table.job-entries td.actions button + button { margin-left: 6px; }
 @media (max-width: 480px) { .job-cost .job-cost-fields label.wide { grid-column: 1 / -1; } .job-cost-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
 .job-cost-fields input, .job-cost-fields select { width: 100%; box-sizing: border-box; }
 .job-margins td small { display: block; }
+
+.full { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.full .seg { align-self: flex-start; font-size: 15px; }
+table.fit.load-list { table-layout: auto; min-width: 900px; }
+table.fit.load-list th { overflow-wrap: normal; white-space: nowrap; }

@@ -3,6 +3,8 @@
  * Units: kWh, kW, W, V, A, mm, PHP. Percent-like values are fractions (0.4 = 40%).
  */
 
+import type { ApplianceLoad, UsageSource } from './load-list.js';
+
 export type SupplyPhase = 'single' | 'three';
 export type BatteryClass = 'LV' | 'HV';
 export type SurfaceType = 'roof' | 'wall' | 'carport';
@@ -61,6 +63,16 @@ export interface Assumptions {
   exportCreditPhpPerKwh: number;
   /** Month the export credit was looked up (ISO). */
   exportCreditDate: string;
+  /**
+   * Where the monthly kWh comes from (2026-12-02). 'bill' (default): bills or the typed figure.
+   * 'appliances': the load list below sets the monthly kWh, the night share and the brownout loads
+   * (applyLoadList), for new houses with no bill history.
+   */
+  usageSource?: UsageSource;
+  /** The client's appliances (load list builder). */
+  loadList?: ApplianceLoad[];
+  /** Allowance for loads not on the list (standby, small appliances), as a fraction. Default 0.1. */
+  loadAllowance?: number;
 }
 
 export type ExportMode = 'zero' | 'net-metering';
