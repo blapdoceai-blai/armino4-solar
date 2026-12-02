@@ -4,12 +4,21 @@ import { getProfile, startCompany, type Profile } from './api';
 import { acceptInvite, myInvites, roleName, type MyInvite } from './company';
 import { Landing } from '../landing/Landing';
 import { authPage } from '../landing/route';
+import { mySupplier, pendingSupplierToken, rememberSupplierToken, supplierToken, type MySupplier } from './suppliers';
+import { SupplierApp, SupplierRegister } from '../supplier/SupplierApp';
 
 /** Sign-in, then (first time) start a company. Renders children with the signed-in profile. */
 export function AuthGate({ db, children }: { db: SupabaseClient; children: (profile: Profile, signOut: () => void, refresh: () => Promise<void>) => ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
+  const [supplier, setSupplier] = useState<MySupplier | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  // A supplier link (/supplier/<token>) is kept across sign-up: the confirmation email opens the home page.
+  const [supToken, setSupToken] = useState<string | null>(() => {
+    const t = supplierToken(window.location.pathname);
+    if (t) rememberSupplierToken(t);
+    return t ?? pendingSupplierToken();
+  });
 
   useEffect(() => {
     db.auth.getSession().then(({ data }) => setSession(data.session));
@@ -27,8 +36,11 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
       return;
     }
     setProfile(undefined);
-    getProfile(db)
-      .then(setProfile)
+    Promise.all([getProfile(db), mySupplier(db)])
+      .then(([p, s]) => {
+        setSupplier(s);
+        setProfile(p);
+      })
       .catch((e: Error) => setErr(e.message));
   }, [db, userId]);
 
@@ -37,12 +49,51 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
   if (session === undefined || (session && profile === undefined && !err)) return <div className="center muted">Loading…</div>;
   if (!session) {
     const page = authPage(window.location.pathname);
+    if (supplierToken(window.location.pathname))
+      return <SignIn db={db} initialMode="up" intro="Create an account for your supply company (free), or sign in if you already have one. After you confirm your email and sign in, this invite opens again." />;
     return page ? <SignIn db={db} initialMode={page === 'signup' ? 'up' : 'in'} /> : <Landing />;
   }
   // Signed in from /signin or /signup: show the workspace at / so a reload stays in the app.
   if (authPage(window.location.pathname)) window.history.replaceState(null, '', '/' + window.location.search + window.location.hash);
   if (err) return <div className="center banner fail">{err}</div>;
   const refresh = () => getProfile(db).then(setProfile);
+  const refreshSupplier = () => mySupplier(db).then(setSupplier);
+  if (supToken) {
+    const dropLink = () => {
+      rememberSupplierToken(null);
+      window.history.replaceState(null, '', '/');
+      setSupToken(null);
+    };
+    if (profile)
+      return (
+        <div className="auth card">
+          <h2>This is an installer account</h2>
+          <p className="muted">
+            You opened a supplier link while signed in to {profile.companyName}. Supplier accounts are separate: sign out, then open the link again and sign up with
+            the supply company's email.
+          </p>
+          <button className="primary" onClick={signOut}>
+            Sign out
+          </button>
+          <button className="link" onClick={dropLink}>
+            Ignore the link and go to my workspace
+          </button>
+        </div>
+      );
+    return (
+      <SupplierRegister
+        db={db}
+        token={supToken}
+        isSupplier={!!supplier}
+        onDone={() => {
+          setSupToken(null);
+          void refreshSupplier();
+        }}
+        signOut={signOut}
+      />
+    );
+  }
+  if (!profile && supplier) return <SupplierApp db={db} supplier={supplier} signOut={signOut} refresh={refreshSupplier} />;
   if (!profile) return <StartCompany db={db} onDone={refresh} signOut={signOut} />;
   return <>{children(profile, signOut, refresh)}</>;
 }
@@ -52,7 +103,7 @@ export function sameUser(a: Session | null | undefined, b: Session | null | unde
   return !!a && !!b && a.user.id === b.user.id;
 }
 
-function SignIn({ db, initialMode = 'in' }: { db: SupabaseClient; initialMode?: 'in' | 'up' }) {
+function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initialMode?: 'in' | 'up'; intro?: string }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [mode, setMode] = useState<'in' | 'up'>(initialMode);
@@ -70,7 +121,7 @@ function SignIn({ db, initialMode = 'in' }: { db: SupabaseClient; initialMode?: 
     <div className="auth card">
       <h1>ARMINO4 Solar Edition</h1>
       <p className="muted">
-        {mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account. Your first 3 quotes are free, no card needed.'}
+        {intro ?? (mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account. Your first 3 quotes are free, no card needed.')}
       </p>
       <label>
         Email

@@ -288,3 +288,22 @@ ul.roles { margin: 10px 0 0; padding-left: 18px; }
 .pp-logo { max-height: 56px; max-width: 200px; object-fit: contain; display: block; margin-bottom: 6px; }
 .invites { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
 .card h3 { margin-top: 16px; }
+
+/* Suppliers (migration 34) */
+.suppliers-table { min-width: 640px; }
+.suppliers-table .row { gap: 4px; margin-top: 2px; }
+.supplier-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
+.supplier-fields input, .supplier-fields select { width: 100%; }
+.supplier-auth { max-width: 640px; }
+.supplier-filters { align-items: flex-end; margin: 8px 0; }
+.supplier-filters label.check { flex-direction: row; display: flex; gap: 6px; align-items: center; }
+table.supplier-prices { min-width: 980px; }
+table.supplier-prices th:nth-child(1) { width: 30%; }
+table.supplier-prices th:nth-child(2) { width: 120px; }
+table.supplier-prices th:nth-child(3) { width: 130px; }
+table.supplier-prices th:nth-child(4) { width: 80px; }
+table.supplier-prices th:nth-child(5) { width: 120px; }
+table.supplier-prices th:nth-child(7) { width: 150px; }
+table.supplier-prices td small { display: block; }
+table.supplier-prices input:not([type]) , table.supplier-prices input[inputmode] { text-align: left; }
+.review-item { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; gap: 6px; }
