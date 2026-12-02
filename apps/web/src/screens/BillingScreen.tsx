@@ -101,7 +101,10 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
               action={active && status?.plan === p.plan ? 'Add time' : 'Choose'} />
           ))}
         </div>
-        <p className="muted small">Team (3 users and more) and Enterprise come with team invites. For Enterprise, contact ARMINO4 for a quote.</p>
+        <p className="muted small">
+          Solo is for 1 user and Team for 3. Each extra Team user is ₱1,290 a month: ask ARMINO4 to add them. For more users, Enterprise is quoted
+          separately.
+        </p>
       </section>
 
       <section className="card">

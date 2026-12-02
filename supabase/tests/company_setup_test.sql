@@ -29,6 +29,8 @@ select public.t_expect((select count(*) = 4 from pg_policies where schemaname = 
 insert into public.companies (id, name) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'Installer A'),
   ('bbbbbbbb-0000-0000-0000-000000000000', 'Installer B');
+-- Since migration 33 a new company starts with the trial's user limit; this test sets its own limits.
+update public.companies set max_users = null;
 insert into auth.users (id, email, email_confirmed_at) values
   ('a0000000-0000-0000-0000-000000000001', 'owner@a.ph', now()),
   ('a0000000-0000-0000-0000-000000000002', 'sales@a.ph', now()),

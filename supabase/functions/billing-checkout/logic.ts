@@ -5,6 +5,7 @@ export interface Product {
   code: string;
   name: string;
   kind: 'quotes' | 'plan';
+  plan?: string | null;
   price_php: number | string;
   note: string | null;
   active: boolean;
@@ -74,4 +75,10 @@ export function checkoutBody(p: {
   };
   if (p.email) attributes.billing = { email: p.email, name: p.companyName };
   return { data: { attributes } };
+}
+
+/** Why a plan cannot be bought for a team of this size, or null when it fits (limit null = no limit). */
+export function seatsProblem(planName: string, limit: number | null, members: number): string | null {
+  if (limit == null || members <= limit) return null;
+  return `${planName} is for ${limit} user${limit === 1 ? '' : 's'}, and your team has ${members}. Choose a plan for more users, or remove people under Company first.`;
 }
