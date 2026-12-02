@@ -367,3 +367,22 @@ input.bill-rate { width: 80px; text-align: right; margin: 0 2px; }
 .price-alert-lines li.up, .price-alert-lines li.out_of_stock, .price-alert-lines li.min_order, .price-alert-lines li.removed { color: var(--fail); }
 .price-alert-lines li.down, .price-alert-lines li.cheaper_elsewhere { color: var(--pass); }
 .price-alert-lines li span { font-weight: 500; }
+
+/* Job costing (2 Dec 2026) */
+.job-cost .over { color: var(--fail); }
+.job-cost .under { color: var(--pass, #15803d); }
+.job-cost-verdict { margin: 12px 0 0; font-weight: 600; }
+.job-cost-verdict.over { color: var(--fail); }
+.job-cost-verdict.under { color: var(--pass, #15803d); }
+table.sales-table tr.total td { font-weight: 600; border-top: 2px solid var(--line); }
+table.job-lines { min-width: 720px; }
+table.job-entries { min-width: 680px; }
+table.job-entries tr.charge td { background: var(--bg); }
+table.job-entries td.actions { white-space: nowrap; text-align: right; }
+table.job-entries td.actions button + button { margin-left: 6px; }
+.job-cost-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 10px; margin: 12px 0; }
+.job-cost-fields .wide, .job-cost label.wide { grid-column: span 2; }
+.job-cost textarea { width: 100%; box-sizing: border-box; }
+@media (max-width: 480px) { .job-cost .job-cost-fields label.wide { grid-column: 1 / -1; } .job-cost-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+.job-cost-fields input, .job-cost-fields select { width: 100%; box-sizing: border-box; }
+.job-margins td small { display: block; }
