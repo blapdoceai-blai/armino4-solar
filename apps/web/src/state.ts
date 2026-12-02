@@ -2,7 +2,6 @@ import {
   catalog,
   dyness,
   dynessPowerbrick,
-  offers,
   datasheets,
   sofar,
   dah,
@@ -17,6 +16,7 @@ import {
   DEFAULT_ASSUMPTIONS,
   DEFAULT_TERMS,
   type QuoteTerms,
+  type PriceEntry,
   type Assumptions,
   type BomLine,
   type Direction,
@@ -105,12 +105,20 @@ export type QuoteTermsInput = Omit<QuoteTerms, 'issuedOn'> & {
 export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranties: {} });
 
 /**
- * The price per item the app uses: the cheapest of Prime Tech and the 2026-11-30 supplier lists,
- * VAT-adjusted, mounting as one supplier's set (Billy, 2026-11-30). The server picks the same way.
+ * Supplier prices the app uses: each supplier's latest price per item, the cheapest per item picked
+ * like the server does (VAT-adjusted, mounting as one supplier's set; Billy, 2026-11-30).
+ *
+ * Billy 2026-12-02: no price list is built into the website code any more (anyone could read it
+ * there). After sign-in, owners, engineers and sales load them from the database
+ * (cloud/prices.ts, the same latest_prices view save-design reads); crew get none. Empty until then.
  */
-export const OFFERS = [...catalog.PRICES, ...offers.OFFERS];
+export let OFFERS: PriceEntry[] = [];
 /** One price per item without a job quantity (pallet prices left out where a per-piece price exists). */
-export const PRICES = pickPrices(OFFERS);
+export let PRICES: PriceEntry[] = [];
+export function setOffers(offers: PriceEntry[]): void {
+  OFFERS = offers;
+  PRICES = pickPrices(offers);
+}
 
 export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS, ...dah.DAH_PANELS, ...jinko590.JINKO_590_PANELS, ...datasheets202612.DATASHEET_PANELS_2026_12];
 export const INVERTERS = [...goodwe6k.GOODWE_6K_INVERTERS, ...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, ...sofar.SOFAR_INVERTERS, ...deye.DEYE_INVERTERS, ...deye12.DEYE_SG01LP1_INVERTERS, ...deye202612.DEYE_2026_12_INVERTERS, catalog.GOODWE_GW12K_ET];

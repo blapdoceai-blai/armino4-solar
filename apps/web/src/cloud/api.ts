@@ -97,7 +97,7 @@ async function invokeError(error: { message: string }): Promise<string> {
 }
 
 /** Opens a client: site, surfaces, the latest saved inputs and any engineer overrides. */
-export async function openClient(db: SupabaseClient, clientId: string): Promise<ProjectState> {
+export async function openClient(db: SupabaseClient, clientId: string, opts: { crew?: boolean } = {}): Promise<ProjectState> {
   const client = must(await db.from('clients').select('id, name, supply_phase').eq('id', clientId).single());
   let site = maybe(await db.from('sites').select('id').eq('client_id', clientId).order('created_at').limit(1).maybeSingle());
   if (!site) site = must(await db.from('sites').insert({ client_id: clientId, name: 'Main site' }).select('id').single());
@@ -176,6 +176,14 @@ export async function openClient(db: SupabaseClient, clientId: string): Promise<
     bomExtra: (inputs?.bom_extra as Record<string, BomLine[]>) ?? {},
     cloud: { clientId, siteId: site.id, designIds, savedInputs: '' },
   };
+  if (opts.crew) {
+    // Crew get no prices (Billy 2026-12-02), and the recommendation ranks by price among equals, so
+    // show them exactly the equipment that was saved for each option instead of recomputing it.
+    const saved = savedEquipment(inputs?.option_equipment);
+    if (saved) state.optionPicks = saved;
+    state.cloud!.savedInputs = inputsKey(state);
+    return state;
+  }
   if (latest.size) {
     // The recommendation can change after a save (new prices, new rules). Then the saved design uses
     // another model than the one shown: mark it unsaved so the quote waits for a save.
@@ -425,6 +433,18 @@ function storedTiers(raw: unknown): Partial<Record<'Good' | 'Better' | 'Best', {
     if (e && typeof e.panel_id === 'string' && typeof e.battery_id === 'string') out[label] = { panel: e.panel_id, battery: e.battery_id };
   }
   return Object.keys(out).length ? out : null;
+}
+
+/** Every option's saved panel, battery and (if fixed) inverter, as picks: what crew are shown. */
+function savedEquipment(raw: unknown): ProjectState['optionPicks'] {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: NonNullable<ProjectState['optionPicks']> = {};
+  for (const label of ['Good', 'Better', 'Best'] as const) {
+    const e = (raw as Record<string, unknown>)[label] as Record<string, unknown> | undefined;
+    if (!e || typeof e.panel_id !== 'string' || typeof e.battery_id !== 'string') continue;
+    out[label] = { panelId: e.panel_id, batteryId: e.battery_id, ...(typeof e.inverter_id === 'string' ? { inverterId: e.inverter_id } : {}) };
+  }
+  return Object.keys(out).length ? out : undefined;
 }
 
 /** The installer's own per-option picks (Use buttons on the Sizing cards), restored from a save. */
