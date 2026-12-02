@@ -1,4 +1,5 @@
 import { BACKUP_LOAD_PRESETS, DEFAULT_BACKUP_EFFICIENCY } from './backup.js';
+import { DEFAULT_LOAD_ALLOWANCE } from './load-list.js';
 import type { Assumptions, Direction, SurfaceType } from './types.js';
 
 /**
@@ -37,6 +38,9 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
   exportMode: 'zero',
   exportCreditPhpPerKwh: 10.63,
   exportCreditDate: '2026-11',
+  // 2 Dec 2026: usage from bills by default; 'appliances' builds it from the load list (new houses).
+  usageSource: 'bill',
+  loadAllowance: DEFAULT_LOAD_ALLOWANCE,
 };
 
 export function withAssumptions(overrides: Partial<Assumptions> = {}): Assumptions {

@@ -1,7 +1,8 @@
-import { batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
+import { starterLoadList, batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { skippedLines } from '../skipped-text';
+import { LoadListCard } from './LoadListCard';
 import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, PRICES, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
 import { num, peso, peso2, wiringText } from '../format';
 
@@ -35,7 +36,7 @@ const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: stri
   { key: 'backupLoadKw', label: 'Backup load if no brownout loads are ticked', step: 0.5, unit: 'kW' },
 ];
 
-function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string }) {
+function NumberInput({ value, onChange, step = 1, min = 0, label, disabled }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string; disabled?: boolean }) {
   return (
     <input
       type="number"
@@ -44,6 +45,7 @@ function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: num
       value={Number.isFinite(value) ? value : ''}
       step={step}
       min={min}
+      disabled={disabled}
       onChange={(e) => {
         const v = parseFloat(e.target.value);
         if (Number.isFinite(v)) onChange(v);
@@ -287,6 +289,7 @@ export function inverterSummary(c: Computed | null | undefined, _battery?: Equip
 
 export function SetupScreen({ p, set, eq, compat, c }: Props) {
   const a = p.assumptions;
+  const fromAppliances = a.usageSource === 'appliances';
   const invWithCompat = withCompatibility(INVERTERS, compat);
   const suitable = suitableInverters(invWithCompat, p.supplyPhase, eq.battery);
   const chosenInv = INVERTERS.find((x) => x.id === p.inverterId);
@@ -312,10 +315,33 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
               <option value="three">Three-phase</option>
             </select>
           </label>
+          <div className="full">
+            <span>Monthly use from</span>
+            <div className="seg" role="group" aria-label="Monthly use from">
+              <button type="button" aria-pressed={!fromAppliances} onClick={() => set((s) => ({ ...s, assumptions: { ...s.assumptions, usageSource: 'bill' } }))}>
+                Bills
+              </button>
+              <button
+                type="button"
+                aria-pressed={fromAppliances}
+                onClick={() =>
+                  set((s) => ({
+                    ...s,
+                    assumptions: { ...s.assumptions, usageSource: 'appliances', loadList: s.assumptions.loadList?.length ? s.assumptions.loadList : starterLoadList() },
+                  }))
+                }
+              >
+                Appliance list (no bills yet)
+              </button>
+            </div>
+          </div>
           <label>
             Average monthly use (kWh)
-            <NumberInput label="Average monthly use" value={p.monthlyKwh} step={1} onChange={(v) => set((s) => ({ ...s, monthlyKwh: v }))} />
-            <small>Average of up to 12 bills. At {peso2(a.ratePhpPerKwh)} per kWh that is about {peso(p.monthlyKwh * a.ratePhpPerKwh)} a month.</small>
+            <NumberInput label="Average monthly use" value={p.monthlyKwh} step={1} disabled={fromAppliances} onChange={(v) => set((s) => ({ ...s, monthlyKwh: v }))} />
+            <small>
+              {fromAppliances ? 'From the appliance list below.' : 'Average of up to 12 bills.'} At {peso2(a.ratePhpPerKwh)} per kWh that is about{' '}
+              {peso(p.monthlyKwh * a.ratePhpPerKwh)} a month.
+            </small>
           </label>
           <label>
             Or monthly bill (₱)
@@ -323,12 +349,15 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
               label="Monthly bill in pesos"
               value={Math.round(p.monthlyKwh * a.ratePhpPerKwh)}
               step={100}
+              disabled={fromAppliances}
               onChange={(v) => set((s) => ({ ...s, monthlyKwh: Math.round((v / s.assumptions.ratePhpPerKwh) * 10) / 10 }))}
             />
-            <small>Converted at the rate below.</small>
+            <small>{fromAppliances ? 'Estimated: the client has no bills yet.' : 'Converted at the rate below.'}</small>
           </label>
         </div>
       </section>
+
+      {fromAppliances && <LoadListCard p={p} set={set} />}
 
       <section className="card">
         <div className="row-between">
@@ -524,7 +553,10 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
 
       <section className="card">
         <h2>Assumptions</h2>
-        <p className="muted">Every number in the app comes from these. Rate dated {a.rateDate}; look it up again each month.</p>
+        <p className="muted">
+          Every number in the app comes from these. Rate dated {a.rateDate}; look it up again each month.
+          {fromAppliances ? ' The night share comes from the appliance list while usage is from appliances.' : ''}
+        </p>
         <div className="grid3">
           {ASSUMPTION_FIELDS.map((f) => (
             <label key={f.key}>
@@ -532,6 +564,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
               <div className="with-unit">
                 <NumberInput
                   label={f.label}
+                  disabled={fromAppliances && f.key === 'nightShare'}
                   value={f.pct ? Math.round(a[f.key] * 1000) / 10 : a[f.key]}
                   step={f.pct ? 1 : f.step}
                   onChange={(v) => set((s) => ({ ...s, assumptions: { ...s.assumptions, [f.key]: f.pct ? v / 100 : v } }))}

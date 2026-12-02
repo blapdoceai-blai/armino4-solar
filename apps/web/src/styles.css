@@ -225,6 +225,12 @@ td small.note { display: block; }
 strong.danger { color: var(--fail); }
 .brownout-loads input[type=text] { width: 100%; min-width: 220px; }
 .brownout-loads input[type=number] { width: 80px; }
+.load-list input[type=text] { width: 100%; min-width: 220px; }
+.load-list td:first-child { min-width: 220px; }
+.load-list input[type=number] { width: 72px; }
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; background: none; color: inherit; padding: 6px 12px; }
+.seg button[aria-pressed=true] { background: var(--accent); color: var(--accent-ink); }
 td.warn { color: var(--warn); }
 
 /* Installation tab */
@@ -367,3 +373,7 @@ input.bill-rate { width: 80px; text-align: right; margin: 0 2px; }
 .price-alert-lines li.up, .price-alert-lines li.out_of_stock, .price-alert-lines li.min_order, .price-alert-lines li.removed { color: var(--fail); }
 .price-alert-lines li.down, .price-alert-lines li.cheaper_elsewhere { color: var(--pass); }
 .price-alert-lines li span { font-weight: 500; }
+.full { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+.full .seg { align-self: flex-start; font-size: 15px; }
+table.fit.load-list { table-layout: auto; min-width: 900px; }
+table.fit.load-list th { overflow-wrap: normal; white-space: nowrap; }

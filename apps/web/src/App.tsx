@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { compute } from './compute';
-import { clearCloudDraft, loadCloudDraft, loadProject, referenceProject, saveProject, type Override, type ProjectState } from './state';
+import { clearCloudDraft, loadCloudDraft, loadProject, referenceProject, saveProject, withLoadList, type Override, type ProjectState } from './state';
 import { supabase } from './cloud/supabase';
 import { AuthGate } from './cloud/AuthGate';
 import { draftChoice, inputsKey, loadCompatibility, openClient, saveProject as saveToCloud, setOverride, type Profile } from './cloud/api';
@@ -77,7 +77,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
 
   const c = useMemo(() => (p ? compute(p, compat) : null), [p, compat]);
   const v = c && p ? (c.options.find((o) => o.option.label === p.selectedOption) ?? c.options[0]) : undefined;
-  const set = (fn: (s: ProjectState) => ProjectState) => setP((s) => (s ? fn(s) : s));
+  const set = (fn: (s: ProjectState) => ProjectState) => setP((s) => (s ? withLoadList(fn(s)) : s));
   const dirty = !!p?.cloud && inputsKey(p) !== p.cloud.savedInputs;
   const canEdit = !cloud || ['owner', 'engineer', 'sales'].includes(cloud.profile.role);
   const isEngineer = !cloud || ['owner', 'engineer'].includes(cloud.profile.role);

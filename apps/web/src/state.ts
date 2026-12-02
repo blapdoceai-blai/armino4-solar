@@ -13,6 +13,7 @@ import {
   datasheets202612,
   jinko590,
   pickPrices,
+  applyLoadList,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_TERMS,
   type QuoteTerms,
@@ -169,6 +170,15 @@ export function saveProject(p: ProjectState): void {
   } catch {
     /* storage unavailable */
   }
+}
+
+/**
+ * With usage from the appliance list (2026-12-02), the list sets the monthly kWh, night share and brownout
+ * loads. Run after every change so the screens, the save and the quote all see the same figures.
+ */
+export function withLoadList(p: ProjectState): ProjectState {
+  const x = applyLoadList({ monthlyKwh: p.monthlyKwh, assumptions: p.assumptions });
+  return x.monthlyKwh === p.monthlyKwh && x.assumptions === p.assumptions ? p : { ...p, monthlyKwh: x.monthlyKwh, assumptions: x.assumptions };
 }
 
 /** Projects stored before a new assumption existed get its default (e.g. cloudyFactor, 30 Nov 2026). */

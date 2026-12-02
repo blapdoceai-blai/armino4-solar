@@ -94,6 +94,520 @@ function cleanBackupLoads(raw) {
   });
 }
 
+// src/load-list.ts
+var APPLIANCE_PRESETS = [
+  {
+    key: "ac-1hp-inv",
+    group: "Cooling",
+    name: "Aircon 1 HP split, inverter",
+    watts: 900,
+    qty: 1,
+    dayHours: 0,
+    nightHours: 8,
+    useFactor: 0.6,
+    motor: true
+  },
+  {
+    key: "ac-15hp-inv",
+    group: "Cooling",
+    name: "Aircon 1.5 HP split, inverter",
+    watts: 1300,
+    qty: 1,
+    dayHours: 0,
+    nightHours: 8,
+    useFactor: 0.6,
+    motor: true
+  },
+  {
+    key: "ac-2hp-inv",
+    group: "Cooling",
+    name: "Aircon 2 HP split, inverter",
+    watts: 1750,
+    qty: 1,
+    dayHours: 0,
+    nightHours: 8,
+    useFactor: 0.6,
+    motor: true
+  },
+  {
+    key: "ac-25hp-inv",
+    group: "Cooling",
+    name: "Aircon 2.5 HP split, inverter",
+    watts: 2200,
+    qty: 1,
+    dayHours: 0,
+    nightHours: 8,
+    useFactor: 0.6,
+    motor: true
+  },
+  {
+    key: "ac-1hp-win",
+    group: "Cooling",
+    name: "Aircon 1 HP window, non-inverter",
+    watts: 950,
+    qty: 1,
+    dayHours: 0,
+    nightHours: 8,
+    useFactor: 0.9,
+    motor: true
+  },
+  {
+    key: "ac-15hp-win",
+    group: "Cooling",
+    name: "Aircon 1.5 HP window, non-inverter",
+    watts: 1350,
+    qty: 1,
+    dayHours: 0,
+    nightHours: 8,
+    useFactor: 0.9,
+    motor: true
+  },
+  {
+    key: "ac-2hp-split",
+    group: "Cooling",
+    name: "Aircon 2 HP split, non-inverter",
+    watts: 1900,
+    qty: 1,
+    dayHours: 0,
+    nightHours: 8,
+    useFactor: 0.9,
+    motor: true
+  },
+  {
+    key: "fan-stand",
+    group: "Cooling",
+    name: "Electric fan (stand/desk)",
+    watts: 60,
+    qty: 1,
+    dayHours: 4,
+    nightHours: 8,
+    useFactor: 1,
+    motor: true
+  },
+  {
+    key: "fan-ceiling",
+    group: "Cooling",
+    name: "Ceiling fan",
+    watts: 75,
+    qty: 1,
+    dayHours: 4,
+    nightHours: 6,
+    useFactor: 1,
+    motor: true
+  },
+  {
+    key: "ref-inv",
+    group: "Kitchen",
+    name: "Refrigerator 2-door, inverter",
+    watts: 150,
+    qty: 1,
+    dayHours: 12,
+    nightHours: 12,
+    useFactor: 0.4,
+    motor: true
+  },
+  {
+    key: "ref-noninv",
+    group: "Kitchen",
+    name: "Refrigerator 2-door, non-inverter",
+    watts: 180,
+    qty: 1,
+    dayHours: 12,
+    nightHours: 12,
+    useFactor: 0.5,
+    motor: true
+  },
+  {
+    key: "freezer",
+    group: "Kitchen",
+    name: "Chest freezer",
+    watts: 150,
+    qty: 1,
+    dayHours: 12,
+    nightHours: 12,
+    useFactor: 0.5,
+    motor: true
+  },
+  {
+    key: "rice-cooker",
+    group: "Kitchen",
+    name: "Rice cooker",
+    watts: 600,
+    qty: 1,
+    dayHours: 0.5,
+    nightHours: 0.5,
+    useFactor: 1
+  },
+  {
+    key: "induction",
+    group: "Kitchen",
+    name: "Induction cooker",
+    watts: 1800,
+    qty: 1,
+    dayHours: 0.5,
+    nightHours: 0.5,
+    useFactor: 0.7
+  },
+  {
+    key: "microwave",
+    group: "Kitchen",
+    name: "Microwave oven",
+    watts: 1e3,
+    qty: 1,
+    dayHours: 0.1,
+    nightHours: 0.1,
+    useFactor: 1
+  },
+  {
+    key: "kettle",
+    group: "Kitchen",
+    name: "Electric kettle",
+    watts: 1500,
+    qty: 1,
+    dayHours: 0.1,
+    nightHours: 0.1,
+    useFactor: 1
+  },
+  {
+    key: "oven",
+    group: "Kitchen",
+    name: "Electric oven / turbo broiler",
+    watts: 1300,
+    qty: 1,
+    dayHours: 0.3,
+    nightHours: 0.3,
+    useFactor: 0.7
+  },
+  {
+    key: "water-dispenser",
+    group: "Kitchen",
+    name: "Water dispenser (hot and cold)",
+    watts: 500,
+    qty: 1,
+    dayHours: 12,
+    nightHours: 12,
+    useFactor: 0.15
+  },
+  {
+    key: "washer-auto",
+    group: "Laundry and cleaning",
+    name: "Washing machine, automatic",
+    watts: 500,
+    qty: 1,
+    dayHours: 1,
+    nightHours: 0,
+    useFactor: 1,
+    motor: true
+  },
+  {
+    key: "washer-twin",
+    group: "Laundry and cleaning",
+    name: "Washing machine, twin tub",
+    watts: 400,
+    qty: 1,
+    dayHours: 1,
+    nightHours: 0,
+    useFactor: 1,
+    motor: true
+  },
+  {
+    key: "iron",
+    group: "Laundry and cleaning",
+    name: "Flat iron",
+    watts: 1e3,
+    qty: 1,
+    dayHours: 0.3,
+    nightHours: 0,
+    useFactor: 0.6
+  },
+  {
+    key: "vacuum",
+    group: "Laundry and cleaning",
+    name: "Vacuum cleaner",
+    watts: 1200,
+    qty: 1,
+    dayHours: 0.2,
+    nightHours: 0,
+    useFactor: 1,
+    motor: true
+  },
+  {
+    key: "lights",
+    group: "Lights and electronics",
+    name: "LED bulb / tube",
+    watts: 10,
+    qty: 10,
+    dayHours: 1,
+    nightHours: 5,
+    useFactor: 1
+  },
+  {
+    key: "tv-43",
+    group: "Lights and electronics",
+    name: 'LED TV 43\u201350"',
+    watts: 80,
+    qty: 1,
+    dayHours: 3,
+    nightHours: 4,
+    useFactor: 1
+  },
+  {
+    key: "tv-55",
+    group: "Lights and electronics",
+    name: 'LED TV 55\u201365"',
+    watts: 130,
+    qty: 1,
+    dayHours: 3,
+    nightHours: 4,
+    useFactor: 1
+  },
+  {
+    key: "router",
+    group: "Lights and electronics",
+    name: "Wi-Fi router / modem",
+    watts: 15,
+    qty: 1,
+    dayHours: 12,
+    nightHours: 12,
+    useFactor: 1
+  },
+  {
+    key: "laptop",
+    group: "Lights and electronics",
+    name: "Laptop",
+    watts: 65,
+    qty: 1,
+    dayHours: 6,
+    nightHours: 2,
+    useFactor: 1
+  },
+  {
+    key: "desktop",
+    group: "Lights and electronics",
+    name: "Desktop computer with monitor",
+    watts: 250,
+    qty: 1,
+    dayHours: 6,
+    nightHours: 2,
+    useFactor: 1
+  },
+  {
+    key: "phones",
+    group: "Lights and electronics",
+    name: "Phone charging",
+    watts: 15,
+    qty: 3,
+    dayHours: 0,
+    nightHours: 3,
+    useFactor: 1
+  },
+  {
+    key: "cctv",
+    group: "Lights and electronics",
+    name: "CCTV / NVR",
+    watts: 40,
+    qty: 1,
+    dayHours: 12,
+    nightHours: 12,
+    useFactor: 1
+  },
+  {
+    key: "console",
+    group: "Lights and electronics",
+    name: "Game console",
+    watts: 150,
+    qty: 1,
+    dayHours: 1,
+    nightHours: 2,
+    useFactor: 1
+  },
+  {
+    key: "pump",
+    group: "Water",
+    name: "Water pump 0.5 HP",
+    watts: 450,
+    qty: 1,
+    dayHours: 0.7,
+    nightHours: 0.3,
+    useFactor: 1,
+    motor: true
+  },
+  {
+    key: "pump-1hp",
+    group: "Water",
+    name: "Water pump 1 HP",
+    watts: 900,
+    qty: 1,
+    dayHours: 0.7,
+    nightHours: 0.3,
+    useFactor: 1,
+    motor: true
+  },
+  {
+    key: "shower-heater",
+    group: "Water",
+    name: "Shower water heater",
+    watts: 3500,
+    qty: 1,
+    dayHours: 0.2,
+    nightHours: 0.1,
+    useFactor: 1
+  },
+  {
+    key: "ev-charger",
+    group: "Other",
+    name: "EV charger 7 kW (home wallbox)",
+    watts: 7e3,
+    qty: 1,
+    dayHours: 0,
+    nightHours: 2,
+    useFactor: 1
+  },
+  {
+    key: "aquarium",
+    group: "Other",
+    name: "Aquarium pump and light",
+    watts: 20,
+    qty: 1,
+    dayHours: 12,
+    nightHours: 12,
+    useFactor: 1
+  },
+  {
+    key: "hair-dryer",
+    group: "Other",
+    name: "Hair dryer",
+    watts: 1200,
+    qty: 1,
+    dayHours: 0.1,
+    nightHours: 0.1,
+    useFactor: 1
+  }
+];
+var STARTER = [
+  ["lights", { backup: true }],
+  ["ref-inv", { backup: true }],
+  ["fan-stand", { qty: 2, backup: true }],
+  ["ac-1hp-inv"],
+  ["tv-43", { backup: true }],
+  ["router", { backup: true }],
+  ["phones", { backup: true }],
+  ["rice-cooker"],
+  ["washer-auto"],
+  ["iron"],
+  ["pump"]
+];
+function applianceFromPreset(key, id, patch = {}) {
+  const p2 = APPLIANCE_PRESETS.find((x) => x.key === key);
+  if (!p2) return null;
+  const { key: _k, group: _g, ...rest } = p2;
+  return { id, ...rest, ...patch };
+}
+function starterLoadList() {
+  return STARTER.map(([key, patch], i) => applianceFromPreset(key, `${key}-${i}`, patch));
+}
+var DEFAULT_LOAD_ALLOWANCE = 0.1;
+var clampH = (h) => Math.min(12, Math.max(0, Number.isFinite(h) ? h : 0));
+var clampUse = (u) => Math.min(1, Math.max(0, Number.isFinite(u) ? u : 1));
+var valid = (l) => l.watts > 0 && l.qty > 0;
+function applianceKwh(l) {
+  if (!valid(l)) return { dayKwh: 0, nightKwh: 0 };
+  const kw = l.watts * l.qty * clampUse(l.useFactor) / 1e3;
+  return {
+    dayKwh: kw * clampH(l.dayHours),
+    nightKwh: kw * clampH(l.nightHours)
+  };
+}
+function loadListSummary(list, a) {
+  const allowance = Math.max(0, a.loadAllowance ?? DEFAULT_LOAD_ALLOWANCE);
+  const base5 = list.map((l) => {
+    const k = applianceKwh(l);
+    return {
+      id: l.id,
+      name: l.name,
+      dayKwh: k.dayKwh,
+      nightKwh: k.nightKwh,
+      dailyKwh: k.dayKwh + k.nightKwh
+    };
+  });
+  const listedDay = base5.reduce((s, r) => s + r.dayKwh, 0);
+  const listedNight = base5.reduce((s, r) => s + r.nightKwh, 0);
+  const listedDailyKwh = listedDay + listedNight;
+  const rows = base5.map((r) => ({
+    ...r,
+    monthlyKwh: r.dailyKwh * a.daysPerMonth,
+    share: listedDailyKwh > 0 ? r.dailyKwh / listedDailyKwh : 0
+  }));
+  const f2 = 1 + allowance;
+  const dailyKwh = listedDailyKwh * f2;
+  const monthlyKwh = dailyKwh * a.daysPerMonth;
+  return {
+    rows,
+    listedDailyKwh,
+    allowance,
+    dayKwh: listedDay * f2,
+    nightKwh: listedNight * f2,
+    dailyKwh,
+    monthlyKwh,
+    nightShare: listedDailyKwh > 0 ? listedNight / listedDailyKwh : 0,
+    monthlyPhp: monthlyKwh * a.ratePhpPerKwh,
+    connectedKw: list.filter(valid).reduce((s, l) => s + l.watts * l.qty / 1e3, 0),
+    biggest: [...rows].filter((r) => r.dailyKwh > 0).sort((x, y) => y.dailyKwh - x.dailyKwh).slice(0, 3)
+  };
+}
+function backupLoadsFromAppliances(list) {
+  return list.filter(valid).map((l) => ({
+    id: l.id,
+    name: l.name,
+    watts: l.watts,
+    qty: l.qty,
+    hoursPerDay: Math.round((clampH(l.dayHours) + clampH(l.nightHours)) * clampUse(l.useFactor) * 100) / 100,
+    on: !!l.backup,
+    ...l.motor ? { motor: true } : {}
+  }));
+}
+function applyLoadList(x) {
+  const a = x.assumptions;
+  if (a.usageSource !== "appliances" || !a.loadList?.length) return x;
+  const s = loadListSummary(a.loadList, a);
+  if (!(s.dailyKwh > 0)) return x;
+  return {
+    ...x,
+    monthlyKwh: Math.round(s.monthlyKwh * 10) / 10,
+    assumptions: {
+      ...a,
+      nightShare: Math.round(s.nightShare * 1e3) / 1e3,
+      backupLoads: backupLoadsFromAppliances(a.loadList)
+    }
+  };
+}
+function cleanLoadList(raw) {
+  if (!Array.isArray(raw)) return void 0;
+  const num = (x, max, dflt = 0) => {
+    const n2 = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
+    return Number.isFinite(n2) && n2 >= 0 ? Math.min(n2, max) : dflt;
+  };
+  return raw.slice(0, 80).flatMap((x, i) => {
+    if (typeof x !== "object" || x === null) return [];
+    const r = x;
+    const name = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
+    if (!name) return [];
+    return [
+      {
+        id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `appliance-${i}`,
+        name,
+        watts: num(r.watts, 5e4),
+        qty: Math.round(num(r.qty, 200)),
+        dayHours: num(r.dayHours, 12),
+        nightHours: num(r.nightHours, 12),
+        useFactor: num(r.useFactor, 1, 1),
+        ...r.backup === true ? { backup: true } : {},
+        ...r.motor === true ? { motor: true } : {}
+      }
+    ];
+  });
+}
+
 // src/assumptions.ts
 var DEFAULT_ASSUMPTIONS = {
   ratePhpPerKwh: 16.82,
@@ -126,7 +640,10 @@ var DEFAULT_ASSUMPTIONS = {
   // generation charge for November 2026, ₱10.6349/kWh (Meralco GC table 11-2026). Re-check monthly.
   exportMode: "zero",
   exportCreditPhpPerKwh: 10.63,
-  exportCreditDate: "2026-11"
+  exportCreditDate: "2026-11",
+  // 2 Dec 2026: usage from bills by default; 'appliances' builds it from the load list (new houses).
+  usageSource: "bill",
+  loadAllowance: DEFAULT_LOAD_ALLOWANCE
 };
 function withAssumptions(overrides = {}) {
   return { ...DEFAULT_ASSUMPTIONS, ...overrides };
@@ -1100,7 +1617,10 @@ function buildQuoteDocument(i) {
     ],
     assumptions: [
       `Meralco rate \u20B1${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
-      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. ` + (netMetering ? `Net metering: surplus solar is sent to Meralco and credited at \u20B1${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? "date not set"}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.` : "Zero export: savings count only energy used on site, no net metering."),
+      ...i.assumptions.usageSource === "appliances" && i.assumptions.loadList?.length ? [
+        `No bill history: monthly use is estimated from the client's appliance list (watts \xD7 hours \xD7 use factor, plus ${pct(i.assumptions.loadAllowance ?? 0.1)} for unlisted loads). Real use can differ; the design should be checked against the first months of bills.`
+      ] : [],
+      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use${i.assumptions.usageSource === "appliances" && i.assumptions.loadList?.length ? " (from the appliance list)" : ""}. ` + (netMetering ? `Net metering: surplus solar is sent to Meralco and credited at \u20B1${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? "date not set"}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.` : "Zero export: savings count only energy used on site, no net metering."),
       ...sel.batteryCount > 0 && sel.brownout ? [
         `Brownout backup assumes every chosen load runs at once (${sel.brownout.loadNames.join(", ")}), so most brownouts last longer; it counts the battery only (daytime sun adds more): battery kWh \xD7 ${pct(i.assumptions.batteryDoD ?? 0.9)} usable \xD7 ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC.`
       ] : [],
@@ -4132,6 +4652,7 @@ function assessEarthing(ohm) {
 }
 export {
   AC_BREAKERS_A,
+  APPLIANCE_PRESETS,
   APPLICANT_LABEL,
   BACKUP_LOAD_PRESETS,
   BOM_ITEMS,
@@ -4141,6 +4662,7 @@ export {
   DEFAULT_ASSUMPTIONS,
   DEFAULT_BACKUP_EFFICIENCY,
   DEFAULT_FINANCING_PLANS,
+  DEFAULT_LOAD_ALLOWANCE,
   DEFAULT_MOUNTING,
   DEFAULT_RUNS,
   DEFAULT_TC_VOC_PCT,
@@ -4170,6 +4692,9 @@ export {
   STANDARD_PANEL_WIDTH_MM,
   StringAllocator,
   acProtection,
+  applianceFromPreset,
+  applianceKwh,
+  applyLoadList,
   assessEarthing,
   assessString,
   assessStrings,
@@ -4177,6 +4702,7 @@ export {
   backupChecks,
   backupDailyKwh,
   backupLoadKwOf,
+  backupLoadsFromAppliances,
   backupRunningKw,
   batteryAlternatives,
   batteryCableFor,
@@ -4196,6 +4722,7 @@ export {
   primetech_2026_11_28_exports as catalog,
   chosenInverters,
   cleanBackupLoads,
+  cleanLoadList,
   clientText,
   computeProject,
   consumptionFromBillPhp,
@@ -4232,6 +4759,7 @@ export {
   inverterPrices,
   isNetMetering,
   jinko_590_2026_11_30_exports as jinko590,
+  loadListSummary,
   matchChecks,
   maxSeries,
   minQtyNote,
@@ -4282,6 +4810,7 @@ export {
   specificYield,
   standardLaborPhp,
   standardPermitsPhp,
+  starterLoadList,
   stringFuseA,
   stringVmpHot,
   stringVocCold,
