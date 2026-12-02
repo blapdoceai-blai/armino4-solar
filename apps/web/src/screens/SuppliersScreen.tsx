@@ -1,0 +1,349 @@
+import { useCallback, useEffect, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import type { Profile } from '../cloud/api';
+import {
+  adminPendingProducts,
+  adminReviewProduct,
+  adminSetListed,
+  adminSuppliers,
+  CATALOG_TYPES,
+  freshness,
+  installerSuppliers,
+  inviteSupplier,
+  isPlatformAdmin,
+  listSupplierInvites,
+  revokeSupplierInvite,
+  supplierFileUrl,
+  supplierInviteMessage,
+  supplierLink,
+  type AdminSupplier,
+  type InstallerSupplier,
+  type PendingProduct,
+  type SupplierInvite,
+} from '../cloud/suppliers';
+
+const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
+
+/** Installer side: invite suppliers by link, see whose prices the quotes use and how fresh they are. */
+export function SuppliersScreen({ db, profile }: { db: SupabaseClient; profile: Profile }) {
+  const canEdit = ['owner', 'engineer', 'sales'].includes(profile.role);
+  const [admin, setAdmin] = useState(false);
+  useEffect(() => {
+    void isPlatformAdmin(db).then(setAdmin);
+  }, [db]);
+  return (
+    <div className="stack">
+      {canEdit && <InviteCard db={db} company={profile.companyName} />}
+      <SupplierList db={db} />
+      {admin && <AdminCard db={db} />}
+    </div>
+  );
+}
+
+function InviteCard({ db, company }: { db: SupabaseClient; company: string }) {
+  const [invites, setInvites] = useState<SupplierInvite[]>([]);
+  const [note, setNote] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [copied, setCopied] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const origin = window.location.origin;
+
+  const load = useCallback(() => listSupplierInvites(db).then(setInvites), [db]);
+  useEffect(() => {
+    load().catch((e: Error) => setMsg({ ok: false, text: e.message }));
+  }, [load]);
+
+  const copy = async (i: SupplierInvite) => {
+    const text = supplierInviteMessage(company, supplierLink(origin, i.token), i.expiresAt);
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(i.id);
+      setTimeout(() => setCopied(null), 2500);
+    } catch {
+      window.prompt('Copy this message', text);
+    }
+  };
+
+  const make = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const i = await inviteSupplier(db, note);
+      setNote('');
+      await load();
+      await copy(i);
+      setMsg({ ok: true, text: 'Link made and the message copied. Paste it to your supplier by Messenger, Viber, SMS or email.' });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <section className="card">
+      <h2>Invite a supplier</h2>
+      <p className="muted small">
+        Send your supplier a link. They register their company for free and keep their own price list, stock and validity up to date, so your purchasing list
+        and quotes use their latest prices. They can also give you a dealer price that only your company sees. Suppliers never see your clients, designs or
+        quotes.
+      </p>
+      <div className="row invite-row">
+        <label>
+          Which supplier is this for? (only you see this)
+          <input value={note} maxLength={120} onChange={(e) => setNote(e.target.value)} placeholder="e.g. 1SOLARMAN Quezon City" />
+        </label>
+        <button className="primary small" disabled={busy} onClick={make}>
+          Make link and copy message
+        </button>
+      </div>
+      {invites.length > 0 && (
+        <div className="table-wrap">
+          <table className="bom suppliers-table">
+            <thead>
+              <tr>
+                <th>Open link</th>
+                <th>Made</th>
+                <th>Works until</th>
+                <th />
+              </tr>
+            </thead>
+            <tbody>
+              {invites.map((i) => (
+                <tr key={i.id}>
+                  <td>{i.note || <span className="muted">Supplier link</span>}</td>
+                  <td>{shortDate(i.createdAt)}</td>
+                  <td>{shortDate(i.expiresAt)}</td>
+                  <td className="row">
+                    <button className="link" onClick={() => copy(i)}>
+                      {copied === i.id ? 'Copied' : 'Copy message'}
+                    </button>
+                    <button
+                      className="link danger"
+                      disabled={busy}
+                      onClick={async () => {
+                        setBusy(true);
+                        try {
+                          await revokeSupplierInvite(db, i.id);
+                          await load();
+                        } catch (e) {
+                          setMsg({ ok: false, text: (e as Error).message });
+                        } finally {
+                          setBusy(false);
+                        }
+                      }}
+                    >
+                      Cancel
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
+    </section>
+  );
+}
+
+function SupplierList({ db }: { db: SupabaseClient }) {
+  const [rows, setRows] = useState<InstallerSupplier[] | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    installerSuppliers(db)
+      .then(setRows)
+      .catch((e: Error) => setErr(e.message));
+  }, [db]);
+  return (
+    <section className="card">
+      <h2>Suppliers</h2>
+      <p className="muted small">
+        Quotes use the cheapest current price per item from these suppliers (VAT included), with the supplier shown on each line. Out-of-stock prices are left
+        out. Your dealer prices count only for your company.
+      </p>
+      {err && <div className="banner fail">{err}</div>}
+      {!rows && !err && <p className="muted">Loading…</p>}
+      {rows && rows.length === 0 && <p className="muted">No suppliers yet.</p>}
+      {rows && rows.length > 0 && (
+        <div className="table-wrap">
+          <table className="bom suppliers-table">
+            <thead>
+              <tr>
+                <th>Supplier</th>
+                <th>Contact</th>
+                <th className="num">Prices</th>
+                <th>Latest price date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((s) => {
+                const f = freshness(s);
+                return (
+                  <tr key={s.id}>
+                    <td>
+                      <strong>{s.name}</strong>
+                      <div className="row small">
+                        {s.registered ? <span className="pill pass">Keeps own list</span> : s.own ? <span className="pill">Your own</span> : <span className="pill">Typed in from their list</span>}
+                        {s.linked && <span className="pill">Invited by you</span>}
+                        {s.registered && !s.listed && <span className="pill warn" title="The ARMINO4 team has not checked this supplier yet. Its prices reach only the installers who invited it.">Only your company</span>}
+                      </div>
+                      {s.address && <small className="muted">{s.address}</small>}
+                    </td>
+                    <td className="small">
+                      {[s.contact, s.phone, s.email].filter(Boolean).join(' · ') || '—'}
+                      {s.website && (
+                        <div>
+                          <a href={/^https?:\/\//.test(s.website) ? s.website : `https://${s.website}`} target="_blank" rel="noreferrer">
+                            {s.website}
+                          </a>
+                        </div>
+                      )}
+                    </td>
+                    <td className="num">
+                      {s.priceCount}
+                      {s.dealerCount > 0 && <small className="muted"> + {s.dealerCount} dealer</small>}
+                    </td>
+                    <td>{shortDate(s.latestPriceDate)}</td>
+                    <td>
+                      <span className={`pill ${f.ok ? 'pass' : 'warn'}`}>{f.text}</span>
+                    </td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}
+
+/** ARMINO4 team only: list registered suppliers for every installer, review products suppliers add. */
+function AdminCard({ db }: { db: SupabaseClient }) {
+  const [sups, setSups] = useState<AdminSupplier[]>([]);
+  const [products, setProducts] = useState<PendingProduct[]>([]);
+  const [notes, setNotes] = useState<Record<string, string>>({});
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = useCallback(async () => {
+    const [s, p] = await Promise.all([adminSuppliers(db), adminPendingProducts(db)]);
+    setSups(s);
+    setProducts(p);
+  }, [db]);
+  useEffect(() => {
+    load().catch((e: Error) => setMsg({ ok: false, text: e.message }));
+  }, [load]);
+  const run = async (fn: () => Promise<unknown>, ok: string) => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      await fn();
+      await load();
+      setMsg({ ok: true, text: ok });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  const open = async (path: string) => {
+    try {
+      window.open(await supplierFileUrl(db, path), '_blank', 'noopener');
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    }
+  };
+  const typeName = (t: string) => CATALOG_TYPES.find((x) => x.id === t)?.name ?? t;
+
+  return (
+    <section className="card">
+      <h2>ARMINO4 team review</h2>
+      <p className="muted small">
+        Only the ARMINO4 team sees this. A registered supplier's prices reach only the installers who invited it until you list it here. Check the company
+        (name, TIN, contact) first, and hide an old typed-in list once its supplier keeps its own.
+      </p>
+      <h3>Suppliers</h3>
+      <div className="table-wrap">
+        <table className="bom suppliers-table">
+          <thead>
+            <tr>
+              <th>Supplier</th>
+              <th>Details</th>
+              <th className="num">Installers</th>
+              <th className="num">Prices</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {sups.map((s) => (
+              <tr key={s.id}>
+                <td>
+                  <strong>{s.name}</strong>
+                  <div className="small muted">{s.registeredAt ? `Registered ${shortDate(s.registeredAt)}` : 'Typed in from a price list'}</div>
+                </td>
+                <td className="small">{[s.address, s.contact, s.phone, s.email, s.tin && `TIN ${s.tin}`].filter(Boolean).join(' · ') || '—'}</td>
+                <td className="num">{s.registeredAt ? s.linkedCompanies : '—'}</td>
+                <td className="num">{s.priceCount}</td>
+                <td>
+                  {s.listed ? (
+                    <button className="link danger" disabled={busy} onClick={() => run(() => adminSetListed(db, s.id, false), `${s.name} hidden from installers who did not invite it.`)}>
+                      Hide from everyone
+                    </button>
+                  ) : (
+                    <button className="primary small" disabled={busy} onClick={() => run(() => adminSetListed(db, s.id, true), `${s.name} listed for every installer.`)}>
+                      List for every installer
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <h3>Products waiting for review ({products.length})</h3>
+      {products.length === 0 && <p className="muted small">Nothing waiting.</p>}
+      {products.map((p) => (
+        <div key={p.id} className="review-item">
+          <div>
+            <strong>
+              {p.brand} {p.model}
+            </strong>{' '}
+            <span className="muted small">
+              {typeName(p.type)} · from {p.supplierName ?? 'a supplier'}
+            </span>
+            {!p.knownBrand && <span className="tag">Unknown brand: check PH warranty support</span>}
+            {p.note && <div className="small">{p.note}</div>}
+            {p.datasheetPath ? (
+              <button className="link" onClick={() => open(p.datasheetPath!)}>
+                Open datasheet
+              </button>
+            ) : (
+              <div className="small danger">No datasheet</div>
+            )}
+          </div>
+          <div className="row">
+            <input
+              aria-label="Review note"
+              placeholder="Note (optional)"
+              value={notes[p.id] ?? ''}
+              maxLength={300}
+              onChange={(e) => setNotes((n) => ({ ...n, [p.id]: e.target.value }))}
+            />
+            <button className="primary small" disabled={busy} onClick={() => run(() => adminReviewProduct(db, p.id, true, notes[p.id] ?? ''), `${p.brand} ${p.model} approved.`)}>
+              Approve
+            </button>
+            <button className="ghost small" disabled={busy} onClick={() => run(() => adminReviewProduct(db, p.id, false, notes[p.id] ?? ''), `${p.brand} ${p.model} rejected.`)}>
+              Reject
+            </button>
+          </div>
+          {(p.type === 'panel' || p.type === 'inverter' || p.type === 'battery') && (
+            <small className="muted">Approving lets installers see it. Designs use it only after its datasheet specs are added to the catalog, so the safety checks can run.</small>
+          )}
+        </div>
+      ))}
+      {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
+    </section>
+  );
+}

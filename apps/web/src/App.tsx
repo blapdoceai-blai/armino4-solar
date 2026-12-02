@@ -19,10 +19,11 @@ import { AfterSalesScreen } from './screens/AfterSalesScreen';
 import { BillsCard } from './screens/BillsCard';
 import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
+import { SuppliersScreen } from './screens/SuppliersScreen';
 import { takeReturnFlag } from './cloud/billing';
 import { priceSourcesText } from './price-sources';
 
-type Tab = 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing';
+type Tab = 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
@@ -34,6 +35,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'permits', name: 'Permits' },
   { id: 'install', name: 'Installation' },
   { id: 'aftersales', name: 'After-sales' },
+  { id: 'suppliers', name: 'Suppliers' },
   { id: 'billing', name: 'Plan & billing' },
   { id: 'company', name: 'Company' },
 ];
@@ -181,7 +183,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       };
 
   const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales';
-  const always = (id: Tab) => id === 'clients' || id === 'company' || id === 'billing';
+  const always = (id: Tab) => id === 'clients' || id === 'company' || id === 'billing' || id === 'suppliers';
   const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id))).filter((t) => always(t.id) || p);
 
   return (
@@ -265,6 +267,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       </nav>
       <main>
         {tab === 'company' && cloud && <CompanyScreen db={cloud.db} profile={cloud.profile} refresh={cloud.refresh} />}
+        {tab === 'suppliers' && cloud && <SuppliersScreen db={cloud.db} profile={cloud.profile} />}
         {tab === 'clients' && cloud && (
           <>
             {opening && <p className="muted">Opening…</p>}
