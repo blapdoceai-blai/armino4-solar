@@ -114,7 +114,7 @@ set role authenticated;
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000005', false);
 select public.t_expect((select count(*) from public.clients) = 1, 'client sees only their own client row');
 select public.t_expect((select count(*) from public.designs) = 1, 'client sees their designs');
-select public.t_expect((select count(*) from public.quotes) = 1, 'client sees their sent quote');
+select public.t_expect((select count(*) from public.quotes) = 0, 'client does not read quote rows (supplier costs in the snapshot; migration 44)');
 select public.t_expect((select count(*) from public.bills) = 0, 'client does not see installer bill records');
 select public.t_expect((select count(*) from public.catalog_items) = 0, 'client does not see catalog or prices');
 select public.t_expect((select count(*) from public.profiles) = 1, 'client sees only own profile');
