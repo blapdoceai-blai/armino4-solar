@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { centavos, checkoutBody, DEFAULT_METHODS, parseRequest, paymentMethods, returnBase } from './logic.ts';
+import { centavos, checkoutBody, DEFAULT_METHODS, parseRequest, paymentMethods, returnBase, seatsProblem } from './logic.ts';
 
 Deno.test('amounts are centavos', () => {
   assertEquals(centavos('1990.00'), 199000);
@@ -47,4 +47,11 @@ Deno.test('checkout body', () => {
   assertEquals(a.success_url, 'https://armino4-solar.pages.dev/?billing=paid&payment=pay-1');
   assertEquals(a.cancel_url, 'https://armino4-solar.pages.dev/?billing=cancelled');
   assertEquals(a.billing, { email: 'owner@example.com', name: 'Sun Co' });
+});
+
+Deno.test('a plan must fit the team', () => {
+  assertEquals(seatsProblem('Solo, 1 month', 1, 1), null);
+  assertEquals(seatsProblem('Team, 1 month (3 users)', 3, 3), null);
+  assertEquals(seatsProblem('Enterprise', null, 40), null);
+  assertEquals(seatsProblem('Solo, 1 month', 1, 3), 'Solo, 1 month is for 1 user, and your team has 3. Choose a plan for more users, or remove people under Company first.');
 });

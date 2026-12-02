@@ -6,7 +6,7 @@
 // Secrets: PAYMONGO_SECRET_KEY (sk_test_… or sk_live_…). Optional: PAYMONGO_METHODS, APP_URL.
 
 import { createClient } from '@supabase/supabase-js';
-import { checkoutBody, parseRequest, paymentMethods, returnBase } from './logic.ts';
+import { checkoutBody, parseRequest, paymentMethods, returnBase, seatsProblem } from './logic.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -45,10 +45,20 @@ Deno.serve(async (req) => {
   if (profile.role !== 'owner') return json({ error: 'Only the company owner can pay for a plan or quotes' }, 403);
 
   const [{ data: product }, { data: company }] = await Promise.all([
-    admin.from('billing_products').select('code, name, kind, price_php, note, active').eq('code', r.productCode).maybeSingle(),
+    admin.from('billing_products').select('code, name, kind, plan, price_php, note, active').eq('code', r.productCode).maybeSingle(),
     admin.from('companies').select('name').eq('id', profile.company_id).single(),
   ]);
   if (!product || !product.active) return json({ error: 'That plan or pack is not on sale' }, 404);
+
+  // A plan for fewer users than the team already has (e.g. Solo for a team of 3) is refused before payment.
+  if (product.kind === 'plan') {
+    const [{ data: limit }, { count }] = await Promise.all([
+      admin.rpc('plan_max_users', { p_plan: product.plan, p_extra: 0 }),
+      admin.from('profiles').select('user_id', { count: 'exact', head: true }).eq('company_id', profile.company_id).neq('role', 'client'),
+    ]);
+    const msg = seatsProblem(product.name, typeof limit === 'number' ? limit : null, count ?? 0);
+    if (msg) return json({ error: msg }, 409);
+  }
 
   const pay = await admin
     .from('billing_payments')
