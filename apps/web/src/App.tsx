@@ -23,6 +23,7 @@ import { SuppliersScreen } from './screens/SuppliersScreen';
 import { SalesScreen } from './screens/SalesScreen';
 import { JobCostScreen } from './screens/JobCostScreen';
 import { takeReturnFlag } from './cloud/billing';
+import { ensurePrices, resetPrices } from './cloud/prices';
 import { priceSourcesText } from './price-sources';
 import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
@@ -104,7 +105,27 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (cloud) loadCompatibility(cloud.db).then(setCompat).catch(() => setCompat([]));
   }, [cloud?.db]);
 
-  const c = useMemo(() => (p ? compute(p, compat) : null), [p, compat]);
+  // Supplier prices come from the database after sign-in (owner, engineer, sales); crew get none.
+  // The local preview loads the built-in lists only in development (never in the published site).
+  const [pricesTick, setPricesTick] = useState(0);
+  const [pricesError, setPricesError] = useState<string | null>(null);
+  const loadsPrices = !!cloud && ['owner', 'engineer', 'sales'].includes(cloud.profile.role);
+  useEffect(() => {
+    if (cloud) {
+      if (!loadsPrices) return;
+      let live = true;
+      ensurePrices(cloud.db)
+        .then(() => live && (setPricesTick((t) => t + 1), setPricesError(null)))
+        .catch((e: Error) => live && setPricesError(e.message));
+      return () => {
+        live = false;
+        resetPrices();
+      };
+    }
+    if (import.meta.env.DEV) void import('./dev-prices').then((m) => (m.loadDevPrices(), setPricesTick((t) => t + 1)));
+  }, [cloud?.db, loadsPrices]);
+
+  const c = useMemo(() => (p ? compute(p, compat) : null), [p, compat, pricesTick]);
   const v = c && p ? (c.options.find((o) => o.option.label === p.selectedOption) ?? c.options[0]) : undefined;
   const set = (fn: (s: ProjectState) => ProjectState) => setP((s) => (s ? withLoadList(fn(s)) : s));
   const dirty = !!p?.cloud && inputsKey(p) !== p.cloud.savedInputs;
@@ -117,7 +138,9 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (!cloud) return;
     setOpening(clientId);
     try {
-      const fromDb = await openClient(cloud.db, clientId);
+      // Prices first: opening compares the saved equipment with today's recommendation, which uses them.
+      if (loadsPrices) await ensurePrices(cloud.db);
+      const fromDb = await openClient(cloud.db, clientId, { crew: isCrew });
       const draft = loadCloudDraft(clientId);
       const { useDraft, dropped } = draftChoice(draft, fromDb.cloud!.savedInputs);
       if (dropped) clearCloudDraft();
@@ -293,6 +316,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         </div>
       </header>
       {saveState.kind === 'error' && <div className="banner fail">{saveState.message}</div>}
+      {pricesError && <div className="banner fail">{pricesError}</div>}
       {notice && (
         <div className="banner warn">
           {notice}{' '}
