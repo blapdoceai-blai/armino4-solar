@@ -76,12 +76,52 @@ export interface ReadResult {
   saved: number;
   /** The reader could not read it: enter the month by hand. */
   manual?: string;
+  /** What to retake or add, in plain words; empty when the bill read cleanly. */
+  retake: string[];
+  /** Months read, oldest first (YYYY-MM). */
+  months: string[];
+  /** Months that came from the rounded bill chart. */
+  chartMonths: number;
 }
 
-/** Uploads 1–4 photos (or a PDF) of one bill and has the server read them. */
+/** The parts of parse-bill's extraction the retake prompts look at. */
+export interface ScanExtraction {
+  is_meralco_bill?: boolean;
+  billing_period_end?: string | null;
+  billing_period_start?: string | null;
+  kwh_consumed?: number | null;
+  current_charges_php?: number | null;
+  total_amount_due_php?: number | null;
+  consumption_history?: { month: string; kwh: number; approximate?: boolean }[];
+  readability_issues?: string[];
+}
+
+/** Tells the installer what to retake when the reader missed something. */
+export function retakePrompts(e: ScanExtraction | null | undefined): string[] {
+  if (!e) return [];
+  if (e.is_meralco_bill === false)
+    return ['This does not look like a Meralco bill. Retake page 1 of the Meralco bill (the page with "Your electric bill" and the Meralco logo).'];
+  const out: string[] = [];
+  if (!e.billing_period_end && !e.billing_period_start)
+    out.push('The billing period was not found. Retake page 1 with the top of the page in the photo ("Billing Period … to …").');
+  if (e.kwh_consumed == null)
+    out.push('This month\'s kWh was not found. Retake page 1 with "Actual Consumption" in the photo.');
+  if (e.current_charges_php == null && e.total_amount_due_php == null)
+    out.push('The amount was not found. Retake page 1 with "Charges for this billing period" or "Total Amount Due" in the photo.');
+  if (!e.consumption_history?.length)
+    out.push('The 12-month history chart was not found. Retake page 1 with the whole "Your monthly consumption" chart in the photo, including the month labels and kWh numbers under the bars.');
+  const issues = (e.readability_issues ?? []).filter(Boolean);
+  if (issues.length && out.length)
+    out.push(`The reader also noted: ${issues.slice(0, 3).join('; ')}. Hold the phone flat over the page, in good light, without glare.`);
+  return out;
+}
+
+export const MAX_BILL_FILES = 4;
+
+/** Uploads 1–4 photos (or a PDF) of one bill and has the server read them. Photos should go through preparePhoto first. */
 export async function readBill(db: SupabaseClient, companyId: string, clientId: string, files: File[]): Promise<ReadResult> {
   if (!files.length) throw new Error('Choose the bill photos first.');
-  if (files.length > 4) throw new Error('Use up to 4 photos of one bill.');
+  if (files.length > MAX_BILL_FILES) throw new Error('Use up to 4 photos of one bill.');
   const stamp = Date.now();
   const paths: string[] = [];
   for (const [i, f] of files.entries()) {
@@ -101,16 +141,31 @@ export async function readBill(db: SupabaseClient, companyId: string, clientId: 
     } catch {
       /* no JSON body */
     }
-    if (body?.manual_entry) return { warnings: [], saved: 0, manual: body.error ?? 'The bill could not be read.' };
+    if (body?.manual_entry)
+      return {
+        warnings: [],
+        saved: 0,
+        manual: body.error ?? 'The bill could not be read.',
+        retake: ['Retake the photo with the whole page flat in the frame, in good light and without glare, then Read bill again.'],
+        months: [],
+        chartMonths: 0,
+      };
     throw new Error(body?.error ?? error.message);
   }
-  const r = data as { warnings?: string[]; bills?: unknown[] };
-  return { warnings: r.warnings ?? [], saved: r.bills?.length ?? 0 };
+  const r = data as { warnings?: string[]; bills?: { period?: string; parsed_raw?: { source?: string } | null }[]; extraction?: ScanExtraction };
+  const saved = r.bills ?? [];
+  return {
+    warnings: r.warnings ?? [],
+    saved: saved.length,
+    retake: retakePrompts(r.extraction),
+    months: saved.map((b) => String(b.period ?? '').slice(0, 7)).filter(Boolean).sort(),
+    chartMonths: saved.filter((b) => b.parsed_raw?.source === 'consumption_history').length,
+  };
 }
 
-/** Average of up to the 12 most recent months that have kWh (or ₱ and a rate). */
-export function averageKwh(bills: Bill[], fallbackRate: number): { kwh: number; months: number; unconfirmed: number } | null {
-  const recent = [...bills].sort((a, b) => b.period.localeCompare(a.period)).slice(0, 12);
+/** Average of up to the `window` most recent months (default 12) that have kWh (or ₱ and a rate). */
+export function averageKwh(bills: Bill[], fallbackRate: number, window = 12): { kwh: number; months: number; unconfirmed: number; from: string; to: string } | null {
+  const recent = [...bills].sort((a, b) => b.period.localeCompare(a.period)).slice(0, Math.max(1, Math.floor(window)));
   const vals = recent
     .map((b) => ({ b, kwh: b.kwh ?? (b.amountPhp != null ? b.amountPhp / (b.rate ?? fallbackRate) : null) }))
     .filter((x): x is { b: Bill; kwh: number } => x.kwh != null && x.kwh > 0);
@@ -119,6 +174,8 @@ export function averageKwh(bills: Bill[], fallbackRate: number): { kwh: number; 
     kwh: Math.round((vals.reduce((s, x) => s + x.kwh, 0) / vals.length) * 10) / 10,
     months: vals.length,
     unconfirmed: vals.filter((x) => !x.b.confirmed).length,
+    from: vals[vals.length - 1]!.b.period.slice(0, 7),
+    to: vals[0]!.b.period.slice(0, 7),
   };
 }
 
