@@ -107,14 +107,14 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
   const suggested = useMemo(
     () =>
       suggestedWarranties({
-        panel: c.eq.panel,
+        panel: o.panel,
         panels: o.production.panels,
         inverter: o.inverter,
-        battery: hasBattery ? c.eq.battery : null,
+        battery: hasBattery ? o.battery : null,
         batteryCount: o.batteryCount,
         quote: p.quoteTerms?.warranties,
       }),
-    [c.eq.panel, c.eq.battery, o, hasBattery, p.quoteTerms?.warranties],
+    [o, hasBattery, p.quoteTerms?.warranties],
   );
   const warranties = useMemo(() => mergeWarranties(saved, suggested).map((w) => warrantyView(w, commissionedOn, now)), [saved, suggested, commissionedOn, now]);
   const tv = useMemo(() => taskViews(tasks, visits, hasBattery, commissionedOn, now), [tasks, visits, hasBattery, commissionedOn, now]);
@@ -187,9 +187,9 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
 
   // The client sees this on the portal: no supplier notes or "(specs unverified)" flags.
   const systemText = [
-    `${o.production.panels} × ${clientText(panelLabel(c.eq.panel))} (${o.production.kWp.toFixed(2)} kWp)`,
+    `${o.production.panels} × ${clientText(panelLabel(o.panel))} (${o.production.kWp.toFixed(2)} kWp)`,
     clientText(named(o.inverter.brand, o.inverter.model)),
-    hasBattery ? `${o.batteryCount} × ${clientText(named(c.eq.battery.brand, c.eq.battery.model))}` : null,
+    hasBattery ? `${o.batteryCount} × ${clientText(named(o.battery.brand, o.battery.model))}` : null,
   ]
     .filter(Boolean)
     .join(' · ');

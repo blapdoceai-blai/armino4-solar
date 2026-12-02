@@ -41,8 +41,8 @@ export function drawingInput(p: ProjectState, c: Computed, v: OptionView, compan
   for (const ch of v.checks) if (ch.override) overrides[ch.code] = { by: ch.override.by, reason: ch.override.reason };
   return {
     option: v.option,
-    panel: c.eq.panel,
-    battery: c.eq.battery,
+    panel: v.option.panel,
+    battery: v.option.battery,
     surfaces: p.surfaces,
     supplyPhase: p.supplyPhase,
     project: { clientName: p.clientName, siteAddress: d.siteAddress, companyName, logoUrl, revision: d.revision, date: d.date },

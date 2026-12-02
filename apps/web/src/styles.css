@@ -156,6 +156,10 @@ td small.note { display: block; }
 .offer-price { font-size: 20px; font-weight: 600; }
 .offer button { margin-top: auto; align-self: flex-start; }
 /* 2nd and 3rd recommendation under a line on the option cards */
+.tier-line {
+  margin: 0 0 4px;
+}
+
 .runner-ups {
   margin: 0.25rem 0 0;
   padding-left: 1.4rem;

@@ -25,10 +25,11 @@ describe('web compute (reference project, Rev B)', () => {
     const p = referenceProject();
     const c = compute(p);
     const base = c.options[0]!.bom.totalPhp;
-    const panelLine = c.options[0]!.bom.lines.find((l) => l.itemId === c.eq.panel.id)!;
+    const goodPanel = c.options[0]!.option.panel;
+    const panelLine = c.options[0]!.bom.lines.find((l) => l.itemId === goodPanel.id)!;
     const edited = compute({
       ...p,
-      bomEdits: { [`Good:${c.eq.panel.id}`]: { unitPricePhp: panelLine.unitPricePhp! + 500 } },
+      bomEdits: { [`Good:${goodPanel.id}`]: { unitPricePhp: panelLine.unitPricePhp! + 500 } },
       bomExtra: { Good: [{ itemId: 'extra-1', description: 'Conduit', section: 'other', qty: 2, unitPricePhp: 500, supplier: null, source: 'manual' }] },
     }).options[0]!;
     expect(edited.bom.totalPhp).toBeCloseTo(base + panelLine.qty * 500 + 1000, 2);

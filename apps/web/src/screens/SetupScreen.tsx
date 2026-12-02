@@ -268,20 +268,21 @@ function waiting(type: keyof typeof NEEDS_DATASHEET) {
 
 const FIT_TEXT = ['is confirmed in writing to work with', 'is named by the maker of', 'takes the same battery voltage as'] as const;
 
-/** The inverter each option got and why, for the Recommended line. */
-export function inverterSummary(c: Computed | null | undefined, battery: Equipment['battery']): { short: string; reason: string } | null {
+/** The inverter each option got and why, for the Recommended line (each option has its own tier and battery). */
+export function inverterSummary(c: Computed | null | undefined, _battery?: Equipment['battery']): { short: string; reason: string } | null {
   const opts = c?.options ?? [];
   if (opts.length === 0) return null;
   const invs = opts.map((v) => v.option.inverter);
   const same = invs.every((x) => x.id === invs[0]!.id);
   const short = same ? invs[0]!.model : opts.map((v) => `${v.option.label} ${v.option.inverter.acKw} kW`).join(', ');
-  const panels = opts.map((v) => v.option.production.panels);
-  const each = same
-    ? `${invs[0]!.model} for every option (${Math.min(...panels)}–${Math.max(...panels)} panels)`
-    : opts.map((v) => `${v.option.label}: ${v.option.inverter.model} for ${v.option.production.panels} panels`).join('; ');
-  const fits = [...new Set(invs.map((x) => inverterBatteryFit(x, battery)))];
-  const fit = fits.length === 1 ? FIT_TEXT[fits[0]!] : 'suits';
-  return { short, reason: `${each}. ${same ? "It is" : "Each is"} the smallest that takes all the panels and ${fit} the ${battery.model}. Between two of the same size, the better one is picked: datasheet-checked, more grid-to-load pass-through, more battery current, more MPPTs; price only after that.` };
+  const each = opts
+    .map((v) => {
+      const o = v.option;
+      const tier = o.label === 'Good' ? 'the cheapest' : o.label === 'Better' ? 'the 2nd pick' : 'the top pick';
+      return `${o.label}: ${o.inverter.model} for ${o.production.panels} panels, ${tier} that takes them all and ${FIT_TEXT[inverterBatteryFit(o.inverter, o.battery)]} the ${o.battery.model}`;
+    })
+    .join('; ');
+  return { short, reason: `${each}. Top pick = the smallest that fits; between two of the same size the better one: datasheet-checked, more grid-to-load pass-through, more battery current, more MPPTs; price only after that.` };
 }
 
 export function SetupScreen({ p, set, eq, compat, c }: Props) {
@@ -289,7 +290,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
   const invWithCompat = withCompatibility(INVERTERS, compat);
   const suitable = suitableInverters(invWithCompat, p.supplyPhase, eq.battery);
   const chosenInv = INVERTERS.find((x) => x.id === p.inverterId);
-  const invSummary = inverterSummary(c, eq.battery);
+  const invSummary = inverterSummary(c);
   const invChoices = INVERTERS;
   const cheapestBattery = byPrice(BATTERIES).find((x) => priceOf(x.id) != null);
   const updSurface = (id: string, patch: Partial<SurfaceInput>) =>
@@ -333,11 +334,11 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
         <div className="row-between">
           <h2>Equipment</h2>
           {/* Billy 2026-11-30: one tap back to the app's recommendation after trying other models. */}
-          {(!eq.panelAuto || !eq.batteryAuto || p.inverterId) && (
+          {(!eq.panelAuto || !eq.batteryAuto || p.inverterId || Object.values(p.optionPicks ?? {}).some((x) => x && (x.panelId || x.batteryId || x.inverterId))) && (
             <button
               type="button"
               className="ghost small"
-              onClick={() => set((s) => ({ ...s, panelId: '', batteryId: '', inverterId: undefined }))}
+              onClick={() => set((s) => ({ ...s, panelId: '', batteryId: '', inverterId: undefined, optionPicks: undefined }))}
             >
               Use recommended equipment
             </button>
@@ -346,8 +347,8 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
         <div className="grid2">
           <label>
             Panel
-            <select value={p.panelId} onChange={(e) => set((s) => ({ ...s, panelId: e.target.value }))}>
-              <option value="">Recommended: {panelName(eq.recPanel)} · {jobPrice(eq, eq.recPanel)}</option>
+            <select value={p.panelId} onChange={(e) => set((s) => ({ ...s, panelId: e.target.value, optionPicks: dropPick(s.optionPicks, 'panelId') }))}>
+              <option value="">Recommended per option · top pick {panelName(eq.recPanel)} · {jobPrice(eq, eq.recPanel)}</option>
               {(eq.panelRanking.length ? eq.panelRanking.map((x) => x.panel) : byPrice(PANELS)).map((x) => (
                 <option key={x.id} value={x.id}>
                   {panelName(x)} · {jobPrice(eq, x)}
@@ -360,8 +361,8 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           </label>
           <label>
             Battery unit
-            <select value={p.batteryId} onChange={(e) => set((s) => ({ ...s, batteryId: e.target.value }))}>
-              <option value="">Recommended: {eq.recBattery.model} · {priceText(eq.recBattery.id)}</option>
+            <select value={p.batteryId} onChange={(e) => set((s) => ({ ...s, batteryId: e.target.value, optionPicks: dropPick(s.optionPicks, 'batteryId') }))}>
+              <option value="">Recommended per option · top pick {eq.recBattery.model} · {priceText(eq.recBattery.id)}</option>
               {byPrice(BATTERIES).map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.model} · {priceText(x.id)}
@@ -376,8 +377,8 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           </label>
           <label>
             Inverter
-            <select value={p.inverterId ?? ''} onChange={(e) => set((s) => ({ ...s, inverterId: e.target.value || undefined }))}>
-              <option value="">Recommended: smallest that fits each option{invSummary ? ` (${invSummary.short})` : ''}</option>
+            <select value={p.inverterId ?? ''} onChange={(e) => set((s) => ({ ...s, inverterId: e.target.value || undefined, optionPicks: dropPick(s.optionPicks, 'inverterId') }))}>
+              <option value="">Recommended per option{invSummary ? ` (${invSummary.short})` : ''}</option>
               {byPrice(invChoices).map((x) => (
                 <option key={x.id} value={x.id}>
                   {x.model} · {x.acKw} kW {x.phase}-phase {x.batteryClass ?? 'grid-tie'} · {priceText(x.id)}
@@ -389,9 +390,9 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
             {!chosenInv && invSummary ? <small className="reason">Why: {invSummary.reason}</small> : null}
           </label>
         </div>
-        {c?.options.some((v) => unpricedMainItems(v.bom.lines, [eq.battery.id]).length > 0) && (
+        {unpricedBatteries(c).length > 0 && (
           <div className="banner warn">
-            {eq.battery.model} has no price yet. Type its price on the BOM screen before making the quote, or send the supplier's price so it can be
+            {unpricedBatteries(c).join(' and ')} {unpricedBatteries(c).length > 1 ? 'have' : 'has'} no price yet. Type its price on the BOM screen before making the quote, or send the supplier's price so it can be
             added for every client.
           </div>
         )}
@@ -406,7 +407,9 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           that fit the roof, then the most power on this roof, then the least power lost in the heat. Batteries: the best fit with the inverter, a model a
           supplier sells, a known brand, then the longest life (cycles × depth of discharge), the longest warranty, and outdoor-rated (IP65). Inverters:
           the smallest that takes all the panels, from a brand the battery maker names; between two of the same size, datasheet-checked specs, more
-          pass-through and battery current, more MPPTs. Pick another model only to override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
+          pass-through and battery current, more MPPTs. Each option gets its own tier of equipment: Best the top pick, Better the 2nd pick, Good
+          the cheapest that works together and passes every safety check (see the Sizing cards). A model picked here goes into every option;
+          pick another model only to override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
           {eq.panelAuto ? '' : ` Panel: you chose ${panelName(eq.panel)} instead of the recommended ${panelName(eq.recPanel)}.`}
           {eq.batteryAuto ? '' : ` Battery: you chose ${eq.battery.model} instead of the recommended ${eq.recBattery.model}.`}
           {p.inverterId && chosenInv ? ` Inverter: every option uses ${chosenInv.model}.` : ''}
@@ -422,6 +425,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
               <tr>
                 <th>Option</th>
                 <th>Panels</th>
+                <th>Panel model</th>
                 <th>kWp</th>
                 <th>Batteries</th>
               </tr>
@@ -433,6 +437,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
                     {r.label} ({pctText(r.targetOffset)})
                   </td>
                   <td>{r.panels}</td>
+                  <td>{panelLabel(eq.tiers[r.label].panel)}</td>
                   <td>{r.kWp.toFixed(2)}</td>
                   <td>{r.batteryCount}</td>
                 </tr>
@@ -440,7 +445,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
             </tbody>
           </table>
           <small>
-            From {Math.round(p.monthlyKwh).toLocaleString('en-PH')} kWh a month with {panelLabel(eq.panel)} panels, assuming a south-facing or flat roof with room for
+            From {Math.round(p.monthlyKwh).toLocaleString('en-PH')} kWh a month with each option's own panel, assuming a south-facing or flat roof with room for
             every panel. Next, enter the roof, walls or carport the client really has: the final panel count is what fits there, and that count is used in sizing.
             {c.rec.some((r) => r.cappedByInverter) ? ' Some options hit the inverter’s PV limit before reaching the target.' : ''}
           </small>
@@ -600,4 +605,15 @@ function batteryWhy(b: BatterySpec, fit: 'pass' | 'warn' | 'fail'): string {
   if (b.warrantyYears != null) parts.push(`${b.warrantyYears}-year warranty`);
   if (b.ip) parts.push(b.ip === 'IP65' || b.ip === 'IP66' ? `${b.ip}, can go outdoors` : `${b.ip}, indoors only`);
   return parts.join(', ') + '. Price only decides between equals.';
+}
+
+/** A pick here goes into every option, so it replaces that item's per-option picks (Use buttons on the Sizing cards). */
+function dropPick(picks: ProjectState['optionPicks'], key: 'panelId' | 'batteryId' | 'inverterId'): ProjectState['optionPicks'] {
+  if (!picks) return picks;
+  return Object.fromEntries(Object.entries(picks).map(([label, x]) => [label, x ? { ...x, [key]: undefined } : x]));
+}
+
+/** Batteries some option uses that have no price yet. */
+function unpricedBatteries(c: Computed | null | undefined): string[] {
+  return [...new Set((c?.options ?? []).flatMap((v) => unpricedMainItems(v.bom.lines, [v.option.battery.id]).length > 0 ? [v.option.battery.model] : []))];
 }

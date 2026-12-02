@@ -101,7 +101,7 @@ export function InstallationScreen({ p, c, v, goto, companyName, cloud }: Props)
   // The job installs the option it was scheduled with, whatever is picked at the top.
   const ov = (job?.optionLabel && c.options.find((o) => o.option.label === job.optionLabel)) || v;
   const o = ov.option;
-  const panel = c.eq.panel;
+  const panel = o.panel;
   const hasBattery = o.batteryCount > 0;
   const exportMode = p.assumptions.exportMode === 'net-metering' ? 'net-metering' : 'zero';
   const ctx: InstallContext = { hasBattery, hasCarport: p.surfaces.some((s) => s.type === 'carport'), exportMode, bom: ov.bom.lines };
@@ -210,7 +210,7 @@ export function InstallationScreen({ p, c, v, goto, companyName, cloud }: Props)
       option: o.label,
       pvText: `${o.production.panels} × ${panelLabel(panel)}, ${o.production.kWp.toFixed(2)} kWp`,
       inverterText: named(o.inverter.brand, o.inverter.model),
-      batteryText: hasBattery ? `${o.batteryCount} × ${named(c.eq.battery.brand, c.eq.battery.model)}, ${o.batteryKwh.toFixed(1)} kWh` : null,
+      batteryText: hasBattery ? `${o.batteryCount} × ${named(o.battery.brand, o.battery.model)}, ${o.batteryKwh.toFixed(1)} kWh` : null,
       exportMode,
       job: job ?? emptyJob(o.label),
       stages: view,

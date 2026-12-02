@@ -46,6 +46,12 @@ export interface CloudLink {
   notice?: string;
 }
 
+export interface OptionPick {
+  panelId?: string;
+  batteryId?: string;
+  inverterId?: string;
+}
+
 export interface ProjectState {
   clientName: string;
   supplyPhase: SupplyPhase;
@@ -59,6 +65,11 @@ export interface ProjectState {
   batteryId: string;
   /** Fixed inverter (engine id); undefined = Auto, the smallest suitable one per option. */
   inverterId?: string;
+  /**
+   * The installer's picks for one option only (the Use buttons on an option card), by engine id.
+   * Anything not picked follows the option's tier: Good cheapest compatible, Better 2nd pick, Best top pick.
+   */
+  optionPicks?: Partial<Record<'Good' | 'Better' | 'Best', OptionPick>>;
   selectedOption: 'Good' | 'Better' | 'Best';
   /** Engineer overrides keyed by `${option}:${checkCode}`. */
   overrides: Record<string, Override>;

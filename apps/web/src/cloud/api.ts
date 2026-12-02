@@ -170,6 +170,7 @@ export async function openClient(db: SupabaseClient, clientId: string): Promise<
     panelId: inputs?.panel_auto === false && stored.panel ? stored.panel : ref.panelId,
     batteryId: inputs?.battery_auto === false && stored.battery ? stored.battery : ref.batteryId,
     inverterId: typeof inputs?.inverter_id === 'string' ? inputs.inverter_id : undefined,
+    optionPicks: storedPicks(inputs?.option_equipment),
     overrides,
     bomEdits: (inputs?.bom_edits as ProjectState['bomEdits']) ?? {},
     bomExtra: (inputs?.bom_extra as Record<string, BomLine[]>) ?? {},
@@ -179,11 +180,27 @@ export async function openClient(db: SupabaseClient, clientId: string): Promise<
     // The recommendation can change after a save (new prices, new rules). Then the saved design uses
     // another model than the one shown: mark it unsaved so the quote waits for a save.
     const eq = equipment(state, await loadCompatibility(db).catch(() => []));
-    const changes = [
-      stored.panel && eq.panel.id !== stored.panel ? `panel ${eq.panel.model}` : '',
-      stored.battery && eq.battery.id !== stored.battery ? `battery ${eq.battery.model}` : '',
-    ].filter(Boolean);
-    state.cloud!.savedInputs = inputsKey(changes.length ? { ...state, panelId: stored.panel ?? state.panelId, batteryId: stored.battery ?? state.batteryId } : state);
+    const tiers = storedTiers(inputs?.option_equipment);
+    const changes = tiers
+      ? // Each option has its own equipment (2026-12-02): compare option by option.
+        (['Good', 'Better', 'Best'] as const).flatMap((label) => {
+          const was = tiers[label];
+          const now = eq.tiers[label];
+          if (!was) return [];
+          return [
+            was.panel !== now.panel.id ? `${label} panel ${now.panel.model}` : '',
+            was.battery !== now.battery.id ? `${label} battery ${now.battery.model}` : '',
+          ].filter(Boolean);
+        })
+      : [
+          stored.panel && eq.panel.id !== stored.panel ? `panel ${eq.panel.model}` : '',
+          stored.battery && eq.battery.id !== stored.battery ? `battery ${eq.battery.model}` : '',
+          // Saved before the tiers: Good and Better now get their own equipment.
+          eq.tiers.Good.panel.id !== eq.panel.id || eq.tiers.Good.battery.id !== eq.battery.id ? 'Good (cheapest compatible) equipment' : '',
+          eq.tiers.Better.panel.id !== eq.panel.id || eq.tiers.Better.battery.id !== eq.battery.id ? 'Better (2nd pick) equipment' : '',
+        ].filter(Boolean);
+    // Marks the client unsaved (the stored design uses other models than the ones shown).
+    state.cloud!.savedInputs = inputsKey(state) + (changes.length ? ' | recommendation changed' : '');
     if (changes.length)
       state.cloud!.notice = `The app now recommends the ${changes.join(' and the ')} for this client, instead of what was saved. Check the design, then press Save to update it.`;
   }
@@ -195,7 +212,13 @@ export function inputsKey(p: ProjectState): string {
   const surfaces = [...p.surfaces].sort((a, b) => a.id.localeCompare(b.id));
   const extra = Object.fromEntries(Object.entries(p.bomExtra).filter(([, lines]) => lines.length > 0).sort(([a], [b]) => a.localeCompare(b)));
   const edits = Object.fromEntries(Object.entries(p.bomEdits).sort(([a], [b]) => a.localeCompare(b)));
-  return JSON.stringify([p.clientName, p.supplyPhase, p.monthlyKwh, p.assumptions, surfaces, p.panelId, p.batteryId, edits, extra, p.inverterId ?? null]);
+  const picks = Object.fromEntries(
+    Object.entries(p.optionPicks ?? {})
+      .filter(([, x]) => x && (x.panelId || x.batteryId || x.inverterId))
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([label, x]) => [label, [x!.panelId ?? null, x!.batteryId ?? null, x!.inverterId ?? null]]),
+  );
+  return JSON.stringify([p.clientName, p.supplyPhase, p.monthlyKwh, p.assumptions, surfaces, p.panelId, p.batteryId, edits, extra, p.inverterId ?? null, ...(Object.keys(picks).length ? [picks] : [])]);
 }
 
 export interface SaveResult {
@@ -243,6 +266,23 @@ export async function saveProject(db: SupabaseClient, p: ProjectState): Promise<
       panel_auto: eq.panelAuto,
       battery_auto: eq.batteryAuto,
       inverter_id: p.inverterId ?? null,
+      // Good / Better / Best each with their own equipment tier (2026-12-02); the server sizes with these.
+      option_equipment: Object.fromEntries(
+        (['Good', 'Better', 'Best'] as const).map((label) => {
+          const t = eq.tiers[label];
+          const own = p.optionPicks?.[label];
+          return [
+            label,
+            {
+              panel_id: t.panel.id,
+              battery_id: t.battery.id,
+              inverter_rule: t.inverterRule,
+              inverter_id: t.inverterId ?? null,
+              picked: { panel: !!own?.panelId, battery: !!own?.batteryId, inverter: !!own?.inverterId },
+            },
+          ];
+        }),
+      ),
       assumptions: p.assumptions,
       bom_edits: p.bomEdits,
       bom_extra: p.bomExtra,
@@ -374,4 +414,33 @@ export function draftChoice(draft: ProjectState | null, dbSavedInputs: string): 
   const hasEdits = !!draft && inputsKey(draft) !== draft.cloud?.savedInputs;
   const sameBase = !!draft && draft.cloud?.savedInputs === dbSavedInputs;
   return { useDraft: hasEdits && sameBase, dropped: hasEdits && !sameBase };
+}
+
+/** The per-option equipment a design was saved with (inputs.option_equipment), by option. */
+function storedTiers(raw: unknown): Partial<Record<'Good' | 'Better' | 'Best', { panel: string; battery: string }>> | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const out: Partial<Record<'Good' | 'Better' | 'Best', { panel: string; battery: string }>> = {};
+  for (const label of ['Good', 'Better', 'Best'] as const) {
+    const e = (raw as Record<string, unknown>)[label] as Record<string, unknown> | undefined;
+    if (e && typeof e.panel_id === 'string' && typeof e.battery_id === 'string') out[label] = { panel: e.panel_id, battery: e.battery_id };
+  }
+  return Object.keys(out).length ? out : null;
+}
+
+/** The installer's own per-option picks (Use buttons on the Sizing cards), restored from a save. */
+function storedPicks(raw: unknown): ProjectState['optionPicks'] {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: NonNullable<ProjectState['optionPicks']> = {};
+  for (const label of ['Good', 'Better', 'Best'] as const) {
+    const e = (raw as Record<string, unknown>)[label] as Record<string, unknown> | undefined;
+    const picked = (e?.picked ?? {}) as Record<string, unknown>;
+    if (!e) continue;
+    const pick = {
+      ...(picked.panel === true && typeof e.panel_id === 'string' ? { panelId: e.panel_id } : {}),
+      ...(picked.battery === true && typeof e.battery_id === 'string' ? { batteryId: e.battery_id } : {}),
+      ...(picked.inverter === true && typeof e.inverter_id === 'string' ? { inverterId: e.inverter_id } : {}),
+    };
+    if (Object.keys(pick).length) out[label] = pick;
+  }
+  return Object.keys(out).length ? out : undefined;
 }

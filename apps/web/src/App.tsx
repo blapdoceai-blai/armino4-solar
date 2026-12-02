@@ -131,7 +131,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
    */
   const redesign = async () => {
     if (!p) return;
-    const custom = !!(p.panelId || p.batteryId || p.inverterId);
+    const custom = !!(p.panelId || p.batteryId || p.inverterId || Object.values(p.optionPicks ?? {}).some((x) => x && (x.panelId || x.batteryId || x.inverterId)));
     if (
       !window.confirm(
         `Redesign ${p.clientName || 'this client'} with the latest equipment and prices?` +
@@ -140,7 +140,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       )
     )
       return;
-    const next: ProjectState = { ...p, panelId: '', batteryId: '', inverterId: undefined };
+    const next: ProjectState = { ...p, panelId: '', batteryId: '', inverterId: undefined, optionPicks: undefined };
     setP(next);
     if (cloud && canEdit && next.cloud) await saveProjectState(next);
   };

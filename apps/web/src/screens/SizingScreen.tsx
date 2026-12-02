@@ -2,7 +2,7 @@ import { atLeastHoursText, panelLabel, repeatedOptions } from '@armino4/solar-en
 import type { Computed } from '../compute';
 import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
-import { type ProjectState } from '../state';
+import { type OptionPick, type ProjectState } from '../state';
 import { BrownoutCard } from './BrownoutCard';
 
 interface Props {
@@ -18,10 +18,9 @@ interface Props {
 export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
   const a = p.assumptions;
   const cons = c.consumption;
-  const { panel, battery } = c.eq;
   const repeats = repeatedOptions(
     c.options.map((v) => ({ label: v.option.label, v })),
-    ({ v }) => [v.option.production.panels, v.option.inverter.id, v.option.batteryCount, Math.round(v.bom.totalPhp)].join('|'),
+    ({ v }) => [v.option.production.panels, v.option.panel.id, v.option.inverter.id, v.option.battery.id, v.option.batteryCount, Math.round(v.bom.totalPhp)].join('|'),
     p.selectedOption,
   );
   const roofSpace = p.surfaces.reduce((s, x) => s + (x.maxPanels ?? 0), 0);
@@ -47,9 +46,9 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
       {redesign && (
         <section className="card row-between">
           <p className="muted small">
-            New datasheets and price lists change what the app recommends. Redesign picks the recommended panel, inverter and battery from
-            today's catalog for every option, runs the sizing and safety checks again{p.cloud ? ', and saves' : ''}.
-            {p.panelId || p.batteryId || p.inverterId ? ' Your own equipment picks are replaced.' : ''}
+            New datasheets and price lists change what the app recommends. Redesign picks each option's equipment from today's catalog
+            (Good the cheapest compatible, Better the 2nd pick, Best the top pick), runs the sizing and safety checks again{p.cloud ? ', and saves' : ''}.
+            {p.panelId || p.batteryId || p.inverterId || hasPicks(p) ? ' Your own equipment picks are replaced.' : ''}
           </p>
           <button className="primary small" disabled={busy} onClick={redesign}>
             {busy ? 'Saving…' : 'Redesign with latest equipment'}
@@ -79,6 +78,10 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
                 </p>
               </section>
             );
+          const tier = c.eq.tiers[o.label];
+          const pick = (patch: OptionPick) =>
+            set((s) => ({ ...s, optionPicks: { ...s.optionPicks, [o.label]: { ...s.optionPicks?.[o.label], ...patch } } }));
+          const ownPicks = hasPicks(p, o.label);
           const fails = v.checks.filter((x) => x.blocking).length;
           const warns = v.checks.filter((x) => x.status === 'warn').length;
           const selected = p.selectedOption === o.label;
@@ -90,18 +93,35 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
                   {fails ? `${fails} red` : warns ? `${warns} to review` : 'All checks pass'}
                 </span>
               </div>
+              <p className="tier-line">
+                <strong>{tier.headline}</strong>
+                <span className="muted small"> · {TIER_WHY[tier.kind]}</span>
+                {tier.notes.length > 0 && <span className="muted small"> ({tier.notes.join('; ')})</span>}
+                {ownPicks && (
+                  <>
+                    {' '}
+                    <button
+                      className="link small"
+                      onClick={() => set((s) => ({ ...s, optionPicks: { ...s.optionPicks, [o.label]: undefined } }))}
+                    >
+                      Back to {tier.headline.toLowerCase()}
+                    </button>
+                  </>
+                )}
+              </p>
               <p className="muted">Target {pct(o.targetOffset)} of the bill{o.label === 'Best' ? ` + ${a.brownoutReserveKwh} kWh brownout reserve` : ''}</p>
               <dl>
                 <dt>Panels</dt>
                 <dd>
-                  {o.production.panels} × {panelLabel(panel)} = {num(o.production.kWp, 2)} kWp
+                  {o.production.panels} × {panelLabel(o.panel)} = {num(o.production.kWp, 2)} kWp
                   <RunnerUps
-                    items={c.eq.panelRunnerUps.map((x) => ({
+                    items={tier.panelRunnerUps.map((x) => ({
                       id: x.panel.id,
                       text: panelLabel(x.panel),
                       price: x.unitPricePhp != null ? `${peso(x.unitPricePhp)} each` : 'price TBD',
                     }))}
-                    use={(id) => set((s) => ({ ...s, panelId: id }))}
+                    use={(id) => pick({ panelId: id })}
+                    note={`for ${o.label} only`}
                   />
                 </dd>
                 <dt>Where</dt>
@@ -122,18 +142,19 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
                   {o.inverter.model}
                   <RunnerUps
                     items={(o.inverterRunnerUps ?? []).map((x) => ({ id: x.id, text: x.model, price: priceText(x.id) }))}
-                    use={(id) => set((s) => ({ ...s, inverterId: id }))}
-                    note="for every option"
+                    use={(id) => pick({ inverterId: id })}
+                    note={`for ${o.label} only`}
                   />
                 </dd>
                 <dt>Strings</dt>
                 <dd>{o.strings.length ? wiringText(o.strings, p.surfaces, o.inverter.mppts?.map((x) => x.inputs) ?? o.inverter.inputsPerMppt).join('; ') : 'none'}</dd>
                 <dt>Battery</dt>
                 <dd>
-                  {o.batteryCount} × {battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}
+                  {o.batteryCount} × {o.battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}
                   <RunnerUps
-                    items={c.eq.batteryRunnerUps.map((x) => ({ id: x.id, text: x.model, price: priceText(x.id) }))}
-                    use={(id) => set((s) => ({ ...s, batteryId: id }))}
+                    items={tier.batteryRunnerUps.map((x) => ({ id: x.id, text: x.model, price: priceText(x.id) }))}
+                    use={(id) => pick({ batteryId: id })}
+                    note={`for ${o.label} only`}
                   />
                 </dd>
                 <dt>Night</dt>
@@ -225,6 +246,19 @@ const MAIN_SECTIONS = new Set(['panels', 'inverter', 'battery']);
 /** Panels, inverter or battery without a price on this option's purchasing list. */
 function mainUnpriced(lines: { section: string; qty: number; unitPricePhp: number | null; description: string }[]): string[] {
   return [...new Set(lines.filter((l) => MAIN_SECTIONS.has(l.section) && l.qty > 0 && l.unitPricePhp == null).map((l) => l.description))];
+}
+
+/** Why each tier has the equipment it has (Billy 2026-12-02). */
+const TIER_WHY: Record<'cheapest' | 'second' | 'top', string> = {
+  cheapest: 'lowest-priced panel, battery and inverter that work together and pass every safety check',
+  second: 'the 2nd-ranked panel, battery and inverter (best, not cheapest), other brands first',
+  top: 'the #1 recommended panel, battery and inverter: durability, efficiency, function, safety, compatibility; price only breaks ties',
+};
+
+/** The installer picked equipment on an option card (for one option, or any). */
+function hasPicks(p: ProjectState, label?: 'Good' | 'Better' | 'Best'): boolean {
+  const xs = label ? [p.optionPicks?.[label]] : Object.values(p.optionPicks ?? {});
+  return xs.some((x) => !!(x && (x.panelId || x.batteryId || x.inverterId)));
 }
 
 const priceText = (id: string) => {

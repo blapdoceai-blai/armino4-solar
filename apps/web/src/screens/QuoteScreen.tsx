@@ -52,14 +52,13 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const upd = (patch: Partial<QuoteTermsInput>) => set((s) => ({ ...s, quoteTerms: { ...(s.quoteTerms ?? base), ...patch } }));
   const updW = (k: keyof QuoteTermsInput['warranties'], v: string) => upd({ warranties: { ...t.warranties, [k]: v } });
 
-  const { panel, battery } = c.eq;
   const eff = effectiveTerms(t, rates);
   const src = priceSources(t, rates);
   const terms = { ...eff, issuedOn: today() };
   const rows = c.options.map((v) => {
     const q = quoteOptionFromProject(
       { option: v.option, bom: v.bom, savings: v.savings },
-      { designId: '', panel, batteryName: battery.model, overrides: p.overrides },
+      { designId: '', panel: v.option.panel, batteryName: v.option.battery.model, overrides: p.overrides },
     );
     const totals = optionTotals(q, terms);
     return { label: v.option.label, kWp: q.kWp, totals, saving: v.savings.monthlySavingPhp, blocked: unresolvedReds(q).length > 0 };
@@ -87,7 +86,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   useEffect(refresh, [refresh]);
 
   const selView = c.options.find((v) => v.option.label === p.selectedOption) ?? c.options[0];
-  const missingPrice = selView ? unpricedMainItems(selView.bom.lines, [panel.id, battery.id, selView.option.inverter.id]) : [];
+  const missingPrice = selView ? unpricedMainItems(selView.bom.lines, [selView.option.panel.id, selView.option.battery.id, selView.option.inverter.id]) : [];
   const designId = p.cloud?.designIds[p.selectedOption];
   const blockedReason = missingPrice.length
     ? `No price yet for ${missingPrice.join(', ')}. Type it on the BOM screen (or add it to the catalog) so the quote doesn't show it at ₱0.`

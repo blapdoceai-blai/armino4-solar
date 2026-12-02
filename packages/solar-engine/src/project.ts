@@ -9,7 +9,7 @@ import { pickPrices, PRICE_GROUPS, totalBom, type Bom, type BomLine, type PriceE
 import { consumptionFromMonthlyKwh, type Consumption } from './consumption.js';
 import { rowsFromArrays } from './mounting.js';
 import { savings, type Savings } from './savings.js';
-import { sizeOptions, type DesignOption, type OptionLabel } from './sizing.js';
+import { runnerUps, sizeOptions, type DesignOption, type InverterRule, type OptionEquipment, type OptionLabel } from './sizing.js';
 import type { Assumptions, BatterySpec, InverterSpec, PanelSpec, Surface, SupplyPhase } from './types.js';
 import { panelLabel } from './production.js';
 
@@ -49,6 +49,13 @@ export interface ProjectInput {
    * returning empty options. The result is then marked preliminary. Default false (server saves).
    */
   planWithoutSurfaces?: boolean;
+  /**
+   * Per-option equipment (Good / Better / Best tiers, see tierEquipment). Left out: every option
+   * uses `panel` and `battery` above, as before.
+   */
+  perOption?: Partial<Record<OptionLabel, OptionEquipment>>;
+  /** Only these options (default all three). */
+  labels?: OptionLabel[];
 }
 
 export interface ProjectOption {
@@ -106,6 +113,7 @@ export function billRecommendation(i: Omit<ProjectInput, 'surfaces'>): BillRecom
     assumptions: a,
     inverterPrices: inverterPrices(i.prices),
     avoidBrands: i.avoidBrands,
+    perOption: i.perOption,
   }).map((o) => ({
     label: o.label,
     targetOffset: o.targetOffset,
@@ -154,6 +162,8 @@ export function computeProject(input: ProjectInput): ProjectResult {
     assumptions: a,
     inverterPrices: inverterPrices(i.prices),
     avoidBrands: i.avoidBrands,
+    perOption: i.perOption,
+    labels: i.labels,
   });
 
   const result = options.map((option): ProjectOption => {
@@ -162,15 +172,15 @@ export function computeProject(input: ProjectInput): ProjectResult {
       return rowsFromArrays([arr], s?.panelsPerRow ?? 7);
     });
     const engineBom = buildBom({
-      panel: i.panel,
+      panel: option.panel,
       inverter: option.inverter,
-      battery: i.battery,
+      battery: option.battery,
       batteryCount: option.batteryCount,
       totalPanels: option.production.panels,
       strings: option.strings,
       rows,
       // The price for this option's panel count: a pallet price only from a full pallet.
-      prices: pickPrices(i.prices, PRICE_GROUPS, { [i.panel.id]: option.production.panels }),
+      prices: pickPrices(i.prices, PRICE_GROUPS, { [option.panel.id]: option.production.panels }),
       assumptions: a,
     });
     const lines = engineBom.lines.map((l): BomLine => {
@@ -416,4 +426,131 @@ function cmp(a: readonly number[], b: readonly number[]): number {
 /** Lowest current price per inverter id, for the same-size tie-break in sizing. */
 export function inverterPrices(offers: PriceEntry[] = []): Record<string, number> {
   return Object.fromEntries(pickPrices(offers).map((p) => [p.itemId, p.unitPricePhp]));
+}
+
+
+export type TierKind = 'cheapest' | 'second' | 'top';
+
+/** What one option uses and why (Billy 2026-12-02: Good = cheapest compatible, Better = 2nd pick, Best = top pick). */
+export interface TierPick {
+  label: OptionLabel;
+  kind: TierKind;
+  panel: PanelSpec;
+  battery: BatterySpec;
+  inverterRule: InverterRule;
+  /** This option's own fixed inverter (the installer's pick for this option only). */
+  inverterId?: string;
+  /** Short headline for the option card: "Cheapest compatible", "2nd pick", "Top pick". */
+  headline: string;
+  /** Where the option could not follow its tier, one short note per item (e.g. no other priced battery). */
+  notes: string[];
+}
+
+export interface TierChoices {
+  /** Installer picks for every option (Setup pickers). */
+  panel?: PanelSpec;
+  battery?: BatterySpec;
+  /** Installer picks for one option only (the Use buttons on an option card). */
+  perOption?: Partial<Record<OptionLabel, { panel?: PanelSpec; battery?: BatterySpec; inverterId?: string }>>;
+  /** recommendPanelForJob's result for the top battery, when the caller already has it (saves a re-run). */
+  panelRecommendation?: PanelRecommendation;
+}
+
+const TIER_OF: Record<OptionLabel, TierKind> = { Good: 'cheapest', Better: 'second', Best: 'top' };
+const HEADLINE: Record<TierKind, string> = { cheapest: 'Cheapest compatible', second: '2nd pick', top: 'Top pick' };
+
+/**
+ * Good / Better / Best differ in equipment, not only in size (Billy 2026-12-02):
+ * - Best uses the #1 recommendation for panel, battery and inverter (the best-not-cheapest rule).
+ * - Better uses the 2nd pick of each (the first runner-up shown on the card, other brands first).
+ * - Good uses the cheapest that is compatible: the lowest ₱/W standard-size Tier 1 panel, the
+ *   lowest-priced battery some inverter here accepts, and the lowest-priced inverter that takes every
+ *   panel and suits that battery.
+ * Only priced models from eligible brands are tiered (unverified specs stay eligible). Each option must
+ * pass every safety check (no red): when a tier's pick fails one, the next model down the list is tried
+ * and, last, the top pick; the card says so in `notes`. Sizes stay as before (Good ~80 %, Better ~100 %,
+ * Best 100 % + night + brownout reserve). Installer picks always win over the tier.
+ */
+export function tierEquipment(
+  input: Omit<ProjectInput, 'panel' | 'battery' | 'bomEdits' | 'bomExtra' | 'perOption' | 'labels'>,
+  catalog: { panels: PanelSpec[]; batteries: BatterySpec[] },
+  choices: TierChoices = {},
+  phWarranty: (brand: string) => PhWarranty = () => 'unknown',
+): Record<OptionLabel, TierPick> {
+  const inv = withCompatibility(input.inverters, input.compatibility);
+  const priced = pickPrices(input.prices);
+  const price = (id: string) => unitPrice(priced, id);
+  const ranked = rankBatteries(catalog.batteries, inv, input.supplyPhase, priced);
+  const okBatteries = ranked.filter((b) => batteryFit(b, inv, input.supplyPhase) !== 'fail' && price(b.id) != null);
+  const topBattery = choices.battery ?? ranked[0] ?? catalog.batteries[0]!;
+  const secondBattery = runnerUps(okBatteries, topBattery, (b) => b.brand, 1)[0];
+  const cheapBatteries = [...okBatteries].sort((x, y) => price(x.id)! - price(y.id)!);
+
+  const rec = choices.panelRecommendation ?? recommendPanelForJob({ ...input, battery: topBattery }, catalog.panels, phWarranty);
+  const topPanel = choices.panel ?? rec?.panel ?? catalog.panels[0]!;
+  const okPanels = (rec?.ranked ?? []).filter((x) => !x.largeFormat && x.eligibility < 2 && x.unitPricePhp != null && x.panels > 0);
+  const secondPanel = runnerUps(okPanels, okPanels.find((x) => x.panel === topPanel), (x) => x.panel.brand, 1)[0]?.panel;
+  const cheapPanels = okPanels.filter((x) => !x.shortOfMinQty).sort((x, y) => x.phpPerW! - y.phpPerW!).map((x) => x.panel);
+
+  const uniq = <T>(xs: (T | undefined)[]) => [...new Set(xs.filter((x): x is T => x != null))];
+  const passes = (label: OptionLabel, eq: OptionEquipment) => {
+    try {
+      const r = computeProject({ ...input, panel: eq.panel!, battery: eq.battery!, perOption: { [label]: eq }, labels: [label] });
+      return !r.options[0]!.option.checks.some((c) => c.status === 'fail');
+    } catch {
+      return false;
+    }
+  };
+
+  const pick = (label: OptionLabel): TierPick => {
+    const kind = TIER_OF[label];
+    const own = choices.perOption?.[label] ?? {};
+    const fixedPanel = own.panel ?? choices.panel;
+    const fixedBattery = own.battery ?? choices.battery;
+    const panels = fixedPanel ? [fixedPanel] : uniq(kind === 'top' ? [topPanel] : kind === 'second' ? [secondPanel, topPanel] : [...cheapPanels.slice(0, 3), topPanel]);
+    const batteries = fixedBattery
+      ? [fixedBattery]
+      : uniq(kind === 'top' ? [topBattery] : kind === 'second' ? [secondBattery, topBattery] : [...cheapBatteries.slice(0, 3), topBattery]);
+    const rules: InverterRule[] = own.inverterId || input.inverterId ? ['top'] : kind === 'top' ? ['top'] : [kind, 'top'];
+    // Every combination, fewest steps away from the tier's own pick first.
+    const combos = panels
+      .flatMap((p, pi) => batteries.flatMap((b, bi) => rules.map((r, ri) => ({ p, b, r, steps: pi + bi + ri }))))
+      .sort((x, y) => x.steps - y.steps)
+      .slice(0, 24);
+    const eqOf = (c: (typeof combos)[number]): OptionEquipment => ({ panel: c.p, battery: c.b, inverterRule: c.r, ...(own.inverterId ? { inverterId: own.inverterId } : {}) });
+    const chosen = combos.find((c) => passes(label, eqOf(c))) ?? combos[0]!;
+    const notes: string[] = [];
+    const what = kind === 'second' ? '2nd pick' : 'cheapest';
+    if (kind !== 'top') {
+      if (fixedPanel) notes.push('panel is your pick');
+      else if (chosen.p !== panels[0]) notes.push(`panel is ${chosen.p === topPanel ? 'the top pick' : 'the next cheapest'}: the ${what} failed a safety check here`);
+      else if (kind === 'second' && !secondPanel) notes.push('panel is the top pick: no other priced Tier 1 panel');
+      if (fixedBattery) notes.push('battery is your pick');
+      else if (chosen.b !== batteries[0]) notes.push(`battery is ${chosen.b === topBattery ? 'the top pick' : 'the next cheapest'}: the ${what} failed a safety check here`);
+      else if (kind === 'second' && !secondBattery) notes.push('battery is the top pick: no other compatible priced battery');
+      if (own.inverterId || input.inverterId) notes.push('inverter is your pick');
+      else if (chosen.r !== rules[0]) notes.push(`inverter is the top pick: the ${what} failed a safety check here`);
+    } else {
+      if (fixedPanel) notes.push('panel is your pick');
+      if (fixedBattery) notes.push('battery is your pick');
+      if (own.inverterId || input.inverterId) notes.push('inverter is your pick');
+    }
+    return {
+      label,
+      kind,
+      panel: chosen.p,
+      battery: chosen.b,
+      inverterRule: chosen.r,
+      ...(own.inverterId ? { inverterId: own.inverterId } : {}),
+      headline: HEADLINE[kind],
+      notes,
+    };
+  };
+  return { Good: pick('Good'), Better: pick('Better'), Best: pick('Best') };
+}
+
+/** The per-option equipment for computeProject from tierEquipment's picks. */
+export function perOptionOf(t: Record<OptionLabel, TierPick>): Record<OptionLabel, OptionEquipment> {
+  const one = (x: TierPick): OptionEquipment => ({ panel: x.panel, battery: x.battery, inverterRule: x.inverterRule, ...(x.inverterId ? { inverterId: x.inverterId } : {}) });
+  return { Good: one(t.Good), Better: one(t.Better), Best: one(t.Best) };
 }
