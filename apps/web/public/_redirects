@@ -1,2 +1,6 @@
 /p/*  /index.html  200
 /c/*  /index.html  200
+/signin  /index.html  200
+/signup  /index.html  200
+/login  /index.html  200
+/start  /index.html  200

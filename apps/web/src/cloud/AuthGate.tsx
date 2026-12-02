@@ -2,6 +2,8 @@ import { useEffect, useState, type ReactNode } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getProfile, startCompany, type Profile } from './api';
 import { acceptInvite, myInvites, roleName, type MyInvite } from './company';
+import { Landing } from '../landing/Landing';
+import { authPage } from '../landing/route';
 
 /** Sign-in, then (first time) start a company. Renders children with the signed-in profile. */
 export function AuthGate({ db, children }: { db: SupabaseClient; children: (profile: Profile, signOut: () => void, refresh: () => Promise<void>) => ReactNode }) {
@@ -33,7 +35,12 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
   const signOut = () => void db.auth.signOut();
 
   if (session === undefined || (session && profile === undefined && !err)) return <div className="center muted">Loading…</div>;
-  if (!session) return <SignIn db={db} />;
+  if (!session) {
+    const page = authPage(window.location.pathname);
+    return page ? <SignIn db={db} initialMode={page === 'signup' ? 'up' : 'in'} /> : <Landing />;
+  }
+  // Signed in from /signin or /signup: show the workspace at / so a reload stays in the app.
+  if (authPage(window.location.pathname)) window.history.replaceState(null, '', '/' + window.location.search + window.location.hash);
   if (err) return <div className="center banner fail">{err}</div>;
   const refresh = () => getProfile(db).then(setProfile);
   if (!profile) return <StartCompany db={db} onDone={refresh} signOut={signOut} />;
@@ -45,10 +52,10 @@ export function sameUser(a: Session | null | undefined, b: Session | null | unde
   return !!a && !!b && a.user.id === b.user.id;
 }
 
-function SignIn({ db }: { db: SupabaseClient }) {
+function SignIn({ db, initialMode = 'in' }: { db: SupabaseClient; initialMode?: 'in' | 'up' }) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [mode, setMode] = useState<'in' | 'up'>(initialMode);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const submit = async () => {
@@ -62,7 +69,9 @@ function SignIn({ db }: { db: SupabaseClient }) {
   return (
     <div className="auth card">
       <h1>ARMINO4 Solar Edition</h1>
-      <p className="muted">{mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account.'}</p>
+      <p className="muted">
+        {mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account. Your first 3 quotes are free, no card needed.'}
+      </p>
       <label>
         Email
         <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
@@ -78,6 +87,10 @@ function SignIn({ db }: { db: SupabaseClient }) {
       <button className="link" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
         {mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'}
       </button>
+      {mode === 'up' && <small>Password: at least 8 characters.</small>}
+      <a className="small" href="/">
+        About ARMINO4 Solar Edition
+      </a>
     </div>
   );
 }
