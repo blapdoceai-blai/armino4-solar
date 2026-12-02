@@ -1,6 +1,20 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { addBill, averageKwh, BILL_ACCEPT, confirmAll, deleteBill, latestRate, listBills, readBill, updateBill, type Bill } from '../cloud/bills';
+import { preparePhoto } from '../bill-photo';
+import {
+  addBill,
+  averageKwh,
+  BILL_ACCEPT,
+  confirmAll,
+  deleteBill,
+  latestRate,
+  listBills,
+  MAX_BILL_FILES,
+  readBill,
+  updateBill,
+  type Bill,
+  type ReadResult,
+} from '../cloud/bills';
 import { num } from '../format';
 import type { ProjectState } from '../state';
 
@@ -19,6 +33,15 @@ const parseNum = (s: string) => {
   const v = parseFloat(s.replace(/,/g, ''));
   return Number.isFinite(v) && v >= 0 ? v : null;
 };
+
+interface Photo {
+  id: number;
+  file: File;
+  url: string | null;
+  issues: string[];
+}
+
+const monthShort = (ym: string) => monthName(`${ym}-01`);
 
 function Cell({ value, onSave, disabled, label }: { value: number | null; onSave: (v: number | null) => void; disabled: boolean; label: string }) {
   const [text, setText] = useState(value == null ? '' : String(value));
@@ -43,8 +66,22 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
-  const [files, setFiles] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const [scan, setScan] = useState<ReadResult | null>(null);
   const [m, setM] = useState({ month: '', kwh: '', php: '' });
+  const [avgMonths, setAvgMonths] = useState(12);
+  const [rateText, setRateText] = useState('');
+  const camera = useRef<HTMLInputElement>(null);
+  const picker = useRef<HTMLInputElement>(null);
+  /** Index of the photo the next camera shot replaces; null adds a new one. */
+  const retakeAt = useRef<number | null>(null);
+  const nextId = useRef(1);
+
+  const urls = useRef<string[]>([]);
+  useEffect(() => {
+    urls.current = photos.map((x) => x.url).filter((u): u is string => !!u);
+  }, [photos]);
+  useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
   const reload = useCallback(() => {
     listBills(db, clientId).then(setBills).catch((e: Error) => setErr(e.message));
@@ -64,17 +101,75 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
     }
   };
 
-  const read = () =>
-    run('Reading the bill…', async () => {
-      setNotes([]);
-      const r = await readBill(db, companyId, clientId, files);
-      if (r.manual) setNotes([`${r.manual} Enter the month below by hand.`]);
-      else setNotes([`Read ${r.saved} month(s) from the bill. Check each one and click Confirm.`, ...r.warnings]);
-      setFiles([]);
+  const addFiles = async (list: File[]) => {
+    if (!list.length) return;
+    const at = retakeAt.current;
+    retakeAt.current = null;
+    setBusy('Preparing the photo…');
+    setErr(null);
+    try {
+      const ready: Photo[] = [];
+      for (const f of list) {
+        const r = await preparePhoto(f);
+        ready.push({ id: nextId.current++, file: r.file, url: r.previewUrl, issues: r.issues });
+      }
+      setPhotos((cur) => {
+        let next: Photo[];
+        if (at != null && at < cur.length) {
+          const old = cur[at]?.url;
+          if (old) URL.revokeObjectURL(old);
+          next = [...cur.slice(0, at), ...ready.slice(0, 1), ...cur.slice(at + 1)];
+        } else next = [...cur, ...ready];
+        if (next.length > MAX_BILL_FILES) {
+          next.slice(MAX_BILL_FILES).forEach((x) => x.url && URL.revokeObjectURL(x.url));
+          setErr(`Up to ${MAX_BILL_FILES} photos of one bill; the extra ones were left out.`);
+          next = next.slice(0, MAX_BILL_FILES);
+        }
+        return next;
+      });
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const removePhoto = (id: number) =>
+    setPhotos((cur) => {
+      const x = cur.find((q) => q.id === id);
+      if (x?.url) URL.revokeObjectURL(x.url);
+      return cur.filter((q) => q.id !== id);
     });
 
-  const avg = averageKwh(bills, p.assumptions.ratePhpPerKwh);
+  const openCamera = (replace: number | null) => {
+    retakeAt.current = replace;
+    camera.current?.click();
+  };
+
+  const read = () =>
+    run('Reading the bill… this takes about 20 seconds.', async () => {
+      setNotes([]);
+      setScan(null);
+      const r = await readBill(db, companyId, clientId, photos.map((x) => x.file));
+      setScan(r);
+      if (r.manual) setNotes([`${r.manual} Retake the photo, or enter the months below by hand.`]);
+      else setNotes(r.warnings);
+      // Keep the photos when something needs a retake, so only that page has to be shot again.
+      if (!r.retake.length) {
+        photos.forEach((x) => x.url && URL.revokeObjectURL(x.url));
+        setPhotos([]);
+      }
+    });
+
+  const avg = averageKwh(bills, p.assumptions.ratePhpPerKwh, avgMonths);
   const rate = latestRate(bills);
+  useEffect(() => {
+    if (rate) setRateText(String(rate.rate));
+  }, [rate?.rate, rate?.month]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rateVal = parseNum(rateText);
+  const rateMonth = rate?.month ?? p.assumptions.rateDate;
+  const rateUsed = rateVal != null && Math.abs(p.assumptions.ratePhpPerKwh - rateVal) < 0.005 && p.assumptions.rateDate === rateMonth;
+  const blurry = photos.some((x) => x.issues.length > 0);
   const unconfirmed = bills.filter((b) => !b.confirmed).length;
   const ro = !canEdit || !!busy;
 
@@ -89,19 +184,110 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
         )}
       </div>
       {canEdit && (
-        <div className="row bill-upload">
-          <input type="file" accept={BILL_ACCEPT} multiple aria-label="Bill photos" onChange={(e) => setFiles([...(e.target.files ?? [])].slice(0, 4))} />
-          <button className="primary small" disabled={ro || !files.length} onClick={read}>
-            Read bill
-          </button>
-          <small className="muted">Up to 4 photos of one bill, or a PDF. The reader also picks up the 12-month history chart.</small>
+        <div className="bill-scan">
+          <input
+            ref={camera}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            hidden
+            aria-label="Take a bill photo"
+            onChange={(e) => {
+              const f = [...(e.target.files ?? [])];
+              e.target.value = '';
+              void addFiles(f);
+            }}
+          />
+          <input
+            ref={picker}
+            type="file"
+            accept={`${BILL_ACCEPT},image/heic,image/heif`}
+            multiple
+            hidden
+            aria-label="Choose bill photos or a PDF"
+            onChange={(e) => {
+              const f = [...(e.target.files ?? [])];
+              e.target.value = '';
+              retakeAt.current = null;
+              void addFiles(f);
+            }}
+          />
+          <div className="row">
+            <button className="primary small" disabled={ro || photos.length >= MAX_BILL_FILES} onClick={() => openCamera(null)}>
+              {photos.length ? `Take page ${photos.length + 1}` : 'Scan bill with camera'}
+            </button>
+            <button className="ghost small" disabled={ro || photos.length >= MAX_BILL_FILES} onClick={() => picker.current?.click()}>
+              Choose photos or PDF
+            </button>
+          </div>
+          <small className="muted">
+            Lay the bill flat in good light and fill the screen with one page. Page 1 is enough: it has this month's kWh, the amount and the 12-month
+            chart. Add page 2 if you like (up to {MAX_BILL_FILES} photos).
+          </small>
+
+          {photos.length > 0 && (
+            <>
+              <ul className="bill-photos">
+                {photos.map((x, i) => (
+                  <li key={x.id} className={x.issues.length ? 'warn' : ''}>
+                    {x.url ? <img src={x.url} alt={`Bill page ${i + 1}`} /> : <div className="bill-photo-doc">PDF</div>}
+                    <div className="bill-photo-info">
+                      <strong>Page {i + 1}</strong>
+                      <span className="muted small">{Math.round(x.file.size / 1024)} KB</span>
+                      {x.issues.map((t, k) => (
+                        <span key={k} className="small warn-text">
+                          {t}
+                        </span>
+                      ))}
+                      <div className="row">
+                        <button className="ghost small" disabled={ro} onClick={() => openCamera(i)}>
+                          Retake
+                        </button>
+                        <button className="ghost danger small" disabled={ro} onClick={() => removePhoto(x.id)}>
+                          Remove
+                        </button>
+                      </div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+              <div className="row">
+                <button className="primary small" disabled={ro} onClick={read}>
+                  {scan?.retake.length ? 'Read bill again' : 'Read bill'}
+                </button>
+                {blurry && <small className="warn-text">A photo may be hard to read. Retake it, or read it anyway.</small>}
+              </div>
+            </>
+          )}
         </div>
+      )}
+      {scan && scan.retake.length > 0 && (
+        <div className="banner warn bill-retake">
+          <strong>Retake needed</strong>
+          <ul>
+            {scan.retake.map((t, i) => (
+              <li key={i}>{t}</li>
+            ))}
+          </ul>
+          {canEdit && (
+            <button className="small" disabled={ro} onClick={() => openCamera(photos.length >= MAX_BILL_FILES ? 0 : null)}>
+              Take another photo
+            </button>
+          )}
+        </div>
+      )}
+      {scan && !scan.manual && scan.saved > 0 && (
+        <p className="small bill-scan-result">
+          Read {scan.saved} month(s){scan.months.length > 1 ? `, ${monthShort(scan.months[0]!)} to ${monthShort(scan.months[scan.months.length - 1]!)}` : ''}.
+          {scan.chartMonths > 0 && ` ${scan.chartMonths} of them come from the bill chart, which rounds to the nearest 100 kWh.`} Check the highlighted months below,
+          fix any number, then Confirm.
+        </p>
       )}
       {busy && <p className="muted small">{busy}</p>}
       {err && <div className="banner fail">{err}</div>}
       {notes.length > 0 && (
         <ul className="note warn bill-notes">
-          {notes.filter((n) => unconfirmed > 0 || !n.includes('click Confirm')).map((n, i) => (
+          {notes.map((n, i) => (
             <li key={i}>{n}</li>
           ))}
         </ul>
@@ -181,7 +367,15 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
       {avg && (
         <div className="row-between bill-summary">
           <span>
-            Average of the last {avg.months} month(s): <strong>{num(avg.kwh, 1)} kWh</strong>
+            Average of the last{' '}
+            <select aria-label="Months to average" value={avgMonths} onChange={(e) => setAvgMonths(Number(e.target.value))}>
+              {[12, 6, 3].map((n) => (
+                <option key={n} value={n}>
+                  {n} months
+                </option>
+              ))}
+            </select>{' '}
+            ({avg.months} with data, {monthShort(avg.from)} to {monthShort(avg.to)}): <strong>{num(avg.kwh, 1)} kWh</strong>
             {avg.unconfirmed > 0 && <span className="muted"> ({avg.unconfirmed} not confirmed yet)</span>}
           </span>
           <button
@@ -196,16 +390,31 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
       {rate && (
         <div className="row-between bill-summary">
           <span>
-            Rate on the {rate.month} bill: <strong>₱{num(rate.rate, 2)}/kWh</strong>
+            Meralco rate (₱ ÷ kWh on the {monthShort(rate.month)} bill: ₱{num(rate.rate, 2)}): ₱
+            <input
+              className="bill-rate"
+              inputMode="decimal"
+              aria-label="Meralco rate per kWh"
+              value={rateText}
+              disabled={!canEdit}
+              onChange={(e) => setRateText(e.target.value)}
+            />
+            /kWh
           </span>
           <button
             className="ghost small"
-            disabled={!canEdit || (Math.abs(p.assumptions.ratePhpPerKwh - rate.rate) < 0.005 && p.assumptions.rateDate === rate.month)}
-            onClick={() => set((s) => ({ ...s, assumptions: { ...s.assumptions, ratePhpPerKwh: rate.rate, rateDate: rate.month } }))}
+            disabled={!canEdit || rateVal == null || rateVal <= 0 || rateUsed}
+            onClick={() => rateVal != null && set((s) => ({ ...s, assumptions: { ...s.assumptions, ratePhpPerKwh: rateVal, rateDate: rateMonth } }))}
           >
-            {Math.abs(p.assumptions.ratePhpPerKwh - rate.rate) < 0.005 && p.assumptions.rateDate === rate.month ? 'Used as Meralco rate' : 'Use as Meralco rate'}
+            {rateUsed ? 'Used as Meralco rate' : 'Use as Meralco rate'}
           </button>
         </div>
+      )}
+      {(avg || rate) && (
+        <p className="muted small">
+          Sizing now uses {num(p.monthlyKwh, 1)} kWh a month at ₱{num(p.assumptions.ratePhpPerKwh, 2)}/kWh (rate dated {p.assumptions.rateDate}). You can change both
+          here or under Assumptions.
+        </p>
       )}
     </section>
   );
