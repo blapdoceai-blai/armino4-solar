@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { compute } from './compute';
 import { clearCloudDraft, loadCloudDraft, loadProject, referenceProject, saveProject, withLoadList, type Override, type ProjectState } from './state';
@@ -24,9 +24,13 @@ import { SalesScreen } from './screens/SalesScreen';
 import { JobCostScreen } from './screens/JobCostScreen';
 import { takeReturnFlag } from './cloud/billing';
 import { priceSourcesText } from './price-sources';
+import { SetupGuide } from './screens/SetupGuide';
+import { loadSetupFacts } from './cloud/onboarding';
+import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 
-type Tab = 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers' | 'sales' | 'jobcost';
+type Tab = 'start' | 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers' | 'sales' | 'jobcost';
 const TABS: { id: Tab; name: string }[] = [
+  { id: 'start', name: 'Get started' },
   { id: 'clients', name: 'Clients' },
   { id: 'sales', name: 'Sales' },
   { id: 'setup', name: 'Project & assumptions' },
@@ -69,6 +73,27 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   const [opening, setOpening] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
+
+  // Setup guide for new installer companies (owners only). Its progress comes from the company's own data.
+  const isOwner = cloud?.profile.role === 'owner';
+  const [facts, setFacts] = useState<SetupFacts | null>(null);
+  const [choices, setChoicesState] = useState<LocalChoices>(() => readChoices(cloud?.profile.companyId ?? ''));
+  const setChoices = (ch: LocalChoices) => {
+    setChoicesState(ch);
+    if (cloud) writeChoices(cloud.profile.companyId, ch);
+  };
+  const reloadFacts = () => {
+    if (cloud && isOwner) loadSetupFacts(cloud.db, cloud.profile).then(setFacts).catch(() => setFacts(null));
+  };
+  useEffect(reloadFacts, [cloud?.db, cloud?.profile]);
+  useEffect(() => setChoicesState(readChoices(cloud?.profile.companyId ?? '')), [cloud?.profile.companyId]);
+  const steps = facts ? setupSteps(facts, choices) : null;
+  const autoOpened = useRef(false);
+  useEffect(() => {
+    if (!facts || autoOpened.current) return;
+    autoOpened.current = true;
+    if (!billingReturn && !p && autoOpen(isOwner, facts, choices)) setTab('start');
+  }, [facts]);
 
   useEffect(() => {
     if (p) saveProject(p);
@@ -187,12 +212,13 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       };
 
   const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales' || id === 'jobcost';
-  const always = (id: Tab) => id === 'clients' || id === 'company' || id === 'billing' || id === 'suppliers' || id === 'sales';
+  const always = (id: Tab) => id === 'start' || id === 'clients' || id === 'company' || id === 'billing' || id === 'suppliers' || id === 'sales';
   // Sales dashboard: owners and sales only (the server refuses everyone else too).
   const canSeeSales = !!cloud && ['owner', 'sales'].includes(cloud.profile.role);
   const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id)))
     .filter((t) => always(t.id) || p)
     .filter((t) => t.id !== 'sales' || canSeeSales)
+    .filter((t) => t.id !== 'start' || tab === 'start' || showGuideTab(isOwner, steps, choices))
     // Job costing: costs and margins are internal (owner, engineer, sales); crew and clients never see it.
     .filter((t) => t.id !== 'jobcost' || canEdit);
 
@@ -276,7 +302,38 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         ))}
       </nav>
       <main>
-        {tab === 'company' && cloud && <CompanyScreen db={cloud.db} profile={cloud.profile} refresh={cloud.refresh} />}
+        {tab === 'start' && cloud && steps && (
+          <SetupGuide
+            db={cloud.db}
+            profile={cloud.profile}
+            steps={steps}
+            choices={choices}
+            setChoices={(ch) => {
+              setChoices(ch);
+              if (ch.hidden) setTab('clients');
+            }}
+            refresh={cloud.refresh}
+            reload={reloadFacts}
+            open={(id) => void open(id)}
+          />
+        )}
+        {tab === 'start' && cloud && !steps && <p className="muted">Loading…</p>}
+        {tab === 'company' && cloud && (
+          <CompanyScreen
+            db={cloud.db}
+            profile={cloud.profile}
+            refresh={cloud.refresh}
+            openGuide={
+              isOwner
+                ? () => {
+                    setChoices({ ...choices, hidden: false });
+                    reloadFacts();
+                    setTab('start');
+                  }
+                : undefined
+            }
+          />
+        )}
         {tab === 'suppliers' && cloud && <SuppliersScreen db={cloud.db} profile={cloud.profile} />}
         {tab === 'sales' && cloud && canSeeSales && <SalesScreen db={cloud.db} open={(id) => void open(id)} />}
         {tab === 'clients' && cloud && (

@@ -34,13 +34,15 @@ interface Props {
   profile: Profile;
   /** Reload the signed-in profile (header name and logo) after a change. */
   refresh: () => Promise<void>;
+  /** Opens the setup guide (owners). */
+  openGuide?: () => void;
 }
 
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
 const shortDate = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric' });
 
 /** Company tab: details and logo clients see, quote defaults, standard prices, the team and your own details. */
-export function CompanyScreen({ db, profile, refresh }: Props) {
+export function CompanyScreen({ db, profile, refresh, openGuide }: Props) {
   const isOwner = profile.role === 'owner';
   const [rates, setRates] = useState<CompanyRates | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -52,6 +54,14 @@ export function CompanyScreen({ db, profile, refresh }: Props) {
     <div className="stack">
       {!isOwner && <div className="banner warn">Only the owner can change the company details, logo, prices and team. You can change your own name and licence below.</div>}
       {err && <div className="banner fail">{err}</div>}
+      {openGuide && (
+        <p className="muted small">
+          New here, or adding things step by step?{' '}
+          <button className="link" onClick={openGuide}>
+            Open the setup guide
+          </button>
+        </p>
+      )}
       <DetailsCard db={db} profile={profile} isOwner={isOwner} refresh={refresh} />
       <LogoCard db={db} company={profile.company} isOwner={isOwner} refresh={refresh} />
       {rates && <DefaultsCard db={db} companyId={profile.companyId} rates={rates} isOwner={isOwner} onSaved={setRates} />}
@@ -73,7 +83,7 @@ function Field({ label, value, onChange, disabled, placeholder, hint, max = 200 
   );
 }
 
-function DetailsCard({ db, profile, isOwner, refresh }: { db: SupabaseClient; profile: Profile; isOwner: boolean; refresh: () => Promise<void> }) {
+export function DetailsCard({ db, profile, isOwner, refresh }: { db: SupabaseClient; profile: Profile; isOwner: boolean; refresh: () => Promise<void> }) {
   const [c, setC] = useState<CompanyInfo>(profile.company);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
@@ -130,7 +140,7 @@ function DetailsCard({ db, profile, isOwner, refresh }: { db: SupabaseClient; pr
   );
 }
 
-function LogoCard({ db, company, isOwner, refresh }: { db: SupabaseClient; company: CompanyInfo; isOwner: boolean; refresh: () => Promise<void> }) {
+export function LogoCard({ db, company, isOwner, refresh }: { db: SupabaseClient; company: CompanyInfo; isOwner: boolean; refresh: () => Promise<void> }) {
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const url = logoUrl(db, company.logoPath);
@@ -209,7 +219,7 @@ function Num({ label, value, onChange, unit, step = 1, disabled }: { label: stri
   );
 }
 
-function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: SupabaseClient; companyId: string; rates: CompanyRates; isOwner: boolean; onSaved: (r: CompanyRates) => void }) {
+export function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: SupabaseClient; companyId: string; rates: CompanyRates; isOwner: boolean; onSaved: (r: CompanyRates) => void }) {
   const from = (r: CompanyRates) => ({
     markup: Math.round((r.markupPct ?? DEFAULT_TERMS.markupPct) * 1000) / 10,
     contingency: Math.round((r.contingencyPct ?? DEFAULT_TERMS.contingencyPct) * 1000) / 10,
@@ -286,7 +296,7 @@ function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: Supabase
   );
 }
 
-function TeamCard({ db, profile, isOwner }: { db: SupabaseClient; profile: Profile; isOwner: boolean }) {
+export function TeamCard({ db, profile, isOwner, onChange }: { db: SupabaseClient; profile: Profile; isOwner: boolean; onChange?: () => void }) {
   const [members, setMembers] = useState<Member[] | null>(null);
   const [invites, setInvites] = useState<Invite[]>([]);
   const [email, setEmail] = useState('');
@@ -312,6 +322,7 @@ function TeamCard({ db, profile, isOwner }: { db: SupabaseClient; profile: Profi
     try {
       await fn();
       await load();
+      onChange?.();
       if (ok) setMsg({ ok: true, text: ok });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });

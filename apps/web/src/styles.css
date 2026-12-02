@@ -393,6 +393,19 @@ table.job-entries td.actions button + button { margin-left: 6px; }
 .job-cost-fields input, .job-cost-fields select { width: 100%; box-sizing: border-box; }
 .job-margins td small { display: block; }
 
+/* Setup guide (Get started tab) */
+.setup-steps { list-style: none; padding: 0; margin: 12px 0 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+.setup-step { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; background: none; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text); }
+.setup-step > span:last-child { display: flex; flex-direction: column; font-weight: 600; }
+.setup-step small { font-weight: 400; }
+.setup-step.current { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.setup-mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 700; border: 1px solid var(--line); color: var(--muted); }
+.setup-mark.done { background: var(--pass-bg); color: var(--pass); border-color: var(--pass); }
+.setup-mark.skipped { background: var(--warn-bg); color: var(--warn); border-color: var(--warn); }
+.setup-intro p { margin: 0; }
+.setup-next { margin: 12px 0; padding-left: 20px; }
+.setup-next li { margin-bottom: 4px; }
+.setup-nav { padding: 4px 0; }
 .full { grid-column: 1 / -1; display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
 .full .seg { align-self: flex-start; font-size: 15px; }
 table.fit.load-list { table-layout: auto; min-width: 900px; }
