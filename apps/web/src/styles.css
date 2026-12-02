@@ -33,6 +33,9 @@ small { display: block; color: var(--muted); font-size: 13px; margin-top: 4px; }
 .grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
 .grid3 { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
 label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color: var(--muted); }
+/* A label with .row keeps its checkbox inline, left of the text (the label rule above would stack it). */
+label.row { flex-direction: row; align-items: center; flex-wrap: nowrap; }
+label.row > input[type=checkbox] { flex: none; margin: 0; width: 18px; height: 18px; }
 input, select, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; }
 textarea { min-height: 64px; resize: vertical; }
 .with-unit { display: flex; align-items: center; gap: 6px; }
