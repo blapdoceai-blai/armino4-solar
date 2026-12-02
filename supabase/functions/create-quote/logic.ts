@@ -224,6 +224,10 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       exportMode: a.exportMode === 'net-metering' ? 'net-metering' : 'zero',
       exportCreditPhpPerKwh: n(a.exportCreditPhpPerKwh),
       exportCreditDate: String(a.exportCreditDate ?? ''),
+      // No bill history (2026-12-02): the quote says the use was estimated from the appliance list.
+      ...(a.usageSource === 'appliances' && Array.isArray(a.loadList) && a.loadList.length
+        ? { usageSource: 'appliances' as const, loadList: a.loadList as unknown[], loadAllowance: a.loadAllowance == null ? 0.1 : n(a.loadAllowance) }
+        : {}),
     },
     options,
     selected: sel.option_label,

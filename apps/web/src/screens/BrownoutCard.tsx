@@ -17,6 +17,8 @@ interface Props {
 export function BrownoutCard({ p, c, set }: Props) {
   const a = p.assumptions;
   const loads = a.backupLoads ?? BACKUP_LOAD_PRESETS;
+  // Usage from the appliance list (2026-12-02): the brownout loads come from that list; tick them there.
+  const fromList = a.usageSource === 'appliances' && !!a.loadList?.length;
   const setLoads = (fn: (xs: BackupLoad[]) => BackupLoad[]) => set((s) => ({ ...s, assumptions: { ...s.assumptions, backupLoads: fn(s.assumptions.backupLoads ?? BACKUP_LOAD_PRESETS) } }));
   const edit = (id: string, patch: Partial<BackupLoad>) => setLoads((xs) => xs.map((x) => (x.id === id ? { ...x, ...patch } : x)));
   const running = backupRunningKw(loads);
@@ -45,54 +47,67 @@ export function BrownoutCard({ p, c, set }: Props) {
           Ticked: {num(running, 2)} kW all on · {num(daily, 1)} kWh/day
         </span>
       </div>
-      <p className="muted small">Tick what the client wants running during a brownout. Watts and hours are typical Philippine values; change them to the client's own.</p>
+      {fromList ? (
+        <p className="muted small">
+          From the appliance list on Setup: {loads.filter((l) => l.on).map((l) => (l.qty > 1 ? `${l.qty} × ${l.name}` : l.name)).join(', ') || 'nothing ticked'}. Tick or
+          untick "Brownout" there.
+        </p>
+      ) : (
+        <p className="muted small">Tick what the client wants running during a brownout. Watts and hours are typical Philippine values; change them to the client's own.</p>
+      )}
 
-      <div className="table-wrap">
-        <table className="fit brownout-loads">
-          <thead>
-            <tr>
-              <th>Keep on</th>
-              <th>Load</th>
-              <th>Watts each</th>
-              <th>Qty</th>
-              <th>Hours/day</th>
-              <th>kWh/day</th>
-              <th />
-            </tr>
-          </thead>
-          <tbody>
-            {loads.map((l) => (
-              <tr key={l.id} className={l.on ? '' : 'muted'}>
-                <td>
-                  <input type="checkbox" aria-label={`Keep ${l.name} on`} checked={l.on} onChange={(e) => edit(l.id, { on: e.target.checked })} />
-                </td>
-                <td>
-                  <input type="text" aria-label="Load name" value={l.name} onChange={(e) => edit(l.id, { name: e.target.value })} />
-                </td>
-                <td>{numIn(l.watts, (n) => edit(l.id, { watts: n }), `${l.name} watts`, 5)}</td>
-                <td>{numIn(l.qty, (n) => edit(l.id, { qty: Math.round(n) }), `${l.name} quantity`)}</td>
-                <td>{numIn(l.hoursPerDay, (n) => edit(l.id, { hoursPerDay: Math.min(24, n) }), `${l.name} hours per day`, 0.5)}</td>
-                <td>{num((l.watts * l.qty * Math.min(24, l.hoursPerDay)) / 1000, 2)}</td>
-                <td>
-                  <button className="link small" title="Remove this load" onClick={() => setLoads((xs) => xs.filter((x) => x.id !== l.id))}>
-                    Remove
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
+      {!fromList && (
+        <>
+          <div className="table-wrap">
+            <table className="fit brownout-loads">
+              <thead>
+                <tr>
+                  <th>Keep on</th>
+                  <th>Load</th>
+                  <th>Watts each</th>
+                  <th>Qty</th>
+                  <th>Hours/day</th>
+                  <th>kWh/day</th>
+                  <th />
+                </tr>
+              </thead>
+              <tbody>
+                {loads.map((l) => (
+                  <tr key={l.id} className={l.on ? '' : 'muted'}>
+                    <td>
+                      <input type="checkbox" aria-label={`Keep ${l.name} on`} checked={l.on} onChange={(e) => edit(l.id, { on: e.target.checked })} />
+                    </td>
+                    <td>
+                      <input type="text" aria-label="Load name" value={l.name} onChange={(e) => edit(l.id, { name: e.target.value })} />
+                    </td>
+                    <td>{numIn(l.watts, (n) => edit(l.id, { watts: n }), `${l.name} watts`, 5)}</td>
+                    <td>{numIn(l.qty, (n) => edit(l.id, { qty: Math.round(n) }), `${l.name} quantity`)}</td>
+                    <td>{numIn(l.hoursPerDay, (n) => edit(l.id, { hoursPerDay: Math.min(24, n) }), `${l.name} hours per day`, 0.5)}</td>
+                    <td>{num((l.watts * l.qty * Math.min(24, l.hoursPerDay)) / 1000, 2)}</td>
+                    <td>
+                      <button className="link small" title="Remove this load" onClick={() => setLoads((xs) => xs.filter((x) => x.id !== l.id))}>
+                        Remove
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+          <div className="row">
+            <button
+              className="small"
+              onClick={() => setLoads((xs) => [...xs, { id: crypto.randomUUID(), name: 'New load', watts: 100, qty: 1, hoursPerDay: 4, on: true }])}
+            >
+              Add a load
+            </button>
+            <button className="ghost small" onClick={() => setLoads(() => BACKUP_LOAD_PRESETS)}>
+              Reset to the typical list
+            </button>
+          </div>
+        </>
+      )}
       <div className="row">
-        <button
-          className="small"
-          onClick={() => setLoads((xs) => [...xs, { id: crypto.randomUUID(), name: 'New load', watts: 100, qty: 1, hoursPerDay: 4, on: true }])}
-        >
-          Add a load
-        </button>
-        <button className="ghost small" onClick={() => setLoads(() => BACKUP_LOAD_PRESETS)}>
-          Reset to the typical list
-        </button>
         <label className="row small">
           Battery-to-AC efficiency
           <span className="with-unit" style={{ width: 110 }}>

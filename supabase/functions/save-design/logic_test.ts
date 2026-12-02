@@ -82,6 +82,19 @@ Deno.test('brownout loads: a cleaned list gets through, anything else keeps the 
   assert(JSON.stringify((none.assumptions as any).backupLoads) === JSON.stringify((engine.DEFAULT_ASSUMPTIONS as any).backupLoads), 'default list missing');
 });
 
+Deno.test('appliance list: the server re-derives monthly kWh, night share and brownout loads from the list', () => {
+  const loadList = (engine as any).starterLoadList();
+  const r = parseRequest({ ...body, monthly_kwh: 9999, assumptions: { ...(body.assumptions as object), usageSource: 'appliances', loadList: [...loadList, 'junk'] } }) as SaveRequest;
+  assert(r.monthlyKwh === 349.3, `monthly kWh ${r.monthlyKwh}`);
+  assert((r.assumptions as any).nightShare === 0.715, 'night share not from the list');
+  assert((r.assumptions as any).loadList.length === 11, 'list not cleaned');
+  const backup = (r.assumptions as any).backupLoads.filter((x: any) => x.on).map((x: any) => x.name);
+  assert(backup.length === 6 && !backup.some((n: string) => n.startsWith('Aircon')), 'brownout loads not from the list');
+  // Bill mode keeps the browser's figure even with a list stored.
+  const bill = parseRequest({ ...body, assumptions: { ...(body.assumptions as object), usageSource: 'hack', loadList } }) as SaveRequest;
+  assert(bill.monthlyKwh === (body as any).monthly_kwh && (bill.assumptions as any).usageSource === 'bill', 'bill mode changed');
+});
+
 Deno.test('database rows give the same designs as the engine fixture', () => {
   const b = designBundle(parseRequest(body) as SaveRequest, rows);
   assert(typeof b !== 'string', String(b));
