@@ -101,7 +101,7 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
       {err && <div className="banner fail">{err}</div>}
       {notes.length > 0 && (
         <ul className="note warn bill-notes">
-          {notes.map((n, i) => (
+          {notes.filter((n) => unconfirmed > 0 || !n.includes('click Confirm')).map((n, i) => (
             <li key={i}>{n}</li>
           ))}
         </ul>

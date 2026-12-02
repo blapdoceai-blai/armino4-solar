@@ -556,7 +556,7 @@
         },
         {
           "item_key": null,
-          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths — m",
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths, in metres",
           "section": "protection",
           "qty": 4,
           "unit_price": null,
@@ -600,7 +600,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 30 mm² (L + N, 100 A at 75 °C) — m",
+          "description": "THHN 30 mm² (L + N, 100 A at 75 °C), in metres",
           "section": "ac",
           "qty": 20,
           "unit_price": null,
@@ -611,7 +611,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 8.0 mm² green (equipment ground) — m",
+          "description": "THHN 8.0 mm² green (equipment ground), in metres",
           "section": "earthing",
           "qty": 20,
           "unit_price": null,
@@ -633,7 +633,7 @@
         },
         {
           "item_key": null,
-          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart) — m",
+          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres",
           "section": "earthing",
           "qty": 10,
           "unit_price": null,
@@ -1223,7 +1223,7 @@
         },
         {
           "item_key": null,
-          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths — m",
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths, in metres",
           "section": "protection",
           "qty": 4,
           "unit_price": null,
@@ -1267,7 +1267,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 30 mm² (L + N, 100 A at 75 °C) — m",
+          "description": "THHN 30 mm² (L + N, 100 A at 75 °C), in metres",
           "section": "ac",
           "qty": 20,
           "unit_price": null,
@@ -1278,7 +1278,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 8.0 mm² green (equipment ground) — m",
+          "description": "THHN 8.0 mm² green (equipment ground), in metres",
           "section": "earthing",
           "qty": 20,
           "unit_price": null,
@@ -1300,7 +1300,7 @@
         },
         {
           "item_key": null,
-          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart) — m",
+          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres",
           "section": "earthing",
           "qty": 10,
           "unit_price": null,
@@ -1890,7 +1890,7 @@
         },
         {
           "item_key": null,
-          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths — m",
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths, in metres",
           "section": "protection",
           "qty": 8,
           "unit_price": null,
@@ -1945,7 +1945,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 30 mm² (L + N, 100 A at 75 °C) — m",
+          "description": "THHN 30 mm² (L + N, 100 A at 75 °C), in metres",
           "section": "ac",
           "qty": 20,
           "unit_price": null,
@@ -1956,7 +1956,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 8.0 mm² green (equipment ground) — m",
+          "description": "THHN 8.0 mm² green (equipment ground), in metres",
           "section": "earthing",
           "qty": 20,
           "unit_price": null,
@@ -1978,7 +1978,7 @@
         },
         {
           "item_key": null,
-          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart) — m",
+          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres",
           "section": "earthing",
           "qty": 10,
           "unit_price": null,

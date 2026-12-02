@@ -26,6 +26,7 @@ import {
   type StepView,
 } from '../permits';
 import { printHtml } from '../print';
+import { serialByKey } from '../cloud/serial';
 
 interface Props {
   p: ProjectState;
@@ -61,6 +62,8 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud 
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Saves of the same row run in order, so a quick second change is never overwritten by the first.
+  const serial = useRef(serialByKey());
   const [info, setInfo] = useState<string | null>(null);
   const [drawingSha, setDrawingSha] = useState<string | null>(null);
   const autoDone = useRef(false);
@@ -143,7 +146,7 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud 
     setBusy(key);
     setErr(null);
     try {
-      await fn();
+      await serial.current(key, fn);
       await refresh();
     } catch (e) {
       setErr((e as Error).message);

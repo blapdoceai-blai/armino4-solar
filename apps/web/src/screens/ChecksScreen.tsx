@@ -29,16 +29,19 @@ const fmt = (x: number | string | undefined) => (typeof x === 'number' ? (Number
 export function ChecksScreen({ v, policy, alternatives = [], useBattery, recommendedBatteryId }: Props) {
   const label = v.option.label;
   const fails = v.checks.filter((c) => c.status === 'fail');
+  const warns = v.checks.filter((c) => c.status === 'warn' && !c.override);
   const order = { fail: 0, warn: 1, pass: 2 } as const;
   const sorted = [...v.checks].sort((x, y) => order[x.status] - order[y.status]);
   return (
     <div className="stack">
-      <div className={`banner ${v.blocked ? 'fail' : 'pass'}`}>
+      <div className={`banner ${v.blocked ? 'fail' : warns.length && !fails.length ? 'warn' : 'pass'}`}>
         {v.blocked
           ? `${v.checks.filter((c) => c.blocking).length} red check(s) on ${label}. The quote is blocked until the design is fixed or a licensed engineer overrides with a reason.`
           : fails.length
             ? `${label}: every red check has an engineer override. The quote can go out; the overrides will be shown on the quote.`
-            : `${label}: all safety checks pass.`}
+            : warns.length
+              ? `${label}: no red checks. ${warns.length} amber item(s) to review before installing (listed first below).`
+              : `${label}: all safety checks pass.`}
       </div>
       <section className="card">
         <h2>Safety checks · {label}</h2>

@@ -1,3 +1,4 @@
+import { specificYield } from './assumptions.js';
 import type { Assumptions } from './types.js';
 
 /** Doc 02 §6: battery kWh = night target ÷ (DoD × efficiency). */
@@ -117,6 +118,10 @@ export interface BatteryFill {
  * cloudy or rainy weather (weather = output vs. a full-sun day). Midday PV power is
  * kWp × derating × weather; the house's daytime load (spread over 12 h) comes off first;
  * the inverter's power caps the charge. The sun window is the peak sun hours.
+ *
+ * The day's energy also caps it: the battery can take no more than the day's production
+ * minus the whole daytime load (the same surplus the option card uses for "won't fill on an
+ * average day"), so the table and the card always agree.
  */
 export function batteryFill(p: {
   kWp: number;
@@ -125,11 +130,15 @@ export function batteryFill(p: {
   inverterKw: number;
   weather: number;
   assumptions: Assumptions;
+  /** Production on a full-sun day, kWh (with orientation). Default kWp × sun hours × derating. */
+  dailyKwh?: number;
 }): BatteryFill {
   const a = p.assumptions;
   const needKwh = (p.batteryKwh * a.batteryDoD) / a.chargeEfficiency;
   const chargeKw = Math.min(p.kWp * a.derating * p.weather - p.dayKwh / 12, p.inverterKw);
-  if (chargeKw <= 0 || needKwh <= 0) return { hours: null, fills: false, reached: 0, chargeKw: Math.max(0, chargeKw) };
+  const surplusKwh = (p.dailyKwh ?? p.kWp * specificYield(a)) * p.weather - p.dayKwh;
+  if (chargeKw <= 0 || needKwh <= 0 || surplusKwh <= 0) return { hours: null, fills: false, reached: 0, chargeKw: Math.max(0, chargeKw) };
   const hours = needKwh / chargeKw;
-  return { hours, fills: hours <= a.peakSunHours + 1e-9, reached: Math.min(1, (chargeKw * a.peakSunHours) / needKwh), chargeKw };
+  const reached = Math.min(1, (chargeKw * a.peakSunHours) / needKwh, surplusKwh / needKwh);
+  return { hours, fills: hours <= a.peakSunHours + 1e-9 && surplusKwh >= needKwh - 1e-9, reached, chargeKw };
 }

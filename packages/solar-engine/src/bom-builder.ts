@@ -180,7 +180,7 @@ export function buildBom(i: BomBuilderInput): Bom {
   if (i.battery && i.batteryCount > 0) {
     const b = batteryProtection(i.inverter, i.battery, i.batteryCount);
     const amps = `${Math.round(b.currentA)} A × 1.25 = ${Math.round(b.needA)} A`;
-    add(elsewhere('battery-cable', `Battery cable ${b.mm2} mm² flexible copper (${amps}; ≈ ${b.cableA} A at 40 °C), red + black, < 2 m each, equal lengths — m`, 4 * i.batteryCount, 'protection', [`battery-cable-${b.mm2}`]));
+    add(elsewhere('battery-cable', `Battery cable ${b.mm2} mm² flexible copper (${amps}; ≈ ${b.cableA} A at 40 °C), red + black, < 2 m each, equal lengths, in metres`, 4 * i.batteryCount, 'protection', [`battery-cable-${b.mm2}`]));
     add(elsewhere('battery-mccb', `DC MCCB 2-pole ${b.mccbA} A at inverter (${amps})`, 1, 'protection', [`battery-mccb-${b.mccbA}`, ...(b.mccbA === 250 ? ['battery-mccb'] : [])]));
     add(elsewhere('battery-fuse', `Class T / NH fuse ${b.fuseA} A with holder, per battery (≥ 1.25 × battery max current)`, i.batteryCount, 'protection'));
     if (i.batteryCount > 1) add(elsewhere('battery-busbar', `Busbar ≥ ${Math.max(400, b.mccbA)} A for parallel battery packs`, 1, 'protection'));
@@ -191,12 +191,12 @@ export function buildBom(i: BomBuilderInput): Bom {
   const acAmps = `${Math.round(ac.currentA * 10) / 10} A × 1.25 = ${Math.round(ac.needA)} A`;
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : '';
   add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, 'ac'));
-  add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm² (L + N, ${ac.wireA} A at 75 °C) — m`, 20, 'ac'));
-  add(elsewhere('thhn-8-green', 'THHN 8.0 mm² green (equipment ground) — m', 20, 'earthing'));
+  add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm² (L + N, ${ac.wireA} A at 75 °C), in metres`, 20, 'ac'));
+  add(elsewhere('thhn-8-green', 'THHN 8.0 mm² green (equipment ground), in metres', 20, 'earthing'));
 
   // Earthing (§5)
   add(elsewhere('ground-rod', 'Grounding rod 16 mm × 2.4 m', 3, 'earthing'));
-  add(elsewhere('bare-cu-22', 'Bare copper 22 mm² (rods ≥ 2.4 m apart) — m', 10, 'earthing'));
+  add(elsewhere('bare-cu-22', 'Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres', 10, 'earthing'));
 
   return totalBom(lines);
 }
