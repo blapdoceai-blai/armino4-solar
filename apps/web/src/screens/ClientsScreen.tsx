@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient, listClients, type ClientRow } from '../cloud/api';
 import { loadCompanyAfterSales, type CompanyAfterSales } from '../cloud/aftersales';
 import { companyAlerts } from '../aftersales';
+import { PriceAlertsCard } from './PriceAlertsCard';
 
 export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseClient; currentId?: string; open: (id: string) => void; canEdit: boolean }) {
   const [rows, setRows] = useState<ClientRow[] | null>(null);
@@ -43,6 +44,7 @@ export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseCl
           </div>
         </section>
       )}
+      <PriceAlertsCard db={db} open={open} canEdit={canEdit} />
       {due.length > 0 && (
         <section className="card">
           <h2>After-sales due</h2>
