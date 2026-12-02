@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { listRealClients, loadSalesDashboard, setClientTest, type SalesDashboard, type SalesMonth, type Stage } from '../cloud/sales';
 import { num, peso } from '../format';
+import { JobMarginsCard } from './JobMarginsCard';
 
 const STAGES: { id: Stage; name: string; help: string }[] = [
   { id: 'lead', name: 'Leads', help: 'No quote sent yet' },
@@ -230,6 +231,8 @@ export function SalesScreen({ db, open }: { db: SupabaseClient; open: (clientId:
           </div>
         </section>
       )}
+
+      {d && <JobMarginsCard db={db} months={months} includeTest={includeTest} tick={tick} open={open} />}
 
       {d && (
         <section className="card">

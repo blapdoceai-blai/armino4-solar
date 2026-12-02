@@ -21,13 +21,14 @@ import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { SuppliersScreen } from './screens/SuppliersScreen';
 import { SalesScreen } from './screens/SalesScreen';
+import { JobCostScreen } from './screens/JobCostScreen';
 import { takeReturnFlag } from './cloud/billing';
 import { priceSourcesText } from './price-sources';
 import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 
-type Tab = 'start' | 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers' | 'sales';
+type Tab = 'start' | 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers' | 'sales' | 'jobcost';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'start', name: 'Get started' },
   { id: 'clients', name: 'Clients' },
@@ -40,6 +41,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'drawings', name: 'Drawings' },
   { id: 'permits', name: 'Permits' },
   { id: 'install', name: 'Installation' },
+  { id: 'jobcost', name: 'Job costing' },
   { id: 'aftersales', name: 'After-sales' },
   { id: 'suppliers', name: 'Suppliers' },
   { id: 'billing', name: 'Plan & billing' },
@@ -209,14 +211,16 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           }),
       };
 
-  const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales';
+  const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales' || id === 'jobcost';
   const always = (id: Tab) => id === 'start' || id === 'clients' || id === 'company' || id === 'billing' || id === 'suppliers' || id === 'sales';
   // Sales dashboard: owners and sales only (the server refuses everyone else too).
   const canSeeSales = !!cloud && ['owner', 'sales'].includes(cloud.profile.role);
   const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id)))
     .filter((t) => always(t.id) || p)
     .filter((t) => t.id !== 'sales' || canSeeSales)
-    .filter((t) => t.id !== 'start' || tab === 'start' || showGuideTab(isOwner, steps, choices));
+    .filter((t) => t.id !== 'start' || tab === 'start' || showGuideTab(isOwner, steps, choices))
+    // Job costing: costs and margins are internal (owner, engineer, sales); crew and clients never see it.
+    .filter((t) => t.id !== 'jobcost' || canEdit);
 
   return (
     <div className="app">
@@ -414,6 +418,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           ) : (
             <Empty error={c.error} />
           ))}
+        {p && tab === 'jobcost' && cloud && p.cloud && canEdit && <JobCostScreen db={cloud.db} clientId={p.cloud.clientId} clientName={p.clientName} />}
         {p && c && tab === 'aftersales' && cloud && p.cloud &&
           (v ? (
             <AfterSalesScreen
