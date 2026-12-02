@@ -11,20 +11,24 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
 
   useEffect(() => {
     db.auth.getSession().then(({ data }) => setSession(data.session));
-    const { data: sub } = db.auth.onAuthStateChange((_e, s) => setSession(s));
+    // Supabase also fires SIGNED_IN when the tab becomes visible again and TOKEN_REFRESHED every
+    // hour, each with a new session object. Only a different user (or a sign-out) counts here:
+    // otherwise the workspace would unmount, drop unsaved edits and jump back to the client list.
+    const { data: sub } = db.auth.onAuthStateChange((_e, s) => setSession((prev) => (sameUser(prev, s) ? prev : s)));
     return () => sub.subscription.unsubscribe();
   }, [db]);
 
+  const userId = session?.user.id ?? (session === null ? null : undefined);
   useEffect(() => {
-    if (!session) {
-      setProfile(session === null ? null : undefined);
+    if (!userId) {
+      setProfile(userId === null ? null : undefined);
       return;
     }
     setProfile(undefined);
     getProfile(db)
       .then(setProfile)
       .catch((e: Error) => setErr(e.message));
-  }, [db, session]);
+  }, [db, userId]);
 
   const signOut = () => void db.auth.signOut();
 
@@ -34,6 +38,11 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
   const refresh = () => getProfile(db).then(setProfile);
   if (!profile) return <StartCompany db={db} onDone={refresh} signOut={signOut} />;
   return <>{children(profile, signOut, refresh)}</>;
+}
+
+/** Same signed-in user: a refreshed token or a tab coming back into view, not a new sign-in. */
+export function sameUser(a: Session | null | undefined, b: Session | null | undefined): boolean {
+  return !!a && !!b && a.user.id === b.user.id;
 }
 
 function SignIn({ db }: { db: SupabaseClient }) {

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { clientText } from '@armino4/solar-engine';
 import { supabase } from '../cloud/supabase';
 import { logoUrl } from '../cloud/company';
 import { acceptProposal, payDeposit, viewProposal } from '../cloud/proposals';
@@ -85,8 +86,8 @@ export function ProposalPage({ token }: { token: string }) {
               <span className="pp-total">{peso(o.totalPhp)}</span>
               <span className="small">Saves about {peso(o.headline.monthlySavingPhp)}/month</span>
               <span className="small">{o.headline.paybackYears != null ? `Pays back in about ${o.headline.paybackYears} years` : 'Payback: n/a'}</span>
-              <span className="small">{o.headline.system}</span>
-              <span className="small">Battery: {o.headline.battery}</span>
+              <span className="small">{clientText(o.headline.system)}</span>
+              <span className="small">Battery: {clientText(o.headline.battery)}</span>
               <span className="small">Covers {pct(o.headline.offset)} of your use</span>
               {!o.available && <span className="small pp-warn">Waiting for the engineer's review</span>}
             </button>
@@ -164,7 +165,8 @@ function OptionDetail({ o }: { o: PublicOption }) {
   return (
     <section className="card">
       <h2>{o.label}: what you get</h2>
-      <Rows rows={o.system} />
+      {/* Proposals saved before the clean-up still carry supplier notes in the names. */}
+      <Rows rows={o.system.map((r) => (/inverter|panel|battery/i.test(r.label) ? { ...r, value: clientText(r.value) } : r))} />
 
       <h3>Price</h3>
       <table className="pp-price">
@@ -200,7 +202,7 @@ function OptionDetail({ o }: { o: PublicOption }) {
             <ul>
               {s.items.map((i, k) => (
                 <li key={k}>
-                  {Number.isInteger(i.qty) ? i.qty : i.qty.toFixed(2)} × {i.description}
+                  {Number.isInteger(i.qty) ? i.qty : i.qty.toFixed(2)} × {clientText(i.description)}
                 </li>
               ))}
             </ul>

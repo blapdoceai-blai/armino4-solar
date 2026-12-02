@@ -135,7 +135,7 @@ export function assessString(e: ExpectedString, r: StringReading | null, panel: 
   let panelsImplied: number | null = null;
 
   if (!r || !has(r.vocV)) {
-    checks.push({ code: 'VOC', status: 'todo', message: `Measure Voc. Expected about ${f1(expectedVocV)} V at 25 °C module temperature.` });
+    checks.push({ code: 'VOC', status: 'todo', message: `Measure Voc. Expected about ${f1(expectedVocV)} V at ${tempKnown ? r!.moduleTempC : 25} °C module temperature.` });
   } else {
     const perPanel = expectedVocAt(1, panel, tempKnown ? r.moduleTempC! : 25);
     panelsImplied = r.vocV / perPanel;

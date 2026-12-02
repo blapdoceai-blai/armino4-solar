@@ -586,9 +586,11 @@ function batteryFill(p2) {
   const a = p2.assumptions;
   const needKwh = p2.batteryKwh * a.batteryDoD / a.chargeEfficiency;
   const chargeKw = Math.min(p2.kWp * a.derating * p2.weather - p2.dayKwh / 12, p2.inverterKw);
-  if (chargeKw <= 0 || needKwh <= 0) return { hours: null, fills: false, reached: 0, chargeKw: Math.max(0, chargeKw) };
+  const surplusKwh = (p2.dailyKwh ?? p2.kWp * specificYield(a)) * p2.weather - p2.dayKwh;
+  if (chargeKw <= 0 || needKwh <= 0 || surplusKwh <= 0) return { hours: null, fills: false, reached: 0, chargeKw: Math.max(0, chargeKw) };
   const hours = needKwh / chargeKw;
-  return { hours, fills: hours <= a.peakSunHours + 1e-9, reached: Math.min(1, chargeKw * a.peakSunHours / needKwh), chargeKw };
+  const reached = Math.min(1, chargeKw * a.peakSunHours / needKwh, surplusKwh / needKwh);
+  return { hours, fills: hours <= a.peakSunHours + 1e-9 && surplusKwh >= needKwh - 1e-9, reached, chargeKw };
 }
 
 // src/mounting.ts
@@ -992,8 +994,11 @@ function repeatedOptions(opts, key, keep) {
   }
   return out.sort((a, b2) => opts.findIndex((o) => o.label === a.label) - opts.findIndex((o) => o.label === b2.label));
 }
-var systemLine = (o) => `${o.panels} \xD7 ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
-var batteryLine = (o) => o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} \xD7 ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : "None";
+function clientText(text) {
+  return text.replace(/\s*\([^()]*(₱|PHP|Php)[^()]*\)/g, "").replace(/\s*(₱|PHP\s?|Php\s?)\s?[\d,]+(\.\d+)?(\s*\+\s*\d+%\s*VAT)?/g, "").replace(/,\s*(model|specs?|price)\s+(to confirm|unverified)(?=\))/gi, "").replace(/\s*\((specs unverified|[^()]*\bto confirm)\)/gi, "").replace(/\s+—\s*m$/, ", in metres").replace(/\s{2,}/g, " ").trim();
+}
+var systemLine = (o) => `${o.panels} \xD7 ${clientText(o.panelName)} = ${o.kWp.toFixed(2)} kWp`;
+var batteryLine = (o) => o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} \xD7 ${clientText(o.batteryName)} = ${o.batteryKwh.toFixed(1)} kWh` : "None";
 var brownoutShort = (o) => o.batteryCount > 0 && o.brownout ? `; brownout backup ${atLeastHoursText(o.brownout.hoursAllOn).replace(/ hours?$/, " h")}` : "";
 var brownoutLine = (b2) => `${atLeastHoursText(b2.hoursAllOn).replace(/^at/, "At").replace(/^under/, "Under")} with your chosen loads (${b2.runningKw.toFixed(1)} kW) all running, from a full battery` + (b2.runningKw > b2.inverterKw + 1e-9 ? `. Warning: that is more than the inverter's ${b2.inverterKw} kW backup output, so not everything can run together.` : ".");
 var nightLine = (o) => o.batteryCount === 0 ? "No battery" : o.lastsNight ? "Whole night (6 pm to 6 am) on an average day" : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ""}`;
@@ -1022,7 +1027,7 @@ function buildQuoteDocument(i) {
     if (l.qty <= 0) continue;
     const name = SECTION_NAMES[l.section] ?? l.section;
     if (!sections.has(name)) sections.set(name, []);
-    sections.get(name).push({ description: l.description, qty: l.qty });
+    sections.get(name).push({ description: clientText(l.description), qty: l.qty });
   }
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
@@ -1054,7 +1059,7 @@ function buildQuoteDocument(i) {
     }),
     system: [
       { label: "Solar panels", value: systemLine(sel) },
-      { label: "Inverter", value: sel.inverterName },
+      { label: "Inverter", value: clientText(sel.inverterName) },
       { label: "Battery", value: batteryLine(sel) },
       { label: "Expected production", value: `${sel.dailyKwh.toFixed(1)} kWh/day, about ${Math.round(sel.monthlyKwh).toLocaleString("en-PH")} kWh/month` },
       { label: "Share of your use", value: pct(sel.offset) },
@@ -1473,7 +1478,7 @@ function buildBom(i) {
   if (i.battery && i.batteryCount > 0) {
     const b2 = batteryProtection(i.inverter, i.battery, i.batteryCount);
     const amps = `${Math.round(b2.currentA)} A \xD7 1.25 = ${Math.round(b2.needA)} A`;
-    add(elsewhere("battery-cable", `Battery cable ${b2.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b2.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths \u2014 m`, 4 * i.batteryCount, "protection", [`battery-cable-${b2.mm2}`]));
+    add(elsewhere("battery-cable", `Battery cable ${b2.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b2.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths, in metres`, 4 * i.batteryCount, "protection", [`battery-cable-${b2.mm2}`]));
     add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b2.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b2.mccbA}`, ...b2.mccbA === 250 ? ["battery-mccb"] : []]));
     add(elsewhere("battery-fuse", `Class T / NH fuse ${b2.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
     if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b2.mccbA)} A for parallel battery packs`, 1, "protection"));
@@ -1482,10 +1487,10 @@ function buildBom(i) {
   const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : "";
   add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, "ac"));
-  add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C) \u2014 m`, 20, "ac"));
-  add(elsewhere("thhn-8-green", "THHN 8.0 mm\xB2 green (equipment ground) \u2014 m", 20, "earthing"));
+  add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C), in metres`, 20, "ac"));
+  add(elsewhere("thhn-8-green", "THHN 8.0 mm\xB2 green (equipment ground), in metres", 20, "earthing"));
   add(elsewhere("ground-rod", "Grounding rod 16 mm \xD7 2.4 m", 3, "earthing"));
-  add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods \u2265 2.4 m apart) \u2014 m", 10, "earthing"));
+  add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods \u2265 2.4 m apart), in metres", 10, "earthing"));
   return totalBom(lines);
 }
 
@@ -3183,7 +3188,7 @@ function sheetStrings(c) {
     s.text(endX + 4, yp - 0.6, `PV1-F ${PV_CABLE_MM2} mm\xB2 +`, { size: 1.7, fill: COLORS.pos });
     s.text(endX + 4, yn + 2.2, `PV1-F ${PV_CABLE_MM2} mm\xB2 \u2212`, { size: 1.7 });
     let x = boxX + 2;
-    if (st.parallel > 1 && fuse) {
+    if (fuse) {
       s.rect(x, yp - 1, 4, 2, { fill: "#fff" });
       s.rect(x, yn - 1, 4, 2, { fill: "#fff" });
       s.text(x + 2, yn + 3, `gPV ${fuse} A`, { size: 1.5, anchor: "middle" });
@@ -3245,7 +3250,7 @@ function sheetStrings(c) {
   ], { numbered: true });
   const paralleled = c.strings.some((x) => x.parallel > 1);
   y = notes(s, y, "Protection", [
-    paralleled ? `Paralleled strings: gPV fuse ${fuse ?? "\u2014"} A in + and \u2212 of each (\u2265 1.56 \xD7 Isc = ${n1(1.56 * pv.iscA)} A${pv.maxSeriesFuseA ? `, \u2264 ${pv.maxSeriesFuseA} A panel max series fuse` : ""}).` : `One string per input: no back-feed, string fuses optional${fuse ? ` (if used: gPV ${fuse} A)` : ""}.`,
+    fuse ? `gPV string fuse ${fuse} A, 1000 V DC, in + and \u2212 of every string${paralleled ? " (required: strings are paralleled)" : ""} (\u2265 1.56 \xD7 Isc = ${n1(1.56 * pv.iscA)} A${pv.maxSeriesFuseA ? `, \u2264 ${pv.maxSeriesFuseA} A panel max series fuse` : ""}).` : `gPV string fuse in + and \u2212 of every string: no standard size between 1.56 \xD7 Isc = ${n1(1.56 * pv.iscA)} A and the panel's max series fuse; check the datasheet.`,
     `DC isolator per string, \u2265 1000 V DC, \u2265 32 A, lockable.`,
     `DC SPD Type 2 per MPPT, Ucpv \u2265 1.2 \xD7 ${n0(maxVoc)} = ${n0(1.2 * maxVoc)} V \u2192 ${spd} V DC class. Earth lead < 0.5 m.`,
     `Cable PV1-F ${PV_CABLE_MM2} mm\xB2 (\u2248 ${PV_CABLE_A} A free air) \u2265 1.56 \xD7 Isc = ${n1(1.56 * pv.iscA)} A per string \u2713. Voltage drop on E-7.`
@@ -3623,7 +3628,7 @@ function assessString(e, r, panel, inv, maxArrayVocV) {
   const expectedIscA = has(r?.irradianceWm2) && r.irradianceWm2 > 0 ? expectedIscAt(panel, r.irradianceWm2) : null;
   let panelsImplied = null;
   if (!r || !has(r.vocV)) {
-    checks.push({ code: "VOC", status: "todo", message: `Measure Voc. Expected about ${f1(expectedVocV)} V at 25 \xB0C module temperature.` });
+    checks.push({ code: "VOC", status: "todo", message: `Measure Voc. Expected about ${f1(expectedVocV)} V at ${tempKnown ? r.moduleTempC : 25} \xB0C module temperature.` });
   } else {
     const perPanel = expectedVocAt(1, panel, tempKnown ? r.moduleTempC : 25);
     panelsImplied = r.vocV / perPanel;
@@ -3767,6 +3772,7 @@ export {
   primetech_2026_11_28_exports as catalog,
   chosenInverters,
   cleanBackupLoads,
+  clientText,
   computeProject,
   consumptionFromBillPhp,
   consumptionFromBills,

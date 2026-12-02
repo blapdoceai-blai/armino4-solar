@@ -547,9 +547,9 @@ function sheetStrings(c: Ctx): string {
     s.path([[endX, py + ph / 2], [endX + 1.5, py + ph / 2], [endX + 1.5, yn], [boxX, yn]], { stroke: COLORS.neg, width: 0.45 });
     s.text(endX + 4, yp - 0.6, `PV1-F ${PV_CABLE_MM2} mm² +`, { size: 1.7, fill: COLORS.pos });
     s.text(endX + 4, yn + 2.2, `PV1-F ${PV_CABLE_MM2} mm² −`, { size: 1.7 });
-    // In the DC box: fuses (paralleled strings), isolator, then to the inverter
+    // In the DC box: gPV fuses on + and − of every string (as on the materials list), isolator, then to the inverter
     let x = boxX + 2;
-    if (st.parallel > 1 && fuse) {
+    if (fuse) {
       s.rect(x, yp - 1, 4, 2, { fill: '#fff' });
       s.rect(x, yn - 1, 4, 2, { fill: '#fff' });
       s.text(x + 2, yn + 3, `gPV ${fuse} A`, { size: 1.5, anchor: 'middle' });
@@ -617,9 +617,9 @@ function sheetStrings(c: Ctx): string {
   ], { numbered: true });
   const paralleled = c.strings.some((x) => x.parallel > 1);
   y = notes(s, y, 'Protection', [
-    paralleled
-      ? `Paralleled strings: gPV fuse ${fuse ?? '—'} A in + and − of each (≥ 1.56 × Isc = ${n1(1.56 * pv.iscA)} A${pv.maxSeriesFuseA ? `, ≤ ${pv.maxSeriesFuseA} A panel max series fuse` : ''}).`
-      : `One string per input: no back-feed, string fuses optional${fuse ? ` (if used: gPV ${fuse} A)` : ''}.`,
+    fuse
+      ? `gPV string fuse ${fuse} A, 1000 V DC, in + and − of every string${paralleled ? ' (required: strings are paralleled)' : ''} (≥ 1.56 × Isc = ${n1(1.56 * pv.iscA)} A${pv.maxSeriesFuseA ? `, ≤ ${pv.maxSeriesFuseA} A panel max series fuse` : ''}).`
+      : `gPV string fuse in + and − of every string: no standard size between 1.56 × Isc = ${n1(1.56 * pv.iscA)} A and the panel's max series fuse; check the datasheet.`,
     `DC isolator per string, ≥ 1000 V DC, ≥ 32 A, lockable.`,
     `DC SPD Type 2 per MPPT, Ucpv ≥ 1.2 × ${n0(maxVoc)} = ${n0(1.2 * maxVoc)} V → ${spd} V DC class. Earth lead < 0.5 m.`,
     `Cable PV1-F ${PV_CABLE_MM2} mm² (≈ ${PV_CABLE_A} A free air) ≥ 1.56 × Isc = ${n1(1.56 * pv.iscA)} A per string ✓. Voltage drop on E-7.`,

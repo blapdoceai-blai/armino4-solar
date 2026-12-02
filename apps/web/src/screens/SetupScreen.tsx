@@ -111,7 +111,7 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
             const o = v.option;
             const a = o.assumptions;
             const fill = (weather: number) =>
-              batteryFill({ kWp: o.production.kWp, batteryKwh: o.batteryKwh, dayKwh: c.consumption.dayKwh, inverterKw: o.inverter.acKw, weather, assumptions: a });
+              batteryFill({ kWp: o.production.kWp, dailyKwh: o.production.dailyKwh, batteryKwh: o.batteryKwh, dayKwh: c.consumption.dayKwh, inverterKw: o.inverter.acKw, weather, assumptions: a });
             return (
               <tr key={o.label}>
                 <td>{o.label}</td>
@@ -181,6 +181,14 @@ function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState;
   const perPanelDaily = (panelW / 1000) * specificYield(p.assumptions);
   const daily = c.consumption.dailyKwh;
   const shown = c.rec.filter((r, i, all) => all.findIndex((x) => x.panels === r.panels) === i);
+  if (!(daily > 0)) {
+    return (
+      <>
+        <h3>Where these panels work best</h3>
+        <p className="muted small">Enter the client's monthly use (kWh) first: the share each surface covers is worked out from it.</p>
+      </>
+    );
+  }
   return (
     <>
       <h3>Where these panels work best</h3>

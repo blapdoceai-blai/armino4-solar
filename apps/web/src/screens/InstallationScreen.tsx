@@ -38,6 +38,7 @@ import {
 } from '../installation';
 import { STATUS_LABEL as PERMIT_STATUS_LABEL, type PermitStatus } from '../permits';
 import { printHtml } from '../print';
+import { serialByKey } from '../cloud/serial';
 
 interface Props {
   p: ProjectState;
@@ -94,6 +95,8 @@ export function InstallationScreen({ p, c, v, goto, companyName, cloud }: Props)
   const [err, setErr] = useState<string | null>(null);
   const [info, setInfo] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Saves of the same row run in order, so a quick second change is never overwritten by the first.
+  const serial = useRef(serialByKey());
 
   // The job installs the option it was scheduled with, whatever is picked at the top.
   const ov = (job?.optionLabel && c.options.find((o) => o.option.label === job.optionLabel)) || v;
@@ -143,7 +146,7 @@ export function InstallationScreen({ p, c, v, goto, companyName, cloud }: Props)
     setBusy(k);
     setErr(null);
     try {
-      await fn();
+      await serial.current(k, fn);
       if (reload) await refresh();
     } catch (e) {
       setErr((e as Error).message);

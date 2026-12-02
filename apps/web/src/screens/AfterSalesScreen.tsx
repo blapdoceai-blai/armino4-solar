@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { atLeastHoursText, panelLabel } from '@armino4/solar-engine';
+import { atLeastHoursText, clientText, panelLabel } from '@armino4/solar-engine';
 import type { Computed, OptionView } from '../compute';
 import type { ProjectState } from '../state';
 import { drawingInfo } from './DrawingsScreen';
@@ -50,6 +50,7 @@ import {
 } from '../cloud/aftersales';
 import { photoDataUrl, photoUrls } from '../cloud/installation';
 import { printHtml } from '../print';
+import { serialByKey } from '../cloud/serial';
 import type { PortalSummary } from '../portal/view';
 import { PortalCard } from './PortalCard';
 
@@ -95,6 +96,8 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Saves of the same row run in order, so a quick second change is never overwritten by the first.
+  const serial = useRef(serialByKey());
   const now = today();
 
   // The option that was installed, else the one picked at the top.
@@ -147,7 +150,7 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
     setBusy(k);
     setErr(null);
     try {
-      await fn();
+      await serial.current(k, fn);
       if (reload) await refresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -182,10 +185,11 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
     void run(`k:${t.id}`, () => saveTicket(db, next), false);
   };
 
+  // The client sees this on the portal: no supplier notes or "(specs unverified)" flags.
   const systemText = [
-    `${o.production.panels} × ${panelLabel(c.eq.panel)} (${o.production.kWp.toFixed(2)} kWp)`,
-    named(o.inverter.brand, o.inverter.model),
-    hasBattery ? `${o.batteryCount} × ${named(c.eq.battery.brand, c.eq.battery.model)}` : null,
+    `${o.production.panels} × ${clientText(panelLabel(c.eq.panel))} (${o.production.kWp.toFixed(2)} kWp)`,
+    clientText(named(o.inverter.brand, o.inverter.model)),
+    hasBattery ? `${o.batteryCount} × ${clientText(named(c.eq.battery.brand, c.eq.battery.model))}` : null,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -201,7 +205,7 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
       warranties: suggested.map((w) => ({
         code: w.code,
         label: w.label,
-        product: w.product,
+        product: w.product ? clientText(w.product) : w.product,
         serials: null,
         startOn: null,
         productYears: w.productYears,

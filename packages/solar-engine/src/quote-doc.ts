@@ -287,9 +287,25 @@ export function repeatedOptions<T extends { label: string }>(opts: T[], key: (o:
   return out.sort((a, b) => opts.findIndex((o) => o.label === a.label) - opts.findIndex((o) => o.label === b.label));
 }
 
-const systemLine = (o: QuoteOptionInput) => `${o.panels} × ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
+/**
+ * Text the client sees: drops the supplier cost notes and internal flags that the catalog keeps
+ * in item and model names ("(₱480 + 12% VAT)", "(specs unverified)", ", model to confirm") and
+ * spells out the metre unit ("— m" → ", in metres"). Staff screens keep the full text.
+ */
+export function clientText(text: string): string {
+  return text
+    .replace(/\s*\([^()]*(₱|PHP|Php)[^()]*\)/g, '')
+    .replace(/\s*(₱|PHP\s?|Php\s?)\s?[\d,]+(\.\d+)?(\s*\+\s*\d+%\s*VAT)?/g, '')
+    .replace(/,\s*(model|specs?|price)\s+(to confirm|unverified)(?=\))/gi, '')
+    .replace(/\s*\((specs unverified|[^()]*\bto confirm)\)/gi, '')
+    .replace(/\s+—\s*m$/, ', in metres')
+    .replace(/\s{2,}/g, ' ')
+    .trim();
+}
+
+const systemLine = (o: QuoteOptionInput) => `${o.panels} × ${clientText(o.panelName)} = ${o.kWp.toFixed(2)} kWp`;
 const batteryLine = (o: QuoteOptionInput) =>
-  o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} × ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : 'None';
+  o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} × ${clientText(o.batteryName)} = ${o.batteryKwh.toFixed(1)} kWh` : 'None';
 /**
  * Clients see only the worst case, every chosen load running at once (Billy 2026-12-01: the typical-use
  * figure next to it was confusing). Typical use stays on the installer's Sizing tab.
@@ -337,7 +353,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     if (l.qty <= 0) continue;
     const name = SECTION_NAMES[l.section] ?? l.section;
     if (!sections.has(name)) sections.set(name, []);
-    sections.get(name)!.push({ description: l.description, qty: l.qty });
+    sections.get(name)!.push({ description: clientText(l.description), qty: l.qty });
   }
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
@@ -370,7 +386,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     }),
     system: [
       { label: 'Solar panels', value: systemLine(sel) },
-      { label: 'Inverter', value: sel.inverterName },
+      { label: 'Inverter', value: clientText(sel.inverterName) },
       { label: 'Battery', value: batteryLine(sel) },
       { label: 'Expected production', value: `${sel.dailyKwh.toFixed(1)} kWh/day, about ${Math.round(sel.monthlyKwh).toLocaleString('en-PH')} kWh/month` },
       { label: 'Share of your use', value: pct(sel.offset) },
