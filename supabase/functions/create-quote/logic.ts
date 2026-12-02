@@ -21,6 +21,8 @@ export interface Terms {
   issuedOn: string;
   warranties: { panels?: string; inverter?: string; battery?: string; workmanship?: string };
   notes?: string;
+  /** Ways to pay (engine FinancingPlan). Absent: the engine's dated defaults. */
+  financing?: unknown[];
 }
 
 interface QuoteDocument extends QuoteDoc {
@@ -29,6 +31,9 @@ interface QuoteDocument extends QuoteDoc {
 }
 interface EngineApi {
   buildQuoteDocument(input: unknown): QuoteDocument;
+  panelLabel(p: { brand: string; model: string; watts: number }): string;
+  parseFinancingPlans(x: unknown): unknown[] | string;
+  quoteBrownoutFrom(x: unknown): unknown;
 }
 export const engine = engineJs as unknown as EngineApi;
 
@@ -72,6 +77,12 @@ export function parseRequest(body: unknown, today: string): QuoteRequest | strin
     if (fixedPhp === null || pctOfEquipment === null) return 'permit_rates needs fixed_php (zero or more) and pct_of_equipment from 0 to 1';
     permitRates = { fixedPhp, ...(pctOfEquipment ? { pctOfEquipment } : {}) };
   }
+  let financing: unknown[] | undefined;
+  if (body.financing != null) {
+    const f = engine.parseFinancingPlans(body.financing);
+    if (typeof f === 'string') return f;
+    financing = f;
+  }
   const w = isObj(body.warranties) ? body.warranties : {};
   return {
     designId: body.design_id,
@@ -86,6 +97,7 @@ export function parseRequest(body: unknown, today: string): QuoteRequest | strin
       issuedOn: today,
       warranties: { panels: text(w.panels, 120), inverter: text(w.inverter, 120), battery: text(w.battery, 120), workmanship: text(w.workmanship, 120) },
       notes: text(body.notes, 1500),
+      ...(financing ? { financing } : {}),
     },
   };
 }
@@ -141,7 +153,7 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
     return {
       label: d.option_label,
       designId: d.id,
-      panelName: panel ? `${panel.brand} ${watts} W` : 'Panel',
+      panelName: panel ? engine.panelLabel({ brand: String(panel.brand), model: String(panel.model ?? ''), watts }) : 'Panel',
       panelWatts: watts,
       panels: arrays.reduce((s, a) => s + a.count, 0),
       kWp: n(at(r, 'production', 'kWp')),
@@ -157,6 +169,9 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       lastsNight: at(r, 'night', 'lastsNight') === true,
       monthlySavingPhp: n(at(r, 'savings', 'monthlySavingPhp')),
       billCoverage: n(at(r, 'savings', 'billCoverage')),
+      exportedKwhPerDay: n(at(r, 'savings', 'exportedKwhPerDay')),
+      exportCreditMonthlyPhp: n(at(r, 'savings', 'exportCreditMonthlyPhp')),
+      brownout: engine.quoteBrownoutFrom(at(r, 'brownout')),
       lines: rows.lines
         .filter((l) => l.design_id === d.id)
         .sort((a, b) => a.sort_order - b.sort_order)
@@ -192,6 +207,10 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       peakSunHours: n(a.peakSunHours),
       derating: n(a.derating),
       nightShare: n(a.nightShare),
+      batteryDoD: a.batteryDoD == null ? 0.9 : n(a.batteryDoD),
+      exportMode: a.exportMode === 'net-metering' ? 'net-metering' : 'zero',
+      exportCreditPhpPerKwh: n(a.exportCreditPhpPerKwh),
+      exportCreditDate: String(a.exportCreditDate ?? ''),
     },
     options,
     selected: sel.option_label,

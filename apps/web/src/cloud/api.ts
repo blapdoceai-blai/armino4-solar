@@ -3,7 +3,7 @@
  * user's company). Designs and checks are saved only through the save-design function, which
  * re-runs the engine on the server; the browser writes clients, sites, surfaces and overrides.
  */
-import { DEFAULT_ASSUMPTIONS, type BomLine } from '@armino4/solar-engine';
+import { DEFAULT_ASSUMPTIONS, DEFAULT_FINANCING_PLANS, type BomLine } from '@armino4/solar-engine';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ratesFromRow, ratesToRow, type CompanyRates } from '../quote-terms';
 import { equipment } from '../equipment';
@@ -309,6 +309,7 @@ export async function createQuote(db: SupabaseClient, designId: string, t: Quote
       validity_days: t.validityDays,
       warranties: t.warranties,
       notes: t.notes ?? '',
+      financing: t.financing ?? DEFAULT_FINANCING_PLANS,
     },
   });
   if (error) throw new Error(await invokeError(error));

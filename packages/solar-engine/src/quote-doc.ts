@@ -6,6 +6,9 @@
  */
 import type { OptionLabel } from './sizing.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
+import { panelLabel } from './production.js';
+import { atLeastHoursText } from './backup.js';
+import { DEFAULT_FINANCING_PLANS, financingRows, FINANCING_AS_OF, type FinancingPlan, type FinancingRow } from './financing.js';
 
 /**
  * The installer's standard labour price. Labour for an option =
@@ -55,6 +58,8 @@ export interface QuoteTerms {
   /** Free text per item; blank prints "Per manufacturer's warranty". */
   warranties: { panels?: string; inverter?: string; battery?: string; workmanship?: string };
   notes?: string;
+  /** Ways to pay printed on the quote. Absent: DEFAULT_FINANCING_PLANS (dated public offers). [] prints none. */
+  financing?: FinancingPlan[];
 }
 
 export const DEFAULT_TERMS: Omit<QuoteTerms, 'issuedOn'> = {
@@ -82,6 +87,35 @@ export interface QuoteCheck {
   override?: { by: string; reason: string; at: string };
 }
 
+/** The parts of BrownoutBackup the quote needs (read back from designs.results.brownout). */
+export interface QuoteBrownout {
+  hoursTypical: number;
+  hoursAllOn: number;
+  runningKw: number;
+  dailyKwh: number;
+  inverterKw: number;
+  efficiency?: number;
+  loadNames: string[];
+}
+
+/** Read results.brownout from a saved design; null when missing or malformed. */
+export function quoteBrownoutFrom(x: unknown): QuoteBrownout | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const r = x as Record<string, unknown>;
+  // JSON turns Infinity into null: a load list with no hours lasts without limit.
+  const n = (v: unknown, inf = false) => (typeof v === 'number' && Number.isFinite(v) ? v : inf && v === null ? Infinity : NaN);
+  const out = {
+    hoursTypical: n(r.hoursTypical, true),
+    hoursAllOn: n(r.hoursAllOn, true),
+    runningKw: n(r.runningKw),
+    dailyKwh: n(r.dailyKwh),
+    inverterKw: n(r.inverterKw),
+    ...(typeof r.efficiency === 'number' ? { efficiency: r.efficiency } : {}),
+    loadNames: Array.isArray(r.loadNames) ? r.loadNames.map(String).slice(0, 60) : [],
+  };
+  return [out.hoursTypical, out.hoursAllOn, out.runningKw, out.dailyKwh, out.inverterKw].some((v) => Number.isNaN(v)) ? null : out;
+}
+
 /** One saved design (one row of public.designs with its lines and checks). */
 export interface QuoteOptionInput {
   label: OptionLabel;
@@ -102,6 +136,11 @@ export interface QuoteOptionInput {
   lastsNight: boolean;
   monthlySavingPhp: number;
   billCoverage: number;
+  /** Net metering only: kWh/day sent to the grid, and its credit per month (included in monthlySavingPhp). */
+  exportedKwhPerDay?: number;
+  exportCreditMonthlyPhp?: number;
+  /** Brownout backup on the client's ticked loads (absent on designs saved before 2026-12-01, or no loads). */
+  brownout?: QuoteBrownout | null;
   lines: QuoteBomLine[];
   checks: QuoteCheck[];
 }
@@ -111,7 +150,19 @@ export interface QuoteDocInput {
   client: { name: string; address?: string | null; contact?: string | null };
   monthlyUseKwh: number;
   monthlyBillPhp: number;
-  assumptions: { ratePhpPerKwh: number; rateDate: string; peakSunHours: number; derating: number; nightShare: number };
+  assumptions: {
+    ratePhpPerKwh: number;
+    rateDate: string;
+    peakSunHours: number;
+    derating: number;
+    nightShare: number;
+    /** For the brownout backup note; missing = 90%. */
+    batteryDoD?: number;
+    /** Missing = zero export (quotes saved before 2026-12-01). */
+    exportMode?: 'zero' | 'net-metering';
+    exportCreditPhpPerKwh?: number;
+    exportCreditDate?: string;
+  };
   options: QuoteOptionInput[];
   selected: OptionLabel;
   terms: QuoteTerms;
@@ -127,6 +178,8 @@ export interface QuoteOptionSummary {
   totalPhp: number;
   paybackYears: number | null;
   blocked: boolean;
+  /** Monthly payment per enabled financing plan (cash = 0), same order as QuoteDocument.financingRows. */
+  monthlyByPlan: { planId: string; name: string; monthlyPaymentPhp: number }[];
 }
 
 export interface QuoteDocument {
@@ -140,11 +193,17 @@ export interface QuoteDocument {
   draft: boolean;
   draftReasons: string[];
   summary: QuoteOptionSummary[];
+  /** Options left out of the summary because they repeat another one (same equipment and price). */
+  sameAs: { label: string; sameAs: string }[];
   system: { label: string; value: string }[];
   equipment: { section: string; items: { description: string; qty: number }[] }[];
   price: { label: string; amountPhp: number }[];
   totals: QuoteTotals;
   savings: { label: string; value: string }[];
+  /** Ways to pay for the priced option, as label/value lines (proposal page, PDF). */
+  financing: { label: string; value: string }[];
+  /** The same, structured. */
+  financingRows: FinancingRow[];
   overrides: { message: string; by: string; reason: string; at: string }[];
   warranties: { label: string; value: string }[];
   assumptions: string[];
@@ -208,9 +267,38 @@ export const paybackYears = (totalPhp: number, monthlySavingPhp: number) =>
 
 export const unresolvedReds = (o: QuoteOptionInput) => o.checks.filter((c) => c.status === 'fail' && !c.override);
 
+/**
+ * Options that would only repeat an earlier one (same equipment and the same price), e.g. Best = Better
+ * when the roof is full. Each repeat maps to the option it repeats. The option in `keep` (the quoted one)
+ * is never the one dropped: when it repeats an earlier option, the earlier one is dropped instead.
+ */
+export function repeatedOptions<T extends { label: string }>(opts: T[], key: (o: T) => string, keep?: string): { label: string; sameAs: string }[] {
+  const groups = new Map<string, T[]>();
+  for (const o of opts) {
+    const k = key(o);
+    groups.set(k, [...(groups.get(k) ?? []), o]);
+  }
+  const out: { label: string; sameAs: string }[] = [];
+  for (const g of groups.values()) {
+    if (g.length < 2) continue;
+    const kept = g.find((o) => o.label === keep) ?? g[0]!;
+    for (const o of g) if (o !== kept) out.push({ label: o.label, sameAs: kept.label });
+  }
+  return out.sort((a, b) => opts.findIndex((o) => o.label === a.label) - opts.findIndex((o) => o.label === b.label));
+}
+
 const systemLine = (o: QuoteOptionInput) => `${o.panels} × ${o.panelName} = ${o.kWp.toFixed(2)} kWp`;
 const batteryLine = (o: QuoteOptionInput) =>
   o.batteryCount > 0 && o.batteryName ? `${o.batteryCount} × ${o.batteryName} = ${o.batteryKwh.toFixed(1)} kWh` : 'None';
+/**
+ * Clients see only the worst case, every chosen load running at once (Billy 2026-12-01: the typical-use
+ * figure next to it was confusing). Typical use stays on the installer's Sizing tab.
+ */
+const brownoutShort = (o: QuoteOptionInput) =>
+  o.batteryCount > 0 && o.brownout ? `; brownout backup ${atLeastHoursText(o.brownout.hoursAllOn).replace(/ hours?$/, " h")}` : '';
+const brownoutLine = (b: QuoteBrownout) =>
+  `${atLeastHoursText(b.hoursAllOn).replace(/^at/, 'At').replace(/^under/, 'Under')} with your chosen loads (${b.runningKw.toFixed(1)} kW) all running, from a full battery` +
+  (b.runningKw > b.inverterKw + 1e-9 ? `. Warning: that is more than the inverter's ${b.inverterKw} kW backup output, so not everything can run together.` : '.');
 const nightLine = (o: QuoteOptionInput) =>
   o.batteryCount === 0
     ? 'No battery'
@@ -218,12 +306,31 @@ const nightLine = (o: QuoteOptionInput) =>
       ? 'Whole night (6 pm to 6 am) on an average day'
       : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ''}`;
 
+/** "₱11,097/month for 120 months" / "₱1,234,567 upfront". */
+export const financingLine = (r: FinancingRow): { label: string; value: string } => {
+  if (r.kind === 'cash' || r.termMonths === 0) return { label: r.name, value: `${peso(r.downPaymentPhp)} upfront; saves ${peso(r.monthlySavingPhp)}/month from day one` };
+  const down = r.downPaymentPhp > 0 ? `${peso(r.downPaymentPhp)} down, then ` : '';
+  const net =
+    r.netMonthlyPhp <= 0
+      ? `the saving covers it with ${peso(-r.netMonthlyPhp)}/month to spare`
+      : `about ${peso(r.netMonthlyPhp)}/month more than the saving`;
+  return { label: `${r.name} (${r.terms})`, value: `${down}${peso(r.monthlyPaymentPhp)}/month; saves ${peso(r.monthlySavingPhp)}/month, so ${net}` };
+};
+
 export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   const t = i.terms;
+  const plans = t.financing ?? DEFAULT_FINANCING_PLANS;
   const sel = i.options.find((o) => o.label === i.selected);
   if (!sel) throw new Error(`Option ${i.selected} is not saved`);
   const totals = optionTotals(sel, t);
   const reds = unresolvedReds(sel);
+  const finRows = financingRows(totals.totalPhp, sel.monthlySavingPhp, plans);
+  const repeats = repeatedOptions(
+    i.options,
+    (o) => [systemLine(o), batteryLine(o), o.inverterName, Math.round(optionTotals(o, t).totalPhp)].join('|'),
+    sel.label,
+  );
+  const loanPlans = plans.filter((p) => p.enabled !== false && p.kind !== 'cash');
 
   const sections = new Map<string, { description: string; qty: number }[]>();
   for (const l of sel.lines) {
@@ -234,6 +341,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   }
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
+  const netMetering = i.assumptions.exportMode === 'net-metering';
   const manuf = "Per manufacturer's warranty";
 
   return {
@@ -245,17 +353,19 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     selected: sel.label,
     draft: reds.length > 0,
     draftReasons: reds.map((c) => c.message),
-    summary: i.options.map((o) => {
+    sameAs: repeats,
+    summary: i.options.filter((o) => !repeats.some((r) => r.label === o.label)).map((o) => {
       const ot = optionTotals(o, t);
       return {
         label: o.label,
         system: systemLine(o),
-        battery: batteryLine(o),
+        battery: batteryLine(o) + brownoutShort(o),
         offset: o.offset,
         monthlySavingPhp: o.monthlySavingPhp,
         totalPhp: ot.totalPhp,
         paybackYears: paybackYears(ot.totalPhp, o.monthlySavingPhp),
         blocked: unresolvedReds(o).length > 0,
+        monthlyByPlan: financingRows(ot.totalPhp, o.monthlySavingPhp, plans).map((r) => ({ planId: r.planId, name: r.name, monthlyPaymentPhp: r.monthlyPaymentPhp })),
       };
     }),
     system: [
@@ -265,6 +375,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
       { label: 'Expected production', value: `${sel.dailyKwh.toFixed(1)} kWh/day, about ${Math.round(sel.monthlyKwh).toLocaleString('en-PH')} kWh/month` },
       { label: 'Share of your use', value: pct(sel.offset) },
       { label: 'Night coverage', value: nightLine(sel) },
+      ...(sel.batteryCount > 0 && sel.brownout ? [{ label: 'Brownout backup', value: brownoutLine(sel.brownout) }] : []),
     ],
     equipment: [...sections].map(([section, items]) => ({ section, items })),
     price: [
@@ -277,12 +388,22 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     savings: [
       { label: 'Current bill', value: `${peso(i.monthlyBillPhp)}/month (${Math.round(i.monthlyUseKwh).toLocaleString('en-PH')} kWh)` },
       { label: 'Estimated saving', value: `${peso(sel.monthlySavingPhp)}/month, ${peso(sel.monthlySavingPhp * 12)}/year` },
+      ...(netMetering && (sel.exportCreditMonthlyPhp ?? 0) > 0
+        ? [
+            {
+              label: 'Net-metering credit',
+              value: `${peso(sel.exportCreditMonthlyPhp!)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString('en-PH')} kWh/month sent to Meralco`,
+            },
+          ]
+        : []),
       { label: 'Share of the bill covered', value: pct(sel.billCoverage) },
       {
         label: 'Simple payback',
         value: paybackYears(totals.totalPhp, sel.monthlySavingPhp) != null ? `${paybackYears(totals.totalPhp, sel.monthlySavingPhp)} years on the total price` : 'n/a',
       },
     ],
+    financingRows: finRows,
+    financing: finRows.map(financingLine),
     overrides: sel.checks
       .filter((c) => c.status === 'fail' && c.override)
       .map((c) => ({ message: c.message, by: c.override!.by, reason: c.override!.reason, at: c.override!.at.slice(0, 10) })),
@@ -294,7 +415,20 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     ],
     assumptions: [
       `Meralco rate ₱${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
-      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. Zero export: savings count only energy used on site, no net metering.`,
+      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use. ` +
+        (netMetering
+          ? `Net metering: surplus solar is sent to Meralco and credited at ₱${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? 'date not set'}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.`
+          : 'Zero export: savings count only energy used on site, no net metering.'),
+      ...(sel.batteryCount > 0 && sel.brownout
+        ? [
+            `Brownout backup assumes every chosen load runs at once (${sel.brownout.loadNames.join(', ')}), so most brownouts last longer; it counts the battery only (daytime sun adds more): battery kWh × ${pct(i.assumptions.batteryDoD ?? 0.9)} usable × ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC.`,
+          ]
+        : []),
+      ...(loanPlans.length
+        ? [
+            `Monthly payments are estimates from published bank offers (${loanPlans.map((p) => p.source ?? p.name).join('; ')}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`,
+          ]
+        : []),
       `Equipment prices as of ${[...new Set(sel.lines.map((l) => l.priceDate).filter(Boolean))].sort().pop() ?? i.terms.issuedOn}.${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ''}`,
     ],
     notes: t.notes?.trim() || null,
@@ -321,7 +455,7 @@ export function quoteOptionFromProject(
   return {
     label: o.label,
     designId: ctx.designId,
-    panelName: `${ctx.panel.brand} ${ctx.panel.watts} W`,
+    panelName: panelLabel(ctx.panel),
     panelWatts: ctx.panel.watts,
     panels: o.production.panels,
     kWp: o.production.kWp,
@@ -337,6 +471,9 @@ export function quoteOptionFromProject(
     lastsNight: o.night.lastsNight,
     monthlySavingPhp: po.savings.monthlySavingPhp,
     billCoverage: po.savings.billCoverage,
+    exportedKwhPerDay: po.savings.exportedKwhPerDay ?? 0,
+    exportCreditMonthlyPhp: po.savings.exportCreditMonthlyPhp ?? 0,
+    brownout: o.brownout ?? null,
     lines: po.bom.lines.map((l) => ({
       description: l.description,
       section: l.section,

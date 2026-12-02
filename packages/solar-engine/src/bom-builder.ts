@@ -1,6 +1,7 @@
 import { minQtyNote, priceLine, totalBom, type Bom, type BomLine, type PriceEntry } from './bom.js';
 import { mountingQuantities, type MountingOptions, type PanelRow, DEFAULT_MOUNTING } from './mounting.js';
 import { stringVocCold } from './strings.js';
+import { panelLabel } from './production.js';
 import { INVERTER_CURRENTS } from './catalog/inverter-currents-2026-11-30.js';
 import type { Assumptions, BatterySpec, InverterSpec, PanelSpec, StringDef } from './types.js';
 
@@ -146,7 +147,7 @@ export function buildBom(i: BomBuilderInput): Bom {
   };
 
   // Main equipment
-  add({ ...priceLine(i.panel.id, i.totalPanels, 'panels', p), description: `${i.panel.brand} ${i.panel.watts} W panel` });
+  add({ ...priceLine(i.panel.id, i.totalPanels, 'panels', p), description: `${panelLabel(i.panel)} panel` });
   add({ ...priceLine(i.inverter.id, 1, 'inverter', p), description: i.inverter.model });
   if (i.battery) add({ ...priceLine(i.battery.id, i.batteryCount, 'battery', p), description: i.battery.model });
 
@@ -172,14 +173,14 @@ export function buildBom(i: BomBuilderInput): Bom {
   const mppts = new Set(i.strings.map((s) => s.mppt)).size;
   const maxVoc = Math.max(0, ...i.strings.map((s) => stringVocCold(s.series, i.panel, i.assumptions)));
   const fuse = stringFuseA(i.panel);
-  add(elsewhere('pv-string-fuse', fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : 'gPV string fuse — no standard size fits, check panel datasheet', 2 * nStrings, 'protection'));
+  add(elsewhere('pv-string-fuse', fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : 'gPV string fuse — no standard size fits, check panel datasheet', 2 * nStrings, 'protection', fuse ? [`pv-string-fuse-${fuse}`] : []));
   add(elsewhere('dc-isolator', 'DC isolator 1000 V, ≥ 32 A, 2-pole', mppts, 'protection'));
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere('dc-spd', `DC SPD Type 2, Ucpv ≥ ${spdV} V, Imax 40 kA`, mppts, 'protection', [...(spdV <= 600 ? ['dc-spd-600v'] : []), ...(spdV <= 800 ? ['dc-spd-800v'] : [])]));
   if (i.battery && i.batteryCount > 0) {
     const b = batteryProtection(i.inverter, i.battery, i.batteryCount);
     const amps = `${Math.round(b.currentA)} A × 1.25 = ${Math.round(b.needA)} A`;
-    add(elsewhere('battery-cable', `Battery cable ${b.mm2} mm² flexible copper (${amps}; ≈ ${b.cableA} A at 40 °C), red + black, < 2 m each, equal lengths — m`, 4 * i.batteryCount, 'protection'));
+    add(elsewhere('battery-cable', `Battery cable ${b.mm2} mm² flexible copper (${amps}; ≈ ${b.cableA} A at 40 °C), red + black, < 2 m each, equal lengths — m`, 4 * i.batteryCount, 'protection', [`battery-cable-${b.mm2}`]));
     add(elsewhere('battery-mccb', `DC MCCB 2-pole ${b.mccbA} A at inverter (${amps})`, 1, 'protection', [`battery-mccb-${b.mccbA}`, ...(b.mccbA === 250 ? ['battery-mccb'] : [])]));
     add(elsewhere('battery-fuse', `Class T / NH fuse ${b.fuseA} A with holder, per battery (≥ 1.25 × battery max current)`, i.batteryCount, 'protection'));
     if (i.batteryCount > 1) add(elsewhere('battery-busbar', `Busbar ≥ ${Math.max(400, b.mccbA)} A for parallel battery packs`, 1, 'protection'));

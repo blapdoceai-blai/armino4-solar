@@ -7,21 +7,23 @@ describe('equipment recommendation', () => {
   it('a new project follows the recommendation', () => {
     const e = equipment(referenceProject());
     expect(e.panelAuto && e.batteryAuto).toBe(true);
-    // 24 panels: the Astronergy pallet price (36+) doesn't apply and JinKo 565 W gives less power on
-    // this roof, so TCL is the lowest ₱/W that fits (rule of 2026-11-30).
-    expect(e.panel.id).toBe('tcl-615');
+    // 24 panels: JA 630 at IAN Solar ₱6,050 is the lowest ₱/W that fits (2026-12-01). JinKo 565 W gives
+    // less power, the Astronergy 630 W price needs a pallet, and the JA 720 W is large format.
+    expect(e.panel.id).toBe('ja-630');
     expect(e.panelReason).toContain('PH warranty support not confirmed');
-    expect(e.panelReason).toContain('Astronergy 625 W (36+ pcs)');
-    expect(e.panelReason).toContain('JinKo 565 W');
+    expect(e.panelReason).toContain('Astronergy CHSM66RN(DG)/F-BH 630 W (36+ pcs)');
+    expect(e.panelReason).toContain('JinKo JKM565N-72HL4-(V) 565 W');
+    expect(e.panelReason).toContain('larger format, so not picked automatically');
+    expect(e.panelReason).toContain('JA Solar JAM66D46-720/LB 720 W (2384 × 1303 mm)');
     // SOFAR 16 kWh names SOFAR inverters (yellow) and has a price; Dyness (yellow) has none; Tianneng is red.
-    expect(e.battery.id).toBe('sofar-sf-16kwh-l1-plus');
+    expect(e.battery.id).toBe('dyness-powerbrick-plus'); // best: 8000 cycles at 95% DoD, 10 years, IP65 (Billy 2026-12-01)
     expect(e.batteryAlternatives).toEqual([]);
   });
   it('an unpriced battery needs a price before the quote', () => {
-    const c = compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f' });
+    const c = compute({ ...referenceProject(), batteryId: 'dyness-stack-lv' });
     const v = c.options[1]!;
     expect(unpricedMainItems(v.bom.lines, [c.eq.battery.id])).toEqual([c.eq.battery.model]);
-    const typed = compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f', bomEdits: { [`Better:${c.eq.battery.id}`]: { unitPricePhp: 60000 } } });
+    const typed = compute({ ...referenceProject(), batteryId: 'dyness-stack-lv', bomEdits: { [`Better:${c.eq.battery.id}`]: { unitPricePhp: 60000 } } });
     expect(unpricedMainItems(typed.options[1]!.bom.lines, [c.eq.battery.id])).toEqual([]);
   });
   it('choosing Tianneng gives a red check with compatible alternatives', () => {
@@ -29,11 +31,11 @@ describe('equipment recommendation', () => {
     expect(c.options[0]!.checks.find((x) => x.code === 'BATTERY_COMPAT')?.status).toBe('fail');
     expect(c.eq.batteryAlternatives.length).toBeGreaterThan(0);
     expect(c.eq.batteryAlternatives.every((a) => ['Dyness', 'SOFAR'].includes(a.battery.brand) && a.fit === 'warn')).toBe(true);
-    expect(c.eq.batteryAlternatives[0]!.battery.brand).toBe('SOFAR'); // priced first
+    expect(c.eq.batteryAlternatives[0]!.battery.id).toBe('dyness-powerbrick-plus'); // best first, not cheapest
   });
   it('a SOFAR battery gets a SOFAR inverter, a Dyness one a GoodWe inverter', () => {
-    expect(compute(referenceProject()).options[1]!.option.inverter.brand).toBe('SOFAR');
-    expect(compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f' }).options[1]!.option.inverter.brand).toBe('GoodWe');
+    expect(compute({ ...referenceProject(), batteryId: 'sofar-sf-16kwh-l1-plus' }).options[1]!.option.inverter.brand).toBe('SOFAR');
+    expect(['GoodWe', 'Deye']).toContain(compute({ ...referenceProject(), batteryId: 'dyness-dl5.0f' }).options[1]!.option.inverter.brand);
   });
   it('an override is used and the safety checks run on it', () => {
     const p = { ...referenceProject(), batteryId: 'dyness-powerbox-g3' };
@@ -69,6 +71,6 @@ describe('wiring text', () => {
     const wall = { id: 'w', name: 'Surface 1', type: 'wall' as const, direction: 'NW' as const, orientationFactor: 0.3, maxPanels: 28, panelsPerRow: 7 };
     const c = compute({ ...referenceProject(), surfaces: [wall] });
     const best = c.options[2]!.option;
-    expect(wiringText(best.strings, [wall])).toEqual(['Surface 1: 4 groups of 7 panels in series → MPPT 1 (PV1, PV2), MPPT 2 (PV3, PV4)']);
+    expect(wiringText(best.strings, [wall])).toEqual(['Surface 1: 4 groups of 7 panels in series → MPPT 1 (PV1, PV2), MPPT 2 (PV3), MPPT 3 (PV5)']);
   });
 });

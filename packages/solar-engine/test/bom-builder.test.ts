@@ -5,7 +5,7 @@ import { A, ARRAYS_28, PANEL, INVERTER, ROWS_28, SURFACES } from './fixtures.js'
 const { PRICES, TIANNENG_16 } = catalog;
 
 describe('BOM builder', () => {
-  it('string fuse 25 A for the TCL 615 W (1.56 × 15.6 = 24.3 A, ≤ 30 A max fuse)', () => {
+  it('string fuse 25 A for the TCL TCL-MI615-DT210RP-66NS 615 W (1.56 × 15.6 = 24.3 A, ≤ 30 A max fuse)', () => {
     expect(stringFuseA(PANEL)).toBe(25);
   });
   it('12 kW at 48 V ≈ 250 A × 1.25 → 120 mm² battery cable without datasheet currents', () => {
@@ -66,5 +66,26 @@ describe('BOM builder', () => {
     expect(bom.sectionTotals.panels).toBe(24 * 6500);
     expect(bom.sectionTotals.battery).toBe(110_000);
     expect(bom.lines.some((l) => l.itemId === 'battery-busbar')).toBe(false);
+  });
+});
+
+describe('One Solar prices (2026-11-03)', () => {
+  it('prices the battery cable by its size and the accessories One Solar sells', () => {
+    const arrays = ARRAYS_28.filter((a) => a.surfaceId !== 'westwall');
+    const { strings } = proposeStrings(arrays, SURFACES, PANEL, INVERTER, A);
+    const prices = pickPrices([...PRICES, ...offers.OFFERS]);
+    const bom = buildBom({ panel: PANEL, inverter: INVERTER, battery: dyness.DYNESS_DL5, batteryCount: 1, totalPanels: 24, strings, rows: rowsFromArrays(arrays), prices, assumptions: A });
+    const cable = bom.lines.find((l) => l.itemId === 'battery-cable')!;
+    const mm2 = batteryProtection(INVERTER, dyness.DYNESS_DL5, 1).mm2;
+    expect(cable.description).toContain(`${mm2} mm²`);
+    expect(cable.unitPricePhp).toBe(offers.OFFERS.filter((o) => o.itemId === `battery-cable-${mm2}`).reduce((m, o) => Math.min(m, o.unitPricePhp), Infinity));
+    expect(bom.lines.find((l) => l.itemId === 'ground-rod')?.unitPricePhp).toBe(1200);
+    expect(bom.lines.find((l) => l.itemId === 'thhn-8-green')?.unitPricePhp).toBe(100);
+  });
+  it('leaves a cable size no supplier sells as buy elsewhere', () => {
+    const arrays = ARRAYS_28.filter((a) => a.surfaceId !== 'westwall');
+    const { strings } = proposeStrings(arrays, SURFACES, PANEL, INVERTER, A);
+    const bom = buildBom({ panel: PANEL, inverter: deye12.DEYE_16K, battery: dyness.DYNESS_POWERBRICK_MAX20, batteryCount: 2, totalPanels: 24, strings, rows: rowsFromArrays(arrays), prices: pickPrices([...PRICES, ...offers.OFFERS]), assumptions: A });
+    expect(bom.lines.find((l) => l.itemId === 'battery-cable')?.unitPricePhp).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ grant execute on function auth.uid() to authenticated, anon;
 grant select on auth.users to authenticated;
 
 create schema if not exists storage;
-create table if not exists storage.buckets (id text primary key, name text, public boolean default false);
+create table if not exists storage.buckets (id text primary key, name text, public boolean default false, file_size_limit bigint);
 create table if not exists storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text references storage.buckets(id), name text, owner uuid);
 alter table storage.objects enable row level security;
 create or replace function storage.foldername(name text) returns text[] language sql immutable as

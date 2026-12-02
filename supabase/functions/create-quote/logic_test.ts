@@ -101,7 +101,7 @@ Deno.test('saved rows become a quote: Better priced, all three options compared,
   assert(typeof input !== 'string');
   const doc = engine.buildQuoteDocument(input);
   assertEquals(doc.summary.map((s) => s.label), ['Good', 'Better', 'Best']);
-  assertEquals(doc.summary[1]!.system, '24 × TCL 615 W = 14.76 kWp');
+  assertEquals(doc.summary[1]!.system, '24 × TCL TCL-MI615-DT210RP-66NS 615 W = 14.76 kWp');
   assert(doc.draft);
   assertEquals(doc.validUntil, '2026-12-14');
   const equipment = rows.lines.filter((l) => l.design_id === ids.Better).reduce((s, l) => s + Number(l.unit_price ?? 0) * Number(l.qty), 0);
@@ -118,6 +118,21 @@ Deno.test('an engineer override clears the draft and is printed with the name', 
   assertEquals(doc.overrides[0]!.by, 'Engr. Test, PRC 0000');
 });
 
+Deno.test('brownout backup hours come from the saved design (results.brownout)', () => {
+  const { rows, ids } = revBRows();
+  const input = quoteInput(ids.Best!, rows, terms(), 'Q-261201-TEST');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  const line = doc.system.find((x) => x.label === 'Brownout backup');
+  assertMatch(line!.value, /^At least \d+ (hours|days) with your chosen loads \(\d+\.\d kW\) all running/);
+  assert(doc.summary.every((s) => /; brownout backup at least \d+ (h|days)$/.test(s.battery)));
+  // A design saved before 2026-12-01 has no results.brownout: no line, no error.
+  for (const d of rows.designs) delete (d.results as Record<string, unknown>).brownout;
+  const old = quoteInput(ids.Best!, rows, terms(), 'Q-261201-OLD');
+  assert(typeof old !== 'string');
+  assert(!engine.buildQuoteDocument(old).system.some((x) => x.label === 'Brownout backup'));
+});
+
 Deno.test('renders an A4 PDF with the peso sign', async () => {
   const { rows, ids } = revBRows();
   const input = quoteInput(ids.Better!, rows, { ...terms(), warranties: { workmanship: '2 years on installation' }, notes: 'Includes delivery within Metro Manila.' }, 'Q-261129-TEST');
@@ -127,4 +142,23 @@ Deno.test('renders an A4 PDF with the peso sign', async () => {
   assert(bytes.length > 20_000);
   const out = Deno.env.get('QUOTE_PDF_OUT');
   if (out) await Deno.writeFile(out, bytes);
+});
+
+Deno.test('financing: optional plans are validated, defaults print when absent', () => {
+  const plans = [{ id: 'bpi', name: 'BPI solar loan', kind: 'loan', rate: 0.0599, rateBasis: 'annual', termMonths: 60, downPaymentPct: 0.1 }];
+  const r = parseRequest({ ...body, financing: plans }, '2026-12-01');
+  assert(typeof r !== 'string');
+  assertEquals((r.terms.financing as { termMonths: number }[])[0]!.termMonths, 60);
+  assertMatch(parseRequest({ ...body, financing: [{ name: 'x' }] }, '2026-12-01') as string, /financing\[0\]/);
+  const { rows, ids } = revBRows();
+  const none = parseRequest(body, '2026-12-01');
+  assert(typeof none !== 'string');
+  const input = quoteInput(ids.Better!, rows, none.terms, 'Q-261201-TEST');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  assertEquals(doc.financing!.length, 3);
+  assertMatch(doc.financing![1]!.label, /BPI solar loan/);
+  const custom = quoteInput(ids.Better!, rows, r.terms, 'Q-261201-TEST');
+  assert(typeof custom !== 'string');
+  assertMatch(engine.buildQuoteDocument(custom).financing![0]!.label, /BPI solar loan \(5\.99%\/yr, 60 mo, 10% down\)/);
 });

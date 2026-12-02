@@ -8,7 +8,7 @@ export const A = withAssumptions({ ratePhpPerKwh: 15.55 }); // other doc 02 §1 
 export const BILL_PHP = 26_000;
 
 /**
- * Billy, 2026-11-29: use the real TCL 615 W datasheet (Voc 49.2 V, Isc 15.6 A, 2,413 mm), not the
+ * Billy, 2026-11-29: use the real TCL TCL-MI615-DT210RP-66NS 615 W datasheet (Voc 49.2 V, Isc 15.6 A, 2,413 mm), not the
  * values implied by doc 04's string table (≈ 54.3 V / 14.3 A).
  */
 export const PANEL = catalog.TCL_615;

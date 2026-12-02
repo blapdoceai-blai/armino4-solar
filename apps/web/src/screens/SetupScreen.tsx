@@ -1,4 +1,4 @@
-import { batteryFill, batteryFit, catalog, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type PanelSpec, type Surface } from '@armino4/solar-engine';
+import { batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { skippedLines } from '../skipped-text';
@@ -15,7 +15,7 @@ interface Props {
   c: Computed | null;
 }
 
-type NumKey = { [K in keyof Assumptions]: Assumptions[K] extends number ? K : never }[keyof Assumptions];
+type NumKey = { [K in keyof Assumptions]-?: Assumptions[K] extends number ? K : never }[keyof Assumptions];
 
 const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: string; pct?: boolean }[] = [
   { key: 'ratePhpPerKwh', label: 'Meralco rate', step: 0.01, unit: '₱/kWh' },
@@ -32,7 +32,7 @@ const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: stri
   { key: 'mountingSparesPct', label: 'Mounting spares', step: 0.01, pct: true },
   { key: 'cloudyFactor', label: 'Cloudy day: solar output', step: 0.05, pct: true },
   { key: 'rainyFactor', label: 'Rainy day: solar output', step: 0.05, pct: true },
-  { key: 'backupLoadKw', label: 'Backup load (essential loads panel)', step: 0.5, unit: 'kW' },
+  { key: 'backupLoadKw', label: 'Backup load if no brownout loads are ticked', step: 0.5, unit: 'kW' },
 ];
 
 function NumberInput({ value, onChange, step = 1, min = 0, label }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string }) {
@@ -138,7 +138,7 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
           {' · '}
           {v.option.inverter.model}
           <ul className="wiring">
-            {wiringText(v.option.strings, surfaces, v.option.inverter.inputsPerMppt).map((t) => (
+            {wiringText(v.option.strings, surfaces, v.option.inverter.mppts?.map((x) => x.inputs) ?? v.option.inverter.inputsPerMppt).map((t) => (
               <li key={t}>{t}</li>
             ))}
             {v.option.unstrung.map((u) => (
@@ -223,7 +223,7 @@ function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState;
 }
 
 const FIT_NOTE = { pass: '', warn: ' · confirm with inverter maker', fail: ' · not on inverter list' } as const;
-const panelName = (x: PanelSpec) => `${x.brand} ${x.watts} W${x.tier1 ? ' · Tier 1' : ''}`;
+const panelName = (x: PanelSpec) => `${panelLabel(x)}${x.tier1 ? ' · Tier 1' : ''}`;
 /** Price for this job's quantity, and ₱/W (falls back to the list price). */
 const jobPrice = (eq: Equipment, x: PanelSpec) => {
   const c = eq.panelRanking.find((r) => r.panel.id === x.id);
@@ -273,7 +273,7 @@ export function inverterSummary(c: Computed | null | undefined, battery: Equipme
     : opts.map((v) => `${v.option.label}: ${v.option.inverter.model} for ${v.option.production.panels} panels`).join('; ');
   const fits = [...new Set(invs.map((x) => inverterBatteryFit(x, battery)))];
   const fit = fits.length === 1 ? FIT_TEXT[fits[0]!] : 'suits';
-  return { short, reason: `${each}. ${same ? "It is" : "Each is"} the smallest that takes all the panels and ${fit} the ${battery.model}. Between two of the same size, the cheaper one is picked.` };
+  return { short, reason: `${each}. ${same ? "It is" : "Each is"} the smallest that takes all the panels and ${fit} the ${battery.model}. Between two of the same size, the better one is picked: datasheet-checked, more grid-to-load pass-through, more battery current, more MPPTs; price only after that.` };
 }
 
 export function SetupScreen({ p, set, eq, compat, c }: Props) {
@@ -364,6 +364,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
               ))}
               {waiting('battery')}
             </select>
+            {eq.batteryAuto ? <small className="reason">Why: {batteryWhy(eq.recBattery, batteryFit(eq.recBattery, invWithCompat, p.supplyPhase))}</small> : null}
           </label>
           <label>
             Inverter
@@ -393,9 +394,11 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
           </div>
         ) : null}
         <small>
-          The app recommends each item. Panels: Tier 1 brands with PH warranty support first, at the price for this job's quantity (a pallet price only from a full pallet), panels that fit the roof, then the lowest price per watt. Batteries: the best fit with the inverter first, even
-          when it costs more, then priced models, then the lowest price per kWh. Pick another model only to
-          override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
+          The app recommends the best equipment, not the cheapest; price only decides between equals. Panels: Tier 1 brands with PH warranty support,
+          that fit the roof, then the most power on this roof, then the least power lost in the heat. Batteries: the best fit with the inverter, a model a
+          supplier sells, a known brand, then the longest life (cycles × depth of discharge), the longest warranty, and outdoor-rated (IP65). Inverters:
+          the smallest that takes all the panels, from a brand the battery maker names; between two of the same size, datasheet-checked specs, more
+          pass-through and battery current, more MPPTs. Pick another model only to override it, for example when the client wants the cheapest. The safety checks run on whatever is chosen.
           {eq.panelAuto ? '' : ` Panel: you chose ${panelName(eq.panel)} instead of the recommended ${panelName(eq.recPanel)}.`}
           {eq.batteryAuto ? '' : ` Battery: you chose ${eq.battery.model} instead of the recommended ${eq.recBattery.model}.`}
           {p.inverterId && chosenInv ? ` Inverter: every option uses ${chosenInv.model}.` : ''}
@@ -429,7 +432,7 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
             </tbody>
           </table>
           <small>
-            From {Math.round(p.monthlyKwh).toLocaleString('en-PH')} kWh a month with {eq.panel.brand} {eq.panel.watts} W panels, assuming a south-facing or flat roof with room for
+            From {Math.round(p.monthlyKwh).toLocaleString('en-PH')} kWh a month with {panelLabel(eq.panel)} panels, assuming a south-facing or flat roof with room for
             every panel. Next, enter the roof, walls or carport the client really has: the final panel count is what fits there, and that count is used in sizing.
             {c.rec.some((r) => r.cappedByInverter) ? ' Some options hit the inverter’s PV limit before reaching the target.' : ''}
           </small>
@@ -529,10 +532,64 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
             <input value={a.rateDate} onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, rateDate: e.target.value } }))} />
           </label>
         </div>
+        <h3>Surplus solar</h3>
+        <div className="grid3">
+          <label>
+            What happens to surplus
+            <select
+              aria-label="What happens to surplus"
+              value={a.exportMode}
+              onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportMode: e.target.value === 'net-metering' ? 'net-metering' : 'zero' } }))}
+            >
+              <option value="zero">Zero export (no credit)</option>
+              <option value="net-metering">Net metering (Meralco credits exports)</option>
+            </select>
+          </label>
+          {a.exportMode === 'net-metering' && (
+            <>
+              <label>
+                Export credit
+                <div className="with-unit">
+                  <NumberInput
+                    label="Export credit"
+                    value={a.exportCreditPhpPerKwh}
+                    step={0.01}
+                    onChange={(v) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportCreditPhpPerKwh: v } }))}
+                  />
+                  <span>₱/kWh</span>
+                </div>
+              </label>
+              <label>
+                Credit date
+                <input
+                  value={a.exportCreditDate}
+                  onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportCreditDate: e.target.value } }))}
+                />
+              </label>
+            </>
+          )}
+        </div>
+        <small>
+          {a.exportMode === 'net-metering'
+            ? `Net metering: what the house and battery can't use goes to Meralco and is credited at ₱${a.exportCreditPhpPerKwh.toFixed(2)}/kWh (Meralco's generation charge, dated ${a.exportCreditDate}), not the full ₱${a.ratePhpPerKwh.toFixed(2)} rate. Credits only reduce the bill. The client needs Meralco's net-metering approval and a bidirectional meter (systems up to 100 kW).`
+            : 'Zero export: the surplus the battery can’t store is wasted and earns nothing. Switch to net metering if the client will apply for it with Meralco.'}
+        </small>
         <small>
           Effective yield {num(a.peakSunHours * a.derating, 2)} kWh per kWp per day ({a.peakSunHours} h × {Math.round(a.derating * 100)}%).
         </small>
       </section>
     </div>
   );
+}
+
+/** One line on why the recommended battery was picked (Billy 2026-12-01: the best, not the cheapest). */
+function batteryWhy(b: BatterySpec, fit: 'pass' | 'warn' | 'fail'): string {
+  const parts = [
+    fit === 'pass' ? 'confirmed on the inverter maker\'s list' : fit === 'warn' ? `${b.brand}'s datasheet names the inverter brand (confirm in writing)` : 'no inverter here confirms it',
+  ];
+  if (b.cycleLife != null && b.dodPct != null) parts.push(`${b.cycleLife.toLocaleString('en-PH')} cycles at ${b.dodPct}% depth of discharge`);
+  else parts.push('cycle life not on file');
+  if (b.warrantyYears != null) parts.push(`${b.warrantyYears}-year warranty`);
+  if (b.ip) parts.push(b.ip === 'IP65' || b.ip === 'IP66' ? `${b.ip}, can go outdoors` : `${b.ip}, indoors only`);
+  return parts.join(', ') + '. Price only decides between equals.';
 }

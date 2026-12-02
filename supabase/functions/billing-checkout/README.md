@@ -1,6 +1,6 @@
 # billing-checkout and paymongo-webhook
 
-Subscription billing, first stage: the free trial, pay per quote and the Solo plan (migration 21).
+Subscription billing, first stage: the free trial, pay per quote and the Solo plan (migration 31).
 
 - **Prices** live in `billing_products` (VAT inclusive) and the trial size in `billing_config`, so they can change without a code change:
   `update billing_products set price_php = 1490 where code = 'solo_month';`

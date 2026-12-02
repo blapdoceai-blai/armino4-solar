@@ -27,7 +27,7 @@ describe('cheapest price per item', () => {
     expect(of('leader-dc6-red-100m').supplier).toBe(catalog.SUPPLIER); // ₱6,600 vs ₱7,200
     expect(of('goodwe-gw12k-es-c10').unitPricePhp).toBe(86000); // unconfirmed GoodWe offers are left out
     expect(of('dah-640').unitPricePhp).toBe(6500); // 1SOLARMAN ₱5,900 is by the pallet of 37
-    expect(of('dc-isolator').supplier).toBe(offers.ONESOLARMAN);
+    expect(of('dc-isolator').supplier).toBe('IAN Solar'); // ₱1,300 (4P 1000 V) beats 1SOLARMAN ₱2,500, 2026-12-01
   });
 
   it('offers match the transcribed lists (Solar Pricelist + 12% VAT)', () => {
@@ -45,7 +45,7 @@ describe('cheapest price per item', () => {
     expect(spd.unitPricePhp).toBe(1000); // Ucpv needed ≈ 482 V → the 600 V SPD
     expect(spd.description).toMatch(/Suntree.*600V.*Ucpv ≥ \d+ V/);
     for (const id of ['dc-isolator', 'battery-mccb', 'ac-mcb-100']) expect(lines.find((l) => l.itemId === id)?.unitPricePhp).toBeGreaterThan(0);
-    expect(lines.find((l) => l.itemId === 'pv-string-fuse')?.unitPricePhp).toBeNull();
+    expect(lines.find((l) => l.itemId === 'pv-string-fuse')?.unitPricePhp).toBe(300); // TCL needs 25 A: IAN Solar's Suntree fuse
     // Mounting is cheaper than Prime Tech's GOOMAX set.
     const old = computeProject(REV_B_INPUT).options[1]!.bom;
     expect(r.options[1]!.bom.sectionTotals.mounting!).toBeLessThan(old.sectionTotals.mounting!);
@@ -76,9 +76,9 @@ describe('recommendPanelForJob (Billy, 2026-11-30)', () => {
   const { panel: _p, ...job } = REV_B_INPUT;
   const panels = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS];
   const prices = [...catalog.PRICES, ...offers.OFFERS];
-  it('Rev B (24 panels): TCL, because the Astronergy pallet price needs 36', () => {
+  it('Rev B (24 panels): JA 625 at IAN Solar ₱6,050 (2026-12-01), and the Astronergy pallet price needs 36', () => {
     const r = recommendPanelForJob({ ...job, prices }, panels, phWarrantyOf)!;
-    expect(r.panel.id).toBe('tcl-615');
+    expect(r.panel.id).toBe('ja-625');
     expect(r.ranked.find((x) => x.panel.id === 'astronergy-n7-625')!.shortOfMinQty).toBe(36);
   });
   it('confirmed PH warranty support wins over an unconfirmed cheaper brand', () => {
@@ -87,8 +87,8 @@ describe('recommendPanelForJob (Billy, 2026-11-30)', () => {
     expect(r.reason).toMatch(/^Tier 1 with PH warranty support/);
   });
   it('a brand without PH warranty support is not recommended', () => {
-    const r = recommendPanelForJob({ ...job, prices }, panels, (b) => (b === 'TCL' ? 'no' : 'unknown'))!;
-    expect(r.panel.id).not.toBe('tcl-615');
+    const r = recommendPanelForJob({ ...job, prices }, panels, (b) => (b === 'JA Solar' ? 'no' : 'unknown'))!;
+    expect(r.panel.id).not.toBe('ja-625');
   });
 });
 

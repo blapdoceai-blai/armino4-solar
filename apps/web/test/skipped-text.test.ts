@@ -31,7 +31,7 @@ describe('footer price sources', () => {
   it('names every supplier with its own price-list date', async () => {
     const { priceSourcesText } = await import('../src/price-sources');
     expect(priceSourcesText()).toBe(
-      'Prices: the cheapest per item from Solar Pricelist (30 Nov 2026), Prime Tech Philippines (28 Nov 2026) and 1SOLARMAN (26 Sep 2026).',
+      'Prices: the cheapest per item from Solar Pricelist (30 Nov 2026), Prime Tech Philippines (28 Nov 2026), One Solar (3 Nov 2026), IAN Solar (26 Oct 2026), 1SOLARMAN (26 Sep 2026) and Sungrid Energy Corp (23 Sep 2026).',
     );
   });
 });

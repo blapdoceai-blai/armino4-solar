@@ -44,6 +44,40 @@ export interface Assumptions {
   rainyFactor: number;
   /** Essential loads on the backup panel, kW (Billy 2026-11-30: backup is an essential-loads panel, not the whole house). */
   backupLoadKw: number;
+  /**
+   * Loads the client keeps running in a brownout (2026-12-01). The ticked ones' running total replaces
+   * backupLoadKw in the backup checks and drawings, and sets the brownout hours per option.
+   */
+  backupLoads?: BackupLoad[];
+  /** Battery-to-AC efficiency in backup (battery discharge × inverter). Default 0.95. */
+  backupEfficiency?: number;
+  /**
+   * What happens to surplus solar that the house and battery can't use (2026-12-01).
+   * 'zero' (default, doc 02 §9): no export, the surplus is wasted.
+   * 'net-metering': exported to Meralco under net metering and credited at exportCreditPhpPerKwh.
+   */
+  exportMode: ExportMode;
+  /** Net-metering credit per exported kWh. ERC rules credit exports at the DU's blended generation cost, not the retail rate. */
+  exportCreditPhpPerKwh: number;
+  /** Month the export credit was looked up (ISO). */
+  exportCreditDate: string;
+}
+
+export type ExportMode = 'zero' | 'net-metering';
+
+/** One appliance on the brownout list. */
+export interface BackupLoad {
+  id: string;
+  name: string;
+  /** Running watts each. */
+  watts: number;
+  qty: number;
+  /** Hours used on a typical day (a ref's compressor runs about 10 of 24). */
+  hoursPerDay: number;
+  /** Ticked: kept running in a brownout. */
+  on: boolean;
+  /** Has a motor or compressor (start surge). */
+  motor?: boolean;
 }
 
 export interface PanelSpec {
@@ -88,6 +122,12 @@ export interface InverterSpec {
   maxIscPerMpptA: number;
   /** Max operating current per string input, A (GoodWe ES Uniq: 16 A). */
   maxInputCurrentPerInputA?: number;
+  /**
+   * Trackers that differ from each other (Deye SUN-10K-SG06LP1-EU-CM3: 36 + 18 + 18 A, 2 + 1 + 1 strings),
+   * MPPT 1 first. Each entry replaces inputsPerMppt and the two per-MPPT currents for that tracker;
+   * those fields then hold the smallest tracker's values.
+   */
+  mppts?: { inputs: number; maxInputCurrentA: number; maxIscA: number }[];
   /** Max PV array size, kWp. */
   maxPvKwp: number;
   /** Datasheet max AC output current, A (protection sizing; else rated kW ÷ 230 V). */
@@ -100,6 +140,8 @@ export interface InverterSpec {
   maxBatteryCurrentA?: number;
   /** Battery catalog ids confirmed compatible in writing. */
   compatibleBatteryIds: string[];
+  /** True while the values are a best reading, not checked against the datasheet or box label. */
+  specsUnverified?: boolean;
   tier1OrKnownBrand: boolean;
 }
 
@@ -116,6 +158,12 @@ export interface BatterySpec {
   knownBrand: boolean;
   /** Inverter brands the battery's own datasheet lists as compatible (not the inverter maker's list). */
   inverterBrandsListed?: string[];
+  /** Datasheet cycle life (e.g. 8000), at its stated DoD. */
+  cycleLife?: number;
+  /** Datasheet depth of discharge, % (e.g. 95). */
+  dodPct?: number;
+  /** Product warranty, years. */
+  warrantyYears?: number;
 }
 
 export interface Surface {

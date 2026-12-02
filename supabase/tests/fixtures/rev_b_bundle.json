@@ -24,7 +24,123 @@
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
         "rainyFactor": 0.2,
-        "backupLoadKw": 3
+        "backupLoadKw": 3,
+        "backupLoads": [
+          {
+            "id": "lights",
+            "name": "LED lights",
+            "watts": 10,
+            "qty": 8,
+            "hoursPerDay": 6,
+            "on": true
+          },
+          {
+            "id": "ref",
+            "name": "Refrigerator (inverter, 2-door)",
+            "watts": 150,
+            "qty": 1,
+            "hoursPerDay": 10,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "router",
+            "name": "Wi-Fi router / modem",
+            "watts": 15,
+            "qty": 1,
+            "hoursPerDay": 24,
+            "on": true
+          },
+          {
+            "id": "fan",
+            "name": "Electric fan",
+            "watts": 60,
+            "qty": 2,
+            "hoursPerDay": 8,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "tv",
+            "name": "LED TV 43–50\"",
+            "watts": 80,
+            "qty": 1,
+            "hoursPerDay": 5,
+            "on": true
+          },
+          {
+            "id": "chargers",
+            "name": "Phones and laptop charging",
+            "watts": 65,
+            "qty": 1,
+            "hoursPerDay": 4,
+            "on": true
+          },
+          {
+            "id": "aircon",
+            "name": "Aircon 1 HP inverter (split)",
+            "watts": 900,
+            "qty": 1,
+            "hoursPerDay": 8,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "pump",
+            "name": "Water pump 0.5 HP",
+            "watts": 450,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false,
+            "motor": true
+          },
+          {
+            "id": "cctv",
+            "name": "CCTV / NVR",
+            "watts": 40,
+            "qty": 1,
+            "hoursPerDay": 24,
+            "on": false
+          },
+          {
+            "id": "pc",
+            "name": "Desktop computer",
+            "watts": 200,
+            "qty": 1,
+            "hoursPerDay": 6,
+            "on": false
+          },
+          {
+            "id": "ricecooker",
+            "name": "Rice cooker",
+            "watts": 600,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false
+          },
+          {
+            "id": "washer",
+            "name": "Washing machine",
+            "watts": 500,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false,
+            "motor": true
+          },
+          {
+            "id": "aircon2",
+            "name": "Aircon 1.5 HP inverter (split)",
+            "watts": 1300,
+            "qty": 1,
+            "hoursPerDay": 8,
+            "on": false,
+            "motor": true
+          }
+        ],
+        "backupEfficiency": 0.95,
+        "exportMode": "zero",
+        "exportCreditPhpPerKwh": 10.63,
+        "exportCreditDate": "2026-11"
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -67,6 +183,27 @@
           "lastsNight": false
         },
         "socAt6pm": 0.7380437500000001,
+        "brownout": {
+          "usableKwh": 13.68,
+          "runningKw": 1.4100000000000001,
+          "averageKw": 0.465,
+          "dailyKwh": 11.16,
+          "hoursTypical": 29.419354838709676,
+          "hoursAllOn": 9.702127659574467,
+          "hoursFrom6pm": 20.856483870967743,
+          "inverterKw": 12,
+          "overInverter": false,
+          "loadNames": [
+            "8 × LED lights",
+            "Refrigerator (inverter, 2-door)",
+            "Wi-Fi router / modem",
+            "2 × Electric fan",
+            "LED TV 43–50\"",
+            "Phones and laptop charging",
+            "Aircon 1 HP inverter (split)"
+          ],
+          "efficiency": 0.95
+        },
         "limitedBySite": false,
         "unstrung": [],
         "savings": {
@@ -74,9 +211,14 @@
           "shiftedKwhPerDay": 10.208700000000002,
           "selfConsumedKwhPerDay": 41.5287,
           "wastedKwhPerDay": 0,
+          "exportedKwhPerDay": 0,
+          "exportCreditMonthlyPhp": 0,
+          "exportCreditCapped": false,
+          "selfUseSavingPhp": 20955.38202,
           "monthlySavingPhp": 20955.38202,
-          "billCoverage": 0.7955689655172413,
-          "paybackYears": 1.4154677131801898
+          "billCoverage": 0.7955689655172414,
+          "paybackYears": 1.4154677131801898,
+          "exportMode": "zero"
         },
         "bomTotalPhp": 355940,
         "bomSectionTotals": {
@@ -230,15 +372,15 @@
         {
           "check_code": "BACKUP_INVERTER",
           "status": "pass",
-          "value": "3",
+          "value": "1.41",
           "limit": "12",
-          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 3 kW backup load."
+          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 1.4 kW backup load."
         }
       ],
       "bom_lines": [
         {
           "item_key": "tcl-615",
-          "description": "TCL 615 W panel",
+          "description": "TCL TCL-MI615-DT210RP-66NS 615 W panel",
           "section": "panels",
           "qty": 19,
           "unit_price": 6500,
@@ -523,7 +665,123 @@
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
         "rainyFactor": 0.2,
-        "backupLoadKw": 3
+        "backupLoadKw": 3,
+        "backupLoads": [
+          {
+            "id": "lights",
+            "name": "LED lights",
+            "watts": 10,
+            "qty": 8,
+            "hoursPerDay": 6,
+            "on": true
+          },
+          {
+            "id": "ref",
+            "name": "Refrigerator (inverter, 2-door)",
+            "watts": 150,
+            "qty": 1,
+            "hoursPerDay": 10,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "router",
+            "name": "Wi-Fi router / modem",
+            "watts": 15,
+            "qty": 1,
+            "hoursPerDay": 24,
+            "on": true
+          },
+          {
+            "id": "fan",
+            "name": "Electric fan",
+            "watts": 60,
+            "qty": 2,
+            "hoursPerDay": 8,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "tv",
+            "name": "LED TV 43–50\"",
+            "watts": 80,
+            "qty": 1,
+            "hoursPerDay": 5,
+            "on": true
+          },
+          {
+            "id": "chargers",
+            "name": "Phones and laptop charging",
+            "watts": 65,
+            "qty": 1,
+            "hoursPerDay": 4,
+            "on": true
+          },
+          {
+            "id": "aircon",
+            "name": "Aircon 1 HP inverter (split)",
+            "watts": 900,
+            "qty": 1,
+            "hoursPerDay": 8,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "pump",
+            "name": "Water pump 0.5 HP",
+            "watts": 450,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false,
+            "motor": true
+          },
+          {
+            "id": "cctv",
+            "name": "CCTV / NVR",
+            "watts": 40,
+            "qty": 1,
+            "hoursPerDay": 24,
+            "on": false
+          },
+          {
+            "id": "pc",
+            "name": "Desktop computer",
+            "watts": 200,
+            "qty": 1,
+            "hoursPerDay": 6,
+            "on": false
+          },
+          {
+            "id": "ricecooker",
+            "name": "Rice cooker",
+            "watts": 600,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false
+          },
+          {
+            "id": "washer",
+            "name": "Washing machine",
+            "watts": 500,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false,
+            "motor": true
+          },
+          {
+            "id": "aircon2",
+            "name": "Aircon 1.5 HP inverter (split)",
+            "watts": 1300,
+            "qty": 1,
+            "hoursPerDay": 8,
+            "on": false,
+            "motor": true
+          }
+        ],
+        "backupEfficiency": 0.95,
+        "exportMode": "zero",
+        "exportCreditPhpPerKwh": 10.63,
+        "exportCreditDate": "2026-11"
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -571,6 +829,27 @@
           "lastsNight": false
         },
         "socAt6pm": 1,
+        "brownout": {
+          "usableKwh": 13.68,
+          "runningKw": 1.4100000000000001,
+          "averageKw": 0.465,
+          "dailyKwh": 11.16,
+          "hoursTypical": 29.419354838709676,
+          "hoursAllOn": 9.702127659574467,
+          "hoursFrom6pm": 29.419354838709676,
+          "inverterKw": 12,
+          "overInverter": false,
+          "loadNames": [
+            "8 × LED lights",
+            "Refrigerator (inverter, 2-door)",
+            "Wi-Fi router / modem",
+            "2 × Electric fan",
+            "LED TV 43–50\"",
+            "Phones and laptop charging",
+            "Aircon 1 HP inverter (split)"
+          ],
+          "efficiency": 0.95
+        },
         "limitedBySite": false,
         "unstrung": [],
         "savings": {
@@ -578,9 +857,14 @@
           "shiftedKwhPerDay": 14.4,
           "selfConsumedKwhPerDay": 45.72,
           "wastedKwhPerDay": 6.658105263157896,
+          "exportedKwhPerDay": 0,
+          "exportCreditMonthlyPhp": 0,
+          "exportCreditCapped": false,
+          "selfUseSavingPhp": 23070.312,
           "monthlySavingPhp": 23070.312,
-          "billCoverage": 0.8758620689655172,
-          "paybackYears": 1.4208917792991558
+          "billCoverage": 0.8758620689655173,
+          "paybackYears": 1.4208917792991558,
+          "exportMode": "zero"
         },
         "bomTotalPhp": 393365,
         "bomSectionTotals": {
@@ -755,15 +1039,15 @@
         {
           "check_code": "BACKUP_INVERTER",
           "status": "pass",
-          "value": "3",
+          "value": "1.41",
           "limit": "12",
-          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 3 kW backup load."
+          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 1.4 kW backup load."
         }
       ],
       "bom_lines": [
         {
           "item_key": "tcl-615",
-          "description": "TCL 615 W panel",
+          "description": "TCL TCL-MI615-DT210RP-66NS 615 W panel",
           "section": "panels",
           "qty": 24,
           "unit_price": 6500,
@@ -1048,7 +1332,123 @@
         "mountingSparesPct": 0.1,
         "cloudyFactor": 0.5,
         "rainyFactor": 0.2,
-        "backupLoadKw": 3
+        "backupLoadKw": 3,
+        "backupLoads": [
+          {
+            "id": "lights",
+            "name": "LED lights",
+            "watts": 10,
+            "qty": 8,
+            "hoursPerDay": 6,
+            "on": true
+          },
+          {
+            "id": "ref",
+            "name": "Refrigerator (inverter, 2-door)",
+            "watts": 150,
+            "qty": 1,
+            "hoursPerDay": 10,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "router",
+            "name": "Wi-Fi router / modem",
+            "watts": 15,
+            "qty": 1,
+            "hoursPerDay": 24,
+            "on": true
+          },
+          {
+            "id": "fan",
+            "name": "Electric fan",
+            "watts": 60,
+            "qty": 2,
+            "hoursPerDay": 8,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "tv",
+            "name": "LED TV 43–50\"",
+            "watts": 80,
+            "qty": 1,
+            "hoursPerDay": 5,
+            "on": true
+          },
+          {
+            "id": "chargers",
+            "name": "Phones and laptop charging",
+            "watts": 65,
+            "qty": 1,
+            "hoursPerDay": 4,
+            "on": true
+          },
+          {
+            "id": "aircon",
+            "name": "Aircon 1 HP inverter (split)",
+            "watts": 900,
+            "qty": 1,
+            "hoursPerDay": 8,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "pump",
+            "name": "Water pump 0.5 HP",
+            "watts": 450,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false,
+            "motor": true
+          },
+          {
+            "id": "cctv",
+            "name": "CCTV / NVR",
+            "watts": 40,
+            "qty": 1,
+            "hoursPerDay": 24,
+            "on": false
+          },
+          {
+            "id": "pc",
+            "name": "Desktop computer",
+            "watts": 200,
+            "qty": 1,
+            "hoursPerDay": 6,
+            "on": false
+          },
+          {
+            "id": "ricecooker",
+            "name": "Rice cooker",
+            "watts": 600,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false
+          },
+          {
+            "id": "washer",
+            "name": "Washing machine",
+            "watts": 500,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false,
+            "motor": true
+          },
+          {
+            "id": "aircon2",
+            "name": "Aircon 1.5 HP inverter (split)",
+            "watts": 1300,
+            "qty": 1,
+            "hoursPerDay": 8,
+            "on": false,
+            "motor": true
+          }
+        ],
+        "backupEfficiency": 0.95,
+        "exportMode": "zero",
+        "exportCreditPhpPerKwh": 10.63,
+        "exportCreditDate": "2026-11"
       },
       "inverter_key": "goodwe-gw12k-es-c10",
       "battery_key": "tianneng-16kwh",
@@ -1096,6 +1496,27 @@
           "lastsNight": false
         },
         "socAt6pm": 0.7476625,
+        "brownout": {
+          "usableKwh": 27.36,
+          "runningKw": 1.4100000000000001,
+          "averageKw": 0.465,
+          "dailyKwh": 11.16,
+          "hoursTypical": 58.83870967741935,
+          "hoursAllOn": 19.404255319148934,
+          "hoursFrom6pm": 42.3418064516129,
+          "inverterKw": 12,
+          "overInverter": false,
+          "loadNames": [
+            "8 × LED lights",
+            "Refrigerator (inverter, 2-door)",
+            "Wi-Fi router / modem",
+            "2 × Electric fan",
+            "LED TV 43–50\"",
+            "Phones and laptop charging",
+            "Aircon 1 HP inverter (split)"
+          ],
+          "efficiency": 0.95
+        },
         "limitedBySite": true,
         "unstrung": [],
         "savings": {
@@ -1103,9 +1524,14 @@
           "shiftedKwhPerDay": 20.7252,
           "selfConsumedKwhPerDay": 52.0452,
           "wastedKwhPerDay": 0,
+          "exportedKwhPerDay": 0,
+          "exportCreditMonthlyPhp": 0,
+          "exportCreditCapped": false,
+          "selfUseSavingPhp": 26262.00792,
           "monthlySavingPhp": 26262.00792,
-          "billCoverage": 0.9970344827586206,
-          "paybackYears": 1.5972534720541405
+          "billCoverage": 0.9970344827586207,
+          "paybackYears": 1.5972534720541405,
+          "exportMode": "zero"
         },
         "bomTotalPhp": 503365,
         "bomSectionTotals": {
@@ -1280,15 +1706,15 @@
         {
           "check_code": "BACKUP_INVERTER",
           "status": "pass",
-          "value": "3",
+          "value": "1.41",
           "limit": "12",
-          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 3 kW backup load."
+          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 1.4 kW backup load."
         }
       ],
       "bom_lines": [
         {
           "item_key": "tcl-615",
-          "description": "TCL 615 W panel",
+          "description": "TCL TCL-MI615-DT210RP-66NS 615 W panel",
           "section": "panels",
           "qty": 24,
           "unit_price": 6500,

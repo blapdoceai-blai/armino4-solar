@@ -12,12 +12,16 @@ import { ChecksScreen, type OverridePolicy } from './screens/ChecksScreen';
 import { BomScreen } from './screens/BomScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
 import { QuoteScreen } from './screens/QuoteScreen';
+import { DrawingsScreen } from './screens/DrawingsScreen';
+import { PermitsScreen } from './screens/PermitsScreen';
+import { InstallationScreen } from './screens/InstallationScreen';
+import { AfterSalesScreen } from './screens/AfterSalesScreen';
 import { BillsCard } from './screens/BillsCard';
 import { BillingScreen } from './screens/BillingScreen';
 import { takeReturnFlag } from './cloud/billing';
 import { priceSourcesText } from './price-sources';
 
-type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'billing';
+type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
@@ -25,6 +29,10 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'checks', name: 'Safety checks' },
   { id: 'bom', name: 'Purchasing list' },
   { id: 'quote', name: 'Quote' },
+  { id: 'drawings', name: 'Drawings' },
+  { id: 'permits', name: 'Permits' },
+  { id: 'install', name: 'Installation' },
+  { id: 'aftersales', name: 'After-sales' },
   { id: 'billing', name: 'Plan & billing' },
 ];
 
@@ -80,7 +88,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           : (fromDb.cloud?.notice ?? null),
       );
       const next = useDraft ? { ...draft!, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
-      setP(draft?.quoteTerms ? { ...next, quoteTerms: draft.quoteTerms } : next);
+      setP({ ...next, ...(draft?.quoteTerms ? { quoteTerms: draft.quoteTerms } : {}), ...(draft?.drawing ? { drawing: draft.drawing } : {}) });
       setSaveState({ kind: 'idle' });
       setTab(next.surfaces.length ? 'sizing' : 'setup');
     } catch (e) {
@@ -90,9 +98,11 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     }
   };
 
-  const save = async () => {
-    if (!cloud || !p) return;
-    if (c?.preliminary) {
+  const save = () => (p ? saveProjectState(p) : Promise.resolve());
+
+  const saveProjectState = async (p: ProjectState) => {
+    if (!cloud) return;
+    if (compute(p, compat).preliminary) {
       setSaveState({ kind: 'error', message: "Add the client's roof, wall or carport surfaces before saving. Until then the design is only the bill's recommendation." });
       return;
     }
@@ -107,6 +117,28 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     } catch (e) {
       setSaveState({ kind: 'error', message: (e as Error).message });
     }
+  };
+
+  /**
+   * Billy 2026-12-01: after new datasheets and prices arrive, redo a client's design in one tap.
+   * Drops the panel / inverter / battery picks so each option takes the recommended equipment from
+   * today's catalog, reruns the three options and their checks, and saves (the server sizes again
+   * with today's catalog and prices).
+   */
+  const redesign = async () => {
+    if (!p) return;
+    const custom = !!(p.panelId || p.batteryId || p.inverterId);
+    if (
+      !window.confirm(
+        `Redesign ${p.clientName || 'this client'} with the latest equipment and prices?` +
+          (custom ? ' Your own panel, inverter and battery picks will be replaced by the recommended ones.' : '') +
+          (cloud ? ' The design is saved again.' : ''),
+      )
+    )
+      return;
+    const next: ProjectState = { ...p, panelId: '', batteryId: '', inverterId: undefined };
+    setP(next);
+    if (cloud && canEdit && next.cloud) await saveProjectState(next);
   };
 
   const policy: OverridePolicy = cloud
@@ -144,7 +176,10 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           }),
       };
 
-  const tabs = TABS.filter((t) => (cloud ? true : t.id !== 'clients' && t.id !== 'billing')).filter((t) => t.id === 'clients' || t.id === 'billing' || p);
+  const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales';
+  const tabs = TABS.filter((t) =>
+    cloud ? (!cloudOnly(t.id) || !!p?.cloud) : t.id !== 'clients' && t.id !== 'billing' && !cloudOnly(t.id),
+  ).filter((t) => t.id === 'clients' || t.id === 'billing' || p);
 
   return (
     <div className="app">
@@ -240,7 +275,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} c={c} />
           </div>
         )}
-        {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} />}
+        {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} redesign={canEdit ? redesign : undefined} busy={saveState.kind === 'saving'} />}
         {p && c && tab === 'checks' && (v ? (
             <ChecksScreen
               v={v}
@@ -250,9 +285,80 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               useBattery={canEdit ? (id) => set((s) => ({ ...s, batteryId: id })) : undefined}
             />
           ) : <Empty error={c.error} />)}
-        {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} /> : <Empty error={c.error} />)}
+        {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} clientName={p.clientName} companyName={cloud?.profile.companyName} /> : <Empty error={c.error} />)}
         {p && c && tab === 'quote' &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
+        {p && c && tab === 'drawings' &&
+          (v ? (
+            <DrawingsScreen
+              p={p}
+              c={c}
+              v={v}
+              set={set}
+              goto={setTab}
+              companyName={cloud?.profile.companyName}
+              canEdit={canEdit}
+              cloud={cloud && p.cloud ? { db: cloud.db, clientId: p.cloud.clientId } : undefined}
+            />
+          ) : (
+            <Empty error={c.error} />
+          ))}
+        {p && c && tab === 'permits' && cloud && p.cloud &&
+          (v ? (
+            <PermitsScreen
+              p={p}
+              c={c}
+              v={v}
+              set={set}
+              goto={setTab}
+              companyName={cloud.profile.companyName}
+              cloud={{ db: cloud.db, companyId: cloud.profile.companyId, clientId: p.cloud.clientId, canEdit }}
+            />
+          ) : (
+            <Empty error={c.error} />
+          ))}
+        {p && c && tab === 'install' && cloud && p.cloud &&
+          (v ? (
+            <InstallationScreen
+              p={p}
+              c={c}
+              v={v}
+              goto={setTab}
+              companyName={cloud.profile.companyName}
+              cloud={{
+                db: cloud.db,
+                companyId: cloud.profile.companyId,
+                clientId: p.cloud.clientId,
+                canWork: canEdit || cloud.profile.role === 'crew',
+                canEdit,
+                userId: cloud.profile.userId,
+                userName: cloud.profile.fullName ?? null,
+              }}
+            />
+          ) : (
+            <Empty error={c.error} />
+          ))}
+        {p && c && tab === 'aftersales' && cloud && p.cloud &&
+          (v ? (
+            <AfterSalesScreen
+              p={p}
+              c={c}
+              v={v}
+              goto={setTab}
+              companyName={cloud.profile.companyName}
+              cloud={{
+                db: cloud.db,
+                companyId: cloud.profile.companyId,
+                clientId: p.cloud.clientId,
+                canWork: canEdit || cloud.profile.role === 'crew',
+                canEdit,
+                userId: cloud.profile.userId,
+                userName: cloud.profile.fullName ?? null,
+              }}
+            />
+          ) : (
+            <Empty error={c.error} />
+          ))}
       </main>
       <footer className="muted">
         {cloud

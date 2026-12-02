@@ -1,5 +1,8 @@
 import {
   batteryAlternatives,
+  batteryFit,
+  rankBatteries,
+  runnerUps,
   catalog,
   phWarrantyOf,
   recommendBattery,
@@ -29,6 +32,9 @@ export interface Equipment {
   batteryAuto: boolean;
   /** Batteries that fit the inverter better than the chosen one, best first (shown on a red compatibility check). */
   batteryAlternatives: ReturnType<typeof batteryAlternatives>;
+  /** 2nd and 3rd best panel and battery after the one in use, other brands first (Billy 2026-12-01). */
+  panelRunnerUps: PanelCandidate[];
+  batteryRunnerUps: BatterySpec[];
 }
 
 /** The panel and battery a design uses: the installer's choice, or the app's recommendation. */
@@ -59,7 +65,23 @@ export function equipment(
     phWarrantyOf,
   );
   const recPanel = rec?.panel ?? recommendPanel(PANELS, OFFERS) ?? PANELS[0]!;
+  const usedPanel = panel ?? recPanel;
+  const ranked = rec?.ranked ?? [];
+  // Runner-ups are only models the app could recommend: standard size, an eligible brand, a price;
+  // batteries that some inverter here names (no red compatibility check).
+  const panelRunnerUps = runnerUps(
+    ranked.filter((x) => x.panel === usedPanel || (!x.largeFormat && x.eligibility < 2 && x.unitPricePhp != null && x.panels > 0)),
+    ranked.find((x) => x.panel === usedPanel),
+    (x) => x.panel.brand,
+  );
+  const batteryRunnerUps = runnerUps(
+    rankBatteries(BATTERIES, inv, p.supplyPhase, PRICES).filter((b) => b === used || (batteryFit(b, inv, p.supplyPhase) !== 'fail' && priceOf(b.id) != null)),
+    used,
+    (b) => b.brand,
+  );
   return {
+    panelRunnerUps,
+    batteryRunnerUps,
     panel: panel ?? recPanel,
     battery: used,
     batteryAlternatives: batteryAlternatives(used, BATTERIES, inv, p.supplyPhase, PRICES),

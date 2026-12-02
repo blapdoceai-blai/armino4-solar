@@ -1,4 +1,4 @@
--- Billing (migration 21): trial, re-issue, credits, plans, payments and who can read or write what.
+-- Billing (migration 31): trial, re-issue, credits, plans, payments and who can read or write what.
 \set ON_ERROR_STOP 1
 insert into auth.users (id) values ('c0000000-0000-0000-0000-000000000001'), ('c0000000-0000-0000-0000-000000000002'), ('d0000000-0000-0000-0000-000000000001');
 insert into public.companies (id, name) values ('c1000000-0000-0000-0000-000000000000', 'Sun Co'), ('d1000000-0000-0000-0000-000000000000', 'Other Co');

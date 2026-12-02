@@ -9,6 +9,7 @@ interface EngineApi {
   DEFAULT_ASSUMPTIONS: Record<string, unknown>;
   catalog: { AVOID_BRANDS: string[]; PRICES: { itemId: string; description: string }[] };
   computeProject(input: unknown): { engineVersion: string };
+  cleanBackupLoads(raw: unknown): unknown[] | undefined;
   pickPrices<T extends { itemId: string; unitPricePhp: number; supplier: string; priceDate: string }>(offers: T[]): T[];
   toDesignBundle(
     result: unknown,
@@ -81,6 +82,11 @@ export function cleanAssumptions(raw: unknown): Json {
       if (n !== null && n >= 0 && n < 1e6) out[k] = n;
     } else if (typeof v === 'string' && typeof raw[k] === 'string') out[k] = String(raw[k]).slice(0, 40);
   }
+  if (out.exportMode !== 'net-metering') out.exportMode = 'zero';
+  // Brownout loads (2026-12-01): a list, not a number; anything else keeps the default list.
+  const loads = engine.cleanBackupLoads(raw.backupLoads);
+  if (loads) out.backupLoads = loads;
+  if ((out.backupEfficiency as number) > 1) out.backupEfficiency = d.backupEfficiency;
   return out;
 }
 

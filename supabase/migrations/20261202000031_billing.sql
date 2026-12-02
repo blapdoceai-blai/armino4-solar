@@ -1,7 +1,7 @@
--- 30 Nov 2026: subscription billing, first stage (Solo plan and pay per quote).
+-- 2 Dec 2026 (written 30 Nov): subscription billing, first stage (Solo plan and pay per quote).
 --
 -- What a company can buy, what it has, and every quote PDF that used it up.
--- * billing_products: the price list (VAT inclusive). Prices are a proposal, so they live here and
+-- * billing_products: the price list (VAT inclusive). Prices live here and
 --   can be changed with one UPDATE; nothing in the app hard-codes them.
 -- * billing_config: free-trial size and how long re-issuing a quote to the same client stays free.
 -- * company_billing: one row per company: plan, paid-until date, prepaid quote credits, trial used.
@@ -29,7 +29,7 @@ create table public.billing_products (
     (kind = 'plan' and plan is not null and months is not null and quotes is null))
 );
 
--- Proposal of 30 Nov 2026 (pricing doc), VAT inclusive. Team waits for team invites; Enterprise is quoted manually.
+-- Prices approved by Billy on 2 Dec 2026 (pricing doc), VAT inclusive. Team waits for team invites; Enterprise is quoted manually.
 insert into public.billing_products (code, name, kind, plan, quotes, months, price_php, active, sort_order, note) values
   ('quote_1',    '1 quote',                   'quotes', null,   1,    null, 250,   true,  10, 'Pay per quote'),
   ('quote_10',   '10 quotes',                 'quotes', null,   10,   null, 1990,  true,  20, 'Pay per quote, pack of 10'),

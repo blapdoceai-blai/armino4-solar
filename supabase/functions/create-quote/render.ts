@@ -14,12 +14,15 @@ export interface QuoteDoc {
   selected: string;
   draft: boolean;
   draftReasons: string[];
-  summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null; blocked: boolean }[];
+  sameAs?: { label: string; sameAs: string }[];
+  summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null; blocked: boolean; monthlyByPlan?: { planId: string; name: string; monthlyPaymentPhp: number }[] }[];
   system: { label: string; value: string }[];
   equipment: { section: string; items: { description: string; qty: number }[] }[];
   price: { label: string; amountPhp: number }[];
   totals: { totalPhp: number };
   savings: { label: string; value: string }[];
+  /** Ways to pay for the priced option (absent on documents made before 1 Dec 2026). */
+  financing?: { label: string; value: string }[];
   overrides: { message: string; by: string; reason: string; at: string }[];
   warranties: { label: string; value: string }[];
   assumptions: string[];
@@ -202,7 +205,18 @@ export async function renderQuotePdf(doc: QuoteDoc): Promise<Uint8Array> {
     w.y -= h;
   }
   w.y -= 2;
+  for (const r of doc.sameAs ?? []) w.text(`${r.label} is not shown: it comes out the same as ${r.sameAs} (same equipment and price).`, M, 7.5, { color: MUTED });
   w.text('• = the option this quotation prices in detail. "Covers" is solar production as a share of your use. Payback is on the total price.', M, 7.5, { color: MUTED });
+  // Monthly payment per option for each loan or card plan (cash has none).
+  const planIds = (doc.summary[0]?.monthlyByPlan ?? []).filter((m) => m.monthlyPaymentPhp > 0).map((m) => m.planId);
+  if (planIds.length) {
+    w.y -= 2;
+    for (const id of planIds) {
+      const name = doc.summary[0]!.monthlyByPlan!.find((m) => m.planId === id)!.name;
+      const per = doc.summary.map((s) => `${s.label} ${peso0(s.monthlyByPlan?.find((m) => m.planId === id)?.monthlyPaymentPhp ?? 0)}`).join(' · ');
+      w.text(`${name} per month: ${per}`, M, 8.5);
+    }
+  }
 
   w.heading(`${doc.selected} option: your system`);
   w.pairs(doc.system);
@@ -224,6 +238,12 @@ export async function renderQuotePdf(doc: QuoteDoc): Promise<Uint8Array> {
 
   w.heading('Savings');
   w.pairs(doc.savings);
+
+  if (doc.financing?.length) {
+    w.heading('Ways to pay');
+    w.pairs(doc.financing, 205, 9);
+    w.text('Monthly payments are estimates; the bank sets the final rate and term on approval. The saving continues after the loan is paid off.', M, 7.5, { color: MUTED });
+  }
 
   w.heading('Equipment and materials');
   for (const sec of doc.equipment) {

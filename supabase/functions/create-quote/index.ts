@@ -3,7 +3,7 @@
 // Prices the saved design from its stored purchasing list (never from numbers sent by the browser),
 // renders the client PDF, stores it in quote-pdfs/<company_id>/<quote_id>.pdf and records the quote
 // with a snapshot of the prices used. Each issued quote is counted against the company's plan,
-// free trial or prepaid quotes (claim_quote, migration 21); DRAFT PDFs and re-issues to the same client are free.
+// free trial or prepaid quotes (claim_quote, migration 31); DRAFT PDFs and re-issues to the same client are free.
 // A design with an un-overridden red check gets a DRAFT PDF;
 // the database refuses to mark such a quote as sent.
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.

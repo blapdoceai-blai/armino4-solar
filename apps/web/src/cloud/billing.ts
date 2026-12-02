@@ -1,5 +1,5 @@
 /**
- * Plan, free trial and prepaid quotes of the signed-in company (migration 21). The browser only
+ * Plan, free trial and prepaid quotes of the signed-in company (migration 31). The browser only
  * reads; payments go through the billing-checkout function and PayMongo, and quotes are counted by
  * create-quote on the server.
  */

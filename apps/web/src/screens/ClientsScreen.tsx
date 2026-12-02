@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient, listClients, type ClientRow } from '../cloud/api';
+import { loadCompanyAfterSales, type CompanyAfterSales } from '../cloud/aftersales';
+import { companyAlerts } from '../aftersales';
 
 export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseClient; currentId?: string; open: (id: string) => void; canEdit: boolean }) {
   const [rows, setRows] = useState<ClientRow[] | null>(null);
@@ -8,10 +10,15 @@ export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseCl
   const [name, setName] = useState('');
   const [address, setAddress] = useState('');
   const [q, setQ] = useState('');
+  const [after, setAfter] = useState<CompanyAfterSales | null>(null);
 
   useEffect(() => {
     listClients(db).then(setRows).catch((e: Error) => setErr(e.message));
+    // After-sales alerts are a bonus: missing tables (migration 29 not run) just hide the card.
+    loadCompanyAfterSales(db).then(setAfter).catch(() => setAfter(null));
   }, [db]);
+  const due = after && rows ? companyAlerts(after.clients, new Date()).filter((x) => rows.some((r) => r.id === x.clientId)) : [];
+  const nameOf = (id: string) => rows?.find((r) => r.id === id)?.name ?? 'Client';
 
   const shown = (rows ?? []).filter((r) => r.name.toLowerCase().includes(q.toLowerCase()));
   return (
@@ -34,6 +41,27 @@ export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseCl
               Create and open
             </button>
           </div>
+        </section>
+      )}
+      {due.length > 0 && (
+        <section className="card">
+          <h2>After-sales due</h2>
+          <ul className="client-list">
+            {due.map((d) => (
+              <li key={d.clientId}>
+                <button className="ghost client" onClick={() => open(d.clientId)}>
+                  <strong>{nameOf(d.clientId)}</strong>
+                  <ul className="aftersales-alerts">
+                    {d.alerts.map((a, i) => (
+                      <li key={i} className={a.level}>
+                        {a.text}
+                      </li>
+                    ))}
+                  </ul>
+                </button>
+              </li>
+            ))}
+          </ul>
         </section>
       )}
       <section className="card">

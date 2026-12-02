@@ -99,14 +99,14 @@ const HELP: Record<string, CheckHelp> = {
     fix: 'Split into shorter strings.',
   },
   BACKUP_INVERTER: {
-    what: 'The essential loads that run during a brownout against the inverter backup power.',
+    what: 'The loads ticked under Brownout backup (all on at once) against the inverter backup power.',
     why: 'If the backup load is larger than the inverter, it shuts off during a brownout.',
-    fix: 'Lower the backup load (fewer circuits on the essential loads panel) or use a larger inverter.',
+    fix: 'Untick some brownout loads (fewer circuits on the essential loads panel) or use a larger inverter.',
   },
   BACKUP_BATTERY: {
-    what: 'The essential loads against how much power the batteries can deliver at once.',
+    what: 'The ticked brownout loads against how much power the batteries can deliver at once.',
     why: 'If the batteries cannot deliver enough current, backup trips during a brownout.',
-    fix: 'Lower the backup load or add a battery.',
+    fix: 'Untick some brownout loads or add a battery.',
   },
   BRAND_PANEL: {
     what: 'Whether the panel brand is a known or Tier 1 brand.',
