@@ -111,7 +111,7 @@ export const STAGES: StageDef[] = [
       { code: 'strings', label: 'Strings wired as on E-3 (same panel count and MPPT input per string)' },
       { code: 'mc4', label: 'MC4 connectors of the same make, crimped with the proper tool, pull-tested' },
       { code: 'cable', label: 'PV cable clipped, off the roof sheet, UV-protected or in conduit; no sharp bends' },
-      { code: 'dc_box', label: 'DC isolators and DC SPD installed per MPPT; string fuses if strings are paralleled' },
+      { code: 'dc_box', label: 'gPV string fuses in + and − of every string, DC isolators and DC SPD installed per MPPT' },
       { code: 'labels', label: 'String labels at both ends; DC warning labels on isolators and boxes' },
     ]),
     photoHint: 'String labels, the DC box with isolators and SPD, cable routing on the roof.',

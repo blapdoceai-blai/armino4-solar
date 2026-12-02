@@ -3188,7 +3188,7 @@ function sheetStrings(c) {
     s.text(endX + 4, yp - 0.6, `PV1-F ${PV_CABLE_MM2} mm\xB2 +`, { size: 1.7, fill: COLORS.pos });
     s.text(endX + 4, yn + 2.2, `PV1-F ${PV_CABLE_MM2} mm\xB2 \u2212`, { size: 1.7 });
     let x = boxX + 2;
-    if (st.parallel > 1 && fuse) {
+    if (fuse) {
       s.rect(x, yp - 1, 4, 2, { fill: "#fff" });
       s.rect(x, yn - 1, 4, 2, { fill: "#fff" });
       s.text(x + 2, yn + 3, `gPV ${fuse} A`, { size: 1.5, anchor: "middle" });
@@ -3250,7 +3250,7 @@ function sheetStrings(c) {
   ], { numbered: true });
   const paralleled = c.strings.some((x) => x.parallel > 1);
   y = notes(s, y, "Protection", [
-    paralleled ? `Paralleled strings: gPV fuse ${fuse ?? "\u2014"} A in + and \u2212 of each (\u2265 1.56 \xD7 Isc = ${n1(1.56 * pv.iscA)} A${pv.maxSeriesFuseA ? `, \u2264 ${pv.maxSeriesFuseA} A panel max series fuse` : ""}).` : `One string per input: no back-feed, string fuses optional${fuse ? ` (if used: gPV ${fuse} A)` : ""}.`,
+    fuse ? `gPV string fuse ${fuse} A, 1000 V DC, in + and \u2212 of every string${paralleled ? " (required: strings are paralleled)" : ""} (\u2265 1.56 \xD7 Isc = ${n1(1.56 * pv.iscA)} A${pv.maxSeriesFuseA ? `, \u2264 ${pv.maxSeriesFuseA} A panel max series fuse` : ""}).` : `gPV string fuse in + and \u2212 of every string: no standard size between 1.56 \xD7 Isc = ${n1(1.56 * pv.iscA)} A and the panel's max series fuse; check the datasheet.`,
     `DC isolator per string, \u2265 1000 V DC, \u2265 32 A, lockable.`,
     `DC SPD Type 2 per MPPT, Ucpv \u2265 1.2 \xD7 ${n0(maxVoc)} = ${n0(1.2 * maxVoc)} V \u2192 ${spd} V DC class. Earth lead < 0.5 m.`,
     `Cable PV1-F ${PV_CABLE_MM2} mm\xB2 (\u2248 ${PV_CABLE_A} A free air) \u2265 1.56 \xD7 Isc = ${n1(1.56 * pv.iscA)} A per string \u2713. Voltage drop on E-7.`
