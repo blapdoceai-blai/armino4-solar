@@ -1,0 +1,214 @@
+import { useEffect, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { createClient, getQuoteRates, type Profile } from '../cloud/api';
+import { allowanceText, getBilling } from '../cloud/billing';
+import type { CompanyRates } from '../quote-terms';
+import { allSettled, doneCount, firstOpen, settled, type LocalChoices, type Step, type StepId } from '../onboarding';
+import { DefaultsCard, DetailsCard, LogoCard, TeamCard } from './CompanyScreen';
+import { RatesCard } from './QuoteScreen';
+import { InviteCard, SupplierList } from './SuppliersScreen';
+
+interface Props {
+  db: SupabaseClient;
+  profile: Profile;
+  steps: Step[];
+  choices: LocalChoices;
+  setChoices: (c: LocalChoices) => void;
+  /** Reload the profile (details, logo) and the guide's facts. */
+  refresh: () => Promise<void>;
+  /** Reload the guide's facts only (prices, suppliers, team, clients). */
+  reload: () => void;
+  open: (clientId: string) => void;
+}
+
+/** Get started: a newly signed-up installer company sets up details, logo, prices, suppliers, team and its first client. */
+export function SetupGuide({ db, profile, steps, choices, setChoices, refresh, reload, open }: Props) {
+  const [current, setCurrent] = useState<StepId>(() => firstOpen(steps));
+  const [allowance, setAllowance] = useState<string | null>(null);
+  useEffect(() => {
+    getBilling(db, profile.companyId)
+      .then((b) => setAllowance(allowanceText(b)))
+      .catch(() => setAllowance(null));
+  }, [db, profile.companyId]);
+
+  const i = Math.max(0, steps.findIndex((s) => s.id === current));
+  const step = steps[i]!;
+  const go = (d: number) => {
+    const next = steps[i + d];
+    if (next) setCurrent(next.id);
+  };
+  const skip = () => {
+    if (!choices.skipped.includes(step.id)) setChoices({ ...choices, skipped: [...choices.skipped, step.id] });
+    const after = steps.slice(i + 1).find((s) => !settled(s)) ?? steps[i + 1];
+    if (after) setCurrent(after.id);
+  };
+  const hide = () => {
+    if (window.confirm('Close the setup guide? Everything you set stays saved. You can open it again from the Company tab.')) setChoices({ ...choices, hidden: true });
+  };
+  const n = doneCount(steps);
+
+  return (
+    <div className="stack setup-guide">
+      <section className="card">
+        <div className="row-between">
+          <div>
+            <h2>Set up {profile.companyName}</h2>
+            <p className="muted small">
+              About 10 minutes. Each step saves on its own, so you can stop and come back. {allowance ?? 'Your first 3 quotes are free.'}
+            </p>
+          </div>
+          <span className={`pill ${allSettled(steps) ? 'pass' : ''}`}>
+            {n} of {steps.length} done
+          </span>
+        </div>
+        <ol className="setup-steps" aria-label="Setup steps">
+          {steps.map((s, k) => (
+            <li key={s.id}>
+              <button className={`setup-step${s.id === current ? ' current' : ''}`} aria-current={s.id === current ? 'step' : undefined} onClick={() => setCurrent(s.id)}>
+                <span className={`setup-mark ${s.done ? 'done' : s.skipped ? 'skipped' : ''}`} aria-hidden>
+                  {s.done ? '✓' : s.skipped ? '–' : k + 1}
+                </span>
+                <span>
+                  {s.title}
+                  <small className="muted">{s.done ? 'Done' : s.skipped ? 'Skipped for now' : s.optional ? 'Optional' : 'To do'}</small>
+                </span>
+              </button>
+            </li>
+          ))}
+        </ol>
+      </section>
+
+      <section className="card setup-intro">
+        <div className="row-between">
+          <h2>
+            Step {i + 1}. {step.title}
+          </h2>
+          {step.done && <span className="pill pass">Done</span>}
+        </div>
+        <p className="muted">{step.why}</p>
+      </section>
+
+      <StepBody step={step.id} db={db} profile={profile} refresh={refresh} reload={reload} open={open} />
+
+      <div className="row-between setup-nav">
+        <button className="ghost" disabled={i === 0} onClick={() => go(-1)}>
+          Back
+        </button>
+        <div className="row">
+          {step.optional && !step.done && (
+            <button className="ghost" onClick={skip}>
+              Skip for now
+            </button>
+          )}
+          {i < steps.length - 1 && (
+            <button className="primary" onClick={() => go(1)}>
+              Next: {steps[i + 1]!.title}
+            </button>
+          )}
+        </div>
+      </div>
+      <p className="muted small">
+        Everything here can be changed later on the Company and Suppliers tabs.{' '}
+        <button className="link" onClick={hide}>
+          Close the setup guide
+        </button>
+      </p>
+    </div>
+  );
+}
+
+function StepBody({ step, db, profile, refresh, reload, open }: { step: StepId } & Pick<Props, 'db' | 'profile' | 'refresh' | 'reload' | 'open'>) {
+  const isOwner = profile.role === 'owner';
+  switch (step) {
+    case 'details':
+      return <DetailsCard db={db} profile={profile} isOwner={isOwner} refresh={refresh} />;
+    case 'logo':
+      return <LogoCard db={db} company={profile.company} isOwner={isOwner} refresh={refresh} />;
+    case 'prices':
+      return <PricesStep db={db} companyId={profile.companyId} isOwner={isOwner} reload={reload} />;
+    case 'suppliers':
+      return (
+        <div className="stack">
+          <InviteCard db={db} company={profile.companyName} onChange={reload} />
+          <SupplierList db={db} />
+          <p className="muted small">
+            No supplier of your own yet? Skip this step: quotes then use the shared supplier list above, and every line shows whose price it is and its date.
+          </p>
+        </div>
+      );
+    case 'team':
+      return <TeamCard db={db} profile={profile} isOwner={isOwner} onChange={reload} />;
+    case 'client':
+      return <ClientStep db={db} reload={reload} open={open} />;
+  }
+}
+
+function PricesStep({ db, companyId, isOwner, reload }: { db: SupabaseClient; companyId: string; isOwner: boolean; reload: () => void }) {
+  const [rates, setRates] = useState<CompanyRates | null>(null);
+  const [err, setErr] = useState<string | null>(null);
+  useEffect(() => {
+    getQuoteRates(db, companyId).then(setRates).catch((e: Error) => setErr(e.message));
+  }, [db, companyId]);
+  const saved = (r: CompanyRates) => {
+    setRates(r);
+    reload();
+  };
+  if (err) return <div className="banner fail">{err}</div>;
+  if (!rates) return <p className="muted">Loading…</p>;
+  return (
+    <div className="stack">
+      <DefaultsCard db={db} companyId={companyId} rates={rates} isOwner={isOwner} onSaved={saved} />
+      <RatesCard rates={rates} cloud={{ db, companyId, isOwner }} onSaved={saved} />
+      <p className="muted small">
+        Not sure yet? Save the recommended labour and permit prices now and change them after your first few quotes. Every quote also stays editable on its own.
+      </p>
+    </div>
+  );
+}
+
+function ClientStep({ db, reload, open }: { db: SupabaseClient; reload: () => void; open: (id: string) => void }) {
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const create = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      const id = await createClient(db, name.trim(), address.trim());
+      reload();
+      open(id);
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <section className="card">
+      <h2>Add your first client</h2>
+      <div className="grid2">
+        <label>
+          Client name
+          <input value={name} maxLength={120} onChange={(e) => setName(e.target.value)} placeholder="e.g. Dela Cruz residence" />
+        </label>
+        <label>
+          Address
+          <input value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} placeholder="Street, barangay, city (optional)" />
+        </label>
+      </div>
+      <ol className="setup-next small">
+        <li>
+          On <strong>Project &amp; assumptions</strong>, scan the client's Meralco bill with your phone camera, or type the monthly kWh.
+        </li>
+        <li>Add the roof, wall or carport surfaces, with how many panels fit on each, then Save.</li>
+        <li>
+          <strong>Sizing</strong> shows Good, Better and Best options with safety checks, and <strong>Quote</strong> makes the PDF and the proposal link.
+        </li>
+      </ol>
+      {err && <div className="banner fail">{err}</div>}
+      <button className="primary" disabled={busy || name.trim().length < 2} onClick={create}>
+        {busy ? 'Creating…' : 'Create client and open'}
+      </button>
+    </section>
+  );
+}
