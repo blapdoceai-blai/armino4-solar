@@ -6,16 +6,21 @@ import {
   consentText,
   depositCheckoutBody,
   depositPhp,
+  depositWebhookUrl,
+  findWebhook,
   KEY,
   newToken,
   parseAccept,
+  paymongoError,
   publicView,
   readPaidSession,
+  readWebhook,
   returnBase,
   sha256Hex,
   stableStringify,
   TOKEN,
   type ProposalRow,
+  webhookCreateBody,
 } from './logic.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -226,4 +231,24 @@ Deno.test('PayMongo: deposit checkout body, paid session, keys and return addres
   assert(!KEY.test('pk_test_abcDEF123456'));
   assertEquals(returnBase('https://evil.example', undefined), 'https://armino4-solar.pages.dev');
   assertEquals(returnBase('http://localhost:5173', undefined), 'http://localhost:5173');
+});
+
+Deno.test('deposit webhook: address, reuse of an existing one, create body, errors', () => {
+  const co = 'aaaaaaaa-0000-0000-0000-000000000000';
+  const url = depositWebhookUrl('https://bokdj.supabase.co/', co);
+  assertEquals(url, `https://bokdj.supabase.co/functions/v1/paymongo-webhook?company=${co}`);
+  const hook = (id: string, u: string, status = 'enabled', secret: string | null = 'whsk_abc123') => ({
+    id,
+    type: 'webhook',
+    attributes: { url: u, status, secret_key: secret, events: ['checkout_session.payment.paid'], livemode: false },
+  });
+  const list = { data: [hook('hook_other', 'https://example.com/x'), hook('hook_mine', url, 'disabled')] };
+  assertEquals(findWebhook(list, url), { id: 'hook_mine', url, status: 'disabled', secret: 'whsk_abc123', events: ['checkout_session.payment.paid'] });
+  assertEquals(findWebhook({ data: [] }, url), null);
+  assertEquals(findWebhook({}, url), null);
+  assertEquals(readWebhook({ data: hook('hook_x', url, 'enabled', 'not-a-secret') })?.secret, null);
+  assertEquals(readWebhook({}), null);
+  assertEquals(webhookCreateBody(url), { data: { attributes: { url, events: ['checkout_session.payment.paid'] } } });
+  assertEquals(paymongoError({ errors: [{ detail: 'url is invalid' }, { detail: 'x' }] }, 400), 'url is invalid; x');
+  assertEquals(paymongoError(null as never, 500), 'PayMongo answered 500');
 });

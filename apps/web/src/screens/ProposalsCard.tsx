@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { QuoteRow } from '../cloud/api';
 import {
   checkPayment,
+  connectWebhook,
   createProposal,
   getDepositSettings,
   listProposals,
@@ -272,12 +273,22 @@ function DepositSettings({
       setMsg((e as Error).message);
     }
   };
+  const retryWebhook = async () => {
+    setMsg(null);
+    try {
+      const p = await connectWebhook(db);
+      onSaved(deposit, p);
+      setMsg(p.webhook ? 'Automatic payment confirmation is on.' : (p.webhook_error ?? 'Could not turn it on.'));
+    } catch (e) {
+      setMsg((e as Error).message);
+    }
+  };
 
   return (
     <details style={{ marginTop: 12 }}>
       <summary>
         Deposit settings ·{' '}
-        {pay?.connected ? `PayMongo connected (${pay.livemode ? 'live' : 'TEST mode'}, key ending ${pay.hint})` : 'PayMongo not connected'}
+        {pay?.connected ? `PayMongo connected (${pay.livemode ? 'live' : 'TEST mode'}, key ending ${pay.hint}${pay.webhook ? ', payments confirmed automatically' : ''})` : 'PayMongo not connected'}
       </summary>
       <div className="stack" style={{ marginTop: 8 }}>
         <div className="grid2">
@@ -306,6 +317,23 @@ function DepositSettings({
             Developers → API keys and paste the secret key. Start with the test key (sk_test_…) and switch to the live key when your account is activated.
             The key is stored on the server only; nobody can read it back.
           </p>
+          {pay?.connected && (
+            <p className="small">
+              {pay.webhook ? (
+                <>Automatic payment confirmation is on: when a client pays, the proposal shows as paid within seconds, even if they close the page.</>
+              ) : (
+                <>
+                  {pay.webhook_error ?? 'Automatic payment confirmation is off.'} Payments still show as paid when the client comes back to the link or you press
+                  Check payment.{' '}
+                  {isOwner && (
+                    <button className="ghost small" onClick={retryWebhook}>
+                      Turn on automatic confirmation
+                    </button>
+                  )}
+                </>
+              )}
+            </p>
+          )}
           {isOwner ? (
             <div className="row">
               <input type="password" className="grow" placeholder="sk_test_… or sk_live_…" value={key} onChange={(e) => setKey(e.target.value)} autoComplete="off" />

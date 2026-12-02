@@ -50,6 +50,10 @@ export interface PaidCheckout {
   amountPhp: number;
   method: string | null;
   livemode: boolean;
+  /** When PayMongo says the payment was made (ISO), or null. */
+  paidAt: string | null;
+  /** The checkout's metadata as the app set it (deposits: { kind: 'proposal_deposit', proposal_id }). */
+  metadata: Record<string, string>;
 }
 
 // deno-lint-ignore no-explicit-any
@@ -65,6 +69,11 @@ export function readEvent(body: J): { type: string; livemode: boolean; paid: Pai
   const payments: J[] = Array.isArray(session?.attributes?.payments) ? session.attributes.payments : [];
   const payment = payments.find((p) => p?.attributes?.status === 'paid');
   if (!ev?.id || !session?.id || !payment) return { type, livemode, paid: null };
+  const paidAtSec = Number(payment.attributes.paid_at);
+  const meta: Record<string, string> = {};
+  if (session.attributes?.metadata && typeof session.attributes.metadata === 'object') {
+    for (const [k, v] of Object.entries(session.attributes.metadata)) if (typeof v === 'string') meta[k] = v;
+  }
   return {
     type,
     livemode,
@@ -74,6 +83,32 @@ export function readEvent(body: J): { type: string; livemode: boolean; paid: Pai
       amountPhp: Number(payment.attributes.amount) / 100,
       method: payment.attributes.source?.type ?? payment.attributes.payment_method_type ?? null,
       livemode,
+      paidAt: Number.isFinite(paidAtSec) && paidAtSec > 0 ? new Date(paidAtSec * 1000).toISOString() : null,
+      metadata: meta,
     },
   };
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Deposits on the proposal link come from webhooks the app registered in each installer's own
+ * PayMongo account, at ...?company=<company_id>. Returns that company id, null for ARMINO4's own
+ * billing webhook (no ?company), or 'bad' for a malformed one.
+ */
+export function depositCompany(url: string): string | null | 'bad' {
+  let c: string | null;
+  try {
+    c = new URL(url).searchParams.get('company');
+  } catch {
+    return 'bad';
+  }
+  if (c === null) return null;
+  return UUID.test(c) ? c.toLowerCase() : 'bad';
+}
+
+/** The proposal a deposit checkout belongs to (set by the proposal function in the metadata), or null. */
+export function depositProposal(p: PaidCheckout): string | null {
+  const id = p.metadata.proposal_id;
+  return p.metadata.kind === 'proposal_deposit' && id && UUID.test(id) ? id.toLowerCase() : null;
 }
