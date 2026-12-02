@@ -357,3 +357,13 @@ table.sales-table.clickable tbody tr:hover, table.sales-table.clickable tbody tr
 .bill-retake ul { margin: 6px 0 8px; padding-left: 20px; }
 .bill-scan-result { margin: 6px 0; }
 input.bill-rate { width: 80px; text-align: right; margin: 0 2px; }
+
+/* Supplier price alerts (migration 38) */
+.price-alert-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 12px; }
+.price-alert-list > li { border-left: 4px solid var(--warn); padding: 8px 12px; background: var(--warn-bg); border-radius: 6px; }
+.price-alert-list > li.better { border-left-color: var(--pass); background: var(--pass-bg); }
+.price-alert-summary { margin: 6px 0 4px; font-weight: 500; }
+.price-alert-lines { margin: 0; padding-left: 18px; font-size: 13px; }
+.price-alert-lines li.up, .price-alert-lines li.out_of_stock, .price-alert-lines li.min_order, .price-alert-lines li.removed { color: var(--fail); }
+.price-alert-lines li.down { color: var(--pass); }
+.price-alert-lines li span { font-weight: 500; }

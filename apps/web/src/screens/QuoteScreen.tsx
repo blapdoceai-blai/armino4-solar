@@ -5,6 +5,7 @@ import type { Computed } from '../compute';
 import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
 import type { ProjectState, QuoteTermsInput } from '../state';
+import { PriceAlertsCard } from './PriceAlertsCard';
 import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
 import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
@@ -400,6 +401,8 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
           </div>
         )}
       </section>
+
+      {cloud && clientId && <PriceAlertsCard key={quotes.map((q) => q.id + q.status).join()} db={cloud.db} clientId={clientId} canEdit={cloud.canEdit} />}
 
       {cloud && clientId && (
         <ProposalsCard db={cloud.db} clientId={clientId} companyId={cloud.companyId} quotes={quotes} canEdit={cloud.canEdit} isOwner={cloud.isOwner} onChanged={refresh} />
