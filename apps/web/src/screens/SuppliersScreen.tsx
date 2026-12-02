@@ -40,7 +40,7 @@ export function SuppliersScreen({ db, profile }: { db: SupabaseClient; profile: 
   );
 }
 
-function InviteCard({ db, company }: { db: SupabaseClient; company: string }) {
+export function InviteCard({ db, company, onChange }: { db: SupabaseClient; company: string; onChange?: () => void }) {
   const [invites, setInvites] = useState<SupplierInvite[]>([]);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -71,6 +71,7 @@ function InviteCard({ db, company }: { db: SupabaseClient; company: string }) {
       const i = await inviteSupplier(db, note);
       setNote('');
       await load();
+      onChange?.();
       await copy(i);
       setMsg({ ok: true, text: 'Link made and the message copied. Paste it to your supplier by Messenger, Viber, SMS or email.' });
     } catch (e) {
@@ -147,7 +148,7 @@ function InviteCard({ db, company }: { db: SupabaseClient; company: string }) {
   );
 }
 
-function SupplierList({ db }: { db: SupabaseClient }) {
+export function SupplierList({ db }: { db: SupabaseClient }) {
   const [rows, setRows] = useState<InstallerSupplier[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
