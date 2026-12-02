@@ -3,7 +3,7 @@ import type { BomLine, BomSection } from '@armino4/solar-engine';
 import type { OptionView } from '../compute';
 import { peso, peso2 } from '../format';
 import type { ProjectState } from '../state';
-import { printMaterialsList } from '../materials-list';
+import { printMaterialsList, printPricedMaterialsList } from '../materials-list';
 
 interface Props {
   v: OptionView;
@@ -11,6 +11,7 @@ interface Props {
   goto: (tab: 'checks') => void;
   clientName: string;
   companyName?: string;
+  logoUrl?: string;
 }
 
 const SECTIONS: { id: BomSection; name: string }[] = [
@@ -25,7 +26,8 @@ const SECTIONS: { id: BomSection; name: string }[] = [
   { id: 'other', name: 'Other' },
 ];
 
-export function BomScreen({ v, set, goto, clientName, companyName }: Props) {
+export function BomScreen({ v, set, goto, clientName, companyName, logoUrl }: Props) {
+  const listInput = () => ({ lines: v.bom.lines, clientName, option: v.option.label, companyName, logoUrl, date: new Date().toISOString().slice(0, 10) });
   const label = v.option.label;
   const editKey = (l: BomLine) => `${label}:${l.itemId}`;
 
@@ -65,11 +67,16 @@ export function BomScreen({ v, set, goto, clientName, companyName }: Props) {
             <button
               className="small"
               title="Items, quantities and suppliers for your purchasing staff. No prices."
-              onClick={() =>
-                printMaterialsList({ lines: v.bom.lines, clientName, option: label, companyName, date: new Date().toISOString().slice(0, 10) })
-              }
+              onClick={() => printMaterialsList(listInput())}
             >
               Print materials list (no prices)
+            </button>
+            <button
+              className="small"
+              title="Internal copy: quantities, unit prices, line totals, supplier and price date, subtotals and totals per supplier."
+              onClick={() => printPricedMaterialsList(listInput())}
+            >
+              Print materials list (with prices)
             </button>
             <button className="ghost small" onClick={reset}>
               Reset to engine
