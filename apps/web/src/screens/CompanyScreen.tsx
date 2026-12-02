@@ -27,6 +27,7 @@ import {
 import { DEFAULT_TERMS } from '@armino4/solar-engine';
 import type { CompanyRates } from '../quote-terms';
 import { RatesCard } from './QuoteScreen';
+import { RemindersCard } from './RemindersCard';
 
 interface Props {
   db: SupabaseClient;
@@ -56,6 +57,7 @@ export function CompanyScreen({ db, profile, refresh }: Props) {
       {rates && <DefaultsCard db={db} companyId={profile.companyId} rates={rates} isOwner={isOwner} onSaved={setRates} />}
       {rates && <RatesCard rates={rates} cloud={{ db, companyId: profile.companyId, isOwner }} onSaved={setRates} />}
       <TeamCard db={db} profile={profile} isOwner={isOwner} />
+      <RemindersCard db={db} profile={profile} />
       <MeCard db={db} profile={profile} refresh={refresh} />
     </div>
   );
