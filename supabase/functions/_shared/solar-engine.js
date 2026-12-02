@@ -72,8 +72,8 @@ function atLeastHoursText(h) {
 function cleanBackupLoads(raw) {
   if (!Array.isArray(raw)) return void 0;
   const num = (x, max) => {
-    const n = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
-    return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : 0;
+    const n2 = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
+    return Number.isFinite(n2) && n2 >= 0 ? Math.min(n2, max) : 0;
   };
   return raw.slice(0, 60).flatMap((x, i) => {
     if (typeof x !== "object" || x === null) return [];
@@ -241,9 +241,9 @@ function mpptLimits(inv, mppt) {
   };
 }
 function totalInputs(inv) {
-  let n = 0;
-  for (let m = 1; m <= inv.mpptCount; m++) n += mpptLimits(inv, m).inputs;
-  return n;
+  let n2 = 0;
+  for (let m = 1; m <= inv.mpptCount; m++) n2 += mpptLimits(inv, m).inputs;
+  return n2;
 }
 function summariseMppts(strings, panel, a) {
   const mppts = [...new Set(strings.map((s) => s.mppt))].sort((x, y) => x - y);
@@ -258,8 +258,8 @@ function summariseMppts(strings, panel, a) {
       iscTotalA: ss.length * panel.iscA,
       impTotalA: ss.length * panel.impA,
       perInput: inputs.map((i) => {
-        const n = ss.filter((s) => s.input === i).length;
-        return { input: i, strings: n, iscA: n * panel.iscA, impA: n * panel.impA };
+        const n2 = ss.filter((s) => s.input === i).length;
+        return { input: i, strings: n2, iscA: n2 * panel.iscA, impA: n2 * panel.impA };
       }),
       surfaceIds: [...new Set(ss.map((s) => s.surfaceId))]
     };
@@ -269,9 +269,9 @@ function sameOrientation(x, y) {
   if (x.orientationFactor !== y.orientationFactor) return false;
   return x.direction === y.direction || x.direction === "unknown" || y.direction === "unknown";
 }
-function equalSplits(n, nMin, nMax) {
+function equalSplits(n2, nMin, nMax) {
   const out = [];
-  for (let k = 1; k <= n; k++) if (n % k === 0 && n / k >= nMin && n / k <= nMax) out.push({ k, len: n / k });
+  for (let k = 1; k <= n2; k++) if (n2 % k === 0 && n2 / k >= nMin && n2 / k <= nMax) out.push({ k, len: n2 / k });
   return out;
 }
 var StringAllocator = class {
@@ -292,11 +292,11 @@ var StringAllocator = class {
    * One MPPT if possible; otherwise a large surface spreads its equal strings over several MPPTs
    * (each string still on its own input, each MPPT holding one string length and one orientation).
    */
-  fit(surface, n) {
+  fit(surface, n2) {
     const cap = (s) => mpptLimits(this.inv, s.mppt).inputs;
     const maxA = (s) => mpptLimits(this.inv, s.mppt).maxInputCurrentA;
     const compatible = (s, len) => s.used === 0 || s.len === len && s.used < cap(s) && s.surfaces.every((x) => sameOrientation(x, surface));
-    const splits = equalSplits(n, this.nMin, this.nMax);
+    const splits = equalSplits(n2, this.nMin, this.nMax);
     const clipped = (s, k) => (s.used + k) * this.panel.impA > maxA(s);
     let fallback = null;
     for (const { k, len } of splits) {
@@ -321,14 +321,14 @@ var StringAllocator = class {
       for (const room of [(s) => Math.max(0, limit(s) - s.used), (s) => cap(s) - s.used]) {
         for (const s of order) {
           if (left === 0) break;
-          const n2 = Math.min(left, room(s) - (take.get(s.mppt) ?? 0));
-          if (n2 > 0) {
-            take.set(s.mppt, (take.get(s.mppt) ?? 0) + n2);
-            left -= n2;
+          const n3 = Math.min(left, room(s) - (take.get(s.mppt) ?? 0));
+          if (n3 > 0) {
+            take.set(s.mppt, (take.get(s.mppt) ?? 0) + n3);
+            left -= n3;
           }
         }
       }
-      const parts = [...take].map(([mppt, n2]) => ({ mppt, k: n2 }));
+      const parts = [...take].map(([mppt, n3]) => ({ mppt, k: n3 }));
       const clippedParts = parts.filter((x) => clipped(this.slots[x.mppt - 1], x.k)).length;
       if (left === 0 && parts.length > 1 && (!fallback || clippedParts === 0)) return { len, parts };
     }
@@ -338,8 +338,8 @@ var StringAllocator = class {
   hasRoomFor(surface) {
     return this.slots.some((s) => s.used === 0 || s.used < mpptLimits(this.inv, s.mppt).inputs && s.surfaces.every((x) => sameOrientation(x, surface)));
   }
-  place(surface, n) {
-    const f2 = this.fit(surface, n);
+  place(surface, n2) {
+    const f2 = this.fit(surface, n2);
     if (!f2) return false;
     for (const part of f2.parts) {
       const slot = this.slots[part.mppt - 1];
@@ -635,7 +635,7 @@ function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
     earthingClips: mid,
     railRuns
   };
-  const sp2 = (n) => n + Math.round(n * opt.sparesPct);
+  const sp2 = (n2) => n2 + Math.round(n2 * opt.sparesPct);
   const lFeetS = sp2(lFeet);
   return {
     rails,
@@ -657,9 +657,9 @@ function rowsFromArrays(arrays, perRow = 7) {
     let left = a.panels;
     const nRows = Math.ceil(left / perRow);
     for (let r = 0; r < nRows; r++) {
-      const n = Math.ceil(left / (nRows - r));
-      rows.push({ surfaceId: a.surfaceId, panels: n, orientation: "portrait" });
-      left -= n;
+      const n2 = Math.ceil(left / (nRows - r));
+      rows.push({ surfaceId: a.surfaceId, panels: n2, orientation: "portrait" });
+      left -= n2;
     }
   }
   return rows;
@@ -818,13 +818,13 @@ var DEFAULT_FINANCING_PLANS = [
 var r2 = (x) => Math.round(x * 100) / 100;
 var clamp01 = (x) => Math.min(1, Math.max(0, Number.isFinite(x) ? x : 0));
 function monthlyPayment(amount, plan) {
-  const n = Math.round(plan.termMonths);
-  if (amount <= 0 || n <= 0) return 0;
+  const n2 = Math.round(plan.termMonths);
+  if (amount <= 0 || n2 <= 0) return 0;
   const rate = Math.max(0, plan.rate);
-  if (plan.rateBasis === "addOnMonthly") return amount * (1 / n + rate);
+  if (plan.rateBasis === "addOnMonthly") return amount * (1 / n2 + rate);
   const i = rate / 12;
-  if (i === 0) return amount / n;
-  return amount * i / (1 - Math.pow(1 + i, -n));
+  if (i === 0) return amount / n2;
+  return amount * i / (1 - Math.pow(1 + i, -n2));
 }
 var planTermsText = (p2) => {
   if (p2.kind === "cash") return "Full price upfront";
@@ -933,13 +933,13 @@ var DEFAULT_TERMS = {
 function quoteBrownoutFrom(x) {
   if (typeof x !== "object" || x === null) return null;
   const r = x;
-  const n = (v, inf = false) => typeof v === "number" && Number.isFinite(v) ? v : inf && v === null ? Infinity : NaN;
+  const n2 = (v, inf = false) => typeof v === "number" && Number.isFinite(v) ? v : inf && v === null ? Infinity : NaN;
   const out = {
-    hoursTypical: n(r.hoursTypical, true),
-    hoursAllOn: n(r.hoursAllOn, true),
-    runningKw: n(r.runningKw),
-    dailyKwh: n(r.dailyKwh),
-    inverterKw: n(r.inverterKw),
+    hoursTypical: n2(r.hoursTypical, true),
+    hoursAllOn: n2(r.hoursAllOn, true),
+    runningKw: n2(r.runningKw),
+    dailyKwh: n2(r.dailyKwh),
+    inverterKw: n2(r.inverterKw),
     ...typeof r.efficiency === "number" ? { efficiency: r.efficiency } : {},
     loadNames: Array.isArray(r.loadNames) ? r.loadNames.map(String).slice(0, 60) : []
   };
@@ -1169,18 +1169,18 @@ var INVERTER_CURRENTS = {
 };
 
 // src/sizing.ts
-function runnerUps(ranked, chosen, brand, n = 2) {
+function runnerUps(ranked, chosen, brand, n2 = 2) {
   const rest = ranked.filter((x) => x !== chosen);
   const out = [];
   const seen = new Set(chosen ? [brand(chosen).toLowerCase()] : []);
   for (const x of rest) {
-    if (out.length >= n) break;
+    if (out.length >= n2) break;
     if (!seen.has(brand(x).toLowerCase())) {
       out.push(x);
       seen.add(brand(x).toLowerCase());
     }
   }
-  for (const x of rest) if (out.length < n && !out.includes(x)) out.push(x);
+  for (const x of rest) if (out.length < n2 && !out.includes(x)) out.push(x);
   return out;
 }
 function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
@@ -1193,7 +1193,7 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
   for (const s of ordered) {
     if (remaining <= 1e-9) break;
     const options = [];
-    for (let n2 = 1; n2 <= s.maxPanels; n2++) if (alloc.fit(s, n2)) options.push(n2);
+    for (let n3 = 1; n3 <= s.maxPanels; n3++) if (alloc.fit(s, n3)) options.push(n3);
     if (options.length === 0) {
       if (s.maxPanels > 0) {
         const reasons = [];
@@ -1211,10 +1211,10 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
       continue;
     }
     const need = Math.ceil(remaining / (perPanel * s.orientationFactor) - 1e-9);
-    const n = options.find((x) => x >= need) ?? options[options.length - 1];
-    alloc.place(s, n);
-    arrays.push({ surfaceId: s.id, panels: n });
-    remaining -= n * perPanel * s.orientationFactor;
+    const n2 = options.find((x) => x >= need) ?? options[options.length - 1];
+    alloc.place(s, n2);
+    arrays.push({ surfaceId: s.id, panels: n2 });
+    remaining -= n2 * perPanel * s.orientationFactor;
   }
   return { arrays, strings: alloc.strings, limitedBySite: remaining > 1e-9, skipped };
 }
@@ -1264,12 +1264,12 @@ function provisionalInverter(targetDailyKwh, input) {
   const fits = candidates(input);
   const first = pickInverter(Infinity, input);
   const largestPerBrand = [...new Set(fits.map((i) => i.brand))].map((brand) => fits.filter((i) => i.brand === brand).at(-1));
-  const placed = (inv) => fillSurfaces(targetDailyKwh, input.surfaces, input.panel, inv, input.assumptions).arrays.reduce((n, x) => n + x.panels, 0);
+  const placed = (inv) => fillSurfaces(targetDailyKwh, input.surfaces, input.panel, inv, input.assumptions).arrays.reduce((n2, x) => n2 + x.panels, 0);
   let best = first;
   let most = placed(first);
   for (const inv of largestPerBrand) {
-    const n = placed(inv);
-    if (n > most) [best, most] = [inv, n];
+    const n2 = placed(inv);
+    if (n2 > most) [best, most] = [inv, n2];
   }
   return best;
 }
@@ -2541,27 +2541,27 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   if (!panels.length) return void 0;
   const avoid = (input.avoidBrands ?? []).map((b2) => b2.toLowerCase());
   const raw = panels.map((panel) => {
-    let n = 0;
+    let n2 = 0;
     let kWp = 0;
     try {
       const r = computeProject({ ...input, panel });
       const o = r.options[1] ?? r.options[r.options.length - 1];
-      n = o?.option.production.panels ?? 0;
+      n2 = o?.option.production.panels ?? 0;
       kWp = o?.option.production.kWp ?? 0;
     } catch {
     }
-    const pr = pickPrices(input.prices, PRICE_GROUPS, { [panel.id]: n }).find((x) => x.itemId === panel.id);
+    const pr = pickPrices(input.prices, PRICE_GROUPS, { [panel.id]: n2 }).find((x) => x.itemId === panel.id);
     const w = phWarranty(panel.brand);
     const eligibility = avoid.includes(panel.brand.toLowerCase()) || !panel.tier1 || w === "no" ? 2 : w === "yes" ? 0 : 1;
     return {
       panel,
       phWarranty: w,
       eligibility,
-      panels: n,
+      panels: n2,
       kWp,
       unitPricePhp: pr?.unitPricePhp ?? null,
       supplier: pr?.supplier ?? null,
-      ...pr?.minQty && n < pr.minQty ? { shortOfMinQty: pr.minQty } : {},
+      ...pr?.minQty && n2 < pr.minQty ? { shortOfMinQty: pr.minQty } : {},
       phpPerW: pr ? pr.unitPricePhp / panel.watts : null
     };
   });
@@ -2614,8 +2614,8 @@ function batteryLifetimeCycles(x) {
   return x.cycleLife != null && x.dodPct != null ? Math.round(x.cycleLife * x.dodPct / 100) : null;
 }
 function batteryOutdoorRated(x) {
-  const n = Number(/IP(\d\d)/i.exec(x.ip ?? "")?.[1] ?? 0);
-  return n >= 65;
+  const n2 = Number(/IP(\d\d)/i.exec(x.ip ?? "")?.[1] ?? 0);
+  return n2 >= 65;
 }
 function batteryScore(x, inverters, supplyPhase, prices) {
   const p2 = unitPrice(prices, x.id);
@@ -3235,8 +3235,8 @@ function sheetStrings(c) {
     2,
     `${o.production.panels} \xD7 ${panelLabel(pv)} \xB7 ${c.strings.length} strings \xB7 ` + [...new Set(c.strings.map((x) => x.mppt))].map((m) => `${[...new Set(c.strings.filter((x) => x.mppt === m).map((x) => x.surfaceName))].join(" + ")} \u2192 MPPT ${m}`).join(", ")
   );
-  const n = c.strings.length;
-  const rowH = Math.min(30, (AREA.h - 10) / Math.max(1, n));
+  const n2 = c.strings.length;
+  const rowH = Math.min(30, (AREA.h - 10) / Math.max(1, n2));
   const maxShown = 12;
   const pw = 8;
   const pg = 1.6;
@@ -3299,7 +3299,7 @@ function sheetStrings(c) {
   }
   const limit = designDcLimitV(inv);
   const invTop = AREA.y + 4;
-  const invH = Math.max(60, n * rowH - 8);
+  const invH = Math.max(60, n2 * rowH - 8);
   s.rect(invX, invTop, 31, invH, { fill: "#fff8e1", stroke: "#8d6e00", width: 0.4 });
   const invLines = [
     ...wrap(inv.model, 29, 2),
@@ -3663,6 +3663,335 @@ html, body { margin: 0; padding: 0; background: #fff; }
 </style></head><body>${sheets.map((x) => `<div class="sheet">${x.svg}</div>`).join("")}</body></html>`;
 }
 
+// src/net-metering-pack.ts
+var MERALCO_NM_CHECKED = "2026-12-02";
+var MERALCO_PAGE = "https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/re-net-metering-application";
+var MERALCO_NM_FORMS = [
+  {
+    code: "application_form",
+    name: "Net Metering Application Form for Solar PV Systems",
+    version: "June 2026",
+    url: "https://www.meralco.com.ph/uploads/documents/legacy-documents/v3/net-metering/3b/meralco-doc-3b89fc1f6f585fa6.pdf"
+  },
+  {
+    code: "req_checklist",
+    name: "Documentary Requirements Checklist",
+    version: "June 2026",
+    url: "https://www.meralco.com.ph/uploads/documents/legacy-documents/v3/net-metering/d1/meralco-doc-d16de1e97a4937d1.pdf"
+  },
+  {
+    code: "annex",
+    name: "Application Annex (several panel, inverter or battery models)",
+    version: "June 2026",
+    url: "https://www.meralco.com.ph/uploads/documents/legacy-documents/v3/net-metering/36/meralco-doc-36720039cf9ed31d.pdf"
+  }
+];
+var MERALCO_NM_SOURCE = MERALCO_PAGE;
+var MERALCO_HOSTING_1PH = [
+  { kva: 10, kw: 7 },
+  { kva: 15, kw: 7 },
+  { kva: 25, kw: 10 },
+  { kva: 50, kw: 19 },
+  { kva: 100, kw: 38 }
+];
+var NET_METERING_CAP_KW = 100;
+var DOC05_CONFLICTS = [
+  "Doc 05 lists an as-built single-line diagram signed and sealed by a PEE and the engineer\u2019s Certificate of Compliance for net metering. Meralco\u2019s June 2026 checklist does not list either (only the CFEI, the Net Metering Agreement and the ERC fee). The pack includes both to be safe.",
+  "Doc 05 says the 100 kW net-metering cap was raised per DOE 2026. Meralco\u2019s page (read 2026-12-02) gives no cap, only transformer hosting limits. The app still flags systems over 100 kW.",
+  "Doc 05 puts the export credit at about \u20B15\u20136/kWh. Meralco credits the monthly blended generation cost; the app\u2019s savings use \u20B110.63/kWh (Meralco generation charge, Nov 2026) as a proxy."
+];
+var APPLICANT_LABEL = {
+  owner: "Residential \u2013 Individual (Owner)",
+  lessee: "Residential \u2013 Individual (Lessee)",
+  non_residential: "Non-residential"
+};
+var INSTALLATION_LABEL = { rooftop: "Rooftop", ground: "Ground-mounted", floating: "Floating" };
+function defaultNetMeteringForm(seed = {}) {
+  return {
+    applicantType: "owner",
+    can: "",
+    serviceId: "",
+    customerName: "",
+    serviceAddress: "",
+    contact: "",
+    email: "",
+    installationType: "rooftop",
+    installStart: "",
+    installEnd: "",
+    recMeter: true,
+    useRepresentative: true,
+    repName: "",
+    repPosition: "",
+    repContact: "",
+    repEmail: "",
+    repIdType: "",
+    repIdNo: "",
+    authKind: "letter",
+    nmaSignatory: "customer",
+    transformerKva: null,
+    ...seed
+  };
+}
+var r24 = (x) => Math.round(x * 100) / 100;
+var noBrand = (brand, model) => model.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? model.slice(brand.length + 1) : model;
+function netMeteringSystem(option, supplyPhase) {
+  const p2 = option.panel;
+  const inv = option.inverter;
+  const count = option.production.panels;
+  const kWp = r24(count * p2.watts / 1e3);
+  const three = inv.phase === "three" || supplyPhase === "three";
+  const b2 = option.battery;
+  return {
+    panel: { brand: p2.brand, model: noBrand(p2.brand, panelCode(p2) || p2.model), wp: p2.watts, count, kWp },
+    inverter: {
+      brand: inv.brand,
+      model: noBrand(inv.brand, inv.model),
+      acKwPerUnit: inv.acKw,
+      units: 1,
+      ratedVoltageV: three ? "400 (230 line to neutral)" : "230",
+      frequencyHz: 60,
+      phase: three ? "Three phase" : "Single phase",
+      totalAcKw: inv.acKw
+    },
+    battery: option.batteryCount > 0 ? {
+      brand: b2.brand,
+      model: noBrand(b2.brand, b2.model),
+      // The engine counts whole units on the inverter's battery bus: LV packs in parallel; an HV
+      // stack is one catalog unit. Check the real wiring against sheet E-4.
+      unitsInSeries: 1,
+      nominalVPerUnit: b2.nominalV,
+      parallelStrings: option.batteryCount,
+      ahPerUnit: b2.ah,
+      kwhPerUnit: b2.kwh,
+      transferSwitch: "Automatic",
+      totalKwh: r24(option.batteryKwh)
+    } : null,
+    dcAcRatio: r24(kWp / inv.acKw),
+    annualKwh: Math.round(option.production.dailyKwh * 365),
+    annexNeeded: false
+  };
+}
+function netMeteringWarnings(sys, form, ctx) {
+  const w = [];
+  if (ctx.exportMode !== "net-metering")
+    w.push({ level: "warn", text: "The design is set to zero export. Set Export to net metering in Project & assumptions so savings, permits and this pack agree." });
+  if (ctx.blockingChecks > 0) w.push({ level: "fail", text: `${ctx.blockingChecks} safety check(s) fail. Fix them before filing: the drawings say NOT FOR PERMIT.` });
+  if (sys.inverter.totalAcKw > NET_METERING_CAP_KW)
+    w.push({ level: "fail", text: `Inverter output ${sys.inverter.totalAcKw} kW is over the ${NET_METERING_CAP_KW} kW net-metering limit.` });
+  const tx = form.transformerKva;
+  if (sys.inverter.phase === "Single phase") {
+    const row = tx ? [...MERALCO_HOSTING_1PH].reverse().find((r) => r.kva <= tx) : null;
+    if (row && sys.inverter.totalAcKw > row.kw)
+      w.push({ level: "warn", text: `Meralco\u2019s indicative hosting capacity for a ${tx} kVA transformer is ${row.kw} kW, below this ${sys.inverter.totalAcKw} kW inverter. Meralco may approve less, or ask for a study.` });
+    else if (!tx && sys.inverter.totalAcKw > MERALCO_HOSTING_1PH[0].kw)
+      w.push({ level: "info", text: `Above ${MERALCO_HOSTING_1PH[0].kw} kW: on a 10\u201315 kVA transformer Meralco may approve less. Enter the transformer kVA (on the pole tag) to check.` });
+  }
+  const missing = [];
+  if (!form.customerName.trim()) missing.push("customer name");
+  if (!form.can.trim()) missing.push("Customer Account Number (CAN)");
+  if (!form.serviceId.trim()) missing.push("Service ID Number");
+  if (!form.serviceAddress.trim()) missing.push("service address");
+  if (!form.contact.trim()) missing.push("contact number");
+  if (!form.installStart || !form.installEnd) missing.push("installation dates");
+  if (form.useRepresentative && !form.repName.trim()) missing.push("representative\u2019s name");
+  if (form.useRepresentative && (!form.repIdType.trim() || !form.repIdNo.trim())) missing.push("representative\u2019s ID");
+  if (missing.length) w.push({ level: "warn", text: `Still blank on the pack: ${missing.join(", ")}.` });
+  if (form.can.trim() && !/^\d{10}$/.test(form.can.replace(/\D/g, "")))
+    w.push({ level: "info", text: "Meralco CANs are 10 digits. Check it against the bill." });
+  return w;
+}
+var esc2 = (s) => String(s).replace(/[&<>"']/g, (ch) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[ch]);
+var blank = (s, w = 60) => s.trim() ? esc2(s) : `<span class="blank" style="min-width:${w}mm"></span>`;
+var box = (on) => on ? "\u2612" : "\u2610";
+var dmy = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}/${iso.slice(0, 4)}` : "";
+var longDate = (iso) => /^\d{4}-\d{2}-\d{2}$/.test(iso) ? (/* @__PURE__ */ new Date(`${iso}T00:00:00Z`)).toLocaleDateString("en-PH", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" }) : iso;
+var n = (x, d = 2) => x.toLocaleString("en-PH", { maximumFractionDigits: d });
+var PACK_SHEETS = ["NM-1 Cover and checklist", "NM-2 Application form data", "NM-3 Technical summary", "NM-4 Authorization letter"];
+function netMeteringPackHtml(i) {
+  const { form: f2, installer } = i;
+  const sys = netMeteringSystem(i.option, i.supplyPhase);
+  const warnings = netMeteringWarnings(sys, f2, { blockingChecks: i.blockingChecks, exportMode: i.exportMode });
+  const total = PACK_SHEETS.length;
+  const client = f2.customerName.trim() || "Customer";
+  const page = (k, title, body) => `<section class="page">
+<header><div>${installer.logoUrl ? `<img src="${esc2(installer.logoUrl)}" alt="" class="logo">` : ""}<strong>${esc2(installer.name || "Installer")}</strong></div>
+<div class="right">Net-metering pack \xB7 ${esc2(client)}<br>${esc2(PACK_SHEETS[k].split(" ")[0])} \xB7 ${esc2(i.today)}</div></header>
+<h1>${esc2(title)}</h1>
+${body}
+<footer><span>${esc2(PEE_DISCLAIMER)}</span><span>Page ${k + 1} of ${total}</span></footer>
+</section>`;
+  const steps = [
+    ["Net Metering Application Form for Solar PV Systems (June 2026), signed by the customer", "Copy NM-2 onto Meralco\u2019s form.", null],
+    ["Documentary Requirements Checklist (June 2026)", "This page follows it.", null],
+    [`Application Annex`, sys.annexNeeded ? "Needed: more than one model." : "Not needed: one panel, one inverter and one battery model.", sys.annexNeeded ? null : true],
+    [
+      `${f2.authKind === "spa" ? "Special Power of Attorney" : "Authorization Letter"} and one valid ID of the representative`,
+      f2.useRepresentative ? "NM-4. Must name the representative and who signs the Net Metering Agreement." : "Not needed: the customer files in person.",
+      f2.useRepresentative ? null : true
+    ],
+    ["CFEI from the LGU", "Or, if deemed approved but not issued: the Acknowledgment Receipt and Official Receipt (JMC No. 001 s. 2026, Sec. 6.4.3).", null],
+    ["Amended Net Metering Agreement and Fixed-Asset Boundary Document", "Meralco provides them. Notarization not mandatory; e-signatures allowed (ERC advisory 22 Sep 2025).", null],
+    ["ERC Certificate of Compliance fee, \u20B11,500", "Paid through ERC\u2013LBP Link.BizPortal on the ERC Statement of Account.", null],
+    [
+      f2.recMeter ? "REC meter: customer accepts" : "REC meter declined: notarized affidavit and waiver",
+      f2.recMeter ? "Meralco installs the REC meter." : "Meralco provides the affidavit form; it must be notarized.",
+      null
+    ],
+    ["Difference in meter cost, if the old meter is replaced", "At most \u20B13,000 for residential customers.", null],
+    ["Doc 05 also lists: as-built single-line diagram signed and sealed by the PEE, and the engineer\u2019s Certificate of Compliance", `Sheet E-5 of drawing set Rev ${i.drawings.revision} (${i.drawings.date}). Not on Meralco\u2019s June 2026 list.`, null]
+  ];
+  const nm1 = page(
+    0,
+    "Meralco net-metering application pack",
+    `<table class="kv kv4">
+<tr><th>Customer</th><td>${esc2(client)}</td><th>CAN</th><td>${blank(f2.can, 40)}</td></tr>
+<tr><th>Service address</th><td colspan="3">${blank(f2.serviceAddress, 120)}</td></tr>
+<tr><th>System</th><td colspan="3">${n(sys.panel.kWp)} kWp solar PV, ${n(sys.inverter.totalAcKw)} kW ${esc2(sys.inverter.phase.toLowerCase())} inverter${sys.battery ? `, ${n(sys.battery.totalKwh)} kWh battery` : ""} (${esc2(i.option.label)} option)</td></tr>
+<tr><th>Installer</th><td colspan="3">${esc2(installer.name)}${installer.address ? `, ${esc2(installer.address)}` : ""}${installer.contact ? ` \xB7 ${esc2(installer.contact)}` : ""}</td></tr>
+</table>
+<h2>In this pack</h2>
+<ol class="tight">${PACK_SHEETS.map((s) => `<li>${esc2(s)}</li>`).join("")}<li>File with it: permit drawing set E-1 to E-7, Rev ${esc2(i.drawings.revision)} (signed and sealed)</li></ol>
+${warnings.length ? `<h2>Check before filing</h2><ul class="warn">${warnings.map((w) => `<li class="${w.level}">${esc2(w.text)}</li>`).join("")}</ul>` : ""}
+<h2>Meralco documentary requirements (June 2026 checklist)</h2>
+<table class="grid"><tr><th style="width:8mm"></th><th>Document</th><th>Notes</th></tr>
+${steps.map(([d, note, done]) => `<tr><td class="c">${box(!!done)}</td><td>${esc2(d)}</td><td>${esc2(note)}</td></tr>`).join("")}
+</table>
+<h2>Where doc 05 and Meralco differ</h2>
+<ul class="small">${DOC05_CONFLICTS.map((c) => `<li>${esc2(c)}</li>`).join("")}</ul>
+<p class="small muted">Requirements read on ${MERALCO_NM_CHECKED} from ${esc2(MERALCO_PAGE)} and its June 2026 forms. Rules change: check Meralco\u2019s page before each filing. Stages: application, evaluation (Distribution Impact Study), inspection, completion (agreement), energization and commissioning; Meralco then files with the ERC.</p>`
+  );
+  const row = (label, value) => `<tr><th>${esc2(label)}</th><td>${value}</td></tr>`;
+  const nm2 = page(
+    1,
+    "Application form data (copy onto Meralco\u2019s June 2026 form)",
+    `<p class="small muted">Meralco\u2019s own Net Metering Application Form for Solar PV Systems must be used. These are the entries for each box, from the client file and the saved design.</p>
+<h2>Type of applicant</h2>
+<p>${["owner", "lessee", "non_residential"].map((t) => `${box(f2.applicantType === t)} ${esc2(APPLICANT_LABEL[t])}`).join(" &nbsp; ")}</p>
+<h2>I. Customer information</h2>
+<table class="kv">
+${row("Full customer name", blank(f2.customerName))}
+${row("Customer Account Number (CAN)", blank(f2.can, 40))}
+${row("Service ID Number", blank(f2.serviceId, 40))}
+${row("Service address (location of the PV system)", blank(f2.serviceAddress, 100))}
+${row("Contact number", blank(f2.contact, 40))}
+${row("Email address", blank(f2.email, 60))}
+${f2.useRepresentative ? `${row("Authorized representative", blank(f2.repName))}${row("Representative contact number", blank(f2.repContact, 40))}${row("Representative email", blank(f2.repEmail, 60))}` : row("Authorized representative", "None: the customer files in person")}
+</table>
+<h2>II. Installation details</h2>
+<table class="kv">
+${row("Installation start date (dd/mm/yyyy)", blank(dmy(f2.installStart), 30))}
+${row("Installation completion date (dd/mm/yyyy)", blank(dmy(f2.installEnd), 30))}
+${row("Name of solar company / installer", esc2(installer.name))}
+${row("Type of installation", ["rooftop", "ground", "floating"].map((t) => `${box(f2.installationType === t)} ${INSTALLATION_LABEL[t]}`).join(" &nbsp; "))}
+${row("REC meter", `${box(f2.recMeter)} Yes &nbsp; ${box(!f2.recMeter)} No (affidavit and waiver)`)}
+</table>
+<h2>III.A Solar PV panels</h2>
+<table class="kv">
+${row("Manufacturer / brand", esc2(sys.panel.brand))}
+${row("Model", esc2(sys.panel.model))}
+${row("Rated capacity per panel (Wp)", n(sys.panel.wp, 0))}
+${row("Number of panels", n(sys.panel.count, 0))}
+${row("Total installed capacity (kWp)", n(sys.panel.kWp))}
+</table>
+<h2>III.B Inverter</h2>
+<table class="kv">
+${row("Manufacturer / brand", esc2(sys.inverter.brand))}
+${row("Model", esc2(sys.inverter.model))}
+${row("Max AC power per unit (kW)", n(sys.inverter.acKwPerUnit))}
+${row("Number of units", String(sys.inverter.units))}
+${row("Rated AC voltage (V)", esc2(sys.inverter.ratedVoltageV))}
+${row("Rated frequency (Hz)", String(sys.inverter.frequencyHz))}
+${row("Single or three phase", esc2(sys.inverter.phase))}
+${row("Total inverter AC max output (kW)", n(sys.inverter.totalAcKw))}
+</table>
+<h2>III.C Battery (optional)</h2>
+${sys.battery ? `<table class="kv">
+${row("Manufacturer / brand", esc2(sys.battery.brand))}
+${row("Model", esc2(sys.battery.model))}
+${row("Units in series", String(sys.battery.unitsInSeries))}
+${row("Nominal voltage per unit (V)", n(sys.battery.nominalVPerUnit, 1))}
+${row("Parallel strings", String(sys.battery.parallelStrings))}
+${row("Ah per unit / kWh per unit", `${n(sys.battery.ahPerUnit, 0)} Ah / ${n(sys.battery.kwhPerUnit)} kWh`)}
+${row("Transfer switch", `${box(true)} Automatic &nbsp; ${box(false)} Manual`)}
+${row("Total battery capacity (kWh)", n(sys.battery.totalKwh))}
+</table>` : "<p>No battery in this design: leave III.C blank.</p>"}
+<h2>IV. Declaration</h2>
+<p class="small">Signed by the customer${f2.useRepresentative ? " (or the authorized representative, per NM-4)" : ""}: name, signature and date on Meralco\u2019s form.</p>`
+  );
+  const strings = namedStrings({ option: i.option, panel: i.option.panel, surfaces: i.surfaces });
+  const nm3 = page(
+    2,
+    "Technical summary for Meralco evaluation",
+    `<table class="kv">
+${row("PV array", `${n(sys.panel.count, 0)} \xD7 ${esc2(sys.panel.brand)} ${esc2(sys.panel.model)} ${n(sys.panel.wp, 0)} Wp = ${n(sys.panel.kWp)} kWp`)}
+${row("Inverter", `${esc2(sys.inverter.brand)} ${esc2(sys.inverter.model)}, ${n(sys.inverter.totalAcKw)} kW AC, ${esc2(sys.inverter.phase.toLowerCase())}, ${esc2(sys.inverter.ratedVoltageV)} V, 60 Hz`)}
+${row("DC/AC ratio", n(sys.dcAcRatio))}
+${row("Battery", sys.battery ? `${sys.battery.parallelStrings} \xD7 ${esc2(sys.battery.brand)} ${esc2(sys.battery.model)} = ${n(sys.battery.totalKwh)} kWh, automatic transfer` : "None")}
+${row("Estimated generation", `${n(sys.annualKwh, 0)} kWh per year (${n(i.option.production.dailyKwh, 1)} kWh/day; ${esc2(String(i.option.assumptions.peakSunHours))} sun hours, ${esc2(String(Math.round(i.option.assumptions.derating * 100)))} % derating)`)}
+${row("Interconnection", `Inverter GRID port to the main panel, on the customer side of the Meralco meter. Single-line diagram: sheet E-5, Rev ${esc2(i.drawings.revision)}.`)}
+${row("Distribution transformer", f2.transformerKva ? `${n(f2.transformerKva, 0)} kVA` : blank("", 30) + " kVA (pole tag)")}
+</table>
+<h2>PV strings</h2>
+<table class="grid"><tr><th>String</th><th>Surface</th><th>Panels in series</th><th>MPPT / input</th><th>Voc at STC (V)</th><th>Voc cold (V)</th></tr>
+${strings.map((s) => `<tr><td>${esc2(s.name)}</td><td>${esc2(s.surfaceName)}</td><td class="c">${s.series}</td><td class="c">${s.mppt} / ${s.input}</td><td class="c">${n(s.vocStcV, 1)}</td><td class="c">${n(s.vocColdV, 1)}</td></tr>`).join("")}
+</table>
+<h2>Grid protection to confirm at commissioning</h2>
+<ul class="small">
+<li>Anti-islanding: the inverter disconnects within 2 seconds of a grid outage and reconnects only after the grid has been back for 10 minutes (Meralco).</li>
+<li>Inverter grid code / country setting and the export setting match net metering (export allowed, no zero-export limit).</li>
+<li>${sys.battery ? "Back-up (EPS) loads stay isolated from the grid during an outage (automatic transfer inside the inverter)." : "No battery back-up."}</li>
+<li>Commissioning test results (Voc, polarity, insulation, earth resistance) are on the app\u2019s commissioning report.</li>
+</ul>
+<h2>REC meter</h2>
+<p class="small">${f2.recMeter ? "The customer accepts the Renewable Energy Certificate (REC) meter." : `The customer declines the REC meter. Meralco\u2019s notarized affidavit and waiver estimates the yearly kWh from the installed capacity and a capacity factor (rooftop 18.05 %). The app\u2019s own estimate is ${n(sys.annualKwh, 0)} kWh per year.`}</p>`
+  );
+  const doc = f2.authKind === "spa" ? "Special Power of Attorney" : "Authorization Letter";
+  const nm4 = page(
+    3,
+    doc,
+    f2.useRepresentative ? `<p class="right">${esc2(longDate(i.today))}</p>
+<p>MANILA ELECTRIC COMPANY (Meralco)<br>Net Metering / Distributed Energy Resources<br>Business Center serving: ${blank("", 60)}</p>
+<p>Re: Net-metering application, CAN ${blank(f2.can, 40)}, Service ID ${blank(f2.serviceId, 30)}</p>
+<p>I, <strong>${blank(f2.customerName)}</strong>, the ${f2.applicantType === "lessee" ? "lessee" : "registered customer"} of the account above at ${blank(f2.serviceAddress, 100)}, authorize <strong>${blank(f2.repName)}</strong>${f2.repPosition.trim() ? `, ${esc2(f2.repPosition)}` : ""} of <strong>${esc2(installer.name)}</strong>, to file and follow up my net-metering application for a ${n(sys.panel.kWp)} kWp solar PV system, to submit and receive documents, and to sign the forms that Meralco requires for this application on my behalf.</p>
+<p>The <strong>Net Metering Agreement</strong> will be signed by: ${box(f2.nmaSignatory === "customer")} me, the customer &nbsp; ${box(f2.nmaSignatory === "representative")} the representative named above.</p>
+<p>The representative will present one valid ID: ${blank(f2.repIdType, 40)} No. ${blank(f2.repIdNo, 40)}.</p>
+<table class="sign"><tr>
+<td><div class="line"></div>${blank(f2.customerName)}<br><span class="small">Customer (signature over printed name)</span><br><span class="small">Valid ID: ____________________</span></td>
+<td><div class="line"></div>${blank(f2.repName)}<br><span class="small">Authorized representative (specimen signature)</span><br><span class="small">${f2.repContact.trim() ? esc2(f2.repContact) : ""}${f2.repEmail.trim() ? ` \xB7 ${esc2(f2.repEmail)}` : ""}</span></td>
+</tr></table>
+${f2.authKind === "spa" ? '<p class="small muted">A Special Power of Attorney must be notarized. Attach copies of both IDs.</p>' : '<p class="small muted">Attach a copy of the customer\u2019s ID and the representative\u2019s ID.</p>'}` : "<p>Not needed: the customer files the application in person.</p>"
+  );
+  return `<!doctype html><html><head><meta charset="utf-8"><title>Net-metering pack \xB7 ${esc2(client)}</title>
+<style>
+@page { size: A4 portrait; margin: 12mm 14mm; }
+* { box-sizing: border-box; }
+body { font: 9pt/1.25 system-ui, -apple-system, 'Segoe UI', Arial, sans-serif; color: #111; background: #fff; margin: 0; }
+.page { display: flex; flex-direction: column; min-height: 268mm; break-after: page; }
+.page:last-child { break-after: auto; }
+header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1.5px solid #111; padding-bottom: 4px; margin-bottom: 6px; }
+header .logo { height: 10mm; vertical-align: middle; margin-right: 6px; }
+.right { text-align: right; }
+h1 { font-size: 13pt; margin: 2px 0 4px; } h2 { font-size: 10pt; margin: 6px 0 2px; border-bottom: 1px solid #bbb; }
+table { border-collapse: collapse; width: 100%; }
+.kv th { text-align: left; font-weight: 600; width: 38%; vertical-align: top; padding: 1px 6px 1px 0; }
+.kv td { padding: 1px 0; border-bottom: 1px dotted #bbb; }
+.kv4 th { width: 16%; } .kv4 td { width: 34%; }
+.grid th, .grid td { border: 1px solid #999; padding: 1px 4px; vertical-align: top; }
+.grid th { background: #f2f2f2; text-align: left; }
+.c { text-align: center; }
+.blank { display: inline-block; border-bottom: 1px solid #111; height: 1.1em; vertical-align: bottom; }
+.small { font-size: 8pt; } ul, ol { margin: 2px 0; } .muted { color: #555; } .tight li { margin: 0; }
+ul.warn { padding-left: 16px; } ul.warn li.fail { color: #a00; font-weight: 600; } ul.warn li.warn { color: #8a5a00; }
+.sign td { width: 50%; padding: 18mm 8mm 0 0; vertical-align: top; } .sign .line { border-top: 1px solid #111; margin-bottom: 2px; }
+footer { margin-top: auto; display: flex; justify-content: space-between; border-top: 1px solid #999; padding-top: 3px; font-size: 8pt; color: #333; }
+</style></head><body>
+${nm1}
+${nm2}
+${nm3}
+${nm4}
+</body></html>`;
+}
+
 // src/commissioning.ts
 var COMMISSIONING_RULES_CHECKED = "2026-12-01";
 var DEFAULT_TC_VOC_PCT = -0.28;
@@ -3673,9 +4002,9 @@ function expectedStrings(strings, panel, surfaces, a) {
   const seen = /* @__PURE__ */ new Map();
   return sorted.map((s) => {
     const base5 = `M${s.mppt}-${s.input}`;
-    const n = seen.get(base5) ?? 0;
-    seen.set(base5, n + 1);
-    const letter = String.fromCharCode(97 + n);
+    const n2 = seen.get(base5) ?? 0;
+    seen.set(base5, n2 + 1);
+    const letter = String.fromCharCode(97 + n2);
     return {
       key: `${base5}${letter}`,
       label: `MPPT ${s.mppt} \xB7 input ${s.input} \xB7 string ${letter}`,
@@ -3803,6 +4132,7 @@ function assessEarthing(ohm) {
 }
 export {
   AC_BREAKERS_A,
+  APPLICANT_LABEL,
   BACKUP_LOAD_PRESETS,
   BOM_ITEMS,
   CLASS_T_FUSES_A,
@@ -3815,11 +4145,19 @@ export {
   DEFAULT_RUNS,
   DEFAULT_TC_VOC_PCT,
   DEFAULT_TERMS,
+  DOC05_CONFLICTS,
   EARTH_TARGET_OHM,
   ENGINE_VERSION,
   FINANCING_AS_OF,
   IDEAL_ROOF,
+  INSTALLATION_LABEL,
   MATCH_TOLERANCE_V,
+  MERALCO_HOSTING_1PH,
+  MERALCO_NM_CHECKED,
+  MERALCO_NM_FORMS,
+  MERALCO_NM_SOURCE,
+  NET_METERING_CAP_KW,
+  PACK_SHEETS,
   PAGE_H,
   PAGE_W,
   PEE_DISCLAIMER,
@@ -3867,6 +4205,7 @@ export {
   datasheets_2026_11_30_exports as datasheets,
   datasheets_2026_12_01_exports as datasheets202612,
   dcSpdClassV,
+  defaultNetMeteringForm,
   defaultOrientationFactor,
   designDcLimitV,
   deye_2026_11_30_exports as deye,
@@ -3902,6 +4241,9 @@ export {
   mountingQuantities,
   mpptLimits,
   namedStrings,
+  netMeteringPackHtml,
+  netMeteringSystem,
+  netMeteringWarnings,
   nightCoverage,
   offers_2026_11_30_exports as offers,
   offset,

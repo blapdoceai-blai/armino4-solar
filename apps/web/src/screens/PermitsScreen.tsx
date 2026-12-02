@@ -27,6 +27,7 @@ import {
 } from '../permits';
 import { printHtml } from '../print';
 import { serialByKey } from '../cloud/serial';
+import { NetMeteringCard } from './NetMeteringCard';
 
 interface Props {
   p: ProjectState;
@@ -280,6 +281,10 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud 
           )}
         </div>
       </section>
+
+      {loaded && (
+        <NetMeteringCard p={p} v={v} companyName={companyName} logoUrl={logoUrl} docs={docs} cloud={cloud} run={run} busy={busy} />
+      )}
 
       {!loaded && <p className="muted">Loading permits…</p>}
       {loaded &&

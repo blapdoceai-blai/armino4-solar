@@ -5,7 +5,9 @@
  * Rules change. Everything here was checked on PERMIT_RULES_CHECKED against:
  *  - doc 05 (project spec): LGU electrical permit, CFEI, CoC, JMC No. 001 s. 2026 deadlines.
  *  - Meralco "Apply for Net Metering" page (six stages, June 2026 forms, ₱1,500 ERC CoC fee,
- *    meter-cost difference ≤ ₱3,000 for residential), read 2026-12-01.
+ *    meter-cost difference ≤ ₱3,000 for residential), read 2026-12-01, and again 2026-12-02 with its June 2026
+ *    Documentary Requirements Checklist and Application Form (net-metering pack, packages/solar-engine
+ *    src/net-metering-pack.ts).
  *  - Meralco "Solar and Net Metering" FAQ and Distributed Energy Resources page (SGF zero-export
  *    own-use notification, Building Permit, ERC CoC exemption for households), read 2026-12-01.
  *  - DOE advisory on fast-tracking net metering (Meralco lists it as 30 March 2026): 10 working days
@@ -13,7 +15,7 @@
  * Verify with the LGU and Meralco at the time of each job (doc 05).
  */
 
-export const PERMIT_RULES_CHECKED = '2026-12-01';
+export const PERMIT_RULES_CHECKED = '2026-12-02';
 
 export type PermitStatus = 'not_started' | 'preparing' | 'submitted' | 'approved' | 'rejected' | 'not_needed';
 
@@ -27,7 +29,7 @@ export const STATUS_LABEL: Record<PermitStatus, string> = {
 };
 
 /** Files the app makes itself and can file against a requirement. */
-export type AutoDoc = 'drawing_set' | 'quote';
+export type AutoDoc = 'drawing_set' | 'quote' | 'net_metering_pack';
 
 export interface Requirement {
   code: string;
@@ -190,16 +192,29 @@ export const PERMIT_STEPS: StepDef[] = [
         ? { applies: 'required', why: 'The design exports surplus under net metering (up to 100 kW).' }
         : { applies: 'not_needed', why: 'Zero-export design. Apply only if the client wants export credits.' },
     requirements: [
-      { code: 'application_form', label: 'Net Metering Application Form for Solar PV (June 2026 version)' },
-      { code: 'req_checklist', label: 'Documentary Requirements Checklist (June 2026)' },
-      { code: 'annex', label: 'Application Annex (if several panel, inverter or battery models)' },
-      { code: 'rep_id', label: 'Authorization letter and one valid ID (if the installer files for the client)' },
-      { code: 'sealed_plans', label: 'Electrical plan signed and sealed by the PEE', hint: 'Meralco DER rules list it. Confirm against the June 2026 checklist.' },
+      {
+        code: 'application_form',
+        label: 'Net Metering Application Form for Solar PV (June 2026 version), signed',
+        auto: 'net_metering_pack',
+        hint: 'Net-metering pack sheet NM-2 has every entry for Meralco’s form, filled in from this design.',
+      },
+      { code: 'req_checklist', label: 'Documentary Requirements Checklist (June 2026)', hint: 'Pack sheet NM-1 follows it.' },
+      { code: 'annex', label: 'Application Annex (only if several panel, inverter or battery models)' },
+      {
+        code: 'rep_id',
+        label: 'Authorization Letter / SPA and one valid ID of the representative (if the installer files for the client)',
+        hint: 'Pack sheet NM-4. It must name the representative and who signs the Net Metering Agreement.',
+      },
+      {
+        code: 'sealed_plans',
+        label: 'As-built single-line diagram signed and sealed by the PEE, and the engineer’s CoC',
+        hint: 'Doc 05 lists these; Meralco’s June 2026 checklist does not. Bring them anyway until Billy confirms which is current.',
+      },
       { code: 'system_quote', label: 'System details (panel, inverter, battery)', auto: 'quote' },
-      { code: 'cfei', label: 'CFEI (or the deemed-approved receiving copy)' },
-      { code: 'nma', label: 'Net Metering Agreement and Fixed-Asset Boundary Document, signed (e-signature allowed)' },
-      { code: 'rec_meter', label: 'REC meter decision (if declined: notarized affidavit and waiver)' },
-      { code: 'meter_paid', label: 'Charges paid before commissioning (meter-cost difference, if any)' },
+      { code: 'cfei', label: 'CFEI (or, if deemed approved: Acknowledgment Receipt and Official Receipt, JMC No. 001 s. 2026 §6.4.3)' },
+      { code: 'nma', label: 'Amended Net Metering Agreement and Fixed-Asset Boundary Document, signed (Meralco provides; e-signature allowed, notarization not mandatory)' },
+      { code: 'rec_meter', label: 'REC meter decision (if declined: Meralco’s notarized affidavit and waiver)' },
+      { code: 'meter_paid', label: 'Difference in meter cost paid, if the old meter is replaced (max ₱3,000 residential)' },
       { code: 'commissioning', label: 'Bidirectional meter installed and grid-safety tests passed' },
     ],
     deadline: {
@@ -213,7 +228,7 @@ export const PERMIT_STEPS: StepDef[] = [
       'Exports are credited at the monthly blended generation cost, as bill credits, not cash.',
       'Hosting capacity is limited by the transformer (about 7 kW on a 10–15 kVA, 10 kW on 25 kVA). Meralco can approve less than asked.',
     ],
-    source: 'Meralco Apply for Net Metering page (read 2026-12-01)',
+    source: 'Meralco RE Net-Metering Application page and June 2026 checklist and form (read 2026-12-02); doc 05',
   },
   {
     code: 'erc_coc',
@@ -226,7 +241,7 @@ export const PERMIT_STEPS: StepDef[] = [
         : { applies: 'check', why: 'Zero export: households and medical facilities are exempt. Businesses need one.' },
     requirements: [
       { code: 'erc_soa', label: 'ERC Statement of Account' },
-      { code: 'erc_paid', label: 'ERC fee paid (₱1,500)' },
+      { code: 'erc_paid', label: 'ERC fee paid (₱1,500, through ERC–LBP Link.BizPortal)' },
       { code: 'erc_coc', label: 'ERC Certificate of Compliance (copy)' },
     ],
     fees: '₱1,500 (ERC CoC application fee, per the ERC Statement of Account).',
@@ -250,7 +265,7 @@ export interface FiledDoc {
   id: string;
   stepCode: string;
   reqCode: string | null;
-  kind: 'upload' | 'drawing_set' | 'quote';
+  kind: 'upload' | 'drawing_set' | 'quote' | 'net_metering_pack';
   name: string;
 }
 
