@@ -108,6 +108,11 @@ export class Svg {
     return this;
   }
 
+  /** An image fitted inside the box, right-aligned and centred vertically (logos). */
+  image(x: number, y: number, w: number, h: number, href: string): this {
+    return this.raw(`<image x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" href="${esc(href)}" preserveAspectRatio="xMaxYMid meet"/>`);
+  }
+
   /** Earth symbol hanging below (x, y). */
   earth(x: number, y: number, color = '#2e7d32'): this {
     this.line(x, y, x, y + 2, { stroke: color });

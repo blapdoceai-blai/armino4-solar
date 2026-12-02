@@ -81,7 +81,7 @@ async function view(admin: SupabaseClient, p: Portal) {
     .eq('id', p.id);
 
   const [co, cl, w, t, v, k, ph, job, pr] = await Promise.all([
-    admin.from('companies').select('name, brand_name, address, contact').eq('id', p.company_id).single(),
+    admin.from('companies').select('name, brand_name, address, contact, tin, logo_path').eq('id', p.company_id).single(),
     admin.from('clients').select('name, address').eq('id', p.client_id).single(),
     admin.from('aftersales_warranties').select('code, label, product, serials, start_on, product_years, performance_years, registered_on').eq('client_id', p.client_id),
     admin.from('aftersales_tasks').select('code, every_months, enabled').eq('client_id', p.client_id),
@@ -105,7 +105,7 @@ async function view(admin: SupabaseClient, p: Portal) {
 
   return {
     today: manilaDate(),
-    company: { name: co.data!.brand_name || co.data!.name, address: co.data!.address ?? null, contact: co.data!.contact ?? null },
+    company: { name: co.data!.brand_name || co.data!.name, address: co.data!.address ?? null, contact: co.data!.contact ?? null, logoPath: co.data!.logo_path ?? null },
     client: { name: cl.data!.name, address: cl.data!.address ?? null },
     supportContact: p.support_contact,
     welcomeNote: p.welcome_note,

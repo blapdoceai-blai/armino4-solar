@@ -34,6 +34,7 @@ interface Props {
   set: (fn: (s: ProjectState) => ProjectState) => void;
   goto: (tab: 'drawings' | 'quote') => void;
   companyName?: string;
+  logoUrl?: string;
   cloud: { db: SupabaseClient; companyId: string; clientId: string; canEdit: boolean };
 }
 
@@ -52,7 +53,7 @@ export function quoteForPermits(quotes: QuoteRow[]): QuoteRow | null {
  * the PH steps that apply to this design, with status, dates and deadlines per step, and the files
  * filed against each requirement. The app's drawing set and quote are attached by themselves.
  */
-export function PermitsScreen({ p, c, v, set, goto, companyName, cloud }: Props) {
+export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud }: Props) {
   const { db, companyId, clientId, canEdit } = cloud;
   const [records, setRecords] = useState<StepRecord[]>([]);
   const [docs, setDocs] = useState<PermitDoc[]>([]);
@@ -68,7 +69,7 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, cloud }: Props)
   const view = useMemo(() => permitView(ctx, records, docs, today()), [ctx.exportMode, ctx.hasCarport, records, docs]);
   const summary = permitSummary(view);
   const d = drawingInfo(p);
-  const drawingHtml = useMemo(() => drawingSetHtml(drawingInput(p, c, v, companyName)), [p, c, v, companyName]);
+  const drawingHtml = useMemo(() => drawingSetHtml(drawingInput(p, c, v, companyName, logoUrl)), [p, c, v, companyName, logoUrl]);
   const blocking = v.checks.filter((x) => x.blocking).length;
 
   const refresh = async () => {

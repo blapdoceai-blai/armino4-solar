@@ -15,7 +15,7 @@ export async function loadQuoteRows(db: SupabaseClient, designId: string, compan
   const [selected, others, company, client] = await Promise.all([
     db.from('designs').select(designCols).eq('id', sel.id).single(),
     siblings.order('created_at', { ascending: false }),
-    db.from('companies').select('name, brand_name, address, contact').eq('id', companyId).single(),
+    db.from('companies').select('name, brand_name, address, contact, tin').eq('id', companyId).single(),
     db.from('clients').select('name, address, contact').eq('id', sel.client_id).single(),
   ]);
   const err1 = selected.error ?? others.error ?? company.error ?? client.error;

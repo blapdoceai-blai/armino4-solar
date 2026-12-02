@@ -4,12 +4,12 @@ import { catalog, optionTotals, paybackYears, quoteOptionFromProject, unresolved
 import type { Computed } from '../compute';
 import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
-import { defaultTerms, type ProjectState, type QuoteTermsInput } from '../state';
+import type { ProjectState, QuoteTermsInput } from '../state';
 import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
 import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
 import { FinancingCard } from './FinancingCard';
-import { effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
+import { companyTerms, effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
 
 interface Props {
   p: ProjectState;
@@ -45,12 +45,14 @@ function Num({ label, value, onChange, unit, step = 1 }: { label: string; value:
 }
 
 export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
-  const t: QuoteTermsInput = p.quoteTerms ?? defaultTerms();
-  const upd = (patch: Partial<QuoteTermsInput>) => set((s) => ({ ...s, quoteTerms: { ...(s.quoteTerms ?? defaultTerms()), ...patch } }));
+  const [rates, setRates] = useState<CompanyRates | null>(null);
+  // Until this client's terms are changed, they follow the company's quote defaults (Company tab).
+  const base = companyTerms(rates);
+  const t: QuoteTermsInput = p.quoteTerms ?? base;
+  const upd = (patch: Partial<QuoteTermsInput>) => set((s) => ({ ...s, quoteTerms: { ...(s.quoteTerms ?? base), ...patch } }));
   const updW = (k: keyof QuoteTermsInput['warranties'], v: string) => upd({ warranties: { ...t.warranties, [k]: v } });
 
   const { panel, battery } = c.eq;
-  const [rates, setRates] = useState<CompanyRates | null>(null);
   const eff = effectiveTerms(t, rates);
   const src = priceSources(t, rates);
   const terms = { ...eff, issuedOn: today() };
@@ -147,7 +149,18 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
       )}
 
       <section className="card">
-        <h2>Quote terms</h2>
+        <div className="row-between">
+          <h2>Quote terms</h2>
+          {p.quoteTerms && (
+            <button
+              className="link"
+              title="Markup, contingency, validity, workmanship warranty and notes from the Company tab"
+              onClick={() => set((s) => ({ ...s, quoteTerms: undefined }))}
+            >
+              Use company defaults
+            </button>
+          )}
+        </div>
         <div className="grid4">
           <Num label="Markup on equipment" value={Math.round(t.markupPct * 1000) / 10} onChange={(v) => upd({ markupPct: v / 100 })} unit="%" step={0.5} />
           <Num
@@ -396,7 +409,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   );
 }
 
-function RatesCard({
+export function RatesCard({
   rates,
   cloud,
   onSaved,
@@ -407,7 +420,7 @@ function RatesCard({
 }) {
   // Nothing set yet: start the form from the app's recommendation so saving it is one click.
   const notSet = !hasLaborRates(rates) && !hasPermitRates(rates);
-  const start = notSet ? RECOMMENDED_RATES : rates;
+  const start = notSet ? { ...rates, ...RECOMMENDED_RATES } : rates;
   const [r, setR] = useState(start);
   const [msg, setMsg] = useState<string | null>(null);
   useEffect(() => setR(start), [rates]);

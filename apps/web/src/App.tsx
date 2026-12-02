@@ -17,11 +17,12 @@ import { PermitsScreen } from './screens/PermitsScreen';
 import { InstallationScreen } from './screens/InstallationScreen';
 import { AfterSalesScreen } from './screens/AfterSalesScreen';
 import { BillsCard } from './screens/BillsCard';
+import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { takeReturnFlag } from './cloud/billing';
 import { priceSourcesText } from './price-sources';
 
-type Tab = 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing';
+type Tab = 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
@@ -34,18 +35,21 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'install', name: 'Installation' },
   { id: 'aftersales', name: 'After-sales' },
   { id: 'billing', name: 'Plan & billing' },
+  { id: 'company', name: 'Company' },
 ];
 
 export function App() {
   if (!supabase) return <Workspace />;
   const db = supabase;
-  return <AuthGate db={db}>{(profile, signOut) => <Workspace cloud={{ db, profile, signOut }} />}</AuthGate>;
+  return <AuthGate db={db}>{(profile, signOut, refresh) => <Workspace cloud={{ db, profile, signOut, refresh }} />}</AuthGate>;
 }
 
 interface CloudProps {
   db: SupabaseClient;
   profile: Profile;
   signOut: () => void;
+  /** Reload the profile after company details, logo or own name change. */
+  refresh: () => Promise<void>;
 }
 
 type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'error'; message: string };
@@ -177,19 +181,21 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       };
 
   const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales';
-  const tabs = TABS.filter((t) =>
-    cloud ? (!cloudOnly(t.id) || !!p?.cloud) : t.id !== 'clients' && t.id !== 'billing' && !cloudOnly(t.id),
-  ).filter((t) => t.id === 'clients' || t.id === 'billing' || p);
+  const always = (id: Tab) => id === 'clients' || id === 'company' || id === 'billing';
+  const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id))).filter((t) => always(t.id) || p);
 
   return (
     <div className="app">
       <header>
-        <div>
+        <div className="header-brand">
+          {cloud?.profile.logoUrl && <img className="header-logo" src={cloud.profile.logoUrl} alt="" />}
+          <div>
           <h1>ARMINO4 Solar Edition</h1>
           <span className="muted">
             {cloud ? `${cloud.profile.companyName} · ` : ''}
             {p ? p.clientName || 'Untitled project' : 'Open or create a client'}
           </span>
+          </div>
         </div>
         <div className="row">
           {c && p && c.options.length > 0 && (
@@ -258,6 +264,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         ))}
       </nav>
       <main>
+        {tab === 'company' && cloud && <CompanyScreen db={cloud.db} profile={cloud.profile} refresh={cloud.refresh} />}
         {tab === 'clients' && cloud && (
           <>
             {opening && <p className="muted">Opening…</p>}
@@ -297,6 +304,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               set={set}
               goto={setTab}
               companyName={cloud?.profile.companyName}
+              logoUrl={cloud?.profile.logoUrl ?? undefined}
               canEdit={canEdit}
               cloud={cloud && p.cloud ? { db: cloud.db, clientId: p.cloud.clientId } : undefined}
             />
@@ -312,6 +320,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               set={set}
               goto={setTab}
               companyName={cloud.profile.companyName}
+              logoUrl={cloud.profile.logoUrl ?? undefined}
               cloud={{ db: cloud.db, companyId: cloud.profile.companyId, clientId: p.cloud.clientId, canEdit }}
             />
           ) : (

@@ -2753,6 +2753,10 @@ var Svg = class {
     ls.forEach((l, i) => this.text(x + w / 2, top + i * size * 1.3, l, { size, anchor: "middle", weight: i === 0 ? "bold" : "normal" }));
     return this;
   }
+  /** An image fitted inside the box, right-aligned and centred vertically (logos). */
+  image(x, y, w, h, href) {
+    return this.raw(`<image x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" href="${esc(href)}" preserveAspectRatio="xMaxYMid meet"/>`);
+  }
   /** Earth symbol hanging below (x, y). */
   earth(x, y, color = "#2e7d32") {
     this.line(x, y, x, y + 2, { stroke: color });
@@ -2887,6 +2891,7 @@ function frame(c, idx, subtitle) {
     s.text(245, 15, wrap(c.blocking.map((b2) => b2.code).join(", "), 85, 1.9)[0], { size: 1.9, anchor: "middle", fill: COLORS.disclaimer });
   }
   const p2 = c.i.project;
+  if (p2.logoUrl && /^(https:|data:image\/(png|jpeg);)/.test(p2.logoUrl)) s.image(c.blocking.length ? 160 : 250, 6.5, 38, 12, p2.logoUrl);
   s.line(5, TB_Y, 292, TB_Y, { width: 0.5 });
   const label = (x, t) => s.text(x, TB_Y + 3.3, t, { size: 1.7, fill: COLORS.muted });
   label(7, "PROJECT");

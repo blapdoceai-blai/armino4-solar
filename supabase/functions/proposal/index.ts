@@ -92,7 +92,8 @@ async function publicAction(req: Request, admin: SupabaseClient, action: string,
   const today = manilaToday();
   const meta = clientMeta(req);
   const key = await companyKey(admin, p.company_id);
-  const { data: co } = await admin.from('companies').select('payment_instructions').eq('id', p.company_id).single();
+  const { data: co } = await admin.from('companies').select('payment_instructions, logo_path').eq('id', p.company_id).single();
+  const logo = (co?.logo_path as string | null) ?? null;
   const pay = { online: !!key, instructions: (co?.payment_instructions as string | null) ?? null };
 
   if (action === 'view') {
@@ -103,7 +104,7 @@ async function publicAction(req: Request, admin: SupabaseClient, action: string,
     if (!p.first_viewed_at) await event(admin, p, 'viewed', meta);
     // Back from PayMongo, or a later visit: confirm the deposit with PayMongo itself.
     if (p.status === 'accepted' && p.checkout_id && key) p = (await confirmPaid(admin, p, key, meta, null)) ?? p;
-    return json(publicView(p, today, pay));
+    return json(publicView(p, today, pay, logo));
   }
 
   if (p.status === 'withdrawn') return json({ error: 'The installer has withdrawn this proposal. Please contact them.' }, 409);
@@ -155,7 +156,7 @@ async function publicAction(req: Request, admin: SupabaseClient, action: string,
       const r = await admin.from('quotes').update({ status: 'approved', approved_at: signedAt }).eq('id', q.id);
       if (r.error) console.warn('quote approve failed', r.error.message);
     }
-    const out = publicView(p, today, pay);
+    const out = publicView(p, today, pay, logo);
     if (dep > 0 && key) {
       const c = await openCheckout(req, admin, p, key, meta);
       if (typeof c !== 'string') return json({ ...out, checkout_url: c.url });
@@ -170,7 +171,7 @@ async function publicAction(req: Request, admin: SupabaseClient, action: string,
   if (!key) return json({ error: 'Online payment is not set up for this installer. Please use the payment details shown.' }, 409);
   if (p.checkout_id) {
     const paid = await confirmPaid(admin, p, key, meta, null);
-    if (paid) return json({ ...publicView(paid, today, pay) });
+    if (paid) return json({ ...publicView(paid, today, pay, logo) });
   }
   const c = await openCheckout(req, admin, p, key, meta);
   if (typeof c === 'string') return json({ error: c }, 502);
