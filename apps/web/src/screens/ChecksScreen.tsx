@@ -15,6 +15,8 @@ export interface OverridePolicy {
 }
 
 interface Props {
+  /** Crew: show the batteries without their prices. */
+  hidePrices?: boolean;
   v: OptionView;
   policy: OverridePolicy;
   /** Better-fitting batteries for the remark on a red BATTERY_COMPAT. */
@@ -26,7 +28,7 @@ interface Props {
 
 const fmt = (x: number | string | undefined) => (typeof x === 'number' ? (Number.isInteger(x) ? String(x) : x.toFixed(1)) : x ?? '');
 
-export function ChecksScreen({ v, policy, alternatives = [], useBattery, recommendedBatteryId }: Props) {
+export function ChecksScreen({ v, policy, alternatives = [], useBattery, recommendedBatteryId, hidePrices }: Props) {
   const label = v.option.label;
   const fails = v.checks.filter((c) => c.status === 'fail');
   const warns = v.checks.filter((c) => c.status === 'warn' && !c.override);
@@ -62,7 +64,7 @@ export function ChecksScreen({ v, policy, alternatives = [], useBattery, recomme
                 )}
                 <CheckDetails code={c.code} />
                 {c.code === 'BATTERY_COMPAT' && c.status === 'fail' && !c.override && (
-                  <BatteryRemark alternatives={alternatives} useBattery={useBattery} recommendedId={recommendedBatteryId} />
+                  <BatteryRemark alternatives={alternatives} useBattery={useBattery} recommendedId={recommendedBatteryId} hidePrices={hidePrices} />
                 )}
                 {c.status === 'fail' && <OverrideBox existing={c.override} okey={`${label}:${c.code}`} policy={policy} />}
               </div>
@@ -138,16 +140,16 @@ function OverrideBox({ existing, okey, policy }: { existing?: Override; okey: st
   );
 }
 
-function BatteryRemark({ alternatives, useBattery, recommendedId }: { alternatives: Props['alternatives'] & {}; useBattery?: (id: string) => void; recommendedId?: string }) {
+function BatteryRemark({ alternatives, useBattery, recommendedId, hidePrices }: { alternatives: Props['alternatives'] & {}; useBattery?: (id: string) => void; recommendedId?: string; hidePrices?: boolean }) {
   if (!alternatives.length)
     return <p className="small remark">No battery in the catalog is on this inverter's list yet. Get written confirmation, or add a compatible battery with its price.</p>;
   return (
     <div className="small remark">
-      <strong>Remark:</strong> these batteries fit this inverter better, even if they cost more:
+      <strong>Remark:</strong> these batteries fit this inverter better{hidePrices ? '' : ', even if they cost more'}:
       <ul>
         {alternatives.slice(0, 3).map((a) => (
           <li key={a.battery.id}>
-            {a.battery.model} · {a.unitPricePhp != null ? peso(a.unitPricePhp) : 'no price yet'} ·{' '}
+            {a.battery.model} · {hidePrices ? '' : `${a.unitPricePhp != null ? peso(a.unitPricePhp) : 'no price yet'} · `}
             {a.fit === 'pass' ? 'on the inverter maker\'s list' : `${a.battery.brand}'s datasheet lists this inverter brand (confirm the model)`}
             {useBattery && (
               <>
