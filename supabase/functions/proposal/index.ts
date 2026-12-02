@@ -10,12 +10,15 @@
 //     withdraw { proposal_id }
 //     check_payment { proposal_id }         → asks PayMongo whether the deposit was paid
 //     mark_paid { proposal_id, amount_php, note? } → deposit received outside PayMongo (bank, cash)
-//     payment_settings {}                   → { connected, livemode, hint }
-//     save_key { paymongo_secret_key | null } (owner only)
+//     payment_settings {}                   → { connected, livemode, hint, webhook, webhook_error }
+//     save_key { paymongo_secret_key | null } (owner only; also registers the deposit webhook)
+//     connect_webhook {}                    → registers the deposit webhook again (owner only)
 //
 // Deposits go to the installer's own PayMongo account (company_payment_keys), never to ARMINO4.
-// Payment is confirmed by reading the checkout session back from PayMongo when the client returns
-// or anyone opens the proposal, so no per-installer webhook is needed.
+// Payment is confirmed two ways: (1) since migration 40, a webhook the app registers in the
+// installer's PayMongo account calls paymongo-webhook?company=<id> the moment the client pays, even if
+// the client closes the browser; (2) reading the checkout session back from PayMongo when the client
+// returns, anyone opens the proposal, or staff press "Check payment".
 // Deploy with Verify JWT OFF: clients have no login; staff actions check the JWT here.
 // Optional secrets: APP_URL (return address, default https://armino4-solar.pages.dev), PAYMONGO_METHODS.
 
@@ -27,17 +30,22 @@ import {
   consentText,
   depositCheckoutBody,
   depositPhp,
+  depositWebhookUrl,
+  findWebhook,
   KEY,
   newToken,
   parseAccept,
   paymentMethods,
+  paymongoError,
   publicView,
   readPaidSession,
+  readWebhook,
   returnBase,
   sha256Hex,
   stableStringify,
   TOKEN,
   type ProposalRow,
+  webhookCreateBody,
 } from './logic.ts';
 
 const cors = {
@@ -51,6 +59,7 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROPOSAL_COLS =
   'id, company_id, quote_id, client_id, token, content, status, deposit_pct, expires_on, accepted_option, accepted_total_php, deposit_php, signer_name, signer_email, signed_at, checkout_id, paid_at, paid_amount_php, paid_method, first_viewed_at, view_count';
 const PAYMONGO = 'https://api.paymongo.com/v2/checkout_sessions';
+const WEBHOOKS = 'https://api.paymongo.com/v1/webhooks';
 
 type Full = ProposalRow & { company_id: string; quote_id: string; client_id: string; signer_email: string | null; first_viewed_at: string | null; view_count: number };
 
@@ -262,27 +271,44 @@ async function staffAction(req: Request, url: string, admin: SupabaseClient, act
   const companyId = profile.company_id as string;
   const meta = { ...clientMeta(req), actor: userId };
 
-  if (action === 'payment_settings') {
-    const { data } = await admin.from('company_payment_keys').select('key_hint, livemode, updated_at').eq('company_id', companyId).maybeSingle();
-    return json({ connected: !!data, livemode: data?.livemode ?? false, hint: data?.key_hint ?? null, updated_at: data?.updated_at ?? null });
-  }
+  if (action === 'payment_settings') return json(await settings(admin, companyId));
 
   if (action === 'save_key') {
     if (profile.role !== 'owner') return json({ error: 'Only the owner can connect PayMongo' }, 403);
     const k = body.paymongo_secret_key;
     if (k === null) {
+      await disableWebhook(admin, companyId);
       const r = await admin.from('company_payment_keys').delete().eq('company_id', companyId);
-      return r.error ? json({ error: r.error.message }, 500) : json({ connected: false });
+      return r.error ? json({ error: r.error.message }, 500) : json({ connected: false, livemode: false, hint: null, webhook: false, webhook_error: null });
     }
     const key = typeof k === 'string' ? k.trim() : '';
     if (!KEY.test(key)) return json({ error: 'Paste the secret key from PayMongo → Developers → API keys. It starts with sk_test_ or sk_live_.' }, 400);
     // Ask PayMongo whether the key works before saving it (listing checkouts needs a valid secret key).
     const check = await fetch(`https://api.paymongo.com/v1/payments?limit=1`, { headers: authHeader(key) });
     if (check.status === 401) return json({ error: 'PayMongo did not accept that key. Copy the secret key again.' }, 400);
-    const row = { company_id: companyId, paymongo_secret: key, key_hint: key.slice(-4), livemode: key.startsWith('sk_live_'), updated_by: userId, updated_at: new Date().toISOString() };
+    // A different key may be a different PayMongo account: turn the old account's webhook off first.
+    const { data: old } = await admin.from('company_payment_keys').select('paymongo_secret').eq('company_id', companyId).maybeSingle();
+    if (old && old.paymongo_secret !== key) await disableWebhook(admin, companyId);
+    const row = {
+      company_id: companyId,
+      paymongo_secret: key,
+      key_hint: key.slice(-4),
+      livemode: key.startsWith('sk_live_'),
+      updated_by: userId,
+      updated_at: new Date().toISOString(),
+    };
     const r = await admin.from('company_payment_keys').upsert(row);
     if (r.error) return json({ error: r.error.message }, 500);
-    return json({ connected: true, livemode: row.livemode, hint: row.key_hint });
+    await ensureWebhook(admin, url, companyId, key);
+    return json(await settings(admin, companyId));
+  }
+
+  if (action === 'connect_webhook') {
+    if (profile.role !== 'owner') return json({ error: 'Only the owner can connect PayMongo' }, 403);
+    const key = await companyKey(admin, companyId);
+    if (!key) return json({ error: 'Connect PayMongo first' }, 409);
+    await ensureWebhook(admin, url, companyId, key);
+    return json(await settings(admin, companyId));
   }
 
   if (action === 'create') {
@@ -381,4 +407,75 @@ async function staffAction(req: Request, url: string, admin: SupabaseClient, act
   }
 
   return json({ error: `Unknown action ${action}` }, 400);
+}
+
+// ---------------------------------------------------------------- deposit webhook (migration 40)
+
+async function settings(admin: SupabaseClient, companyId: string) {
+  const { data, error } = await admin.from('company_payment_keys').select('key_hint, livemode, updated_at, webhook_secret, webhook_error').eq('company_id', companyId).maybeSingle();
+  if (error && /webhook_/.test(error.message)) {
+    // Before migration 40: the key works, but there is no automatic confirmation yet.
+    const { data: d } = await admin.from('company_payment_keys').select('key_hint, livemode, updated_at').eq('company_id', companyId).maybeSingle();
+    return { connected: !!d, livemode: d?.livemode ?? false, hint: d?.key_hint ?? null, updated_at: d?.updated_at ?? null, webhook: false, webhook_error: d ? 'Run migration 40 to turn on automatic payment confirmation.' : null };
+  }
+  return {
+    connected: !!data,
+    livemode: data?.livemode ?? false,
+    hint: data?.key_hint ?? null,
+    updated_at: data?.updated_at ?? null,
+    webhook: !!data?.webhook_secret,
+    webhook_error: (data?.webhook_error as string | null) ?? null,
+  };
+}
+
+/**
+ * Makes sure the installer's PayMongo account has one enabled webhook for paid checkouts that points at
+ * paymongo-webhook?company=<id>, and keeps its signing secret. Reuses one already there (reconnect).
+ * Never throws: a failure is stored as webhook_error and shown to the owner; deposits still confirm
+ * when the client comes back or staff press "Check payment".
+ */
+async function ensureWebhook(admin: SupabaseClient, supabaseUrl: string, companyId: string, key: string): Promise<void> {
+  const hookUrl = depositWebhookUrl(supabaseUrl, companyId);
+  const save = (patch: Record<string, unknown>) =>
+    admin.from('company_payment_keys').update({ ...patch, webhook_checked_at: new Date().toISOString() }).eq('company_id', companyId);
+  try {
+    const listRes = await fetch(WEBHOOKS, { headers: authHeader(key) });
+    const list = await listRes.json().catch(() => null);
+    if (!listRes.ok) throw new Error(paymongoError(list, listRes.status));
+    let hook = findWebhook(list, hookUrl);
+    if (hook && !hook.events.includes('checkout_session.payment.paid')) {
+      const res = await fetch(`${WEBHOOKS}/${hook.id}`, { method: 'PUT', headers: authHeader(key), body: JSON.stringify(webhookCreateBody(hookUrl)) });
+      const out = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(paymongoError(out, res.status));
+      hook = readWebhook(out) ?? hook;
+    }
+    if (hook && hook.status !== 'enabled') {
+      const res = await fetch(`${WEBHOOKS}/${hook.id}/enable`, { method: 'POST', headers: authHeader(key) });
+      const out = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(paymongoError(out, res.status));
+      hook = readWebhook(out) ?? hook;
+    }
+    if (!hook) {
+      const res = await fetch(WEBHOOKS, { method: 'POST', headers: authHeader(key), body: JSON.stringify(webhookCreateBody(hookUrl)) });
+      const out = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(paymongoError(out, res.status));
+      hook = readWebhook(out);
+    }
+    if (!hook?.secret) throw new Error('PayMongo did not return the webhook signing secret');
+    const r = await save({ webhook_id: hook.id, webhook_secret: hook.secret, webhook_error: null });
+    if (r.error) throw new Error(r.error.message);
+  } catch (e) {
+    const msg = `Automatic payment confirmation is off: ${e instanceof Error ? e.message : String(e)}`.slice(0, 500);
+    console.warn('deposit webhook', companyId, msg);
+    await save({ webhook_id: null, webhook_secret: null, webhook_error: msg });
+  }
+}
+
+/** Turns off the webhook in the installer's PayMongo account (disconnect or a different key). Best effort. */
+async function disableWebhook(admin: SupabaseClient, companyId: string): Promise<void> {
+  const { data } = await admin.from('company_payment_keys').select('paymongo_secret, webhook_id').eq('company_id', companyId).maybeSingle();
+  const id = data?.webhook_id as string | null | undefined;
+  if (!data || !id || !/^hook_[A-Za-z0-9]+$/.test(id)) return;
+  const res = await fetch(`${WEBHOOKS}/${id}/disable`, { method: 'POST', headers: authHeader(String(data.paymongo_secret)) }).catch(() => null);
+  if (!res?.ok) console.warn('disable deposit webhook failed', companyId, res?.status);
 }

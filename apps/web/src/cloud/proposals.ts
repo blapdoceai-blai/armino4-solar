@@ -96,9 +96,13 @@ export interface PaymentSettings {
   connected: boolean;
   livemode: boolean;
   hint: string | null;
+  /** Migration 40: PayMongo tells the app the moment a deposit is paid (webhook in the installer's account). */
+  webhook?: boolean;
+  webhook_error?: string | null;
 }
 export const paymentSettings = (db: SupabaseClient) => call<PaymentSettings>(db, { action: 'payment_settings' });
 export const savePaymongoKey = (db: SupabaseClient, key: string | null) => call<PaymentSettings>(db, { action: 'save_key', paymongo_secret_key: key });
+export const connectWebhook = (db: SupabaseClient) => call<PaymentSettings>(db, { action: 'connect_webhook' });
 
 export async function getDepositSettings(db: SupabaseClient, companyId: string): Promise<{ depositPct: number; instructions: string }> {
   const { data, error } = await db.from('companies').select('deposit_pct, payment_instructions').eq('id', companyId).maybeSingle();

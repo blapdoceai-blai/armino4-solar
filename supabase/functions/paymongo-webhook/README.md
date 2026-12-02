@@ -20,6 +20,10 @@ Subscription billing, first stage: the free trial, pay per quote and the Solo pl
 
 Your own company: `update company_billing set plan = 'enterprise', plan_until = null where company_id = '<id>';` (no end date, no charge).
 
+## Deposits on the proposal link (migration 40)
+
+Client deposits never reach ARMINO4's PayMongo account. When an installer's owner pastes their own secret key (Clients → proposal card → Deposit settings), the `proposal` function registers a webhook **in the installer's PayMongo account** pointing at `paymongo-webhook?company=<company_id>` (event `checkout_session.payment.paid`) and stores its signing secret in `company_payment_keys.webhook_secret`. This function checks those calls with that company's secret (not `PAYMONGO_WEBHOOK_SECRET`) and `apply_deposit_payment()` marks the proposal paid once: right company, same test/live mode as the key, amount at least the deposit (a short amount is logged as `payment_mismatch`). Disconnecting or replacing the key disables the old webhook. If registering fails, the owner sees why and a "Turn on automatic confirmation" button; payments still confirm when the client returns to the link or staff press "Check payment".
+
 ## Tests
 
 ```

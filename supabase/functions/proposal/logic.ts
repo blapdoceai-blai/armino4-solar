@@ -313,3 +313,48 @@ export function readPaidSession(body: J): { amountPhp: number; method: string | 
     paidAt: Number.isFinite(paidAt) && paidAt > 0 ? new Date(paidAt * 1000).toISOString() : new Date().toISOString(),
   };
 }
+
+// ---------------------------------------------------------------- deposit webhook (migration 40)
+
+/** The event the deposit webhook listens to. */
+export const DEPOSIT_EVENTS = ['checkout_session.payment.paid'];
+
+/** Where the installer's PayMongo account sends paid deposits: paymongo-webhook with the company id. */
+export function depositWebhookUrl(supabaseUrl: string, companyId: string): string {
+  return `${supabaseUrl.replace(/\/+$/, '')}/functions/v1/paymongo-webhook?company=${companyId}`;
+}
+
+export interface PaymongoWebhook {
+  id: string;
+  url: string;
+  status: string;
+  secret: string | null;
+  events: string[];
+}
+
+/** GET /v1/webhooks → the webhook already pointing at `url`, if any (so a reconnect does not add a second one). */
+export function findWebhook(list: J, url: string): PaymongoWebhook | null {
+  const rows: J[] = Array.isArray(list?.data) ? list.data : [];
+  for (const r of rows) {
+    const w = readWebhook({ data: r });
+    if (w && w.url === url) return w;
+  }
+  return null;
+}
+
+/** A webhook resource ({ data: { id, attributes } }) in the shape used here, or null. */
+export function readWebhook(body: J): PaymongoWebhook | null {
+  const d = body?.data;
+  const a = d?.attributes;
+  if (!isObj(d) || !isObj(a) || typeof d.id !== 'string' || typeof a.url !== 'string') return null;
+  const secret = typeof a.secret_key === 'string' && /^whsk_[A-Za-z0-9]+$/.test(a.secret_key) ? a.secret_key : null;
+  return { id: d.id, url: a.url, status: String(a.status ?? ''), secret, events: Array.isArray(a.events) ? a.events.map(String) : [] };
+}
+
+export const webhookCreateBody = (url: string) => ({ data: { attributes: { url, events: DEPOSIT_EVENTS } } });
+
+/** PayMongo error body → one readable line. */
+export function paymongoError(body: J, status: number): string {
+  const d = Array.isArray(body?.errors) ? body.errors.map((e: J) => e?.detail).filter(Boolean).join('; ') : '';
+  return (d || `PayMongo answered ${status}`).slice(0, 300);
+}

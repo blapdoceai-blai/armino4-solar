@@ -1,5 +1,5 @@
 import { assert, assertEquals } from 'jsr:@std/assert@1';
-import { hmacSha256Hex, parseSignature, readEvent, verifySignature } from './logic.ts';
+import { depositCompany, depositProposal, hmacSha256Hex, parseSignature, readEvent, verifySignature } from './logic.ts';
 
 const event = (type: string, livemode = false, status = 'paid') => ({
   data: {
@@ -45,8 +45,26 @@ Deno.test('signature: test and live, wrong secret, tampered body', async () => {
 
 Deno.test('read a paid checkout event', () => {
   const r = readEvent(event('checkout_session.payment.paid', true));
-  assertEquals(r.paid, { eventId: 'evt_123', checkoutId: 'cs_abc', amountPhp: 1990, method: 'gcash', livemode: true });
+  assertEquals(r.paid, { eventId: 'evt_123', checkoutId: 'cs_abc', amountPhp: 1990, method: 'gcash', livemode: true, paidAt: null, metadata: { payment_id: 'pay-1' } });
   assertEquals(readEvent(event('payment.paid')).paid, null);
   assertEquals(readEvent(event('checkout_session.payment.paid', false, 'failed')).paid, null);
   assertEquals(readEvent({}).paid, null);
+});
+
+Deno.test('deposit webhooks: company in the address, proposal in the metadata', () => {
+  const base = 'https://x.supabase.co/functions/v1/paymongo-webhook';
+  assertEquals(depositCompany(base), null, 'ARMINO4 billing webhook');
+  assertEquals(depositCompany(`${base}?company=AAAAAAAA-0000-0000-0000-000000000000`), 'aaaaaaaa-0000-0000-0000-000000000000');
+  assertEquals(depositCompany(`${base}?company=1;drop`), 'bad');
+  assertEquals(depositCompany(`${base}?company=`), 'bad');
+
+  const ev = event('checkout_session.payment.paid');
+  ev.data.attributes.data.attributes.metadata = { kind: 'proposal_deposit', proposal_id: '99999999-0000-0000-0000-00000000000A' } as never;
+  // deno-lint-ignore no-explicit-any
+  (ev.data.attributes.data.attributes.payments[0].attributes as any).paid_at = 1764662400;
+  const p = readEvent(ev).paid!;
+  assertEquals(depositProposal(p), '99999999-0000-0000-0000-00000000000a');
+  assertEquals(p.paidAt, '2025-12-02T08:00:00.000Z');
+  assertEquals(depositProposal({ ...p, metadata: { proposal_id: '99999999-0000-0000-0000-00000000000a' } }), null, 'needs the deposit kind');
+  assertEquals(depositProposal({ ...p, metadata: { kind: 'proposal_deposit', proposal_id: 'x' } }), null);
 });
