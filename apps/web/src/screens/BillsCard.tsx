@@ -381,7 +381,7 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
           <button
             className="ghost small"
             disabled={!canEdit || Math.abs(p.monthlyKwh - avg.kwh) < 0.05}
-            onClick={() => set((s) => ({ ...s, monthlyKwh: avg.kwh }))}
+            onClick={() => set((s) => ({ ...s, monthlyKwh: avg.kwh, assumptions: { ...s.assumptions, usageSource: 'bill' } }))}
           >
             {Math.abs(p.monthlyKwh - avg.kwh) < 0.05 ? 'Used for sizing' : 'Use for sizing'}
           </button>

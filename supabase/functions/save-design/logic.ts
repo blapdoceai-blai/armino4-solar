@@ -10,6 +10,8 @@ interface EngineApi {
   catalog: { AVOID_BRANDS: string[]; PRICES: { itemId: string; description: string }[] };
   computeProject(input: unknown): { engineVersion: string };
   cleanBackupLoads(raw: unknown): unknown[] | undefined;
+  cleanLoadList(raw: unknown): unknown[] | undefined;
+  applyLoadList<T extends { monthlyKwh: number; assumptions: unknown }>(x: T): T;
   pickPrices<T extends { itemId: string; unitPricePhp: number; supplier: string; priceDate: string }>(offers: T[]): T[];
   toDesignBundle(
     result: unknown,
@@ -91,15 +93,18 @@ export function parseRequest(body: unknown): SaveRequest | string {
   const monthlyKwh = num(body.monthly_kwh);
   if (monthlyKwh === null || monthlyKwh <= 0 || monthlyKwh > 1e6) return 'monthly_kwh must be a positive number';
   if (typeof body.panel_id !== 'string' || typeof body.battery_id !== 'string') return 'panel_id and battery_id are required';
+  // With usage from the appliance list, the list (not the browser's figure) sets the monthly kWh, the
+  // night share and the brownout loads, the same way the web app does (engine applyLoadList).
+  const usage = engine.applyLoadList({ monthlyKwh, assumptions: cleanAssumptions(body.assumptions) });
   return {
     clientId,
     siteId,
-    monthlyKwh,
+    monthlyKwh: usage.monthlyKwh,
     panelId: body.panel_id,
     batteryId: body.battery_id,
     inverterId: typeof body.inverter_id === 'string' && body.inverter_id ? body.inverter_id : null,
     auto: { panel: body.panel_auto === true, battery: body.battery_auto === true },
-    assumptions: cleanAssumptions(body.assumptions),
+    assumptions: usage.assumptions,
     bomEdits: cleanEdits(body.bom_edits),
     bomExtra: cleanExtra(body.bom_extra),
     optionEquipment: cleanOptionEquipment(body.option_equipment),
@@ -122,6 +127,11 @@ export function cleanAssumptions(raw: unknown): Json {
   const loads = engine.cleanBackupLoads(raw.backupLoads);
   if (loads) out.backupLoads = loads;
   if ((out.backupEfficiency as number) > 1) out.backupEfficiency = d.backupEfficiency;
+  // Load list builder (2026-12-02): usage from the client's appliances instead of bills.
+  if (out.usageSource !== 'appliances') out.usageSource = 'bill';
+  const list = engine.cleanLoadList(raw.loadList);
+  if (list) out.loadList = list;
+  if ((out.loadAllowance as number) > 1) out.loadAllowance = 1;
   return out;
 }
 
