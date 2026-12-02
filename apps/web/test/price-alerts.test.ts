@@ -56,4 +56,18 @@ describe('supplier price alerts', () => {
   it('dates changes in Manila', () => {
     expect(manilaDate('2026-12-01T17:30:00+00:00')).toBe('2026-12-02');
   });
+
+  it('keeps cheaper-supplier savings apart from the quoted supplier\'s changes', () => {
+    const g = groupAlerts([
+      ...rows.slice(0, 2),
+      { ...base, quote_id: 'q1', description: 'JA Solar 630 W', qty: 16, quoted_price_php: 6000, current_price_php: 5700, kind: 'cheaper_elsewhere' as const, impact_php: -9600, other_supplier_name: 'IAN Solar' },
+    ]);
+    const q1 = g[0];
+    expect(q1.impactPhp).toBe(800);
+    expect(q1.savingPhp).toBe(9600);
+    expect(q1.cheaperItems).toBe(1);
+    expect(lineText(q1.lines[2])).toBe('₱5,700 at IAN Solar, quoted from One Solar at ₱6,000 (save ₱600 each, ₱9,600 on 16)');
+    expect(quoteSummary(q1)).toBe('Your cost is up ₱800 (0.2% of the ₱480,000 quote); buying 1 item from another supplier would save ₱9,600.');
+    expect(quoteSummary({ ...q1, impactPhp: 0 })).toBe('Buying 1 item from another supplier would save ₱9,600.');
+  });
 });

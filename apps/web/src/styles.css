@@ -365,5 +365,5 @@ input.bill-rate { width: 80px; text-align: right; margin: 0 2px; }
 .price-alert-summary { margin: 6px 0 4px; font-weight: 500; }
 .price-alert-lines { margin: 0; padding-left: 18px; font-size: 13px; }
 .price-alert-lines li.up, .price-alert-lines li.out_of_stock, .price-alert-lines li.min_order, .price-alert-lines li.removed { color: var(--fail); }
-.price-alert-lines li.down { color: var(--pass); }
+.price-alert-lines li.down, .price-alert-lines li.cheaper_elsewhere { color: var(--pass); }
 .price-alert-lines li span { font-weight: 500; }
