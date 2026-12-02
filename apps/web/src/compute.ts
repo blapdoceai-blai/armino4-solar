@@ -11,6 +11,7 @@ import {
   type Consumption,
   type DesignOption,
   type Savings,
+  perOptionOf,
 } from '@armino4/solar-engine';
 import { equipment, type Equipment } from './equipment';
 import { INVERTERS, OFFERS, type Override, type ProjectState } from './state';
@@ -47,6 +48,7 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
   let r: ProjectResult;
   let rec: BillRecommendation[] = [];
   try {
+    const perOption = perOptionOf(eq.tiers);
     const base = {
       monthlyKwh: p.monthlyKwh,
       supplyPhase: p.supplyPhase,
@@ -58,6 +60,7 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
       prices: OFFERS,
       avoidBrands: catalog.AVOID_BRANDS,
       compatibility,
+      perOption,
     };
     rec = billRecommendation(base);
     r = computeProject({
@@ -75,6 +78,8 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
       compatibility,
       bomEdits: p.bomEdits,
       bomExtra: p.bomExtra as ProjectInput['bomExtra'],
+      // Good / Better / Best each with their own equipment tier (Billy 2026-12-02).
+      perOption,
     });
   } catch (e) {
     return { eq, rec, preliminary: false, consumption: consumptionFromMonthlyKwh(p.monthlyKwh, p.assumptions), options: [], error: e instanceof Error ? e.message : String(e) };

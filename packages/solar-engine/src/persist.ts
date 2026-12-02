@@ -53,7 +53,7 @@ export function toDesignBundle(
       option_label: o.label,
       assumptions: o.assumptions,
       inverter_key: o.inverter.id,
-      battery_key: o.batteryCount > 0 ? ctx.batteryId : null,
+      battery_key: o.batteryCount > 0 ? (o.battery?.id ?? ctx.batteryId) : null,
       battery_count: o.batteryCount,
       results: {
         consumption: r.consumption,
@@ -71,15 +71,15 @@ export function toDesignBundle(
         bomTotalPhp: bom.totalPhp,
         bomSectionTotals: bom.sectionTotals,
       },
-      arrays: o.arrays.filter((a) => a.panels > 0).map((a) => ({ surface_id: a.surfaceId, panel_key: ctx.panel.id, count: a.panels })),
+      arrays: o.arrays.filter((a) => a.panels > 0).map((a) => ({ surface_id: a.surfaceId, panel_key: (o.panel ?? ctx.panel).id, count: a.panels })),
       strings: o.strings.map((s) => ({
         surface_id: s.surfaceId,
         mppt: s.mppt,
         input: s.input,
         series_count: s.series,
         parallel_count: 1,
-        voc: r1(stringVocCold(s.series, ctx.panel, o.assumptions)),
-        isc: r2(ctx.panel.iscA),
+        voc: r1(stringVocCold(s.series, o.panel ?? ctx.panel, o.assumptions)),
+        isc: r2((o.panel ?? ctx.panel).iscA),
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
       bom_lines: bom.lines.map((l, i) => ({

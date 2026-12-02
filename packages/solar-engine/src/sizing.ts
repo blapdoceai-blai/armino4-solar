@@ -20,6 +20,22 @@ import type {
 
 export type OptionLabel = 'Good' | 'Better' | 'Best';
 
+/**
+ * How an option picks its inverter (Billy 2026-12-02, equipment tiers):
+ * top = the #1 recommendation, second = the 2nd pick (first runner-up, other brands first),
+ * cheapest = the lowest-priced one that takes every panel and suits the battery.
+ */
+export type InverterRule = 'top' | 'second' | 'cheapest';
+
+/** Equipment for one option when the options don't all share the same panel and battery. */
+export interface OptionEquipment {
+  panel?: PanelSpec;
+  battery?: BatterySpec;
+  /** A fixed inverter for this option only (engine id). */
+  inverterId?: string;
+  inverterRule?: InverterRule;
+}
+
 export interface SizingInput {
   consumption: Consumption;
   surfaces: Surface[];
@@ -31,6 +47,10 @@ export interface SizingInput {
   avoidBrands?: string[];
   /** Price per inverter id (₱). Breaks ties between inverters of the same size: cheaper first, unpriced last. */
   inverterPrices?: Record<string, number>;
+  /** Per-option panel, battery and inverter rule; anything left out uses the shared one above. */
+  perOption?: Partial<Record<OptionLabel, OptionEquipment>>;
+  /** Only size these options (default all three). */
+  labels?: OptionLabel[];
 }
 
 /**
@@ -54,6 +74,9 @@ export interface SkippedSurface {
 export interface DesignOption {
   label: OptionLabel;
   targetOffset: number;
+  /** The panel and battery this option uses (they can differ per option: Good / Better / Best tiers). */
+  panel: PanelSpec;
+  battery: BatterySpec;
   arrays: ArrayOnSurface[];
   production: Production;
   offset: number;
@@ -227,7 +250,22 @@ function provisionalInverter(targetDailyKwh: number, input: SizingInput): Invert
   return best;
 }
 
-function buildOption(label: OptionLabel, targetOffset: number, input: SizingInput): DesignOption {
+/** The sizing input for one option: its own panel, battery and (if fixed) inverter. */
+function optionInput(label: OptionLabel, input: SizingInput): SizingInput {
+  const eq = input.perOption?.[label];
+  if (!eq) return input;
+  const fixed = eq.inverterId ? input.inverters.find((x) => x.id === eq.inverterId) : undefined;
+  return {
+    ...input,
+    panel: eq.panel ?? input.panel,
+    battery: eq.battery ?? input.battery,
+    inverters: fixed ? [fixed] : input.inverters,
+  };
+}
+
+function buildOption(label: OptionLabel, targetOffset: number, shared: SizingInput): DesignOption {
+  const input = optionInput(label, shared);
+  const rule: InverterRule = shared.perOption?.[label]?.inverterRule ?? 'top';
   const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
   // First pass with a large suitable inverter to get string rules, then pick the real inverter.
   // Brands string differently (Deye's MPPT starts at 150 V, so a 4-panel string can't go on it), so
@@ -258,18 +296,22 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
     }
   }
   const batteryKwh = batteryCount * unit;
-  const inverter = pickInverterForArrays(prod.kWp, arrays, input);
-  const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
+  const top = pickInverterForArrays(prod.kWp, arrays, input);
   const takesAll = (i: InverterSpec) =>
     i.maxPvKwp >= prod.kWp && proposeStrings(arrays, surfaces, panel, i, a).unstrung.length === 0;
-  const inverterRunnerUps = runnerUps(
-    // Only inverters the battery maker names (or better), so a runner-up doesn't bring a red check.
-    rankedInverters(input).filter(
-      (i) => i === inverter || (inverterBatteryFit(i, battery) <= Math.max(1, inverterBatteryFit(inverter, battery)) && takesAll(i)),
-    ),
-    inverter,
-    (i) => i.brand,
+  // Only inverters the battery maker names (or better), so a runner-up doesn't bring a red check.
+  const alternatives = rankedInverters(input).filter(
+    (i) => i === top || (inverterBatteryFit(i, battery) <= Math.max(1, inverterBatteryFit(top, battery)) && takesAll(i)),
   );
+  let inverter = top;
+  if (rule === 'second') inverter = runnerUps(alternatives, top, (i) => i.brand, 1)[0] ?? top;
+  else if (rule === 'cheapest') {
+    const priced = alternatives.filter((i) => input.inverterPrices?.[i.id] != null);
+    // Stable sort: same price keeps the best-first order.
+    inverter = [...priced].sort((x, y) => input.inverterPrices![x.id]! - input.inverterPrices![y.id]!)[0] ?? top;
+  }
+  const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
+  const inverterRunnerUps = runnerUps(alternatives, inverter, (i) => i.brand);
   const cutoff = 1 - a.batteryDoD;
   const socAt6pm = Math.min(1, cutoff + (sur * a.chargeEfficiency) / batteryKwh);
   const checks = runSafetyChecks({
@@ -287,6 +329,8 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
   return {
     label,
     targetOffset,
+    panel,
+    battery,
     arrays,
     production: prod,
     offset: offset(prod.monthlyKwh, c.monthlyKwh),
@@ -311,9 +355,6 @@ function buildOption(label: OptionLabel, targetOffset: number, input: SizingInpu
 /** Doc 07 screen 4: Good (~80%, 1 battery), Better (~100%, battery to surplus), Best (100% + full night + brownout reserve). */
 export function sizeOptions(input: SizingInput): DesignOption[] {
   const a = input.assumptions;
-  return [
-    buildOption('Good', a.targetOffsetGood, input),
-    buildOption('Better', a.targetOffsetBetter, input),
-    buildOption('Best', a.targetOffsetBest, input),
-  ];
+  const targets: Record<OptionLabel, number> = { Good: a.targetOffsetGood, Better: a.targetOffsetBetter, Best: a.targetOffsetBest };
+  return (input.labels ?? (['Good', 'Better', 'Best'] as const)).map((label) => buildOption(label, targets[label], input));
 }

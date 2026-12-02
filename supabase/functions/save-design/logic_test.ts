@@ -138,3 +138,21 @@ Deno.test('the cheapest supplier per item is used; mounting as one set; a compan
   const ownRail = (own.designs[1].bom_lines as any[]).find((l) => Number(l.unit_price) === 700);
   assert(ownRail, 'company price ignored');
 });
+
+Deno.test('each option can have its own panel and battery (Good / Better / Best tiers, 2026-12-02)', () => {
+  const req = parseRequest({
+    ...body,
+    option_equipment: {
+      Good: { panel_id: 'tcl-615', battery_id: 'tianneng-5kwh', inverter_rule: 'cheapest', picked: { battery: true } },
+      Better: { panel_id: 'tcl-615', battery_id: 'tianneng-16kwh', inverter_rule: 'evil' },
+    },
+  }) as SaveRequest;
+  assert(req.optionEquipment.Better!.inverterRule === 'top', 'unknown rule falls back to top');
+  const b = designBundle(req, rows);
+  assert(typeof b !== 'string', String(b));
+  const good = b.designs.find((d) => d.option_label === 'Good')!;
+  assert(good.battery_key === 'tianneng-5kwh', 'Good keeps its own battery');
+  assert(b.designs.find((d) => d.option_label === 'Best')!.battery_key === 'tianneng-16kwh', 'Best uses the shared battery');
+  const unknown = designBundle({ ...req, optionEquipment: { Good: { panelId: 'nope', batteryId: 'tianneng-5kwh', inverterRule: 'top' } } }, rows);
+  assert(unknown === 'Unknown panel for Good', 'unknown per-option panel is refused');
+});

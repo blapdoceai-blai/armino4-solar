@@ -46,6 +46,40 @@ export interface SaveRequest {
   assumptions: Json;
   bomEdits: Record<string, { qty?: number; unitPricePhp?: number | null }>;
   bomExtra: Record<string, Json[]>;
+  /**
+   * Good / Better / Best equipment tiers (2026-12-02): each option's own panel, battery and inverter
+   * rule, as the app picked them. Left out: every option uses panelId / batteryId.
+   */
+  optionEquipment: Record<string, OptionEquipmentRequest>;
+}
+
+export interface OptionEquipmentRequest {
+  panelId: string;
+  batteryId: string;
+  inverterRule: 'top' | 'second' | 'cheapest';
+  /** This option's own fixed inverter (engine key). */
+  inverterId?: string;
+  /** Which items are the installer's own picks for this option (kept so a reopened client keeps them). */
+  picked?: { panel?: boolean; battery?: boolean; inverter?: boolean };
+}
+
+const RULES = ['top', 'second', 'cheapest'];
+function cleanOptionEquipment(raw: unknown): SaveRequest['optionEquipment'] {
+  const out: SaveRequest['optionEquipment'] = {};
+  if (!isObj(raw)) return out;
+  for (const label of LABELS) {
+    const e = raw[label];
+    if (!isObj(e) || typeof e.panel_id !== 'string' || typeof e.battery_id !== 'string') continue;
+    const picked = isObj(e.picked) ? e.picked : {};
+    out[label] = {
+      panelId: e.panel_id.slice(0, 100),
+      batteryId: e.battery_id.slice(0, 100),
+      inverterRule: RULES.includes(String(e.inverter_rule)) ? (e.inverter_rule as OptionEquipmentRequest['inverterRule']) : 'top',
+      ...(typeof e.inverter_id === 'string' && e.inverter_id ? { inverterId: e.inverter_id.slice(0, 100) } : {}),
+      picked: { panel: picked.panel === true, battery: picked.battery === true, inverter: picked.inverter === true },
+    };
+  }
+  return out;
 }
 
 /** Returns the cleaned request, or an error message for a 400. */
@@ -68,6 +102,7 @@ export function parseRequest(body: unknown): SaveRequest | string {
     assumptions: cleanAssumptions(body.assumptions),
     bomEdits: cleanEdits(body.bom_edits),
     bomExtra: cleanExtra(body.bom_extra),
+    optionEquipment: cleanOptionEquipment(body.option_equipment),
   };
 }
 
@@ -171,6 +206,15 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
   if (!panel) return 'Unknown panel';
   if (!battery) return 'Unknown battery';
   if (req.inverterId && !specOf(req.inverterId, 'inverter')) return 'Unknown inverter';
+  const perOption: Record<string, Json> = {};
+  for (const [label, e] of Object.entries(req.optionEquipment)) {
+    const p = specOf(e.panelId, 'panel');
+    const b = specOf(e.batteryId, 'battery');
+    if (!p) return `Unknown panel for ${label}`;
+    if (!b) return `Unknown battery for ${label}`;
+    if (e.inverterId && !specOf(e.inverterId, 'inverter')) return `Unknown inverter for ${label}`;
+    perOption[label] = { panel: p, battery: b, inverterRule: e.inverterRule, ...(e.inverterId ? { inverterId: e.inverterId } : {}) };
+  }
   const inverters = [...byKey.values()].filter((it) => it.type === 'inverter' && hasSpecs(it)).map((it) => it.specs);
   const avoidBrands = [...new Set([...engine.catalog.AVOID_BRANDS, ...rows.items.filter((it) => it.avoid).map((it) => it.brand)])];
 
@@ -213,6 +257,7 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
     }),
     bomEdits: req.bomEdits,
     bomExtra: req.bomExtra,
+    ...(Object.keys(perOption).length ? { perOption } : {}),
   };
 
   let result;
@@ -229,7 +274,17 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
     knownItemIds: (id) => byKey.has(id),
   });
   // Keep the screen inputs with each design so the project reopens exactly as saved.
-  const inputs = { monthly_kwh: req.monthlyKwh, panel_id: req.panelId, battery_id: req.batteryId, inverter_id: req.inverterId, panel_auto: req.auto.panel, battery_auto: req.auto.battery, bom_edits: req.bomEdits, bom_extra: req.bomExtra };
+  const inputs = { monthly_kwh: req.monthlyKwh, panel_id: req.panelId, battery_id: req.batteryId, inverter_id: req.inverterId, panel_auto: req.auto.panel, battery_auto: req.auto.battery, bom_edits: req.bomEdits, bom_extra: req.bomExtra, option_equipment: optionEquipmentJson(req.optionEquipment) };
   for (const d of bundle.designs) d.results = { ...(d.results as Json), inputs };
   return bundle;
+}
+
+/** The tier inputs as stored with each design (snake_case, like the request). */
+function optionEquipmentJson(x: SaveRequest['optionEquipment']): Json {
+  return Object.fromEntries(
+    Object.entries(x).map(([label, e]) => [
+      label,
+      { panel_id: e.panelId, battery_id: e.batteryId, inverter_rule: e.inverterRule, inverter_id: e.inverterId ?? null, picked: e.picked ?? {} },
+    ]),
+  );
 }

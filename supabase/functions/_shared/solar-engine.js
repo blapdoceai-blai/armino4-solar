@@ -1273,7 +1273,20 @@ function provisionalInverter(targetDailyKwh, input) {
   }
   return best;
 }
-function buildOption(label, targetOffset, input) {
+function optionInput(label, input) {
+  const eq = input.perOption?.[label];
+  if (!eq) return input;
+  const fixed = eq.inverterId ? input.inverters.find((x) => x.id === eq.inverterId) : void 0;
+  return {
+    ...input,
+    panel: eq.panel ?? input.panel,
+    battery: eq.battery ?? input.battery,
+    inverters: fixed ? [fixed] : input.inverters
+  };
+}
+function buildOption(label, targetOffset, shared) {
+  const input = optionInput(label, shared);
+  const rule = shared.perOption?.[label]?.inverterRule ?? "top";
   const { consumption: c, surfaces, panel, battery, assumptions: a } = input;
   const provisional = provisionalInverter(c.dailyKwh * targetOffset, input);
   let { arrays, limitedBySite, skipped } = fillSurfaces(c.dailyKwh * targetOffset, surfaces, panel, provisional, a);
@@ -1299,17 +1312,19 @@ function buildOption(label, targetOffset, input) {
     }
   }
   const batteryKwh = batteryCount * unit;
-  const inverter = pickInverterForArrays(prod.kWp, arrays, input);
-  const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
+  const top = pickInverterForArrays(prod.kWp, arrays, input);
   const takesAll = (i) => i.maxPvKwp >= prod.kWp && proposeStrings(arrays, surfaces, panel, i, a).unstrung.length === 0;
-  const inverterRunnerUps = runnerUps(
-    // Only inverters the battery maker names (or better), so a runner-up doesn't bring a red check.
-    rankedInverters(input).filter(
-      (i) => i === inverter || inverterBatteryFit(i, battery) <= Math.max(1, inverterBatteryFit(inverter, battery)) && takesAll(i)
-    ),
-    inverter,
-    (i) => i.brand
+  const alternatives = rankedInverters(input).filter(
+    (i) => i === top || inverterBatteryFit(i, battery) <= Math.max(1, inverterBatteryFit(top, battery)) && takesAll(i)
   );
+  let inverter = top;
+  if (rule === "second") inverter = runnerUps(alternatives, top, (i) => i.brand, 1)[0] ?? top;
+  else if (rule === "cheapest") {
+    const priced = alternatives.filter((i) => input.inverterPrices?.[i.id] != null);
+    inverter = [...priced].sort((x, y) => input.inverterPrices[x.id] - input.inverterPrices[y.id])[0] ?? top;
+  }
+  const { strings, unstrung } = proposeStrings(arrays, surfaces, panel, inverter, a);
+  const inverterRunnerUps = runnerUps(alternatives, inverter, (i) => i.brand);
   const cutoff = 1 - a.batteryDoD;
   const socAt6pm = Math.min(1, cutoff + sur * a.chargeEfficiency / batteryKwh);
   const checks = runSafetyChecks({
@@ -1327,6 +1342,8 @@ function buildOption(label, targetOffset, input) {
   return {
     label,
     targetOffset,
+    panel,
+    battery,
     arrays,
     production: prod,
     offset: offset(prod.monthlyKwh, c.monthlyKwh),
@@ -1349,11 +1366,8 @@ function buildOption(label, targetOffset, input) {
 }
 function sizeOptions(input) {
   const a = input.assumptions;
-  return [
-    buildOption("Good", a.targetOffsetGood, input),
-    buildOption("Better", a.targetOffsetBetter, input),
-    buildOption("Best", a.targetOffsetBest, input)
-  ];
+  const targets = { Good: a.targetOffsetGood, Better: a.targetOffsetBetter, Best: a.targetOffsetBest };
+  return (input.labels ?? ["Good", "Better", "Best"]).map((label) => buildOption(label, targets[label], input));
 }
 
 // src/bom-builder.ts
@@ -2428,7 +2442,8 @@ function billRecommendation(i) {
     supplyPhase: i.supplyPhase,
     assumptions: a,
     inverterPrices: inverterPrices(i.prices),
-    avoidBrands: i.avoidBrands
+    avoidBrands: i.avoidBrands,
+    perOption: i.perOption
   }).map((o) => ({
     label: o.label,
     targetOffset: o.targetOffset,
@@ -2467,7 +2482,9 @@ function computeProject(input) {
     supplyPhase: i.supplyPhase,
     assumptions: a,
     inverterPrices: inverterPrices(i.prices),
-    avoidBrands: i.avoidBrands
+    avoidBrands: i.avoidBrands,
+    perOption: i.perOption,
+    labels: i.labels
   });
   const result = options.map((option) => {
     const rows = option.arrays.flatMap((arr) => {
@@ -2475,15 +2492,15 @@ function computeProject(input) {
       return rowsFromArrays([arr], s?.panelsPerRow ?? 7);
     });
     const engineBom = buildBom({
-      panel: i.panel,
+      panel: option.panel,
       inverter: option.inverter,
-      battery: i.battery,
+      battery: option.battery,
       batteryCount: option.batteryCount,
       totalPanels: option.production.panels,
       strings: option.strings,
       rows,
       // The price for this option's panel count: a pallet price only from a full pallet.
-      prices: pickPrices(i.prices, PRICE_GROUPS, { [i.panel.id]: option.production.panels }),
+      prices: pickPrices(i.prices, PRICE_GROUPS, { [option.panel.id]: option.production.panels }),
       assumptions: a
     });
     const lines = engineBom.lines.map((l) => {
@@ -2631,6 +2648,75 @@ function cmp(a, b2) {
 function inverterPrices(offers = []) {
   return Object.fromEntries(pickPrices(offers).map((p2) => [p2.itemId, p2.unitPricePhp]));
 }
+var TIER_OF = { Good: "cheapest", Better: "second", Best: "top" };
+var HEADLINE = { cheapest: "Cheapest compatible", second: "2nd pick", top: "Top pick" };
+function tierEquipment(input, catalog, choices = {}, phWarranty = () => "unknown") {
+  const inv = withCompatibility(input.inverters, input.compatibility);
+  const priced = pickPrices(input.prices);
+  const price = (id) => unitPrice(priced, id);
+  const ranked = rankBatteries(catalog.batteries, inv, input.supplyPhase, priced);
+  const okBatteries = ranked.filter((b2) => batteryFit(b2, inv, input.supplyPhase) !== "fail" && price(b2.id) != null);
+  const topBattery = choices.battery ?? ranked[0] ?? catalog.batteries[0];
+  const secondBattery2 = runnerUps(okBatteries, topBattery, (b2) => b2.brand, 1)[0];
+  const cheapBatteries = [...okBatteries].sort((x, y) => price(x.id) - price(y.id));
+  const rec = choices.panelRecommendation ?? recommendPanelForJob({ ...input, battery: topBattery }, catalog.panels, phWarranty);
+  const topPanel = choices.panel ?? rec?.panel ?? catalog.panels[0];
+  const okPanels = (rec?.ranked ?? []).filter((x) => !x.largeFormat && x.eligibility < 2 && x.unitPricePhp != null && x.panels > 0);
+  const secondPanel = runnerUps(okPanels, okPanels.find((x) => x.panel === topPanel), (x) => x.panel.brand, 1)[0]?.panel;
+  const cheapPanels = okPanels.filter((x) => !x.shortOfMinQty).sort((x, y) => x.phpPerW - y.phpPerW).map((x) => x.panel);
+  const uniq = (xs) => [...new Set(xs.filter((x) => x != null))];
+  const passes = (label, eq) => {
+    try {
+      const r = computeProject({ ...input, panel: eq.panel, battery: eq.battery, perOption: { [label]: eq }, labels: [label] });
+      return !r.options[0].option.checks.some((c) => c.status === "fail");
+    } catch {
+      return false;
+    }
+  };
+  const pick = (label) => {
+    const kind = TIER_OF[label];
+    const own = choices.perOption?.[label] ?? {};
+    const fixedPanel = own.panel ?? choices.panel;
+    const fixedBattery = own.battery ?? choices.battery;
+    const panels = fixedPanel ? [fixedPanel] : uniq(kind === "top" ? [topPanel] : kind === "second" ? [secondPanel, topPanel] : [...cheapPanels.slice(0, 3), topPanel]);
+    const batteries = fixedBattery ? [fixedBattery] : uniq(kind === "top" ? [topBattery] : kind === "second" ? [secondBattery2, topBattery] : [...cheapBatteries.slice(0, 3), topBattery]);
+    const rules = own.inverterId || input.inverterId ? ["top"] : kind === "top" ? ["top"] : [kind, "top"];
+    const combos = panels.flatMap((p2, pi) => batteries.flatMap((b2, bi) => rules.map((r, ri) => ({ p: p2, b: b2, r, steps: pi + bi + ri })))).sort((x, y) => x.steps - y.steps).slice(0, 24);
+    const eqOf = (c) => ({ panel: c.p, battery: c.b, inverterRule: c.r, ...own.inverterId ? { inverterId: own.inverterId } : {} });
+    const chosen = combos.find((c) => passes(label, eqOf(c))) ?? combos[0];
+    const notes2 = [];
+    const what = kind === "second" ? "2nd pick" : "cheapest";
+    if (kind !== "top") {
+      if (fixedPanel) notes2.push("panel is your pick");
+      else if (chosen.p !== panels[0]) notes2.push(`panel is ${chosen.p === topPanel ? "the top pick" : "the next cheapest"}: the ${what} failed a safety check here`);
+      else if (kind === "second" && !secondPanel) notes2.push("panel is the top pick: no other priced Tier 1 panel");
+      if (fixedBattery) notes2.push("battery is your pick");
+      else if (chosen.b !== batteries[0]) notes2.push(`battery is ${chosen.b === topBattery ? "the top pick" : "the next cheapest"}: the ${what} failed a safety check here`);
+      else if (kind === "second" && !secondBattery2) notes2.push("battery is the top pick: no other compatible priced battery");
+      if (own.inverterId || input.inverterId) notes2.push("inverter is your pick");
+      else if (chosen.r !== rules[0]) notes2.push(`inverter is the top pick: the ${what} failed a safety check here`);
+    } else {
+      if (fixedPanel) notes2.push("panel is your pick");
+      if (fixedBattery) notes2.push("battery is your pick");
+      if (own.inverterId || input.inverterId) notes2.push("inverter is your pick");
+    }
+    return {
+      label,
+      kind,
+      panel: chosen.p,
+      battery: chosen.b,
+      inverterRule: chosen.r,
+      ...own.inverterId ? { inverterId: own.inverterId } : {},
+      headline: HEADLINE[kind],
+      notes: notes2
+    };
+  };
+  return { Good: pick("Good"), Better: pick("Better"), Best: pick("Best") };
+}
+function perOptionOf(t) {
+  const one = (x) => ({ panel: x.panel, battery: x.battery, inverterRule: x.inverterRule, ...x.inverterId ? { inverterId: x.inverterId } : {} });
+  return { Good: one(t.Good), Better: one(t.Better), Best: one(t.Best) };
+}
 
 // src/persist.ts
 var str = (x) => x === void 0 || x === null ? null : String(x);
@@ -2645,7 +2731,7 @@ function toDesignBundle(r, ctx) {
       option_label: o.label,
       assumptions: o.assumptions,
       inverter_key: o.inverter.id,
-      battery_key: o.batteryCount > 0 ? ctx.batteryId : null,
+      battery_key: o.batteryCount > 0 ? o.battery?.id ?? ctx.batteryId : null,
       battery_count: o.batteryCount,
       results: {
         consumption: r.consumption,
@@ -2663,15 +2749,15 @@ function toDesignBundle(r, ctx) {
         bomTotalPhp: bom.totalPhp,
         bomSectionTotals: bom.sectionTotals
       },
-      arrays: o.arrays.filter((a) => a.panels > 0).map((a) => ({ surface_id: a.surfaceId, panel_key: ctx.panel.id, count: a.panels })),
+      arrays: o.arrays.filter((a) => a.panels > 0).map((a) => ({ surface_id: a.surfaceId, panel_key: (o.panel ?? ctx.panel).id, count: a.panels })),
       strings: o.strings.map((s) => ({
         surface_id: s.surfaceId,
         mppt: s.mppt,
         input: s.input,
         series_count: s.series,
         parallel_count: 1,
-        voc: r12(stringVocCold(s.series, ctx.panel, o.assumptions)),
-        isc: r23(ctx.panel.iscA)
+        voc: r12(stringVocCold(s.series, o.panel ?? ctx.panel, o.assumptions)),
+        isc: r23((o.panel ?? ctx.panel).iscA)
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
       bom_lines: bom.lines.map((l, i) => ({
@@ -3827,6 +3913,7 @@ export {
   panelsForKwp,
   parseFinancingPlans,
   paybackYears,
+  perOptionOf,
   phWarrantyOf,
   pickPrices,
   planTermsText,
@@ -3859,6 +3946,7 @@ export {
   suitableInverters,
   summariseMppts,
   surplus,
+  tierEquipment,
   toDesignBundle,
   totalBom,
   totalInputs,
