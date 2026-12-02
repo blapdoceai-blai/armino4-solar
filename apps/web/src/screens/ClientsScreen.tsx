@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createClient, listClients, type ClientRow } from '../cloud/api';
 import { loadCompanyAfterSales, type CompanyAfterSales } from '../cloud/aftersales';
-import { companyAlerts } from '../aftersales';
+import { companyAlerts, isoDate, type Alert } from '../aftersales';
+import { loadCompanyClaims } from '../cloud/claims';
+import { claimAlerts, type ClaimRecord } from '../claims';
 import { PriceAlertsCard } from './PriceAlertsCard';
 
 export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseClient; currentId?: string; open: (id: string) => void; canEdit: boolean }) {
@@ -12,13 +14,16 @@ export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseCl
   const [address, setAddress] = useState('');
   const [q, setQ] = useState('');
   const [after, setAfter] = useState<CompanyAfterSales | null>(null);
+  const [claims, setClaims] = useState<(ClaimRecord & { clientId: string })[] | null>(null);
 
   useEffect(() => {
     listClients(db).then(setRows).catch((e: Error) => setErr(e.message));
     // After-sales alerts are a bonus: missing tables (migration 29 not run) just hide the card.
     loadCompanyAfterSales(db).then(setAfter).catch(() => setAfter(null));
+    // Warranty claim follow-ups (migration 46); hidden when the table is not there yet.
+    loadCompanyClaims(db).then(setClaims).catch(() => setClaims(null));
   }, [db]);
-  const due = after && rows ? companyAlerts(after.clients, new Date()).filter((x) => rows.some((r) => r.id === x.clientId)) : [];
+  const due = rows ? mergeClaimAlerts(after ? companyAlerts(after.clients, new Date()) : [], claims ?? []).filter((x) => rows.some((r) => r.id === x.clientId)) : [];
   const nameOf = (id: string) => rows?.find((r) => r.id === id)?.name ?? 'Client';
 
   const shown = (rows ?? []).filter((r) => r.name.toLowerCase().includes(q.toLowerCase()));
@@ -89,4 +94,18 @@ export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseCl
       </section>
     </div>
   );
+}
+
+/** Adds each client's warranty-claim follow-ups to its after-sales alerts; clients with a red alert first. */
+function mergeClaimAlerts(base: { clientId: string; alerts: Alert[] }[], claims: (ClaimRecord & { clientId: string })[]) {
+  const today = isoDate(new Date());
+  const out = new Map(base.map((x) => [x.clientId, [...x.alerts]]));
+  const byClient = new Map<string, ClaimRecord[]>();
+  for (const c of claims) byClient.set(c.clientId, [...(byClient.get(c.clientId) ?? []), c]);
+  for (const [id, cs] of byClient) {
+    const al = claimAlerts(cs, today).map((a): Alert => ({ ...a, kind: 'claim' }));
+    if (al.length) out.set(id, [...(out.get(id) ?? []), ...al]);
+  }
+  const fails = (a: Alert[]) => a.filter((x) => x.level === 'fail').length;
+  return [...out].map(([clientId, alerts]) => ({ clientId, alerts })).sort((a, b) => fails(b.alerts) - fails(a.alerts) || b.alerts.length - a.alerts.length);
 }

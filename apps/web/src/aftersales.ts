@@ -393,7 +393,7 @@ export function nextTicket(cur: TicketRecord, patch: Partial<TicketRecord>, toda
 
 export interface Alert {
   level: 'fail' | 'warn';
-  kind: 'warranty' | 'maintenance' | 'ticket';
+  kind: 'warranty' | 'maintenance' | 'ticket' | 'claim';
   text: string;
 }
 
