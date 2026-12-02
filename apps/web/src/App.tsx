@@ -24,12 +24,15 @@ import { SuppliersScreen } from './screens/SuppliersScreen';
 import { SalesScreen } from './screens/SalesScreen';
 import { JobCostScreen } from './screens/JobCostScreen';
 import { takeReturnFlag } from './cloud/billing';
+import { ensurePrices, resetPrices } from './cloud/prices';
 import { priceSourcesText } from './price-sources';
 import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 
 type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers' | 'sales' | 'jobcost';
+/** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
+const PRICED_TABS = new Set<Tab>(['setup', 'sizing', 'bom', 'quote', 'suppliers', 'jobcost', 'sales']);
 const TABS: { id: Tab; name: string }[] = [
   { id: 'start', name: 'Get started' },
   { id: 'clients', name: 'Clients' },
@@ -104,18 +107,42 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (cloud) loadCompatibility(cloud.db).then(setCompat).catch(() => setCompat([]));
   }, [cloud?.db]);
 
-  const c = useMemo(() => (p ? compute(p, compat) : null), [p, compat]);
+  // Supplier prices come from the database after sign-in (owner, engineer, sales); crew get none.
+  // The local preview loads the built-in lists only in development (never in the published site).
+  const [pricesTick, setPricesTick] = useState(0);
+  const [pricesError, setPricesError] = useState<string | null>(null);
+  const loadsPrices = !!cloud && ['owner', 'engineer', 'sales'].includes(cloud.profile.role);
+  useEffect(() => {
+    if (cloud) {
+      if (!loadsPrices) return;
+      let live = true;
+      ensurePrices(cloud.db)
+        .then(() => live && (setPricesTick((t) => t + 1), setPricesError(null)))
+        .catch((e: Error) => live && setPricesError(e.message));
+      return () => {
+        live = false;
+        resetPrices();
+      };
+    }
+    if (import.meta.env.DEV) void import('./dev-prices').then((m) => (m.loadDevPrices(), setPricesTick((t) => t + 1)));
+  }, [cloud?.db, loadsPrices]);
+
+  const c = useMemo(() => (p ? compute(p, compat) : null), [p, compat, pricesTick]);
   const v = c && p ? (c.options.find((o) => o.option.label === p.selectedOption) ?? c.options[0]) : undefined;
   const set = (fn: (s: ProjectState) => ProjectState) => setP((s) => (s ? withLoadList(fn(s)) : s));
   const dirty = !!p?.cloud && inputsKey(p) !== p.cloud.savedInputs;
   const canEdit = !cloud || ['owner', 'engineer', 'sales'].includes(cloud.profile.role);
+  // Billy 2026-12-02: crew never see supplier costs or prices (the database refuses them too, migration 44).
+  const isCrew = !!cloud && cloud.profile.role === 'crew';
   const isEngineer = !cloud || ['owner', 'engineer'].includes(cloud.profile.role);
 
   const open = async (clientId: string) => {
     if (!cloud) return;
     setOpening(clientId);
     try {
-      const fromDb = await openClient(cloud.db, clientId);
+      // Prices first: opening compares the saved equipment with today's recommendation, which uses them.
+      if (loadsPrices) await ensurePrices(cloud.db);
+      const fromDb = await openClient(cloud.db, clientId, { crew: isCrew });
       const draft = loadCloudDraft(clientId);
       const { useDraft, dropped } = draftChoice(draft, fromDb.cloud!.savedInputs);
       if (dropped) clearCloudDraft();
@@ -127,7 +154,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       const next = useDraft ? { ...draft!, cloud: fromDb.cloud, overrides: fromDb.overrides } : fromDb;
       setP({ ...next, ...(draft?.quoteTerms ? { quoteTerms: draft.quoteTerms } : {}), ...(draft?.drawing ? { drawing: draft.drawing } : {}) });
       setSaveState({ kind: 'idle' });
-      setTab(next.surfaces.length ? 'sizing' : 'setup');
+      setTab(isCrew ? 'install' : next.surfaces.length ? 'sizing' : 'setup');
     } catch (e) {
       setSaveState({ kind: 'error', message: (e as Error).message });
     } finally {
@@ -222,7 +249,11 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     .filter((t) => t.id !== 'sales' || canSeeSales)
     .filter((t) => t.id !== 'start' || tab === 'start' || showGuideTab(isOwner, steps, choices))
     // Job costing: costs and margins are internal (owner, engineer, sales); crew and clients never see it.
-    .filter((t) => t.id !== 'jobcost' || canEdit);
+    .filter((t) => t.id !== 'jobcost' || canEdit)
+    .filter((t) => !isCrew || !PRICED_TABS.has(t.id));
+
+  // A link from another screen (e.g. Quote) never opens a priced tab for crew.
+  const view: Tab = isCrew && PRICED_TABS.has(tab) ? (p?.cloud ? 'install' : 'clients') : tab;
 
   return (
     <div className="app">
@@ -287,6 +318,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         </div>
       </header>
       {saveState.kind === 'error' && <div className="banner fail">{saveState.message}</div>}
+      {pricesError && <div className="banner fail">{pricesError}</div>}
       {notice && (
         <div className="banner warn">
           {notice}{' '}
@@ -297,14 +329,14 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       )}
       <nav role="tablist">
         {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={tab === t.id} className={tab === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+          <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
             {t.name}
             {t.id === 'checks' && v?.blocked ? <span className="dot fail" aria-label="red checks" /> : null}
           </button>
         ))}
       </nav>
       <main>
-        {tab === 'start' && cloud && steps && (
+        {view === 'start' && cloud && steps && (
           <SetupGuide
             db={cloud.db}
             profile={cloud.profile}
@@ -319,8 +351,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             open={(id) => void open(id)}
           />
         )}
-        {tab === 'start' && cloud && !steps && <p className="muted">Loading…</p>}
-        {tab === 'company' && cloud && (
+        {view === 'start' && cloud && !steps && <p className="muted">Loading…</p>}
+        {view === 'company' && cloud && (
           <CompanyScreen
             db={cloud.db}
             profile={cloud.profile}
@@ -336,18 +368,18 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             }
           />
         )}
-        {tab === 'suppliers' && cloud && <SuppliersScreen db={cloud.db} profile={cloud.profile} />}
-        {tab === 'sales' && cloud && canSeeSales && <SalesScreen db={cloud.db} open={(id) => void open(id)} />}
-        {tab === 'clients' && cloud && (
+        {view === 'suppliers' && cloud && <SuppliersScreen db={cloud.db} profile={cloud.profile} />}
+        {view === 'sales' && cloud && canSeeSales && <SalesScreen db={cloud.db} open={(id) => void open(id)} />}
+        {view === 'clients' && cloud && (
           <>
             {opening && <p className="muted">Opening…</p>}
             <ClientsScreen db={cloud.db} currentId={p?.cloud?.clientId} open={open} canEdit={canEdit} />
           </>
         )}
-        {tab === 'billing' && cloud && (
+        {view === 'billing' && cloud && (
           <BillingScreen db={cloud.db} companyId={cloud.profile.companyId} isOwner={cloud.profile.role === 'owner'} returned={billingReturn} />
         )}
-        {p && c && tab === 'setup' && (
+        {p && c && view === 'setup' && (
           <div className="stack">
             {cloud && p.cloud && (
               <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} />
@@ -355,7 +387,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} c={c} />
           </div>
         )}
-        {p && c && tab === 'survey' && cloud && p.cloud && (
+        {p && c && view === 'survey' && cloud && p.cloud && (
           <SurveyScreen
             p={p}
             set={set}
@@ -373,20 +405,21 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             }}
           />
         )}
-        {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} redesign={canEdit ? redesign : undefined} busy={saveState.kind === 'saving'} />}
-        {p && c && tab === 'checks' && (v ? (
+        {p && c && view === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} redesign={canEdit ? redesign : undefined} busy={saveState.kind === 'saving'} />}
+        {p && c && view === 'checks' && (v ? (
             <ChecksScreen
               v={v}
               policy={policy}
               alternatives={c.eq.batteryAlternatives}
+              hidePrices={isCrew}
               recommendedBatteryId={c.eq.recBattery.id}
               useBattery={canEdit ? (id) => set((s) => ({ ...s, batteryId: id })) : undefined}
             />
           ) : <Empty error={c.error} />)}
-        {p && c && tab === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} clientName={p.clientName} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} /> : <Empty error={c.error} />)}
-        {p && c && tab === 'quote' &&
+        {p && c && view === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} clientName={p.clientName} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} /> : <Empty error={c.error} />)}
+        {p && c && view === 'quote' &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
-        {p && c && tab === 'drawings' &&
+        {p && c && view === 'drawings' &&
           (v ? (
             <DrawingsScreen
               p={p}
@@ -402,7 +435,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           ) : (
             <Empty error={c.error} />
           ))}
-        {p && c && tab === 'permits' && cloud && p.cloud &&
+        {p && c && view === 'permits' && cloud && p.cloud &&
           (v ? (
             <PermitsScreen
               p={p}
@@ -417,7 +450,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           ) : (
             <Empty error={c.error} />
           ))}
-        {p && c && tab === 'install' && cloud && p.cloud &&
+        {p && c && view === 'install' && cloud && p.cloud &&
           (v ? (
             <InstallationScreen
               p={p}
@@ -438,8 +471,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           ) : (
             <Empty error={c.error} />
           ))}
-        {p && tab === 'jobcost' && cloud && p.cloud && canEdit && <JobCostScreen db={cloud.db} clientId={p.cloud.clientId} clientName={p.clientName} />}
-        {p && c && tab === 'aftersales' && cloud && p.cloud &&
+        {p && view === 'jobcost' && cloud && p.cloud && canEdit && <JobCostScreen db={cloud.db} clientId={p.cloud.clientId} clientName={p.clientName} />}
+        {p && c && view === 'aftersales' && cloud && p.cloud &&
           (v ? (
             <AfterSalesScreen
               p={p}
@@ -465,7 +498,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {cloud
           ? 'Designs are sized again on the server when you save; the saved checks are the ones that count for the quote.'
           : 'Local preview: saved on this device only.'}{' '}
-        {priceSourcesText()} Designs are for review and must be checked by a licensed PEE.
+        {isCrew ? '' : priceSourcesText()} Designs are for review and must be checked by a licensed PEE.
       </footer>
     </div>
   );

@@ -25,6 +25,7 @@ import {
   type Stock,
   type SupplierDetails,
 } from '../cloud/suppliers';
+import { SupplierClaims } from './SupplierClaims';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blank: SupplierDetails = { name: '', address: '', contact: '', phone: '', email: '', tin: '', website: '', fullName: '' };
@@ -121,11 +122,20 @@ export function SupplierRegister({ db, token, isSupplier, onDone, signOut }: { d
   );
 }
 
-type View = 'prices' | 'add' | 'company';
+type View = 'prices' | 'claims' | 'add' | 'company';
 
 /** The supplier's whole app: its price list, products to add, company details. Nothing of the installers. */
 export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseClient; supplier: MySupplier; signOut: () => void; refresh: () => Promise<void> }) {
   const [view, setView] = useState<View>('prices');
+  // New claims waiting for an answer, for the tab label (migration 46; zero when not set up).
+  const [newClaims, setNewClaims] = useState(0);
+  useEffect(() => {
+    let live = true;
+    db.rpc('supplier_claims').then(({ data }) => live && setNewClaims(((data ?? []) as { status: string }[]).filter((c) => c.status === 'filed').length));
+    return () => {
+      live = false;
+    };
+  }, [db]);
   return (
     <div className="app">
       <header>
@@ -147,6 +157,7 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
         {(
           [
             ['prices', 'Price list'],
+            ['claims', newClaims ? `Warranty claims (${newClaims})` : 'Warranty claims'],
             ['add', 'Add a product'],
             ['company', 'Company'],
           ] as [View, string][]
@@ -158,6 +169,7 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
       </nav>
       <main>
         {view === 'prices' && <PriceList db={db} supplier={supplier} />}
+        {view === 'claims' && <SupplierClaims db={db} supplier={supplier} onCount={setNewClaims} />}
         {view === 'add' && <AddProduct db={db} supplier={supplier} onAdded={() => setView('prices')} />}
         {view === 'company' && <CompanyCard db={db} supplier={supplier} refresh={refresh} />}
       </main>
