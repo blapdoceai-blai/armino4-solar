@@ -6,6 +6,7 @@ import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
 import type { ProjectState, QuoteTermsInput } from '../state';
 import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
+import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
 import { FinancingCard } from './FinancingCard';
 import { companyTerms, effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
@@ -14,7 +15,7 @@ interface Props {
   p: ProjectState;
   c: Computed;
   set: (fn: (p: ProjectState) => ProjectState) => void;
-  goto: (tab: 'checks') => void;
+  goto: (tab: 'checks' | 'billing') => void;
   /** Absent in the local preview: totals only, no PDF. */
   cloud?: { db: SupabaseClient; canEdit: boolean; dirty: boolean; companyId: string; isOwner: boolean };
 }
@@ -69,6 +70,11 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [made, setMade] = useState<{ no: string; url: string | null; draft: boolean } | null>(null);
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const loadBilling = useCallback(() => {
+    if (cloud) getBilling(cloud.db, cloud.companyId).then(setBilling).catch(() => setBilling(null));
+  }, [cloud?.db, cloud?.companyId]);
+  useEffect(loadBilling, [loadBilling]);
   const clientId = p.cloud?.clientId;
 
   useEffect(() => {
@@ -109,6 +115,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
       setErr((e as Error).message);
     } finally {
       setBusy(false);
+      loadBilling();
     }
   };
 
@@ -315,6 +322,15 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
           </button>
         </div>
         {blockedReason && <p className="muted small">{blockedReason}</p>}
+        {billing && (
+          <p className={`small ${quotesLeft(billing) === 0 ? 'danger' : 'muted'}`}>
+            {allowanceText(billing).replace(' under Plan & billing.', '.')}{' '}
+            <button className="link" onClick={() => goto('billing')}>
+              Plan &amp; billing
+            </button>
+            {quotesLeft(billing) === 0 && ' DRAFT PDFs and new versions for a client you already quoted stay free.'}
+          </p>
+        )}
         {err && <div className="banner fail">{err}</div>}
         {made && (
           <div className={`banner ${made.draft ? 'warn' : 'pass'}`}>

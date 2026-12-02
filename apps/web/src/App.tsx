@@ -18,9 +18,11 @@ import { InstallationScreen } from './screens/InstallationScreen';
 import { AfterSalesScreen } from './screens/AfterSalesScreen';
 import { BillsCard } from './screens/BillsCard';
 import { CompanyScreen } from './screens/CompanyScreen';
+import { BillingScreen } from './screens/BillingScreen';
+import { takeReturnFlag } from './cloud/billing';
 import { priceSourcesText } from './price-sources';
 
-type Tab = 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales';
+type Tab = 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
   { id: 'setup', name: 'Project & assumptions' },
@@ -32,6 +34,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'permits', name: 'Permits' },
   { id: 'install', name: 'Installation' },
   { id: 'aftersales', name: 'After-sales' },
+  { id: 'billing', name: 'Plan & billing' },
   { id: 'company', name: 'Company' },
 ];
 
@@ -53,7 +56,9 @@ type SaveState = { kind: 'idle' } | { kind: 'saving' } | { kind: 'error'; messag
 
 function Workspace({ cloud }: { cloud?: CloudProps }) {
   const [p, setP] = useState<ProjectState | null>(() => (cloud ? null : loadProject()));
-  const [tab, setTab] = useState<Tab>(cloud ? 'clients' : 'sizing');
+  // Coming back from PayMongo (?billing=paid|cancelled) opens Plan & billing.
+  const [billingReturn] = useState(() => (cloud ? takeReturnFlag() : null));
+  const [tab, setTab] = useState<Tab>(cloud ? (billingReturn ? 'billing' : 'clients') : 'sizing');
   const [compat, setCompat] = useState<{ inverterId: string; batteryId: string }[]>([]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   const [opening, setOpening] = useState<string | null>(null);
@@ -176,7 +181,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       };
 
   const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales';
-  const always = (id: Tab) => id === 'clients' || id === 'company';
+  const always = (id: Tab) => id === 'clients' || id === 'company' || id === 'billing';
   const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id))).filter((t) => always(t.id) || p);
 
   return (
@@ -265,6 +270,9 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             {opening && <p className="muted">Opening…</p>}
             <ClientsScreen db={cloud.db} currentId={p?.cloud?.clientId} open={open} canEdit={canEdit} />
           </>
+        )}
+        {tab === 'billing' && cloud && (
+          <BillingScreen db={cloud.db} companyId={cloud.profile.companyId} isOwner={cloud.profile.role === 'owner'} returned={billingReturn} />
         )}
         {p && c && tab === 'setup' && (
           <div className="stack">
