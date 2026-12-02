@@ -84,7 +84,7 @@ export async function uploadPermitFile(
   reqCode: string | null,
   file: Blob,
   name: string,
-  kind: 'upload' | 'drawing_set' = 'upload',
+  kind: 'upload' | 'drawing_set' | 'net_metering_pack' = 'upload',
   detail: PermitDoc['detail'] = {},
 ): Promise<void> {
   if (file.size > MAX_FILE_BYTES) throw new Error(`${name} is larger than 25 MB.`);
@@ -144,7 +144,7 @@ export async function removePermitDoc(db: SupabaseClient, doc: PermitDoc): Promi
 export async function openPermitDoc(db: SupabaseClient, doc: PermitDoc): Promise<void> {
   const tab = window.open('', '_blank');
   try {
-    if (doc.kind === 'drawing_set' || doc.mime === 'text/html') {
+    if (doc.kind === 'drawing_set' || doc.kind === 'net_metering_pack' || doc.mime === 'text/html') {
       const { data, error } = await db.storage.from(doc.bucket).download(doc.path);
       if (error || !data) throw new Error(error?.message ?? 'Could not open the file');
       const url = URL.createObjectURL(new Blob([await data.text()], { type: 'text/html' }));
