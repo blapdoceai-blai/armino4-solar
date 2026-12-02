@@ -25,6 +25,8 @@ export interface DrawingProject {
   siteAddress?: string | null;
   /** Installer company, shown as "Prepared by". */
   companyName?: string | null;
+  /** Installer logo (https or data: URL, PNG/JPEG), printed at the top right of every sheet. */
+  logoUrl?: string | null;
   /** Revision letter, e.g. "A". */
   revision: string;
   /** Issue date, YYYY-MM-DD. */
@@ -215,8 +217,11 @@ function frame(c: Ctx, idx: number, subtitle: string): Svg {
     s.text(245, 15, wrap(c.blocking.map((b) => b.code).join(', '), 85, 1.9)[0]!, { size: 1.9, anchor: 'middle', fill: COLORS.disclaimer });
   }
 
-  // Title block
+  // Installer logo, top right (left of the red-checks banner when that shows).
   const p = c.i.project;
+  if (p.logoUrl && /^(https:|data:image\/(png|jpeg);)/.test(p.logoUrl)) s.image(c.blocking.length ? 160 : 250, 6.5, 38, 12, p.logoUrl);
+
+  // Title block
   s.line(5, TB_Y, 292, TB_Y, { width: 0.5 });
   const label = (x: number, t: string) => s.text(x, TB_Y + 3.3, t, { size: 1.7, fill: COLORS.muted });
   label(7, 'PROJECT');

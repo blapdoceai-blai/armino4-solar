@@ -1,6 +1,6 @@
 // Renders a QuoteDocument (packages/solar-engine/src/quote-doc.ts) to an A4 PDF, white background.
 // Pure: bytes in memory, no I/O. Fonts are embedded (Liberation Sans subset) so ₱ prints.
-import { PDFDocument, type PDFFont, type PDFPage, rgb, degrees } from 'pdf-lib';
+import { PDFDocument, type PDFFont, type PDFImage, type PDFPage, rgb, degrees } from 'pdf-lib';
 import fontkit from '@pdf-lib/fontkit';
 import { LIBERATION_SANS_BOLD, LIBERATION_SANS_REGULAR } from '../_shared/quote-fonts.ts';
 
@@ -126,7 +126,8 @@ class Writer {
   }
 }
 
-export async function renderQuotePdf(doc: QuoteDoc): Promise<Uint8Array> {
+/** `logo`: the company's PNG or JPEG (optional); printed top left, at most 150 × 48 pt. */
+export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const f = await pdf.embedFont(b64(LIBERATION_SANS_REGULAR), { subset: false });
@@ -140,6 +141,13 @@ export async function renderQuotePdf(doc: QuoteDoc): Promise<Uint8Array> {
 
   // Header: installer on the left, quote facts on the right.
   const top = w.y;
+  const img = logo ? await embedLogo(pdf, logo) : null;
+  if (img) {
+    const s = Math.min(150 / img.width, 48 / img.height, 1);
+    const h = img.height * s;
+    w.page.drawImage(img, { x: M, y: w.y - h, width: img.width * s, height: h });
+    w.y -= h + 6;
+  }
   w.text(doc.company.name, M, 18, { font: fb, width: 300 });
   for (const s of [doc.company.address, doc.company.contact]) if (s) w.text(s, M, 9, { color: MUTED, width: 300 });
   const afterLeft = w.y;
@@ -291,4 +299,15 @@ export async function renderQuotePdf(doc: QuoteDoc): Promise<Uint8Array> {
   });
 
   return await pdf.save();
+}
+
+/** PNG or JPEG by its first bytes; anything else (or a broken file) prints no logo. */
+async function embedLogo(pdf: PDFDocument, b: Uint8Array): Promise<PDFImage | null> {
+  try {
+    if (b[0] === 0x89 && b[1] === 0x50) return await pdf.embedPng(b);
+    if (b[0] === 0xff && b[1] === 0xd8) return await pdf.embedJpg(b);
+  } catch {
+    /* no logo */
+  }
+  return null;
 }

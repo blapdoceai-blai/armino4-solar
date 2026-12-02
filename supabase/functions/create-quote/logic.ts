@@ -106,7 +106,7 @@ export function parseRequest(body: unknown, today: string): QuoteRequest | strin
 export const manilaToday = (now = new Date()) => new Date(now.getTime() + 8 * 3600_000).toISOString().slice(0, 10);
 
 export interface QuoteRows {
-  company: { name: string; brand_name: string | null; address: string | null; contact: string | null };
+  company: { name: string; brand_name: string | null; address: string | null; contact: string | null; tin?: string | null };
   client: { name: string; address: string | null; contact: string | null };
   /** The selected design and its saved siblings (same client and site, not archived). */
   designs: {
@@ -127,6 +127,19 @@ export interface QuoteRows {
 
 const n = (x: unknown) => (x == null ? 0 : Number(x));
 const at = (o: unknown, ...path: string[]): unknown => path.reduce<unknown>((v, k) => (isObj(v) ? v[k] : undefined), o);
+
+/** What clients see: the brand name (or the company name), address, and contact with the TIN. */
+export function companyHeader(c: QuoteRows['company']): { name: string; address: string | null; contact: string | null } {
+  const contact = [c.contact?.trim(), c.tin?.trim() ? `TIN ${c.tin.trim()}` : ''].filter(Boolean).join(' · ');
+  return { name: c.brand_name?.trim() || c.name, address: c.address?.trim() || null, contact: contact || null };
+}
+
+/** PNG or JPEG from the first bytes (the logo bucket takes only these two). */
+export function imageKind(b: Uint8Array): 'png' | 'jpg' | null {
+  if (b.length > 8 && b[0] === 0x89 && b[1] === 0x50 && b[2] === 0x4e && b[3] === 0x47) return 'png';
+  if (b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return 'jpg';
+  return null;
+}
 
 export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, quoteNo: string): Json | string {
   const sel = rows.designs.find((d) => d.id === selectedId);
@@ -197,7 +210,7 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
   const a = sel.assumptions;
   const consumption = at(sel.results, 'consumption') as Json | undefined;
   return {
-    company: { name: rows.company.brand_name || rows.company.name, address: rows.company.address, contact: rows.company.contact },
+    company: companyHeader(rows.company),
     client: rows.client,
     monthlyUseKwh: n(consumption?.monthlyKwh),
     monthlyBillPhp: n(consumption?.monthlyPhp),

@@ -19,6 +19,8 @@ export interface PublicOption {
 }
 
 export interface PublicProposal {
+  /** Company logo in the public company-logos bucket (migration 32); absent before it. */
+  logoPath?: string | null;
   content: {
     quoteNo: string;
     issuedOn: string;

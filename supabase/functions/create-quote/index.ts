@@ -7,7 +7,7 @@
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from '@supabase/supabase-js';
-import { engine, manilaToday, parseRequest, quoteInput, quoteNumber, type QuoteRows } from './logic.ts';
+import { engine, imageKind, manilaToday, parseRequest, quoteInput, quoteNumber, type QuoteRows } from './logic.ts';
 import { renderQuotePdf } from './render.ts';
 
 const cors = {
@@ -56,7 +56,7 @@ Deno.serve(async (req) => {
   const [selected, others, company, client] = await Promise.all([
     db.from('designs').select(designCols).eq('id', sel.id).single(),
     siblings.order('created_at', { ascending: false }),
-    db.from('companies').select('name, brand_name, address, contact').eq('id', profile.company_id).single(),
+    db.from('companies').select('name, brand_name, address, contact, tin, logo_path').eq('id', profile.company_id).single(),
     db.from('clients').select('name, address, contact').eq('id', sel.client_id).single(),
   ]);
   const err1 = selected.error ?? others.error ?? company.error ?? client.error;
@@ -76,8 +76,9 @@ Deno.serve(async (req) => {
   const items = await db.from('catalog_items').select('id, brand, model, specs').in('id', itemIds);
   if (items.error) return json({ error: items.error.message }, 500);
 
+  const { logo_path: logoPath, ...companyRow } = company.data;
   const rows: QuoteRows = {
-    company: company.data,
+    company: companyRow,
     client: client.data,
     designs,
     arrays: arrays.data ?? [],
@@ -101,7 +102,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 422);
   }
-  const pdf = await renderQuotePdf(doc);
+  const pdf = await renderQuotePdf(doc, await loadLogo(admin, logoPath));
 
   const path = `${profile.company_id}/${quoteId}.pdf`;
   const up = await admin.storage.from('quote-pdfs').upload(path, pdf, { contentType: 'application/pdf', upsert: false });
@@ -140,3 +141,16 @@ Deno.serve(async (req) => {
     pdf_path: path,
   });
 });
+
+/** The company logo (company-logos bucket, migration 32), or undefined: a missing logo never stops a quote. */
+async function loadLogo(admin: ReturnType<typeof createClient>, path: string | null | undefined): Promise<Uint8Array | undefined> {
+  if (!path) return undefined;
+  try {
+    const { data } = await admin.storage.from('company-logos').download(path);
+    if (!data) return undefined;
+    const bytes = new Uint8Array(await data.arrayBuffer());
+    return imageKind(bytes) ? bytes : undefined;
+  } catch {
+    return undefined;
+  }
+}

@@ -116,3 +116,17 @@ describe('drawing helpers', () => {
     expect(dcSpdClassV(820)).toBe(1000);
   });
 });
+
+describe('installer logo on the sheets (company setup)', () => {
+  const withLogo = (logoUrl: string) => input({ project: { ...input().project, logoUrl } });
+  it('prints an https or data logo on every sheet, escaped', () => {
+    const sheets = drawingSet(withLogo('https://x.supabase.co/storage/v1/object/public/company-logos/a/logo-1.png?a=1&b=2'));
+    for (const s of sheets) expect(s.svg).toContain('href="https://x.supabase.co/storage/v1/object/public/company-logos/a/logo-1.png?a=1&amp;b=2"');
+    expect(drawingSet(withLogo('data:image/png;base64,AAAA'))[0]!.svg).toContain('<image');
+  });
+  it('ignores other links and prints none without a logo', () => {
+    expect(drawingSet(withLogo('javascript:alert(1)'))[0]!.svg).not.toContain('<image');
+    expect(drawingSet(withLogo('http://plain.example/logo.png'))[0]!.svg).not.toContain('<image');
+    expect(drawingSet(input())[0]!.svg).not.toContain('<image');
+  });
+});

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '../cloud/supabase';
+import { logoUrl } from '../cloud/company';
 import { acceptProposal, payDeposit, viewProposal } from '../cloud/proposals';
 import { SignaturePad } from './SignaturePad';
 import { longDate, methodName, type Label, type PublicOption, type PublicProposal } from './view';
@@ -50,6 +51,7 @@ export function ProposalPage({ token }: { token: string }) {
     <div className="pp">
       <header className="pp-head">
         <div>
+          {data.logoPath && supabase && <img className="pp-logo" src={logoUrl(supabase, data.logoPath) ?? ''} alt={c.company.name} />}
           <div className="pp-company">{c.company.name}</div>
           <h1>Solar proposal for {c.client.name}</h1>
           <p className="muted small">

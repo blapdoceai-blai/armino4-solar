@@ -11,7 +11,7 @@ import {
   type LaborRates,
   type PermitRates,
 } from '@armino4/solar-engine';
-import type { QuoteTermsInput } from './state';
+import { defaultTerms, type QuoteTermsInput } from './state';
 
 export interface CompanyRates {
   laborPerKwpPhp: number;
@@ -21,6 +21,12 @@ export interface CompanyRates {
   permitsPhp: number;
   permitsPct: number;
   updatedOn: string | null;
+  /** Company quote defaults (Company tab): used when a client's quote terms were never changed. Null = app default. */
+  markupPct?: number | null;
+  contingencyPct?: number | null;
+  validityDays?: number | null;
+  workmanship?: string;
+  notes?: string;
 }
 
 export const NO_RATES: CompanyRates = { laborPerKwpPhp: 0, laborFixedPhp: 0, laborPct: 0, permitsPhp: 0, permitsPct: 0, updatedOn: null };
@@ -37,9 +43,18 @@ export const RECOMMENDED_RATES: CompanyRates = {
 
 const n = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 ? x : 0);
 
+// Absent (undefined) when not set, so rows from before the Company tab read exactly as before.
+const opt = (x: unknown, max: number) => (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max ? x : undefined);
+const str = (x: unknown, max: number) => (typeof x === 'string' && x.trim() ? x.slice(0, max) : undefined);
+
 export const ratesFromRow = (j: unknown): CompanyRates => {
   const o = (j && typeof j === 'object' ? j : {}) as Record<string, unknown>;
   return {
+    markupPct: opt(o.markup_pct, 5),
+    contingencyPct: opt(o.contingency_pct, 1),
+    validityDays: opt(o.validity_days, 365),
+    workmanship: str(o.workmanship_warranty, 120),
+    notes: str(o.quote_notes, 1500),
     laborPerKwpPhp: n(o.labor_per_kwp_php),
     laborFixedPhp: n(o.labor_fixed_php),
     laborPct: Math.min(1, n(o.labor_pct_of_equipment)),
@@ -56,7 +71,29 @@ export const ratesToRow = (r: CompanyRates) => ({
   permits_php: r.permitsPhp,
   permits_pct_of_equipment: r.permitsPct,
   updated_on: r.updatedOn,
+  ...(r.markupPct != null ? { markup_pct: r.markupPct } : {}),
+  ...(r.contingencyPct != null ? { contingency_pct: r.contingencyPct } : {}),
+  ...(r.validityDays != null ? { validity_days: r.validityDays } : {}),
+  ...(r.workmanship?.trim() ? { workmanship_warranty: r.workmanship.trim() } : {}),
+  ...(r.notes?.trim() ? { quote_notes: r.notes.trim() } : {}),
 });
+
+/**
+ * A client's quote terms before anyone changes them: the app defaults with the company's own
+ * markup, contingency, validity, workmanship warranty and standard notes where it set them.
+ */
+export function companyTerms(r: CompanyRates | null): QuoteTermsInput {
+  const d = defaultTerms();
+  if (!r) return d;
+  return {
+    ...d,
+    ...(r.markupPct != null ? { markupPct: r.markupPct } : {}),
+    ...(r.contingencyPct != null ? { contingencyPct: r.contingencyPct } : {}),
+    ...(r.validityDays != null ? { validityDays: Math.max(1, Math.round(r.validityDays)) } : {}),
+    warranties: r.workmanship?.trim() ? { workmanship: r.workmanship.trim() } : {},
+    ...(r.notes?.trim() ? { notes: r.notes.trim() } : {}),
+  };
+}
 
 export const hasLaborRates = (r: CompanyRates) => r.laborPerKwpPhp > 0 || r.laborFixedPhp > 0 || r.laborPct > 0;
 export const hasPermitRates = (r: CompanyRates) => r.permitsPhp > 0 || r.permitsPct > 0;

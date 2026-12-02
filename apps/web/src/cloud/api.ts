@@ -6,6 +6,7 @@
 import { DEFAULT_ASSUMPTIONS, DEFAULT_FINANCING_PLANS, type BomLine } from '@armino4/solar-engine';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ratesFromRow, ratesToRow, type CompanyRates } from '../quote-terms';
+import { displayName, getCompany, logoUrl, type CompanyInfo } from './company';
 import { equipment } from '../equipment';
 import { referenceProject, type CloudLink, type Override, type ProjectState, type QuoteTermsInput, type SurfaceInput } from '../state';
 
@@ -14,9 +15,14 @@ export type Role = 'owner' | 'engineer' | 'sales' | 'crew' | 'client';
 export interface Profile {
   userId: string;
   companyId: string;
+  /** The name clients see (brand name, or the registered name). */
   companyName: string;
+  company: CompanyInfo;
+  /** Public link to the company logo, or null. */
+  logoUrl: string | null;
   role: Role;
   fullName: string | null;
+  prcLicense: string | null;
 }
 
 export interface ClientRow {
@@ -42,10 +48,19 @@ const maybe = <T>(r: { data: T; error: { message: string } | null }): T => {
 export async function getProfile(db: SupabaseClient): Promise<Profile | null> {
   const { data: u } = await db.auth.getUser();
   if (!u.user) return null;
-  const p = maybe(await db.from('profiles').select('user_id, company_id, role, full_name').eq('user_id', u.user.id).maybeSingle());
+  const p = maybe(await db.from('profiles').select('user_id, company_id, role, full_name, prc_license').eq('user_id', u.user.id).maybeSingle());
   if (!p) return null;
-  const c = maybe(await db.from('companies').select('name').eq('id', p.company_id).maybeSingle());
-  return { userId: p.user_id, companyId: p.company_id, companyName: c?.name ?? '', role: p.role, fullName: p.full_name };
+  const company = await getCompany(db, p.company_id);
+  return {
+    userId: p.user_id,
+    companyId: p.company_id,
+    companyName: displayName(company),
+    company,
+    logoUrl: logoUrl(db, company.logoPath),
+    role: p.role,
+    fullName: p.full_name,
+    prcLicense: p.prc_license,
+  };
 }
 
 export async function startCompany(db: SupabaseClient, name: string, fullName: string): Promise<void> {

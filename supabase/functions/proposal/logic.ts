@@ -213,7 +213,8 @@ export interface ProposalRow {
 }
 
 /** What the public page gets: the frozen content without internal ids, plus where the proposal stands. */
-export function publicView(r: ProposalRow, today: string, pay: { online: boolean; instructions: string | null }) {
+/** `logoPath`: the company's current logo in the public company-logos bucket (migration 32), or null. */
+export function publicView(r: ProposalRow, today: string, pay: { online: boolean; instructions: string | null }, logoPath: string | null = null) {
   const expired = r.status === 'open' && today > r.expires_on;
   return {
     content: { ...r.content, options: r.content.options.map(({ designId: _d, ...o }) => o) },
@@ -230,6 +231,7 @@ export function publicView(r: ProposalRow, today: string, pay: { online: boolean
       : null,
     paid: r.paid_at ? { at: r.paid_at, amountPhp: Number(r.paid_amount_php ?? 0), method: r.paid_method } : null,
     payment: { online: pay.online, instructions: pay.instructions },
+    logoPath,
     // The exact words the client agrees to per option; the page shows them and sends them back.
     terms: Object.fromEntries(
       r.content.options.map((o) => {

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../cloud/supabase';
+import { logoUrl } from '../cloud/company';
 import { reportProblem, sendPhoto, viewPortal } from '../cloud/portal';
 import { CATEGORIES, COVER_LABEL, DUE_LABEL, afterSalesRecordHtml, categoryLabel, isOpen, type TaskView, type WarrantyView } from '../aftersales';
 import { printHtml } from '../print';
@@ -64,6 +65,7 @@ function Portal({ token, d, reload }: { token: string; d: PortalData; reload: ()
   return (
     <div className="pp portal">
       <header className="pp-head">
+        {d.company.logoPath && supabase && <img className="pp-logo" src={logoUrl(supabase, d.company.logoPath) ?? ''} alt={d.company.name} />}
         <div className="pp-company">{d.company.name}</div>
         <h1>{d.client.name}'s solar system</h1>
         {d.client.address && <p className="muted small">{d.client.address}</p>}

@@ -12,6 +12,8 @@ interface Props {
   set: (fn: (s: ProjectState) => ProjectState) => void;
   goto: (tab: 'checks') => void;
   companyName?: string;
+  /** Company logo (public link), printed in the sheet header. */
+  logoUrl?: string;
   canEdit: boolean;
   /** Cloud only: fills the site address from the client record the first time. */
   cloud?: { db: SupabaseClient; clientId: string };
@@ -33,7 +35,7 @@ export function drawingInfo(p: ProjectState): Required<DrawingInfo> {
 }
 
 /** Engine input for the permit set of one option, from what the screens already show. */
-export function drawingInput(p: ProjectState, c: Computed, v: OptionView, companyName?: string): DrawingSetInput {
+export function drawingInput(p: ProjectState, c: Computed, v: OptionView, companyName?: string, logoUrl?: string): DrawingSetInput {
   const d = drawingInfo(p);
   const overrides: DrawingSetInput['overrides'] = {};
   for (const ch of v.checks) if (ch.override) overrides[ch.code] = { by: ch.override.by, reason: ch.override.reason };
@@ -43,7 +45,7 @@ export function drawingInput(p: ProjectState, c: Computed, v: OptionView, compan
     battery: c.eq.battery,
     surfaces: p.surfaces,
     supplyPhase: p.supplyPhase,
-    project: { clientName: p.clientName, siteAddress: d.siteAddress, companyName, revision: d.revision, date: d.date },
+    project: { clientName: p.clientName, siteAddress: d.siteAddress, companyName, logoUrl, revision: d.revision, date: d.date },
     runs: { pvStringM: d.pvStringM, batteryM: d.batteryM, acM: d.acM },
     overrides,
   };
@@ -53,9 +55,9 @@ export function drawingInput(p: ProjectState, c: Computed, v: OptionView, compan
  * Phase 2 (doc 05): the permit drawing set E-1 … E-7 for the selected option, drawn from the same
  * design as the purchasing list. Printed from the browser as A4 landscape PDF pages.
  */
-export function DrawingsScreen({ p, c, v, set, goto, companyName, canEdit, cloud }: Props) {
+export function DrawingsScreen({ p, c, v, set, goto, companyName, logoUrl, canEdit, cloud }: Props) {
   const d = drawingInfo(p);
-  const input = useMemo(() => drawingInput(p, c, v, companyName), [p, c, v, companyName]);
+  const input = useMemo(() => drawingInput(p, c, v, companyName, logoUrl), [p, c, v, companyName, logoUrl]);
   const sheets = useMemo(() => drawingSet(input), [input]);
   const [open, setOpen] = useState(0);
 

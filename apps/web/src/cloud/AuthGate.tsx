@@ -1,9 +1,10 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getProfile, startCompany, type Profile } from './api';
+import { acceptInvite, myInvites, roleName, type MyInvite } from './company';
 
 /** Sign-in, then (first time) start a company. Renders children with the signed-in profile. */
-export function AuthGate({ db, children }: { db: SupabaseClient; children: (profile: Profile, signOut: () => void) => ReactNode }) {
+export function AuthGate({ db, children }: { db: SupabaseClient; children: (profile: Profile, signOut: () => void, refresh: () => Promise<void>) => ReactNode }) {
   const [session, setSession] = useState<Session | null | undefined>(undefined);
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [err, setErr] = useState<string | null>(null);
@@ -30,8 +31,9 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
   if (session === undefined || (session && profile === undefined && !err)) return <div className="center muted">Loading…</div>;
   if (!session) return <SignIn db={db} />;
   if (err) return <div className="center banner fail">{err}</div>;
-  if (!profile) return <StartCompany db={db} onDone={() => getProfile(db).then(setProfile)} signOut={signOut} />;
-  return <>{children(profile, signOut)}</>;
+  const refresh = () => getProfile(db).then(setProfile);
+  if (!profile) return <StartCompany db={db} onDone={refresh} signOut={signOut} />;
+  return <>{children(profile, signOut, refresh)}</>;
 }
 
 function SignIn({ db }: { db: SupabaseClient }) {
@@ -75,10 +77,59 @@ function StartCompany({ db, onDone, signOut }: { db: SupabaseClient; onDone: () 
   const [name, setName] = useState('');
   const [fullName, setFullName] = useState('');
   const [err, setErr] = useState<string | null>(null);
+  const [invites, setInvites] = useState<MyInvite[] | null>(null);
+  const [busy, setBusy] = useState(false);
+  useEffect(() => {
+    myInvites(db).then(setInvites);
+  }, [db]);
+  const join = async (i: MyInvite) => {
+    if (fullName.trim().length < 2) return setErr('Type your name first.');
+    setBusy(true);
+    setErr(null);
+    try {
+      await acceptInvite(db, i.id, fullName);
+      onDone();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setBusy(false);
+    }
+  };
+  if (invites === null) return <div className="center muted">Loading…</div>;
+  if (invites.length)
+    return (
+      <div className="auth card">
+        <h2>You're invited</h2>
+        <label>
+          Your name
+          <input value={fullName} onChange={(e) => setFullName(e.target.value)} placeholder="As your team should see it" />
+        </label>
+        <div className="invites">
+          {invites.map((i) => (
+            <button key={i.id} className="primary" disabled={busy || fullName.trim().length < 2} onClick={() => join(i)}>
+              Join {i.companyName} as {roleName(i.role).toLowerCase()}
+            </button>
+          ))}
+        </div>
+        <p className="muted small">
+          {invites[0]!.invitedBy ? `Invited by ${invites[0]!.invitedBy}. ` : ''}You will share the company's clients, designs and prices.
+        </p>
+        {err && <div className="banner fail">{err}</div>}
+        <button className="link" onClick={() => setInvites([])}>
+          Start my own company instead
+        </button>
+        <button className="link" onClick={signOut}>
+          Sign out
+        </button>
+      </div>
+    );
   return (
     <div className="auth card">
       <h2>Set up your company</h2>
-      <p className="muted">You will be the owner. Colleagues you add later share its clients, designs and prices.</p>
+      <p className="muted">
+        You will be the owner. Invite colleagues later from the Company tab. Joining a colleague's company instead? Ask its owner to invite this email, then sign in
+        again.
+      </p>
       <label>
         Company name
         <input value={name} onChange={(e) => setName(e.target.value)} />

@@ -43,7 +43,7 @@ export interface PortalTicket {
 
 export interface PortalData {
   today: string;
-  company: { name: string; address: string | null; contact: string | null };
+  company: { name: string; address: string | null; contact: string | null; logoPath?: string | null };
   client: { name: string; address: string | null };
   supportContact: string | null;
   welcomeNote: string | null;
