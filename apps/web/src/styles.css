@@ -427,3 +427,27 @@ table.fit.load-list th { overflow-wrap: normal; white-space: nowrap; }
 table.claim-facts { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
 table.claim-facts th { text-align: left; color: var(--muted); font-weight: 600; width: 130px; padding: 3px 8px 3px 0; vertical-align: top; }
 table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
+
+/* Site survey (2026-12-02): phone-first form. */
+.survey-checklist { list-style: none; padding: 0; margin: 8px 0 12px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 4px 16px; }
+.survey-checklist li { color: var(--warn); overflow-wrap: anywhere; }
+.survey-checklist li.pass { color: var(--pass); }
+.survey-checklist li small { color: var(--muted); }
+.survey-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px 12px; margin: 8px 0; }
+.survey-fields label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.survey-fields label.wide { grid-column: 1 / -1; }
+.survey-fields label.check { flex-direction: row; align-items: center; gap: 8px; }
+.survey-fields input:not([type='checkbox']), .survey-fields select, .survey-fields textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 16px; min-height: 40px; }
+.survey-fields label.check input { width: 20px; height: 20px; }
+.num-unit { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.num-unit input { flex: 1 1 auto; }
+.survey-surface { border: 1px solid var(--line); border-radius: 8px; padding: 10px; }
+.survey-surface .surface-name { flex: 1 1 160px; min-width: 0; font-size: 16px; min-height: 40px; }
+.survey-fit { margin: 6px 0; padding: 6px 8px; border-radius: 6px; background: var(--warn-bg); color: var(--warn); }
+.survey-fit.pass { background: var(--pass-bg); color: var(--pass); }
+.survey-photos { margin-top: 10px; }
+.survey-photo-add input { flex: 1 1 160px; min-width: 0; font-size: 16px; min-height: 40px; box-sizing: border-box; }
+.survey-photo-add button { min-height: 40px; }
+.survey-use { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; }
+.survey-use small { display: block; color: var(--muted); }
+@media (max-width: 480px) { .survey-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .survey-photo-add button { flex: 1 1 auto; } }

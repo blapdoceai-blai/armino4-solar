@@ -34,3 +34,4 @@ export * from './persist.js';
 export * from './drawings/index.js';
 export * from './net-metering-pack.js';
 export * from './commissioning.js';
+export * from './roof-fit.js';

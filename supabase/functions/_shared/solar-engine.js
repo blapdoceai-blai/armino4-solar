@@ -3459,12 +3459,12 @@ function namedStrings(input) {
   const { option, panel, surfaces } = input;
   const a = option.assumptions;
   const sorted = [...option.strings].sort((x, y) => x.mppt - y.mppt || x.input - y.input);
-  const count = {};
+  const count2 = {};
   return sorted.map((s) => {
-    count[s.mppt] = (count[s.mppt] ?? 0) + 1;
+    count2[s.mppt] = (count2[s.mppt] ?? 0) + 1;
     return {
       ...s,
-      name: `${mpptLetter(s.mppt)}${count[s.mppt]}`,
+      name: `${mpptLetter(s.mppt)}${count2[s.mppt]}`,
       surfaceName: surfaces.find((x) => x.id === s.surfaceId)?.name ?? "Surface",
       vocStcV: s.series * panel.vocV,
       vocColdV: stringVocCold(s.series, panel, a),
@@ -4257,12 +4257,12 @@ var noBrand = (brand, model) => model.toLowerCase().startsWith(`${brand.toLowerC
 function netMeteringSystem(option, supplyPhase) {
   const p2 = option.panel;
   const inv = option.inverter;
-  const count = option.production.panels;
-  const kWp = r24(count * p2.watts / 1e3);
+  const count2 = option.production.panels;
+  const kWp = r24(count2 * p2.watts / 1e3);
   const three = inv.phase === "three" || supplyPhase === "three";
   const b2 = option.battery;
   return {
-    panel: { brand: p2.brand, model: noBrand(p2.brand, panelCode(p2) || p2.model), wp: p2.watts, count, kWp },
+    panel: { brand: p2.brand, model: noBrand(p2.brand, panelCode(p2) || p2.model), wp: p2.watts, count: count2, kWp },
     inverter: {
       brand: inv.brand,
       model: noBrand(inv.brand, inv.model),
@@ -4650,6 +4650,49 @@ function assessEarthing(ohm) {
   if (!has(ohm)) return { status: "todo", message: `Measure the earth electrode with a 3-pole tester; target under ${EARTH_TARGET_OHM} \u03A9.` };
   return ohm < EARTH_TARGET_OHM ? { status: "pass", message: `${ohm} \u03A9, under the ${EARTH_TARGET_OHM} \u03A9 target.` } : { status: "fail", message: `${ohm} \u03A9 is not under ${EARTH_TARGET_OHM} \u03A9: add a rod or enhancement compound and measure again (E-6).` };
 }
+
+// src/roof-fit.ts
+var FIT_GAP_MM = 20;
+var FIT_CLEARANCE_MM = 300;
+var FIT_TYPHOON_CLEARANCE_MM = 500;
+var count = (space, size, gap) => space < size ? 0 : Math.floor((space + gap) / (size + gap) + 1e-9);
+function fitRectangle(x) {
+  const gap = x.gapMm ?? FIT_GAP_MM;
+  const clr = x.clearanceMm ?? FIT_CLEARANCE_MM;
+  const L = Math.max(0, x.lengthMm - 2 * clr);
+  const W = Math.max(0, x.widthMm - 2 * clr);
+  const pl = x.panelLengthMm;
+  const pw = x.panelWidthMm;
+  const none = { panels: 0, portraitRows: 0, perPortraitRow: 0, landscapeRows: 0, perLandscapeRow: 0, panelsPerRow: 0, usableLengthMm: L, usableWidthMm: W };
+  if (!(L > 0 && W > 0 && pl > 0 && pw > 0)) return none;
+  const perP = count(L, pw, gap);
+  const perL = count(L, pl, gap);
+  const maxP = perP > 0 ? count(W, pl, gap) : 0;
+  let best = none;
+  for (let k = 0; k <= maxP; k++) {
+    const used = k > 0 ? k * pl + (k - 1) * gap : 0;
+    const rest = k > 0 ? W - used - gap : W;
+    const m = perL > 0 ? count(rest, pw, gap) : 0;
+    const panels = k * perP + m * perL;
+    if (panels > best.panels || panels === best.panels && panels > 0 && k + m < best.portraitRows + best.landscapeRows) {
+      best = {
+        panels,
+        portraitRows: k,
+        perPortraitRow: k > 0 ? perP : 0,
+        landscapeRows: m,
+        perLandscapeRow: m > 0 ? perL : 0,
+        panelsPerRow: Math.max(k > 0 ? perP : 0, m > 0 ? perL : 0),
+        usableLengthMm: L,
+        usableWidthMm: W
+      };
+    }
+  }
+  return best;
+}
+function slopeLength(planMm, tiltDeg) {
+  const t = Math.min(Math.max(tiltDeg, 0), 80);
+  return planMm / Math.cos(t * Math.PI / 180);
+}
 export {
   AC_BREAKERS_A,
   APPLIANCE_PRESETS,
@@ -4671,6 +4714,9 @@ export {
   EARTH_TARGET_OHM,
   ENGINE_VERSION,
   FINANCING_AS_OF,
+  FIT_CLEARANCE_MM,
+  FIT_GAP_MM,
+  FIT_TYPHOON_CLEARANCE_MM,
   IDEAL_ROOF,
   INSTALLATION_LABEL,
   MATCH_TOLERANCE_V,
@@ -4751,6 +4797,7 @@ export {
   fillSurfaces,
   financingLine,
   financingRows,
+  fitRectangle,
   goodwe_6k_2026_11_30_exports as goodwe6k,
   hotVmpFactor,
   hoursText,
@@ -4806,6 +4853,7 @@ export {
   savings,
   secondBattery,
   sizeOptions,
+  slopeLength,
   sofar_2026_11_30_exports as sofar,
   specificYield,
   standardLaborPhp,
