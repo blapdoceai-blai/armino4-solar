@@ -307,3 +307,40 @@ table.supplier-prices th:nth-child(7) { width: 150px; }
 table.supplier-prices td small { display: block; }
 table.supplier-prices input:not([type]) , table.supplier-prices input[inputmode] { text-align: left; }
 .review-item { border-top: 1px solid var(--line); padding: 10px 0; display: flex; flex-direction: column; gap: 6px; }
+
+/* Sales dashboard (2 Dec 2026) */
+.sales .kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; }
+.sales .kpi { display: flex; flex-direction: column; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; }
+.sales .kpi strong { font-size: clamp(18px, 4.5vw, 22px); font-variant-numeric: tabular-nums; }
+.sales .seg { display: inline-flex; border: 1px solid var(--line); border-radius: 6px; overflow: hidden; flex-wrap: wrap; }
+.sales .seg button { border: 0; border-radius: 0; padding: 5px 10px; font-size: 13px; background: transparent; color: var(--muted); }
+.sales .seg button.active { background: var(--accent); color: var(--accent-ink); }
+.sales .chart-wrap { position: relative; margin: 8px 0; }
+.sales .chart-wrap svg { display: block; max-width: 100%; }
+.sales .chart-wrap .grid { stroke: var(--line); stroke-width: 1; }
+.sales .chart-wrap .axis { stroke: var(--muted); stroke-width: 1; }
+.sales .chart-wrap .tick { fill: var(--muted); font-size: 12px; }
+.sales .chart-wrap .val { fill: var(--text); font-size: 12px; font-weight: 600; }
+.sales .chart-wrap .bar { fill: var(--accent); }
+.sales .chart-wrap .bar.on { fill: var(--text); }
+.sales .chart-wrap .hit { fill: transparent; }
+.sales .chart-wrap g:focus { outline: none; }
+.sales .chart-tip { position: absolute; top: 0; transform: translateX(-50%); background: var(--card); border: 1px solid var(--line); border-radius: 6px; padding: 6px 8px; font-size: 13px; display: flex; flex-direction: column; pointer-events: none; box-shadow: 0 2px 8px rgba(0,0,0,.12); white-space: nowrap; }
+.sales details summary { cursor: pointer; margin-top: 4px; }
+table.sales-table { width: 100%; border-collapse: collapse; font-size: 14px; margin-top: 8px; }
+table.sales-table th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 6px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+table.sales-table td { padding: 6px; border-bottom: 1px solid var(--line); }
+table.sales-table .num { text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+table.sales-table.clickable tbody tr { cursor: pointer; }
+table.sales-table.clickable tbody tr:hover, table.sales-table.clickable tbody tr:focus { background: var(--bg); outline: none; }
+.sales .share { display: inline-block; width: 60px; height: 8px; border-radius: 4px; background: var(--line); margin-right: 8px; vertical-align: middle; overflow: hidden; }
+.sales .share-bar { display: block; height: 100%; background: var(--accent); }
+.sales .pipeline { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.sales .stage { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 10px 12px; border-radius: 8px; }
+.sales .stage strong { font-size: 22px; }
+.sales .stage small { margin: 0; }
+.sales .stage.active { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
+.sales .stage.lost strong { color: var(--muted); }
+.sales .test-list { list-style: none; padding: 0; margin: 0 0 12px; }
+.sales .test-list li { padding: 6px 0; border-bottom: 1px solid var(--line); }
+.sales .how ul { margin: 0; padding-left: 18px; font-size: 13px; }

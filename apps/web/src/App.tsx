@@ -20,12 +20,14 @@ import { BillsCard } from './screens/BillsCard';
 import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { SuppliersScreen } from './screens/SuppliersScreen';
+import { SalesScreen } from './screens/SalesScreen';
 import { takeReturnFlag } from './cloud/billing';
 import { priceSourcesText } from './price-sources';
 
-type Tab = 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers';
+type Tab = 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers' | 'sales';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'clients', name: 'Clients' },
+  { id: 'sales', name: 'Sales' },
   { id: 'setup', name: 'Project & assumptions' },
   { id: 'sizing', name: 'Sizing' },
   { id: 'checks', name: 'Safety checks' },
@@ -183,8 +185,12 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       };
 
   const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales';
-  const always = (id: Tab) => id === 'clients' || id === 'company' || id === 'billing' || id === 'suppliers';
-  const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id))).filter((t) => always(t.id) || p);
+  const always = (id: Tab) => id === 'clients' || id === 'company' || id === 'billing' || id === 'suppliers' || id === 'sales';
+  // Sales dashboard: owners and sales only (the server refuses everyone else too).
+  const canSeeSales = !!cloud && ['owner', 'sales'].includes(cloud.profile.role);
+  const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id)))
+    .filter((t) => always(t.id) || p)
+    .filter((t) => t.id !== 'sales' || canSeeSales);
 
   return (
     <div className="app">
@@ -268,6 +274,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       <main>
         {tab === 'company' && cloud && <CompanyScreen db={cloud.db} profile={cloud.profile} refresh={cloud.refresh} />}
         {tab === 'suppliers' && cloud && <SuppliersScreen db={cloud.db} profile={cloud.profile} />}
+        {tab === 'sales' && cloud && canSeeSales && <SalesScreen db={cloud.db} open={(id) => void open(id)} />}
         {tab === 'clients' && cloud && (
           <>
             {opening && <p className="muted">Opening…</p>}
