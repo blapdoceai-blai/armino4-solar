@@ -1,0 +1,224 @@
+import { FEATURES, FAQ, PLANS, STEPS } from './content';
+import './landing.css';
+
+/**
+ * Public page for signed-out visitors at /. Installers read what the app does and what it costs,
+ * then go to /signup (free trial) or /signin. Signed-in users never see it: AuthGate shows the
+ * workspace instead. Client links (/p/<token>, /c/<token>) are routed before this in main.tsx.
+ */
+export function Landing() {
+  return (
+    <div className="landing">
+      <header className="lp-top">
+        <div className="lp-wrap lp-top-row">
+          <a className="lp-brand" href="/">
+            <SunMark />
+            <span>
+              ARMINO4 <b>Solar Edition</b>
+            </span>
+          </a>
+          <nav className="lp-nav" aria-label="Page">
+            <a href="#features">Features</a>
+            <a href="#pricing">Pricing</a>
+            <a href="#faq">FAQ</a>
+          </nav>
+          <div className="lp-top-cta">
+            <a className="lp-btn lp-btn-ghost" href="/signin">
+              Sign in
+            </a>
+            <a className="lp-btn lp-btn-primary lp-hide-xs" href="/signup">
+              Start free
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main>
+        <section className="lp-hero">
+          <div className="lp-wrap lp-hero-grid">
+            <div>
+              <p className="lp-eyebrow">For Philippine solar installers</p>
+              <h1>From Meralco bill to signed quote, in one app.</h1>
+              <p className="lp-lead">
+                Read the bill, size the system, run the safety checks, price it from your suppliers and send a quote your client can sign on their phone. Then track
+                permits, installation and after-sales in the same place.
+              </p>
+              <div className="lp-cta-row">
+                <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup">
+                  Start free: 3 quotes on us
+                </a>
+                <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#how">
+                  See how it works
+                </a>
+              </div>
+              <p className="lp-fine">No card needed. Pay later with GCash, Maya, QR Ph or card.</p>
+            </div>
+            <figure className="lp-shot lp-hero-shot">
+              <img src="/landing/sizing.jpg" width="1280" height="900" alt="Sizing screen with three system options built from a Meralco bill" />
+            </figure>
+          </div>
+          <div className="lp-wrap">
+            <ul className="lp-proof">
+              <li>
+                <b>₱</b> Peso prices from PH supplier lists, dated
+              </li>
+              <li>
+                <b>PEC</b> Philippine Electrical Code wire and breaker sizes
+              </li>
+              <li>
+                <b>230 V</b> Single-phase Meralco homes, three-phase when needed
+              </li>
+              <li>
+                <b>Net metering</b> Meralco application tracked per client
+              </li>
+            </ul>
+          </div>
+        </section>
+
+        <section id="how" className="lp-section">
+          <div className="lp-wrap">
+            <h2>How a job runs</h2>
+            <p className="lp-sub">Every step uses the numbers from the step before. Nothing to retype between spreadsheets.</p>
+            <ol className="lp-steps">
+              {STEPS.map((s, i) => (
+                <li key={s.title}>
+                  <span className="lp-step-n">{i + 1}</span>
+                  <div>
+                    <h3>{s.title}</h3>
+                    <p>{s.text}</p>
+                  </div>
+                </li>
+              ))}
+            </ol>
+          </div>
+        </section>
+
+        <section id="features" className="lp-section lp-alt">
+          <div className="lp-wrap">
+            <h2>Everything after the site visit</h2>
+            <p className="lp-sub">Built with a licensed engineer for how solar jobs are actually sold and installed in the Philippines.</p>
+            <div className="lp-features">
+              {FEATURES.map((f) => (
+                <article key={f.title} className="lp-feature">
+                  <span className="lp-icon" aria-hidden="true">
+                    {f.icon}
+                  </span>
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="lp-section">
+          <div className="lp-wrap lp-split">
+            <div>
+              <h2>Safety checks on every design</h2>
+              <p>
+                Each option is checked before you can quote it: string voltage on a cold morning against the inverter maximum, voltage inside the MPPT range,
+                current per MPPT, PV-to-inverter ratio, single- or three-phase, battery voltage class, and whether the battery is on the inverter's compatibility list.
+              </p>
+              <p>Every check says in plain words what it means and what to change. Unknown brands are flagged.</p>
+            </div>
+            <figure className="lp-shot">
+              <img src="/landing/checks.jpg" width="1280" height="900" loading="lazy" alt="Safety checks screen, each check passed with its numbers" />
+            </figure>
+          </div>
+        </section>
+
+        <section className="lp-section lp-alt">
+          <div className="lp-wrap lp-split lp-split-rev">
+            <div>
+              <h2>A purchasing list you can send to the supplier</h2>
+              <p>
+                Panels, inverter, battery, breakers, SPDs, cables, MC4s, conduit and mounting, priced from dated Philippine supplier lists or your own prices, with the cheapest supplier per
+                item. Print it without prices for your crew or the warehouse.
+              </p>
+              <p>Your markup, labour, permits and contingency go into the quote, so the margin is set the same way on every job.</p>
+            </div>
+            <figure className="lp-shot">
+              <img src="/landing/bom.jpg" width="1280" height="900" loading="lazy" alt="Purchasing list with quantities and peso prices per item" />
+            </figure>
+          </div>
+        </section>
+
+        <section id="pricing" className="lp-section">
+          <div className="lp-wrap">
+            <h2>Simple pricing in pesos</h2>
+            <p className="lp-sub">Start with 3 free quotes. Then pay per quote, or take a plan when you quote every week.</p>
+            <div className="lp-plans">
+              {PLANS.map((p) => (
+                <article key={p.name} className={`lp-plan${p.featured ? ' lp-plan-featured' : ''}`}>
+                  {p.featured && <span className="lp-badge">Best for weekly quotes</span>}
+                  <h3>{p.name}</h3>
+                  <p className="lp-price">
+                    {p.price}
+                    {p.per && <span>{p.per}</span>}
+                  </p>
+                  <p className="lp-plan-alt">{p.alt}</p>
+                  <ul>
+                    {p.points.map((x) => (
+                      <li key={x}>{x}</li>
+                    ))}
+                  </ul>
+                  <a className={`lp-btn ${p.featured ? 'lp-btn-primary' : 'lp-btn-ghost'} lp-btn-block`} href="/signup">
+                    {p.cta}
+                  </a>
+                </article>
+              ))}
+            </div>
+            <p className="lp-fine lp-center">
+              Prepaid, no auto-renew: you choose when to pay again. Draft quotes are always free, and re-issuing a quote to the same client within 90 days is free.
+            </p>
+          </div>
+        </section>
+
+        <section id="faq" className="lp-section lp-alt">
+          <div className="lp-wrap lp-narrow">
+            <h2>Questions</h2>
+            {FAQ.map((f) => (
+              <details key={f.q} className="lp-faq">
+                <summary>{f.q}</summary>
+                <p>{f.a}</p>
+              </details>
+            ))}
+          </div>
+        </section>
+
+        <section className="lp-section lp-final">
+          <div className="lp-wrap lp-narrow lp-center">
+            <h2>Send your next quote from ARMINO4</h2>
+            <p className="lp-sub">Create an account, name your company, and your first 3 quotes are free.</p>
+            <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup">
+              Start free trial
+            </a>
+            <p className="lp-fine">
+              Already have an account? <a href="/signin">Sign in</a>
+            </p>
+          </div>
+        </section>
+      </main>
+
+      <footer className="lp-foot">
+        <div className="lp-wrap lp-foot-row">
+          <span>
+            <b>ARMINO4 Solar Edition</b> · part of the ARMINO4 AI-Automation family
+          </span>
+          <span className="lp-fine">Drawings and permit outputs are prepared for review and must be signed and sealed by a licensed PEE before permit submission.</span>
+        </div>
+      </footer>
+    </div>
+  );
+}
+
+function SunMark() {
+  return (
+    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
+      <circle cx="14" cy="14" r="6" fill="#f5a524" />
+      <g stroke="#f5a524" strokeWidth="2" strokeLinecap="round">
+        <path d="M14 2v3M14 23v3M2 14h3M23 14h3M5.5 5.5l2.1 2.1M20.4 20.4l2.1 2.1M5.5 22.5l2.1-2.1M20.4 7.6l2.1-2.1" />
+      </g>
+    </svg>
+  );
+}
