@@ -15,6 +15,7 @@ import { QuoteScreen } from './screens/QuoteScreen';
 import { DrawingsScreen } from './screens/DrawingsScreen';
 import { PermitsScreen } from './screens/PermitsScreen';
 import { InstallationScreen } from './screens/InstallationScreen';
+import { SurveyScreen } from './screens/SurveyScreen';
 import { AfterSalesScreen } from './screens/AfterSalesScreen';
 import { BillsCard } from './screens/BillsCard';
 import { CompanyScreen } from './screens/CompanyScreen';
@@ -28,11 +29,12 @@ import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 
-type Tab = 'start' | 'company' | 'clients' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers' | 'sales' | 'jobcost';
+type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'suppliers' | 'sales' | 'jobcost';
 const TABS: { id: Tab; name: string }[] = [
   { id: 'start', name: 'Get started' },
   { id: 'clients', name: 'Clients' },
   { id: 'sales', name: 'Sales' },
+  { id: 'survey', name: 'Site survey' },
   { id: 'setup', name: 'Project & assumptions' },
   { id: 'sizing', name: 'Sizing' },
   { id: 'checks', name: 'Safety checks' },
@@ -211,7 +213,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           }),
       };
 
-  const cloudOnly = (id: Tab) => id === 'permits' || id === 'install' || id === 'aftersales' || id === 'jobcost';
+  const cloudOnly = (id: Tab) => id === 'survey' || id === 'permits' || id === 'install' || id === 'aftersales' || id === 'jobcost';
   const always = (id: Tab) => id === 'start' || id === 'clients' || id === 'company' || id === 'billing' || id === 'suppliers' || id === 'sales';
   // Sales dashboard: owners and sales only (the server refuses everyone else too).
   const canSeeSales = !!cloud && ['owner', 'sales'].includes(cloud.profile.role);
@@ -352,6 +354,24 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             )}
             <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} c={c} />
           </div>
+        )}
+        {p && c && tab === 'survey' && cloud && p.cloud && (
+          <SurveyScreen
+            p={p}
+            set={set}
+            panel={c.eq.panel}
+            goto={setTab}
+            companyName={cloud.profile.companyName}
+            cloud={{
+              db: cloud.db,
+              companyId: cloud.profile.companyId,
+              clientId: p.cloud.clientId,
+              canWork: canEdit || cloud.profile.role === 'crew',
+              canEdit,
+              userId: cloud.profile.userId,
+              userName: cloud.profile.fullName ?? null,
+            }}
+          />
         )}
         {p && c && tab === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} redesign={canEdit ? redesign : undefined} busy={saveState.kind === 'saving'} />}
         {p && c && tab === 'checks' && (v ? (
