@@ -410,3 +410,20 @@ table.job-entries td.actions button + button { margin-left: 6px; }
 .full .seg { align-self: flex-start; font-size: 15px; }
 table.fit.load-list { table-layout: auto; min-width: 900px; }
 table.fit.load-list th { overflow-wrap: normal; white-space: nowrap; }
+
+/* Warranty claims (migration 46) */
+.claim-steps { display: flex; flex-wrap: wrap; gap: 4px; list-style: none; padding: 0; margin: 8px 0 4px; }
+.claim-steps li { font-size: 12px; padding: 2px 8px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+.claim-steps li.done { background: var(--pass-bg); color: var(--pass); border-color: transparent; }
+.claim-steps li.now { background: var(--warn-bg); color: var(--warn); border-color: transparent; font-weight: 600; }
+.claim-steps li.fail { background: var(--fail-bg); color: var(--fail); border-color: transparent; font-weight: 600; }
+.claim-part { margin-top: 10px; }
+.claim-part summary { cursor: pointer; font-size: 13px; }
+.claim-log { margin-top: 10px; }
+.claim-log ul { list-style: none; padding: 0; margin: 4px 0 8px; display: grid; gap: 4px; }
+.claim-log li { font-size: 13px; padding: 4px 8px; border-radius: 6px; background: var(--bg-soft, rgba(127,127,127,0.06)); overflow-wrap: anywhere; }
+.claim-log li.supplier { border-left: 3px solid var(--accent); }
+.claim-new { border-left-color: var(--accent); }
+table.claim-facts { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 13px; }
+table.claim-facts th { text-align: left; color: var(--muted); font-weight: 600; width: 130px; padding: 3px 8px 3px 0; vertical-align: top; }
+table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }

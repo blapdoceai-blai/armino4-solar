@@ -53,6 +53,7 @@ import { printHtml } from '../print';
 import { serialByKey } from '../cloud/serial';
 import type { PortalSummary } from '../portal/view';
 import { PortalCard } from './PortalCard';
+import { ClaimsCard } from './ClaimsCard';
 
 interface Props {
   p: ProjectState;
@@ -96,6 +97,7 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
   const [loaded, setLoaded] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [claimFrom, setClaimFrom] = useState<TicketRecord | null>(null);
   // Saves of the same row run in order, so a quick second change is never overwritten by the first.
   const serial = useRef(serialByKey());
   const now = today();
@@ -398,10 +400,27 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
               remove={() => {
                 if (window.confirm(`Delete the ticket "${t.title}" and its photos?`)) void run(`k:${t.id}`, () => removeTicket(db, t, photos));
               }}
+              fileClaim={canWork ? () => setClaimFrom(t) : undefined}
             />
           ))}
         </div>
       </section>
+
+      <ClaimsCard
+        db={db}
+        companyId={companyId}
+        clientId={clientId}
+        canWork={canWork}
+        canEdit={canEdit}
+        userId={cloud.userId}
+        companyName={companyName}
+        siteAddress={d.siteAddress}
+        warranties={warranties}
+        tickets={tickets}
+        commissionedOn={commissionedOn}
+        fromTicket={claimFrom}
+        clearFromTicket={() => setClaimFrom(null)}
+      />
       <p className="muted">
         Maintenance plan for Philippine conditions (dust, typhoon season June to November, hot roofs). Warranty terms are the maker’s warranty card; the years here are
         reminders, not a guarantee.
@@ -736,6 +755,7 @@ function TicketCard({
   upload,
   removePhoto,
   remove,
+  fileClaim,
 }: {
   t: TicketRecord;
   warranties: WarrantyView[];
@@ -750,6 +770,8 @@ function TicketCard({
   upload: (f: File, caption: string | null) => void;
   removePhoto: (p: ServicePhoto) => void;
   remove: () => void;
+  /** Opens a new warranty claim filled from this ticket. */
+  fileClaim?: () => void;
 }) {
   const [open, setOpen] = useState(isOpen(t));
   const text = () => ({
@@ -881,13 +903,18 @@ function TicketCard({
             )}
             {canWork && <PhotoUpload busy={busy === `up:${t.id}`} onFile={upload} />}
           </div>
-          {canEdit && (
-            <div style={{ marginTop: 8 }}>
+          <div className="row" style={{ marginTop: 8 }}>
+            {fileClaim && (
+              <button className="ghost small" onClick={fileClaim} title="Log the failed part and claim it with the supplier or brand">
+                File warranty claim
+              </button>
+            )}
+            {canEdit && (
               <button className="link danger" onClick={remove}>
                 Delete ticket
               </button>
-            </div>
-          )}
+            )}
+          </div>
         </>
       )}
     </div>
