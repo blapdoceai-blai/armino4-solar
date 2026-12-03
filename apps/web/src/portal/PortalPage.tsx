@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ThemeSwitch } from '../ThemeSwitch';
 import { supabase } from '../cloud/supabase';
 import { logoUrl } from '../cloud/company';
 import { reportProblem, sendPhoto, viewPortal } from '../cloud/portal';
@@ -64,6 +65,9 @@ function Portal({ token, d, reload }: { token: string; d: PortalData; reload: ()
 
   return (
     <div className="pp portal">
+      <div className="pp-theme no-print">
+        <ThemeSwitch />
+      </div>
       <header className="pp-head">
         {d.company.logoPath && supabase && <img className="pp-logo" src={logoUrl(supabase, d.company.logoPath) ?? ''} alt={d.company.name} />}
         <div className="pp-company">{d.company.name}</div>
