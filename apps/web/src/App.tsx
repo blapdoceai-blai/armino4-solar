@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
+import { ThemeSwitch } from './ThemeSwitch';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { compute } from './compute';
 import { clearCloudDraft, loadCloudDraft, loadProject, referenceProject, saveProject, withLoadList, type Override, type ProjectState } from './state';
@@ -309,6 +310,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               </button>
             </>
           )}
+          <ThemeSwitch />
           {cloud ? (
             <button className="ghost small" onClick={cloud.signOut}>
               Sign out

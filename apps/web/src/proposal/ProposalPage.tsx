@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { ThemeSwitch } from '../ThemeSwitch';
 import { clientText } from '@armino4/solar-engine';
 import { supabase } from '../cloud/supabase';
 import { logoUrl } from '../cloud/company';
@@ -64,6 +65,9 @@ export function ProposalPage({ token }: { token: string }) {
 
   return (
     <div className={`pp${opt.story ? ' pp-v2' : ''}`}>
+      <div className="pp-theme no-print">
+        <ThemeSwitch />
+      </div>
       <header className="pp-head">
         <div>
           {data.logoPath && supabase && <img className="pp-logo" src={logoUrl(supabase, data.logoPath) ?? ''} alt={c.company.name} />}

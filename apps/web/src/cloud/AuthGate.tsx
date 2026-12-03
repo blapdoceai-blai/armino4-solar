@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
+import { ThemeSwitch } from '../ThemeSwitch';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getProfile, startCompany, type Profile } from './api';
 import { acceptInvite, myInvites, roleName, type MyInvite } from './company';
@@ -119,6 +120,9 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
   };
   return (
     <div className="auth card">
+      <div className="pp-theme">
+        <ThemeSwitch />
+      </div>
       <h1>ARMINO4 Solar Edition</h1>
       <p className="muted">
         {intro ?? (mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account. Your first 3 quotes are free, no card needed.')}

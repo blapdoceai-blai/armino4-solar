@@ -4,8 +4,18 @@
   --pass-bg: #e8f5ec; --warn-bg: #fff4e0; --fail-bg: #fdecec;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
+/* Dark colours: when the device is dark and the user didn't pick Light, or when the user picked Dark
+   (theme.ts sets data-theme on <html>). Screen only, so printouts stay white. */
+@media screen and (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111418; --card: #1a1f25; --text: #e7eaee; --muted: #9aa4b2; --line: #2b323b;
+    --accent: #4c9be8; --accent-ink: #0b1220; --pass: #4cc26b; --warn: #f0a83a; --fail: #ff6b6b;
+    --pass-bg: #15291c; --warn-bg: #2e2412; --fail-bg: #331617;
+    color-scheme: dark;
+  }
+}
+@media screen {
+  :root[data-theme="dark"] {
     --bg: #111418; --card: #1a1f25; --text: #e7eaee; --muted: #9aa4b2; --line: #2b323b;
     --accent: #4c9be8; --accent-ink: #0b1220; --pass: #4cc26b; --warn: #f0a83a; --fail: #ff6b6b;
     --pass-bg: #15291c; --warn-bg: #2e2412; --fail-bg: #331617;
@@ -454,7 +464,8 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 
 /* ---------------------------------------------------------------- doc 08 proposal page (3 Dec 2026) */
 .pp { --s-direct: #e2a400; --s-battout: #1f9d6b; --s-battin: #7fcfae; --s-export: #4c9be8; --s-grid: #8a94a6; --s-year: #3a4757; --s-paid: #c5ccd6; }
-@media (prefers-color-scheme: dark) { .pp { --s-direct: #f2bd2c; --s-battout: #3cc48d; --s-battin: #2c7a5c; --s-export: #4c9be8; --s-grid: #6b7585; --s-year: #c9d2de; --s-paid: #4a5462; } }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .pp { --s-direct: #f2bd2c; --s-battout: #3cc48d; --s-battin: #2c7a5c; --s-export: #4c9be8; --s-grid: #6b7585; --s-year: #c9d2de; --s-paid: #4a5462; } }
+@media screen { :root[data-theme="dark"] .pp { --s-direct: #f2bd2c; --s-battout: #3cc48d; --s-battin: #2c7a5c; --s-export: #4c9be8; --s-grid: #6b7585; --s-year: #c9d2de; --s-paid: #4a5462; } }
 .pp-v2 { padding-bottom: 110px; }
 .pp-head { flex-wrap: nowrap; align-items: flex-start; }
 .pp-vs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
@@ -515,3 +526,6 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .pp-requests li { margin: 4px 0; }
 @media print { .pp, .pp * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
 .card label.check { flex-direction: row; display: flex; gap: 8px; align-items: center; margin-top: 8px; }
+.theme-switch button { padding: 4px 9px; font-size: 13px; white-space: nowrap; }
+.pp-theme { display: flex; justify-content: flex-end; margin: 0 0 6px; }
+.portal .pp-head { display: block; }
