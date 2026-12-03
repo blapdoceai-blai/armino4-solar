@@ -163,20 +163,54 @@ export async function readBill(db: SupabaseClient, companyId: string, clientId: 
   };
 }
 
-/** Average of up to the `window` most recent months (default 12) that have kWh (or ₱ and a rate). */
-export function averageKwh(bills: Bill[], fallbackRate: number, window = 12): { kwh: number; months: number; unconfirmed: number; from: string; to: string } | null {
-  const recent = [...bills].sort((a, b) => b.period.localeCompare(a.period)).slice(0, Math.max(1, Math.floor(window)));
-  const vals = recent
+/** Months since year 0 for a YYYY-MM or YYYY-MM-DD string, so two months can be subtracted. */
+export const monthIndex = (period: string) => Number(period.slice(0, 4)) * 12 + Number(period.slice(5, 7)) - 1;
+
+/** Whole months from a bill's month to today's month (0 = this month). */
+export const monthsAgo = (period: string, today: Date = new Date()) =>
+  today.getFullYear() * 12 + today.getMonth() - monthIndex(period);
+
+/** A bill whose month is more than this many months before today is old: ask for a recent one. */
+export const OLD_BILL_MONTHS = 3;
+
+/**
+ * Average over a calendar window: the `window` months (default 12) ending with the newest month that has kWh
+ * (or ₱ and a rate). Months older than that window are left out and listed in `excluded` (YYYY-MM, newest first),
+ * so an old bill scanned by mistake cannot pull the average.
+ */
+export function averageKwh(
+  bills: Bill[],
+  fallbackRate: number,
+  window = 12,
+): { kwh: number; months: number; unconfirmed: number; from: string; to: string; excluded: string[] } | null {
+  const n = Math.max(1, Math.floor(window));
+  const usable = [...bills]
+    .sort((a, b) => b.period.localeCompare(a.period))
     .map((b) => ({ b, kwh: b.kwh ?? (b.amountPhp != null ? b.amountPhp / (b.rate ?? fallbackRate) : null) }))
     .filter((x): x is { b: Bill; kwh: number } => x.kwh != null && x.kwh > 0);
-  if (!vals.length) return null;
+  if (!usable.length) return null;
+  const newest = monthIndex(usable[0]!.b.period);
+  const inWindow = (x: { b: Bill }) => newest - monthIndex(x.b.period) < n;
+  const vals = usable.filter(inWindow);
   return {
     kwh: Math.round((vals.reduce((s, x) => s + x.kwh, 0) / vals.length) * 10) / 10,
     months: vals.length,
     unconfirmed: vals.filter((x) => !x.b.confirmed).length,
     from: vals[vals.length - 1]!.b.period.slice(0, 7),
     to: vals[0]!.b.period.slice(0, 7),
+    excluded: usable.filter((x) => !inWindow(x)).map((x) => x.b.period.slice(0, 7)),
   };
+}
+
+/** Plain-words warning when the newest month read from a bill is old (the wrong bill was scanned), else null. */
+export function oldBillWarning(months: string[], today: Date = new Date()): string | null {
+  if (!months.length) return null;
+  const newest = [...months].sort().pop()!;
+  const ago = monthsAgo(newest, today);
+  if (ago <= OLD_BILL_MONTHS) return null;
+  const label = new Date(`${newest.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+  const age = ago >= 24 ? `${Math.floor(ago / 12)} years` : `${ago} months`;
+  return `This bill is for ${label}, ${age} ago. Usage may have changed since then: scan the client's latest Meralco bill, or Remove these months if this was the wrong bill.`;
 }
 
 /** The most recent month with both kWh and ₱: its effective rate. */

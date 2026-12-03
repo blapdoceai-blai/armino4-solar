@@ -10,6 +10,9 @@ import {
   latestRate,
   listBills,
   MAX_BILL_FILES,
+  monthsAgo,
+  OLD_BILL_MONTHS,
+  oldBillWarning,
   readBill,
   updateBill,
   type Bill,
@@ -152,8 +155,9 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
       setScan(null);
       const r = await readBill(db, companyId, clientId, photos.map((x) => x.file));
       setScan(r);
+      const old = r.manual ? null : oldBillWarning(r.months);
       if (r.manual) setNotes([`${r.manual} Retake the photo, or enter the months below by hand.`]);
-      else setNotes(r.warnings);
+      else setNotes(old ? [old, ...r.warnings] : r.warnings);
       // Keep the photos when something needs a retake, so only that page has to be shot again.
       if (!r.retake.length) {
         photos.forEach((x) => x.url && URL.revokeObjectURL(x.url));
@@ -377,6 +381,18 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
             </select>{' '}
             ({avg.months} with data, {monthShort(avg.from)} to {monthShort(avg.to)}): <strong>{num(avg.kwh, 1)} kWh</strong>
             {avg.unconfirmed > 0 && <span className="muted"> ({avg.unconfirmed} not confirmed yet)</span>}
+            {avg.excluded.length > 0 && (
+              <span className="muted small bill-excluded">
+                {' '}
+                Not counted, older than the last {avgMonths} months: {avg.excluded.map(monthShort).join(', ')}.
+              </span>
+            )}
+            {monthsAgo(avg.to) > OLD_BILL_MONTHS && (
+              <span className="small warn-text">
+                {' '}
+                The newest bill here is {monthShort(avg.to)}. Get the client's latest Meralco bill before sizing.
+              </span>
+            )}
           </span>
           <button
             className="ghost small"
