@@ -333,6 +333,8 @@ export interface QuoteRow {
   validUntil: string | null;
   pdfPath: string | null;
   draft: boolean;
+  /** Rev 1 = the client's first quote, then 2, 3 … (oldest first; create-quote numbers them the same way). */
+  revision: number;
 }
 
 export interface CreatedQuote {
@@ -343,6 +345,9 @@ export interface CreatedQuote {
   draft: boolean;
   draft_reasons: string[];
   pdf_path: string;
+  /** Since 3 Dec 2026 (revised quotes). */
+  revision?: number;
+  replaces?: string | null;
 }
 
 /** The company's standard labour and permit prices. */
@@ -389,8 +394,9 @@ export async function listQuotes(db: SupabaseClient, clientId: string): Promise<
       .eq('designs.client_id', clientId)
       .order('created_at', { ascending: false }),
   );
-  return rows.map((r) => ({
+  return rows.map((r, i) => ({
     id: r.id,
+    revision: rows.length - i,
     quoteNo: r.quote_no,
     option: (r.designs as unknown as { option_label: string }).option_label,
     status: r.status,

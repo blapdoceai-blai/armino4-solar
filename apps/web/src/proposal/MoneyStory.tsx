@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import type { ClientPricing, PublicOption, PublicProposal, Season, ServiceTerms, Story, StoryHour } from './view';
 
-const peso = (x: number) => '₱' + Math.round(x).toLocaleString('en-PH');
+const peso = (x: number) => (x < 0 ? '−₱' : '₱') + Math.abs(Math.round(x)).toLocaleString('en-PH');
 const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
 const short = (x: number) => (x >= 1e6 ? `₱${(x / 1e6).toFixed(x >= 1e7 ? 0 : 1)}M` : x >= 1e3 ? `₱${Math.round(x / 1e3)}k` : peso(x));
 const hourLabel = (h: number) => (h === 0 ? '12a' : h === 12 ? '12p' : h < 12 ? `${h}a` : `${h - 12}p`);
@@ -401,6 +401,7 @@ export function PriceTerms({ p }: { p: ClientPricing }) {
           </table>
         </>
       )}
+      {p.taxNote && <p className="small muted">{p.taxNote}</p>}
       {p.maintenance && (
         <>
           <h3>Maintenance plan</h3>

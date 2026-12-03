@@ -529,3 +529,8 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .theme-switch button { padding: 4px 9px; font-size: 13px; white-space: nowrap; }
 .pp-theme { display: flex; justify-content: flex-end; margin: 0 0 6px; }
 .portal .pp-head { display: block; }
+
+/* Revised quote (3 Dec 2026) */
+.revise h3 { margin: 14px 0 6px; font-size: 15px; }
+.revise-now { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin: 8px 0 4px; padding: 10px 12px; border: 1px solid var(--line, #e2e8f0); border-radius: 10px; }
+.tax-note p { margin: 6px 0; }

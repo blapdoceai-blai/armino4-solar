@@ -34,7 +34,11 @@ export interface QuoteDoc {
     milestones: { no: number; label: string; due: string; basis: string; amountPhp: number }[];
     maintenance: { text: string };
     guarantee: { text: string } | null;
+    netMetering?: boolean;
+    taxNote?: string | null;
   } | null;
+  /** Revised quote (3 Dec 2026): Rev 2 replaces the client's earlier quote. */
+  revision?: { no: number; replaces: string | null } | null;
 }
 
 const A4 = { w: 595.28, h: 841.89 };
@@ -48,7 +52,7 @@ const PALE_RED = rgb(0.99, 0.92, 0.92);
 const PALE = rgb(0.95, 0.97, 1);
 
 const b64 = (s: string) => Uint8Array.from(atob(s), (c) => c.charCodeAt(0));
-const peso = (x: number) => '₱' + x.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const peso = (x: number) => (x < 0 ? '-₱' : '₱') + Math.abs(x).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const peso0 = (x: number) => '₱' + Math.round(x).toLocaleString('en-PH');
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 const qty = (x: number) => (Number.isInteger(x) ? String(x) : x.toFixed(2));
@@ -159,10 +163,12 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<
   for (const s of [doc.company.address, doc.company.contact]) if (s) w.text(s, M, 9, { color: MUTED, width: 300 });
   const afterLeft = w.y;
   w.right('QUOTATION', R, top, 16, fb, ACCENT);
-  w.right(`No. ${doc.quoteNo}`, R, top - 22, 9.5, f, INK);
+  const rev = doc.revision && doc.revision.no > 1 ? doc.revision : null;
+  w.right(`No. ${doc.quoteNo}${rev ? ` · Rev ${rev.no}` : ''}`, R, top - 22, 9.5, f, INK);
   w.right(`Date: ${longDate(doc.issuedOn)}`, R, top - 35, 9.5, f, INK);
   w.right(`Valid until: ${longDate(doc.validUntil)}`, R, top - 48, 9.5, fb, INK);
-  w.y = Math.min(afterLeft, top - 62) - 8;
+  if (rev?.replaces) w.right(`Replaces ${rev.replaces}`, R, top - 61, 8.5, f, MUTED);
+  w.y = Math.min(afterLeft, top - (rev?.replaces ? 75 : 62)) - 8;
   w.rule(INK);
   w.y -= 12;
 
@@ -267,7 +273,15 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<
       lines.forEach((l, i) => w.page.drawText(l, { x: M + 12, y: w.y - 8 - i * 10, size: 8, font: f, color: MUTED }));
       w.y -= lines.length * 10 + 4;
     }
-    w.text('The payments add up to the total price. Net metering amounts include VAT.', M, 7.5, { color: MUTED });
+    w.text(
+      cp.netMetering === false
+        ? 'The payments add up to the total price. Zero export: no net metering is included in this quote.'
+        : 'The payments add up to the total price. Net metering amounts include VAT.',
+      M,
+      7.5,
+      { color: MUTED },
+    );
+    if (cp.taxNote) w.text(cp.taxNote, M, 7.5, { color: MUTED });
 
     w.heading('Maintenance plan');
     w.text(cp.maintenance.text, M, 9.5);
@@ -326,7 +340,7 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<
   const n = w.pages.length;
   w.pages.forEach((p, i) => {
     p.drawLine({ start: { x: M, y: M + 14 }, end: { x: R, y: M + 14 }, thickness: 0.5, color: LINE });
-    p.drawText(`${doc.company.name} · Quotation ${doc.quoteNo}${doc.draft ? ' · DRAFT' : ''}`, { x: M, y: M, size: 7.5, font: f, color: MUTED });
+    p.drawText(`${doc.company.name} · Quotation ${doc.quoteNo}${doc.revision && doc.revision.no > 1 ? ` Rev ${doc.revision.no}` : ''}${doc.draft ? ' · DRAFT' : ''}`, { x: M, y: M, size: 7.5, font: f, color: MUTED });
     const right = `Prepared with ARMINO4 Solar Edition · Page ${i + 1} of ${n}`;
     p.drawText(right, { x: R - f.widthOfTextAtSize(right, 7.5), y: M, size: 7.5, font: f, color: MUTED });
   });

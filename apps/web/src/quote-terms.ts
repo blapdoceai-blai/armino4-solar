@@ -149,7 +149,17 @@ export function effectiveTerms(t: QuoteTermsInput, r: CompanyRates | null, compa
     ...(labor ? { laborRates: labor } : {}),
     ...(permits ? { permitRates: permits } : {}),
     // Doc 07 turnkey pricing unless this quote uses the older markup method.
-    ...(t.markupMethod ? {} : { pricing: t.pricing ?? companyPricing }),
+    // Tax follows the company's BIR registration, never the client: always the Company tab's setting.
+    ...(t.markupMethod
+      ? {}
+      : {
+          pricing: {
+            ...(t.pricing ?? companyPricing),
+            taxMode: companyPricing.taxMode,
+            vatPct: companyPricing.vatPct,
+            percentageTaxPct: companyPricing.percentageTaxPct,
+          },
+        }),
   };
 }
 

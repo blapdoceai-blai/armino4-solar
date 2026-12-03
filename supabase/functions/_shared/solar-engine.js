@@ -1440,6 +1440,11 @@ var MOBILIZATION_TIERS = [
   { tier: "T3", label: "Far Luzon" },
   { tier: "T4", label: "Visayas\u2013Mindanao" }
 ];
+function taxOf(t) {
+  if (t.taxMode === "non-vat") return { vatPct: 0, percentageTaxPct: t.percentageTaxPct ?? 0.03, mode: "non-vat" };
+  if (t.taxMode === "vat") return { vatPct: t.vatPct, percentageTaxPct: 0, mode: "vat" };
+  return { vatPct: t.vatPct, percentageTaxPct: 0, mode: "legacy" };
+}
 var DEFAULT_PRICING = {
   extraBosPct: 0.03,
   laborPerKwpPhp: 8e3,
@@ -1455,6 +1460,8 @@ var DEFAULT_PRICING = {
   overheadPct: 0.1,
   marginPct: 0.2,
   vatPct: 0.12,
+  taxMode: "vat",
+  percentageTaxPct: 0.03,
   depositPhp: 3e4,
   preInstallPct: 0.5,
   energizedNmPct: 0.5,
@@ -1479,7 +1486,8 @@ function turnkeyPricing(i) {
   add("labor", "Installation labour", `${peso(t.laborPerKwpPhp)}/kWp \xD7 ${i.kWp.toFixed(2)} kWp`, labor);
   add("peePlans", "PEE plans, signing & sealing", "Lump sum", t.peePlansPhp);
   add("lguPermit", "LGU electrical permit + CFEI", "Lump sum", t.lguPermitCfeiPhp);
-  add("meralcoNm", "Meralco net-metering processing", "Lump sum", t.meralcoNmPhp);
+  const nm = t.netMetering !== false;
+  if (nm) add("meralcoNm", "Meralco net-metering processing", "Lump sum", t.meralcoNmPhp);
   add("hauling", "Hauling, delivery, scaffolding", "Lump sum (local)", t.haulingPhp);
   add("mobilization", "Mobilization", `${t.mobilizationTier} ${MOBILIZATION_TIERS.find((m) => m.tier === t.mobilizationTier)?.label ?? ""}`.trim(), mob);
   add(
@@ -1496,40 +1504,46 @@ function turnkeyPricing(i) {
   const totalCost = lines.reduce((s, l) => s + l.amount, 0);
   const overhead = totalCost * t.overheadPct;
   const margin = Math.min(0.95, Math.max(0, t.marginPct));
-  const priceBeforeVat = (totalCost + overhead) / (1 - margin);
-  const profit = priceBeforeVat - totalCost - overhead;
-  const vat = priceBeforeVat * t.vatPct;
+  const tax = taxOf(t);
+  const listPrice = (totalCost + overhead) / Math.max(0.05, 1 - margin - tax.percentageTaxPct);
+  const discount = Math.min(Math.max(0, t.discountPhp ?? 0), listPrice);
+  const priceBeforeVat = listPrice - discount;
+  const ptax = priceBeforeVat * tax.percentageTaxPct;
+  const profit = priceBeforeVat - totalCost - overhead - ptax;
+  const vat = priceBeforeVat * tax.vatPct;
   const selling = r22(priceBeforeVat + vat);
-  const factor = totalCost > 0 ? priceBeforeVat / totalCost : 1;
-  const nmCost = t.peePlansPhp + t.lguPermitCfeiPhp + t.meralcoNmPhp;
+  const factor = totalCost > 0 ? listPrice / totalCost : 1;
+  const nmCost = t.peePlansPhp + t.lguPermitCfeiPhp + (nm ? t.meralcoNmPhp : 0);
   const vatR = r22(vat);
+  const discR = r22(discount);
   const cat = (key, label, cost) => ({ key, label, amountPhp: r22(cost * factor) });
   const fixed = [
     cat("inverter", "Inverter", i.inverterPhp),
     cat("battery", "Battery", i.batteryPhp),
-    cat("netMetering", "Net metering", nmCost),
+    nm ? cat("netMetering", "Net metering", nmCost) : cat("permits", "Permits & PEE plans", nmCost),
     cat("mobilization", "Mobilization", mob)
   ];
-  const remainder = r22(selling - vatR - fixed.reduce((s, c) => s + c.amountPhp, 0));
+  const remainder = r22(selling - vatR + discR - fixed.reduce((s, c) => s + c.amountPhp, 0));
   const categories = [
     ...fixed,
     { key: "solarInstallation", label: "Solar, wiring, mounting, design & installation", amountPhp: remainder },
-    { key: "vat", label: t.vatPct > 0 ? `VAT ${pctTxt(t.vatPct)}` : "VAT (not VAT-registered)", amountPhp: vatR }
-  ].filter((c) => c.amountPhp !== 0 || c.key === "solarInstallation" || c.key === "vat");
-  const nmAmount = r22(nmCost * factor * (1 + t.vatPct));
+    { key: "discount", label: "Special discount", amountPhp: -discR },
+    { key: "vat", label: tax.vatPct > 0 ? `VAT ${pctTxt(tax.vatPct)}` : "VAT (not VAT-registered)", amountPhp: vatR }
+  ].filter((c) => c.amountPhp !== 0 || c.key === "solarInstallation" || c.key === "vat" && tax.mode === "legacy");
+  const nmAmount = nm ? r22(nmCost * factor * (1 + tax.vatPct)) : 0;
   const nonNm = r22(selling - nmAmount);
   const p1 = r22(Math.min(t.depositPhp, selling));
   const p2 = r22(Math.max(0, nonNm * t.preInstallPct - p1));
-  const p4 = r22(nmAmount * (1 - t.energizedNmPct));
+  const p4 = nm ? r22(nmAmount * (1 - t.energizedNmPct)) : 0;
   const p3 = r22(selling - p1 - p2 - p4);
-  const milestones = [
+  const allMilestones = [
     { no: 1, key: "signing", label: "Deposit", due: "On signing the contract", basis: "Fixed amount", amountPhp: p1 },
     {
       no: 2,
       key: "pre_install",
       label: "Pre-installation",
       due: "1 day before installation",
-      basis: `${pctTxt(t.preInstallPct)} of the system price (excluding net metering service), less the deposit`,
+      basis: nm ? `${pctTxt(t.preInstallPct)} of the system price (excluding net metering service), less the deposit` : `${pctTxt(t.preInstallPct)} of the system price, less the deposit`,
       amountPhp: p2
     },
     {
@@ -1537,7 +1551,7 @@ function turnkeyPricing(i) {
       key: "energized",
       label: "System energized",
       due: "7 days after commissioning",
-      basis: `Rest of the system price + ${pctTxt(t.energizedNmPct)} of the net metering service`,
+      basis: nm ? `Rest of the system price + ${pctTxt(t.energizedNmPct)} of the net metering service` : "Rest of the system price",
       amountPhp: p3
     },
     {
@@ -1549,6 +1563,7 @@ function turnkeyPricing(i) {
       amountPhp: p4
     }
   ];
+  const milestones = nm ? allMilestones : allMilestones.filter((m) => m.key !== "net_metering");
   const needed = r22(materials + extraBos + t.structuresPhp);
   const paidBefore = r22(p1 + p2);
   const short = r22(Math.max(0, needed - paidBefore));
@@ -1557,15 +1572,23 @@ function turnkeyPricing(i) {
   const pricePerKwp = i.kWp > 0 ? selling / i.kWp : 0;
   const kwpRange = t.pricePerKwpMinPhp == null && t.pricePerKwpMaxPhp == null ? null : t.pricePerKwpMinPhp != null && pricePerKwp < t.pricePerKwpMinPhp ? "below" : t.pricePerKwpMaxPhp != null && pricePerKwp > t.pricePerKwpMaxPhp ? "above" : "inside";
   const warnings = [];
-  if (t.minMarginPct != null && margin < t.minMarginPct) warnings.push(`Margin ${pctTxt(margin)} is under your minimum of ${pctTxt(t.minMarginPct)}.`);
+  const effMargin = priceBeforeVat > 0 ? profit / priceBeforeVat : 0;
+  if (t.minMarginPct != null && effMargin < t.minMarginPct - 1e-9) warnings.push(`Margin ${pctTxt(effMargin)} is under your minimum of ${pctTxt(t.minMarginPct)}.`);
   if (kwpRange === "below") warnings.push(`Price per kWp ${peso(pricePerKwp)} is below your range (from ${peso(t.pricePerKwpMinPhp)}).`);
   if (kwpRange === "above") warnings.push(`Price per kWp ${peso(pricePerKwp)} is above your range (up to ${peso(t.pricePerKwpMaxPhp)}).`);
   if (short > 0) warnings.push(`Short by ${peso(short)} \u2014 raise deposit or payment 2 %.`);
+  if (discount > 0 && profit < 0) warnings.push(`The ${peso(discount)} discount is more than your profit: this job loses ${peso(-profit)}.`);
+  else if (discount > 0) warnings.push(`Discount ${peso(discount)} comes out of your profit (now ${peso(profit)}).`);
   return {
     costLines: lines.map((l) => ({ key: l.key, label: l.label, basis: l.basis, amountPhp: r22(l.amount) })),
     totalCostPhp: r22(totalCost),
     overheadPhp: r22(overhead),
     profitPhp: r22(profit),
+    listPriceBeforeVatPhp: r22(listPrice),
+    discountPhp: discR,
+    percentageTaxPhp: r22(ptax),
+    netMetering: nm,
+    taxMode: tax.mode,
     priceBeforeVatPhp: r22(priceBeforeVat),
     vatPhp: vatR,
     sellingPricePhp: selling,
@@ -1593,8 +1616,8 @@ function turnkeyPricing(i) {
       text: `Installed within ${g.days} days, or we refund ${pctTxt(g.refundPctPerDay)} of the price (${peso(selling * g.refundPctPerDay)}) per day of delay.`
     } : null,
     profit: {
-      grossProfitPhp: r22(priceBeforeVat - totalCost),
-      grossProfitPct: priceBeforeVat > 0 ? (priceBeforeVat - totalCost) / priceBeforeVat : 0,
+      grossProfitPhp: r22(priceBeforeVat - ptax - totalCost),
+      grossProfitPct: priceBeforeVat > 0 ? (priceBeforeVat - ptax - totalCost) / priceBeforeVat : 0,
       netProfitPhp: r22(profit),
       netProfitPct: priceBeforeVat > 0 ? profit / priceBeforeVat : 0,
       pricePerKwpPhp: r22(pricePerKwp),
@@ -1620,7 +1643,9 @@ var clientPricing = (p2, t, workmanship) => ({
   included: includedLines(t, workmanship),
   milestones: p2.milestones,
   maintenance: p2.maintenance,
-  guarantee: p2.guarantee
+  guarantee: p2.guarantee,
+  netMetering: p2.netMetering,
+  taxNote: p2.taxMode === "non-vat" ? "No VAT: we are not VAT-registered (non-VAT), so no VAT is added to this price." : p2.taxMode === "vat" && p2.vatPhp > 0 ? `Price includes ${pctTxt(t.vatPct)} VAT (${peso(p2.vatPhp)}).` : null
 });
 var num = (x, min, max) => typeof x === "number" && Number.isFinite(x) && x >= min && x <= max ? x : void 0;
 function parsePricingTerms(x, base5 = DEFAULT_PRICING) {
@@ -1634,6 +1659,7 @@ function parsePricingTerms(x, base5 = DEFAULT_PRICING) {
     "contingencyPct",
     "overheadPct",
     "vatPct",
+    "percentageTaxPct",
     "preInstallPct",
     "energizedNmPct",
     "maintenanceAnnualPct"
@@ -1657,7 +1683,8 @@ function parsePricingTerms(x, base5 = DEFAULT_PRICING) {
     "haulingPhp",
     "firstYearMaintenancePhp",
     "depositPhp",
-    "structuresPhp"
+    "structuresPhp",
+    "discountPhp"
   ];
   for (const k of amounts) {
     if (o[k] == null) continue;
@@ -1680,6 +1707,11 @@ function parsePricingTerms(x, base5 = DEFAULT_PRICING) {
     out.mobilizationTier = o.mobilizationTier;
   }
   if (o.firstYearMaintenanceFree != null) out.firstYearMaintenanceFree = o.firstYearMaintenanceFree === true;
+  if (o.netMetering != null) out.netMetering = o.netMetering !== false;
+  if (o.taxMode != null) {
+    if (o.taxMode !== "vat" && o.taxMode !== "non-vat") return "pricing.taxMode must be 'vat' or 'non-vat'";
+    out.taxMode = o.taxMode;
+  } else if (o.vatPct === 0) delete out.taxMode;
   for (const k of ["minMarginPct"]) {
     if (o[k] === null) delete out[k];
     else if (o[k] != null) {
@@ -5677,6 +5709,7 @@ export {
   suitableInverters,
   summariseMppts,
   surplus,
+  taxOf,
   tierEquipment,
   toDesignBundle,
   totalBom,

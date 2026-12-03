@@ -11,6 +11,7 @@ import { DEFAULT_PRICING, type PricingTerms } from '@armino4/solar-engine';
 import { PricingFields, TurnkeyPanel } from './PricingCard';
 import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
+import { ReviseCard } from './ReviseCard';
 import { FinancingCard } from './FinancingCard';
 import { NumberField } from '../NumberField';
 import { companyTerms, effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
@@ -19,7 +20,7 @@ interface Props {
   p: ProjectState;
   c: Computed;
   set: (fn: (p: ProjectState) => ProjectState) => void;
-  goto: (tab: 'checks' | 'billing') => void;
+  goto: (tab: 'checks' | 'billing' | 'sizing' | 'company') => void;
   /** Absent in the local preview: totals only, no PDF. */
   cloud?: { db: SupabaseClient; canEdit: boolean; dirty: boolean; companyId: string; isOwner: boolean };
 }
@@ -48,7 +49,10 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const upd = (patch: Partial<QuoteTermsInput>) => set((s) => ({ ...s, quoteTerms: { ...(s.quoteTerms ?? base), ...patch } }));
   const updW = (k: keyof QuoteTermsInput['warranties'], v: string) => upd({ warranties: { ...t.warranties, [k]: v } });
 
-  const eff = effectiveTerms(t, rates, companyPricing);
+  // Net metering follows the design's export mode, so the price and the savings tell the same story.
+  const nmOn = p.assumptions.exportMode === 'net-metering';
+  const eff0 = effectiveTerms(t, rates, companyPricing);
+  const eff = eff0.pricing ? { ...eff0, pricing: { ...eff0.pricing, netMetering: nmOn } } : eff0;
   const turnkey = !!eff.pricing;
   const src = priceSources(t, rates);
   const terms = { ...eff, issuedOn: today() };
@@ -58,14 +62,14 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
       { designId: '', panel: v.option.panel, batteryName: v.option.battery.model, overrides: p.overrides },
     );
     const totals = optionTotals(q, terms);
-    return { label: v.option.label, kWp: q.kWp, totals, saving: v.savings.monthlySavingPhp, blocked: unresolvedReds(q).length > 0 };
+    return { label: v.option.label, kWp: q.kWp, totals, saving: v.savings.monthlySavingPhp, blocked: unresolvedReds(q).length > 0, totalPhp: totals.totalPhp, turnkey: totals.turnkey };
   });
   const sel = rows.find((r) => r.label === p.selectedOption) ?? rows[0];
 
   const [quotes, setQuotes] = useState<QuoteRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [made, setMade] = useState<{ no: string; url: string | null; draft: boolean } | null>(null);
+  const [made, setMade] = useState<{ no: string; url: string | null; draft: boolean; rev: number } | null>(null);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const loadBilling = useCallback(() => {
     if (cloud) getBilling(cloud.db, cloud.companyId).then(setBilling).catch(() => setBilling(null));
@@ -107,7 +111,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
     try {
       const q = await createQuote(cloud.db, designId, eff);
       const url = await quotePdfUrl(cloud.db, q.pdf_path, `${q.quote_no}.pdf`).catch(() => null);
-      setMade({ no: q.quote_no, url, draft: q.draft });
+      setMade({ no: q.quote_no, url, draft: q.draft, rev: q.revision ?? quotes.length + 1 });
       refresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -248,6 +252,22 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
         )}
       </section>
 
+      {turnkey && eff.pricing && (
+        <ReviseCard
+          rows={rows}
+          selected={p.selectedOption}
+          pricing={eff.pricing}
+          netMetering={nmOn}
+          setNetMetering={(on) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportMode: on ? 'net-metering' : 'zero' } }))}
+          setDiscount={(d) => upd({ pricing: { ...eff.pricing!, discountPhp: d > 0 ? d : undefined } })}
+          selectOption={(label) => set((s) => ({ ...s, selectedOption: label as typeof s.selectedOption }))}
+          quotes={quotes}
+          exportCreditPhpPerKwh={p.assumptions.exportCreditPhpPerKwh}
+          gotoSizing={() => goto('sizing')}
+          gotoCompany={cloud?.isOwner ? () => goto('company') : undefined}
+        />
+      )}
+
       {!turnkey && cloud && rates && <RatesCard rates={rates} cloud={cloud} onSaved={setRates} />}
 
       <section className="card">
@@ -372,7 +392,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
         {err && <div className="banner fail">{err}</div>}
         {made && (
           <div className={`banner ${made.draft ? 'warn' : 'pass'}`}>
-            Quote {made.no} is ready{made.draft ? ' as a DRAFT' : ''}.{' '}
+            Quote {made.no}{made.rev > 1 ? ` Rev ${made.rev}` : ''} is ready{made.draft ? ' as a DRAFT' : ''}.{made.rev > 1 ? ' Send a new proposal link below: it replaces the old one.' : ''}{' '}
             {made.url && (
               <a href={made.url} target="_blank" rel="noopener">
                 Download the PDF
@@ -401,6 +421,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
                   <tr key={q.id}>
                     <td>
                       {q.quoteNo ?? q.id.slice(0, 8)}
+                      {q.revision > 1 && <span className="tag">Rev {q.revision}</span>}
                       {q.draft && <span className="tag">DRAFT PDF</span>}
                     </td>
                     <td>{q.option}</td>

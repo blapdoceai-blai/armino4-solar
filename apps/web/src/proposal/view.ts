@@ -70,6 +70,9 @@ export interface ClientPricing {
   milestones: { no: number; key: string; label: string; due: string; basis?: string; amountPhp: number }[];
   maintenance?: { firstYearFree: boolean; annualPct: number; annualFeePhp: number; text: string } | null;
   guarantee?: { days: number; refundPctPerDay: number; refundPerDayPhp: number; text: string } | null;
+  /** False: zero export, no net metering in the price (3 Dec 2026). */
+  netMetering?: boolean;
+  taxNote?: string | null;
 }
 
 export interface ServiceTerms {
@@ -98,6 +101,8 @@ export interface PublicProposal {
     disclaimers: string[];
   };
   status: 'open' | 'accepted' | 'paid' | 'withdrawn' | 'expired';
+  /** Withdrawn because a revised proposal replaced it: the new link (`/p/<token>`). */
+  replacedBy?: string | null;
   depositPct: number;
   accepted: { option: Label; totalPhp: number; depositPhp: number; signerName: string; signedAt: string } | null;
   paid: { at: string; amountPhp: number; method: string | null } | null;

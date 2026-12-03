@@ -92,11 +92,7 @@ export function ProposalPageSettingsForm({
         })}
       </div>
       <div className="row">
-        <label className="pp-check">
-          <input type="checkbox" checked={value.netMetering} onChange={(e) => set('netMetering', e.target.checked)} />
-          <span>Client applies for net metering</span>
-        </label>
-        {value.netMetering && num('Wait for approval', value.netMeteringWaitMonths, (x) => set('netMeteringWaitMonths', x), { unit: 'months', width: 60 })}
+        {num('Net metering wait (if on the quote)', value.netMeteringWaitMonths, (x) => set('netMeteringWaitMonths', x), { unit: 'months', width: 60 })}
         <label>
           Daily use pattern
           <select value={value.loadProfile} onChange={(e) => set('loadProfile', e.target.value as ProposalPageSettings['loadProfile'])}>
