@@ -1,23 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { preparePhoto } from '../bill-photo';
 import {
   addBill,
-  averageKwh,
+  applyBillsToSizing,
   BILL_ACCEPT,
+  billDrift,
+  billSizing,
   confirmAll,
   deleteBill,
   latestRate,
-  listBills,
   MAX_BILL_FILES,
   monthsAgo,
   OLD_BILL_MONTHS,
   oldBillWarning,
   readBill,
   updateBill,
-  type Bill,
   type ReadResult,
 } from '../cloud/bills';
+import type { BillsState } from '../cloud/use-bills';
 import { num } from '../format';
 import type { ProjectState } from '../state';
 
@@ -28,6 +29,8 @@ interface Props {
   canEdit: boolean;
   p: ProjectState;
   set: (fn: (p: ProjectState) => ProjectState) => void;
+  /** The client's bills, loaded once in App and shared with Sizing. */
+  billsState: BillsState;
 }
 
 const monthName = (period: string) =>
@@ -64,15 +67,14 @@ function Cell({ value, onSave, disabled, label }: { value: number | null; onSave
   );
 }
 
-export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
-  const [bills, setBills] = useState<Bill[]>([]);
+export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState }: Props) {
+  const { bills, reload, months: avgMonths, setMonths: setAvgMonths } = billsState;
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [notes, setNotes] = useState<string[]>([]);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [scan, setScan] = useState<ReadResult | null>(null);
   const [m, setM] = useState({ month: '', kwh: '', php: '' });
-  const [avgMonths, setAvgMonths] = useState(12);
   const [rateText, setRateText] = useState('');
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
@@ -86,10 +88,7 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
   }, [photos]);
   useEffect(() => () => urls.current.forEach((u) => URL.revokeObjectURL(u)), []);
 
-  const reload = useCallback(() => {
-    listBills(db, clientId).then(setBills).catch((e: Error) => setErr(e.message));
-  }, [db, clientId]);
-  useEffect(reload, [reload]);
+  useEffect(() => setErr(billsState.error), [billsState.error]);
 
   const run = async (label: string, fn: () => Promise<void>) => {
     setBusy(label);
@@ -165,7 +164,9 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
       }
     });
 
-  const avg = averageKwh(bills, p.assumptions.ratePhpPerKwh, avgMonths);
+  const sizing = billSizing(bills, p.assumptions.ratePhpPerKwh, avgMonths);
+  const avg = sizing?.avg ?? null;
+  const drift = billDrift(p, sizing);
   const rate = latestRate(bills);
   useEffect(() => {
     if (rate) setRateText(String(rate.rate));
@@ -390,16 +391,16 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set }: Props) {
             {monthsAgo(avg.to) > OLD_BILL_MONTHS && (
               <span className="small warn-text">
                 {' '}
-                The newest bill here is {monthShort(avg.to)}. Get the client's latest Meralco bill before sizing.
+                The newest bill here is {monthShort(avg.to)}: fine for a test design; for a real quote, get the client's latest bill.
               </span>
             )}
           </span>
           <button
-            className="ghost small"
-            disabled={!canEdit || Math.abs(p.monthlyKwh - avg.kwh) < 0.05}
-            onClick={() => set((s) => ({ ...s, monthlyKwh: avg.kwh, assumptions: { ...s.assumptions, usageSource: 'bill' } }))}
+            className={drift.kwh ? 'primary small' : 'ghost small'}
+            disabled={!canEdit || !sizing || (!drift.kwh && !drift.rate && p.assumptions.usageSource !== 'appliances')}
+            onClick={() => sizing && set((s) => applyBillsToSizing(s, sizing))}
           >
-            {Math.abs(p.monthlyKwh - avg.kwh) < 0.05 ? 'Used for sizing' : 'Use for sizing'}
+            {!drift.kwh && !drift.rate && p.assumptions.usageSource !== 'appliances' ? 'Used for sizing' : 'Use for sizing'}
           </button>
         </div>
       )}

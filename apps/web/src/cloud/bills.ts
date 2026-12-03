@@ -182,7 +182,7 @@ export function averageKwh(
   bills: Bill[],
   fallbackRate: number,
   window = 12,
-): { kwh: number; months: number; unconfirmed: number; from: string; to: string; excluded: string[] } | null {
+): { kwh: number; months: number; unconfirmed: number; from: string; to: string; excluded: string[]; php: number | null } | null {
   const n = Math.max(1, Math.floor(window));
   const usable = [...bills]
     .sort((a, b) => b.period.localeCompare(a.period))
@@ -199,6 +199,52 @@ export function averageKwh(
     from: vals[vals.length - 1]!.b.period.slice(0, 7),
     to: vals[0]!.b.period.slice(0, 7),
     excluded: usable.filter((x) => !inWindow(x)).map((x) => x.b.period.slice(0, 7)),
+    php: (() => {
+      const amounts = vals.map((x) => x.b.amountPhp).filter((v): v is number => v != null && v > 0);
+      return amounts.length ? Math.round((amounts.reduce((t, v) => t + v, 0) / amounts.length) * 100) / 100 : null;
+    })(),
+  };
+}
+
+/** What Sizing should use from the bills: the average kWh and, when the newest bill is recent, its ₱/kWh. */
+export interface BillSizing {
+  avg: NonNullable<ReturnType<typeof averageKwh>>;
+  kwh: number;
+  /** The newest bill's ₱ ÷ kWh, only when that bill is at most OLD_BILL_MONTHS old (an old rate would understate savings). */
+  rate: { rate: number; month: string } | null;
+}
+
+export function billSizing(bills: Bill[], fallbackRate: number, window = 12, today: Date = new Date()): BillSizing | null {
+  const avg = averageKwh(bills, fallbackRate, window);
+  if (!avg) return null;
+  const r = latestRate(bills);
+  return { avg, kwh: avg.kwh, rate: r && monthsAgo(r.month, today) <= OLD_BILL_MONTHS ? r : null };
+}
+
+interface UsesBills {
+  monthlyKwh: number;
+  assumptions: { ratePhpPerKwh: number; rateDate: string; usageSource?: 'bill' | 'appliances' };
+}
+
+/** Where Sizing differs from the bills (only when monthly use comes from bills). Empty when they agree. */
+export function billDrift(p: UsesBills, b: BillSizing | null): { kwh: boolean; rate: boolean } {
+  if (!b || p.assumptions.usageSource === 'appliances') return { kwh: false, rate: false };
+  return {
+    kwh: Math.abs(p.monthlyKwh - b.kwh) >= 0.05,
+    rate: !!b.rate && (Math.abs(p.assumptions.ratePhpPerKwh - b.rate.rate) >= 0.005 || p.assumptions.rateDate !== b.rate.month),
+  };
+}
+
+/** Sizing takes the bills' average kWh and, when recent, the newest bill's rate, so its ₱ matches the bill. */
+export function applyBillsToSizing<T extends UsesBills>(p: T, b: BillSizing): T {
+  return {
+    ...p,
+    monthlyKwh: b.kwh,
+    assumptions: {
+      ...p.assumptions,
+      usageSource: 'bill',
+      ...(b.rate ? { ratePhpPerKwh: b.rate.rate, rateDate: b.rate.month } : {}),
+    },
   };
 }
 
@@ -210,7 +256,7 @@ export function oldBillWarning(months: string[], today: Date = new Date()): stri
   if (ago <= OLD_BILL_MONTHS) return null;
   const label = new Date(`${newest.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const age = ago >= 24 ? `${Math.floor(ago / 12)} years` : `${ago} months`;
-  return `This bill is for ${label}, ${age} ago. Usage may have changed since then: scan the client's latest Meralco bill, or Remove these months if this was the wrong bill.`;
+  return `This bill is for ${label}, ${age} ago. It is used as read, fine for a test design; for a real quote, scan the client's latest Meralco bill since use and rates may have changed. Savings use today's rate, not the old bill's.`;
 }
 
 /** The most recent month with both kWh and ₱: its effective rate. */
