@@ -268,6 +268,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     <div className="app">
       <header>
         <div className="header-brand">
+          <img className="app-logo" src="/icons/app-logo-96.png" width={40} height={40} alt="ARMINO4 Solar Edition" />
           {cloud?.profile.logoUrl && <img className="header-logo" src={cloud.profile.logoUrl} alt="" />}
           <div>
           <h1>ARMINO4 Solar Edition</h1>
