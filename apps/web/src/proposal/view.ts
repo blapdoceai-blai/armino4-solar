@@ -16,12 +16,76 @@ export interface PublicOption {
   financing?: Row[];
   warranties: Row[];
   assumptions: string[];
+  /** Doc 08 money story (proposals made from 3 Dec 2026). */
+  story?: Story;
+  checks?: { status: 'pass' | 'warn' | 'fail' | 'reviewed'; message: string }[];
+  /** Doc 07 turnkey pricing for the client (when the quote uses it). */
+  pricing?: ClientPricing;
+}
+
+export type Season = 'dry' | 'average' | 'rainy';
+export interface StoryHour { hour: number; load: number; direct: number; battIn: number; battOut: number; export: number; grid: number; soc: number }
+export interface Payback { years: number | null; calendarYear: number | null }
+/** engine ProposalStory (packages/solar-engine/src/proposal-story.ts), as stored in the proposal. */
+export interface Story {
+  version: 1;
+  settings: { escalation: number; netMeteringWaitMonths: number; fixedChargesPhp: number; netMetering: boolean; financing: { downPct: number; months: number; annualRate: number } | null };
+  ratePhpPerKwh: number;
+  exportCreditPhpPerKwh: number;
+  billTodayPhp: number;
+  monthlyUseKwh: number;
+  pricePhp: number;
+  startYear: number;
+  bills: { year: number; billPhp: number; paidBeforePhp: number }[];
+  meralco10yrPhp: number;
+  meralco25yrPhp: number;
+  savings: {
+    fixedChargesPhp: number;
+    maxSavingPhp: number;
+    newBillBeforePhp: number;
+    newBillAfterPhp: number;
+    savingBeforePhp: number;
+    savingAfterPhp: number;
+    creditCarriedYearEndPhp: number;
+    reachesFixedCharges: boolean;
+  };
+  year1SavingPhp: number;
+  lifetimeSavingPhp: number;
+  payback: Payback;
+  financing: { downPaymentPhp: number; financedPhp: number; monthlyPaymentPhp: number; months: number; totalPaidPhp: number; interestPhp: number; netMonthlyPhp: number } | null;
+  paybackFinanced: Payback | null;
+  lcoePhpPerKwh: number | null;
+  timesCheaper: number | null;
+  netSavingsPhp: number;
+  days: Record<Season, { hours: StoryHour[]; caption: string; batteryEmptyAt: string | null; lastsNight: boolean; totals: { solar: number; load: number; selfUse: number; export: number; grid: number } }>;
+  assumptions: string[];
+}
+
+/** Doc 07 client pricing (engine clientPricing): no cost, overhead or margin. */
+export interface ClientPricing {
+  sellingPricePhp: number;
+  vatPhp: number;
+  categories: { key: string; label: string; amountPhp: number }[];
+  included: { label: string; value: string }[];
+  milestones: { no: number; key: string; label: string; due: string; basis?: string; amountPhp: number }[];
+  maintenance?: { firstYearFree: boolean; annualPct: number; annualFeePhp: number; text: string } | null;
+  guarantee?: { days: number; refundPctPerDay: number; refundPerDayPhp: number; text: string } | null;
+}
+
+export interface ServiceTerms {
+  workmanshipYears: number | null;
+  responseHours: number | null;
+  onsiteHours: number | null;
+  monitoring: boolean | null;
+  coverage: string | null;
 }
 
 export interface PublicProposal {
   /** Company logo in the public company-logos bucket (migration 32); absent before it. */
   logoPath?: string | null;
   content: {
+    version?: 1 | 2;
+    service?: ServiceTerms | null;
     quoteNo: string;
     issuedOn: string;
     validUntil: string;

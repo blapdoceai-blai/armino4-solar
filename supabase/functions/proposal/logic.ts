@@ -28,6 +28,8 @@ export interface ProposalOption {
    * which the page still shows the old way.
    */
   story?: J;
+  /** Doc 08 §8: safety checks; 'reviewed' = a red check an engineer accepted with a reason. */
+  checks?: { status: string; message: string }[];
   /** Doc 07 client price breakdown, payment milestones and maintenance plan (engine clientPricing). */
   pricing?: J;
 }
@@ -128,7 +130,16 @@ export function buildProposalContent(
         assumptions: d.assumptions,
         // Doc 07 turnkey pricing (client categories, milestones, maintenance) once the quote uses it.
         ...((d as J).clientPricing ? { pricing: (d as J).clientPricing } : {}),
-        ...(story ? { story: story(storyArgs(input, opt, d.totals.totalPhp, quote.issuedOn, extra.settings)) } : {}),
+        ...(story
+          ? {
+              story: story(storyArgs(input, opt, d.totals.totalPhp, quote.issuedOn, extra.settings)),
+              // Doc 08 §8: the safety checks, pass/warn/fail with their plain message (no names of who overrode).
+              checks: (Array.isArray(opt.checks) ? opt.checks : []).map((c: J) => ({
+                status: c.status === 'fail' && c.override ? 'reviewed' : String(c.status),
+                message: String(c.message ?? ''),
+              })),
+            }
+          : {}),
       };
     });
 

@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
+import { DEFAULT_PAGE_SETTINGS, ProposalPageSettingsForm, ProposalRequests } from './ProposalPageSettings';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { QuoteRow } from '../cloud/api';
 import {
   checkPayment,
   connectWebhook,
-  createProposal,
+  createProposalWithSettings,
   getDepositSettings,
   listProposals,
   markPaid,
@@ -43,6 +44,7 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
   const [err, setErr] = useState<string | null>(null);
   const [made, setMade] = useState<string | null>(null);
   const [copied, setCopied] = useState<string | null>(null);
+  const [page, setPage] = useState(DEFAULT_PAGE_SETTINGS);
 
   const sendable = quotes.filter((q) => !q.draft && (q.status === 'draft' || q.status === 'sent' || q.status === 'approved') && (!q.validUntil || q.validUntil >= today()));
 
@@ -80,7 +82,7 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
     run(async () => {
       const pctNum = parseFloat(pctText);
       if (!Number.isFinite(pctNum) || pctNum < 0 || pctNum > 100) throw new Error('Deposit must be from 0 to 100%');
-      const r = await createProposal(db, quoteId, pctNum / 100);
+      const r = await createProposalWithSettings(db, quoteId, pctNum / 100, page);
       setMade(proposalUrl(r.token));
       onChanged(); // the quote is now marked sent
     });
@@ -116,7 +118,7 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
     <section className="card">
       <h2>Online proposal link</h2>
       <p className="muted small">
-        The client opens the link on a phone, compares Good, Better and Best at the quoted prices, accepts one, signs on screen and pays the deposit. No
+        The client opens the link on a phone, sees what Meralco would cost against owning the system, the savings before and after net metering and a day with the system, compares Good, Better and Best at the quoted prices, accepts one, signs on screen and pays the deposit. No
         sign-in for the client. Prices are frozen as quoted; the link ends on the quote's valid-until date.
       </p>
 
@@ -145,6 +147,7 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
           </button>
         </div>
       )}
+      {canEdit && <ProposalPageSettingsForm db={db} companyId={companyId} isOwner={isOwner} value={page} onChange={setPage} />}
       {made && (
         <div className="banner pass">
           Link ready. Send it to the client by Messenger, Viber, SMS or email:{' '}
@@ -219,6 +222,7 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
           </table>
         </div>
       )}
+      <ProposalRequests db={db} proposalIds={rows.map((p) => p.id)} canEdit={canEdit} />
       {rows.some((p) => p.acceptedOption && quotes.find((q) => q.id === p.quoteId)?.option !== p.acceptedOption) && (
         <p className="small">
           The client chose a different option from the one quoted. Select that option, make its PDF quote and use it for the contract.
