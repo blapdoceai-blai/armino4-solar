@@ -4,6 +4,7 @@ import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
 import { type OptionPick, type ProjectState } from '../state';
 import { BrownoutCard } from './BrownoutCard';
+import { applyBillsToSizing, billDrift, monthsAgo, OLD_BILL_MONTHS, type BillSizing } from '../cloud/bills';
 
 interface Props {
   p: ProjectState;
@@ -13,10 +14,16 @@ interface Props {
   /** Redo the design with the recommended equipment from today's catalog, and save. */
   redesign?: () => void;
   busy?: boolean;
+  /** The client's saved Meralco bills (cloud only), so Sizing can show when it no longer matches them. */
+  bills?: BillSizing | null;
+  canEdit?: boolean;
 }
 
-export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
+export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit = true }: Props) {
   const a = p.assumptions;
+  const drift = billDrift(p, bills ?? null);
+  // When Sizing uses the bills, show what the client actually pays (the bill amount), not kWh × the assumed rate.
+  const billPhp = bills && a.usageSource !== 'appliances' && !drift.kwh ? bills.avg.php : null;
   const cons = c.consumption;
   const repeats = repeatedOptions(
     c.options.map((v) => ({ label: v.option.label, v })),
@@ -30,11 +37,39 @@ export function SizingScreen({ p, c, set, goto, redesign, busy }: Props) {
       <section className="card">
         <h2>Household use</h2>
         <div className="facts">
-          <Fact label="Monthly" value={`${num(cons.monthlyKwh, 0)} kWh`} sub={peso(cons.monthlyPhp)} />
+          <Fact
+            label="Monthly"
+            value={`${num(cons.monthlyKwh, 0)} kWh`}
+            sub={billPhp != null ? `${peso(billPhp)} on the bill${bills!.avg.months > 1 ? 's' : ''}` : peso(cons.monthlyPhp)}
+          />
           <Fact label="Daily" value={`${num(cons.dailyKwh)} kWh`} sub={`÷ ${a.daysPerMonth} days`} />
           <Fact label="Daytime" value={`${num(cons.dayKwh)} kWh`} sub={`${pct(1 - a.nightShare)} of daily`} />
           <Fact label="Night (6 pm–6 am)" value={`${num(cons.nightKwh)} kWh`} sub={`${pct(a.nightShare)} of daily`} />
         </div>
+        {bills && a.usageSource !== 'appliances' && (
+          <p className="small bill-source">
+            Meralco bills, {monthYear(bills.avg.from)}
+            {bills.avg.to !== bills.avg.from ? ` to ${monthYear(bills.avg.to)}` : ''} ({bills.avg.months} month{bills.avg.months === 1 ? '' : 's'}): {num(bills.avg.kwh, 1)} kWh
+            {bills.avg.php != null ? `, ${peso(bills.avg.php)}` : ''} a month on average.
+            {bills.avg.unconfirmed > 0 && ` ${bills.avg.unconfirmed} not confirmed yet.`}
+            {monthsAgo(bills.avg.to) > OLD_BILL_MONTHS && ` Old bill: savings use today's rate ${peso2(a.ratePhpPerKwh)}/kWh (${a.rateDate}), so ${peso(cons.monthlyPhp)} a month at today's prices.`}
+          </p>
+        )}
+        {bills && (drift.kwh || drift.rate) && (
+          <div className="banner warn row-between bill-drift">
+            <span>
+              {drift.kwh
+                ? `Sizing uses ${num(p.monthlyKwh, 1)} kWh a month, but the bills now average ${num(bills.kwh, 1)} kWh.`
+                : `Sizing uses ${peso2(a.ratePhpPerKwh)}/kWh, but the ${monthYear(bills.rate!.month)} bill works out to ${peso2(bills.rate!.rate)}/kWh.`}{' '}
+              Check the bills under Project &amp; assumptions, then use them here.
+            </span>
+            {canEdit && (
+              <button className="primary small" onClick={() => set((s) => applyBillsToSizing(s, bills))}>
+                Use the bills
+              </button>
+            )}
+          </div>
+        )}
         <small>
           Rate {peso2(a.ratePhpPerKwh)}/kWh ({a.rateDate}) · yield {num(a.peakSunHours * a.derating, 2)} kWh/kWp/day.{' '}
           <button className="link" onClick={() => goto('setup')}>
@@ -287,3 +322,6 @@ function RunnerUps({ items, use, note }: { items: { id: string; text: string; pr
     </ol>
   );
 }
+
+const monthYear = (ym: string) =>
+  new Date(`${ym.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-PH', { month: 'short', year: 'numeric', timeZone: 'UTC' });

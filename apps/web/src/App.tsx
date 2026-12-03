@@ -18,6 +18,8 @@ import { InstallationScreen } from './screens/InstallationScreen';
 import { SurveyScreen } from './screens/SurveyScreen';
 import { AfterSalesScreen } from './screens/AfterSalesScreen';
 import { BillsCard } from './screens/BillsCard';
+import { useBills } from './cloud/use-bills';
+import { billSizing } from './cloud/bills';
 import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { SuppliersScreen } from './screens/SuppliersScreen';
@@ -132,6 +134,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   const set = (fn: (s: ProjectState) => ProjectState) => setP((s) => (s ? withLoadList(fn(s)) : s));
   const dirty = !!p?.cloud && inputsKey(p) !== p.cloud.savedInputs;
   const canEdit = !cloud || ['owner', 'engineer', 'sales'].includes(cloud.profile.role);
+  // One copy of the client's bills for the bills card and Sizing (Enan Dela Rosa, Dec 3 2026: the two drifted apart).
+  const billsState = useBills(cloud?.db ?? null, p?.cloud?.clientId ?? null);
   // Billy 2026-12-02: crew never see supplier costs or prices (the database refuses them too, migration 44).
   const isCrew = !!cloud && cloud.profile.role === 'crew';
   const isEngineer = !cloud || ['owner', 'engineer'].includes(cloud.profile.role);
@@ -254,6 +258,10 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
 
   // A link from another screen (e.g. Quote) never opens a priced tab for crew.
   const view: Tab = isCrew && PRICED_TABS.has(tab) ? (p?.cloud ? 'install' : 'clients') : tab;
+  const reloadBills = billsState.reload;
+  useEffect(() => {
+    if (view === 'sizing' || view === 'setup') reloadBills();
+  }, [view, reloadBills]);
 
   return (
     <div className="app">
@@ -382,9 +390,16 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {p && c && view === 'setup' && (
           <div className="stack">
             {cloud && p.cloud && (
-              <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} />
+              <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} billsState={billsState} />
             )}
-            <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} c={c} />
+            <SetupScreen
+              p={p}
+              set={set}
+              eq={c?.eq ?? equipment(p, compat)}
+              compat={compat}
+              c={c}
+              bills={cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
+            />
           </div>
         )}
         {p && c && view === 'survey' && cloud && p.cloud && (
@@ -405,7 +420,18 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             }}
           />
         )}
-        {p && c && view === 'sizing' && <SizingScreen p={p} c={c} set={set} goto={setTab} redesign={canEdit ? redesign : undefined} busy={saveState.kind === 'saving'} />}
+        {p && c && view === 'sizing' && (
+          <SizingScreen
+            p={p}
+            c={c}
+            set={set}
+            goto={setTab}
+            redesign={canEdit ? redesign : undefined}
+            busy={saveState.kind === 'saving'}
+            bills={cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
+            canEdit={canEdit}
+          />
+        )}
         {p && c && view === 'checks' && (v ? (
             <ChecksScreen
               v={v}
