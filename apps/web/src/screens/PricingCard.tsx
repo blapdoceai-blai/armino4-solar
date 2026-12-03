@@ -7,6 +7,7 @@ import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { DEFAULT_PRICING, MOBILIZATION_TIERS, clientPricing, type MobilizationTier, type PricingTerms, type TurnkeyPricing } from '@armino4/solar-engine';
 import { peso, peso2 } from '../format';
+import { NumberField } from '../NumberField';
 import { savePricingDefaults } from '../cloud/api';
 
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
@@ -18,18 +19,7 @@ function Num({ label, value, onChange, unit, step = 1, disabled }: { label: stri
     <label>
       {label}
       <div className="with-unit">
-        <input
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step={step}
-          disabled={disabled}
-          value={Number.isFinite(value) ? value : ''}
-          onChange={(e) => {
-            const v = parseFloat(e.target.value);
-            onChange(Number.isFinite(v) && v >= 0 ? v : 0);
-          }}
-        />
+        <NumberField min={0} step={step} disabled={disabled} value={value} onChange={onChange} />
         <span>{unit}</span>
       </div>
     </label>

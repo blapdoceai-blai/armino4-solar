@@ -28,6 +28,7 @@ import {
 import { DEFAULT_TERMS } from '@armino4/solar-engine';
 import type { CompanyRates } from '../quote-terms';
 import { RatesCard } from './QuoteScreen';
+import { NumberField } from '../NumberField';
 import { RemindersCard } from './RemindersCard';
 
 interface Props {
@@ -213,18 +214,7 @@ function Num({ label, value, onChange, unit, step = 1, disabled }: { label: stri
     <label>
       {label}
       <div className="with-unit">
-        <input
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step={step}
-          disabled={disabled}
-          value={Number.isFinite(value) ? value : ''}
-          onChange={(e) => {
-            const v = parseFloat(e.target.value);
-            onChange(Number.isFinite(v) && v >= 0 ? v : 0);
-          }}
-        />
+        <NumberField min={0} step={step} disabled={disabled} value={value} onChange={onChange} />
         <span>{unit}</span>
       </div>
     </label>
