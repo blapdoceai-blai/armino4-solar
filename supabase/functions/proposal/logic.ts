@@ -422,3 +422,68 @@ export function paymongoError(body: J, status: number): string {
   const d = Array.isArray(body?.errors) ? body.errors.map((e: J) => e?.detail).filter(Boolean).join('; ') : '';
   return (d || `PayMongo answered ${status}`).slice(0, 300);
 }
+
+// ---------------------------------------------------------------- doc 08 §7: Save proposal, Book site visit
+
+export interface ClientRequest {
+  kind: 'save' | 'visit';
+  name: string | null;
+  mobile: string | null;
+  email: string | null;
+  preferredDate: string | null;
+  preferredTime: 'morning' | 'afternoon' | 'any' | null;
+  note: string | null;
+}
+
+const MOBILE = /^\+?[0-9 ()-]{7,20}$/;
+/** At most this many Save/Book requests per proposal per day (a public link must not become a spam gun). */
+export const MAX_REQUESTS_PER_DAY = 10;
+
+const addDays = (iso: string, n: number) => {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Checks what the client typed. `today` is Manila's date: a visit is from tomorrow up to 90 days out. */
+export function parseClientRequest(body: J, today: string): ClientRequest | string {
+  const kind = body.action === 'book' ? 'visit' : body.action === 'save' ? 'save' : null;
+  if (!kind) return 'Unknown request';
+  const s = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, max) : null);
+  const name = s(body.name, 120);
+  if (name && name.length < 2) return 'Type your name';
+  const mobile = s(body.mobile, 20);
+  if (mobile && !MOBILE.test(mobile)) return 'That mobile number does not look right';
+  const email = s(body.email, 254)?.toLowerCase() ?? null;
+  if (email && !EMAIL.test(email)) return 'That email address does not look right';
+  if (!mobile && !email) return 'Type your mobile number or email so we can reach you';
+  let preferredDate: string | null = null;
+  let preferredTime: ClientRequest['preferredTime'] = null;
+  if (kind === 'visit') {
+    const d = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
+    if (!d || Number.isNaN(Date.parse(d + 'T00:00:00Z'))) return 'Pick a date for the site visit';
+    if (d <= today) return 'Pick a date from tomorrow on';
+    if (d > addDays(today, 90)) return 'Pick a date within the next 3 months';
+    preferredDate = d;
+    preferredTime = body.time === 'morning' || body.time === 'afternoon' ? body.time : 'any';
+  }
+  return { kind, name, mobile, email, preferredDate, preferredTime, note: s(body.note, 500) };
+}
+
+/** What the installer's webhook (reminder settings, e.g. n8n → Messenger/Telegram) receives. */
+export function requestWebhookBody(p: { company: string; quoteNo: string; client: string; path: string; base: string }, r: ClientRequest) {
+  const what = r.kind === 'visit' ? `wants a site visit on ${r.preferredDate} (${r.preferredTime})` : 'saved the proposal and wants to be contacted';
+  const contact = [r.name, r.mobile, r.email].filter(Boolean).join(', ');
+  return {
+    type: r.kind === 'visit' ? 'proposal_book_visit' : 'proposal_saved',
+    company: p.company,
+    quote_no: p.quoteNo,
+    client: p.client,
+    contact: { name: r.name, mobile: r.mobile, email: r.email },
+    preferred_date: r.preferredDate,
+    preferred_time: r.preferredTime,
+    note: r.note,
+    link: `${p.base}${p.path}`,
+    text: `${p.client} (${contact}) ${what}. Quote ${p.quoteNo}.${r.note ? ` Note: ${r.note}` : ''}`,
+  };
+}

@@ -16,6 +16,8 @@ import {
   readPaidSession,
   readWebhook,
   returnBase,
+  parseClientRequest,
+  requestWebhookBody,
   serviceTermsFrom,
   sha256Hex,
   stableStringify,
@@ -281,4 +283,24 @@ Deno.test('doc 08: each option carries its money story and 24-hour day; honesty 
   assertEquals(v1.version, 1);
   assert(!('story' in v1.options[0]!));
   assertEquals(serviceTermsFrom({}), null);
+});
+
+Deno.test('doc 08 §7: Save proposal and Book site visit requests', () => {
+  const today = '2026-12-03';
+  assertMatch(String(parseClientRequest({ action: 'save' }, today)), /mobile number or email/);
+  assertMatch(String(parseClientRequest({ action: 'save', mobile: 'call me' }, today)), /mobile/);
+  const save = parseClientRequest({ action: 'save', name: '  Juan   dela Cruz ', mobile: '0917 123 4567' }, today);
+  assert(typeof save !== 'string');
+  assertEquals(save, { kind: 'save', name: 'Juan dela Cruz', mobile: '0917 123 4567', email: null, preferredDate: null, preferredTime: null, note: null });
+  assertMatch(String(parseClientRequest({ action: 'book', email: 'a@b.ph' }, today)), /Pick a date/);
+  assertMatch(String(parseClientRequest({ action: 'book', email: 'a@b.ph', date: '2026-12-03' }, today)), /tomorrow/);
+  assertMatch(String(parseClientRequest({ action: 'book', email: 'a@b.ph', date: '2027-06-01' }, today)), /3 months/);
+  const visit = parseClientRequest({ action: 'book', email: 'A@B.PH', date: '2026-12-10', time: 'morning', note: 'Gate code 1234' }, today);
+  assert(typeof visit !== 'string');
+  assertEquals(visit.kind, 'visit');
+  assertEquals(visit.email, 'a@b.ph');
+  const hook = requestWebhookBody({ company: 'Test Installer Co', quoteNo: 'Q-1', client: 'Reference residence', path: '/p/x', base: 'https://armino4-solar.pages.dev' }, visit);
+  assertEquals(hook.type, 'proposal_book_visit');
+  assertEquals(hook.link, 'https://armino4-solar.pages.dev/p/x');
+  assertMatch(hook.text, /site visit on 2026-12-10 \(morning\)/);
 });
