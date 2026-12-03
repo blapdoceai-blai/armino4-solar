@@ -28,6 +28,13 @@ export interface QuoteDoc {
   assumptions: string[];
   notes: string | null;
   disclaimers: string[];
+  /** Doc 07 turnkey pricing (3 Dec 2026); null/absent on markup-priced quotes. */
+  clientPricing?: {
+    included: { label: string; value: string }[];
+    milestones: { no: number; label: string; due: string; basis: string; amountPhp: number }[];
+    maintenance: { text: string };
+    guarantee: { text: string } | null;
+  } | null;
 }
 
 const A4 = { w: 595.28, h: 841.89 };
@@ -243,6 +250,32 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<
   w.page.drawText('Total price', { x: M, y: w.y - 12, size: 12, font: fb, color: INK });
   w.right(peso(doc.totals.totalPhp), R, w.y, 13, fb, INK);
   w.y -= 22;
+
+  const cp = doc.clientPricing;
+  if (cp) {
+    w.need(95); // keep the heading with its lines
+    w.text('Also included in the price', M, 9.5, { font: fb });
+    w.pairs(cp.included, 205, 9);
+
+    w.heading('Payment schedule');
+    for (const m of cp.milestones) {
+      const lines = w.wrap(`${m.due}. ${m.basis}.`, 8, R - M - 200);
+      w.need(14 + lines.length * 10);
+      w.page.drawText(`${m.no}. ${m.label}`, { x: M, y: w.y - 10, size: 10, font: fb, color: INK });
+      w.right(peso(m.amountPhp), R, w.y, 10);
+      w.y -= 13;
+      lines.forEach((l, i) => w.page.drawText(l, { x: M + 12, y: w.y - 8 - i * 10, size: 8, font: f, color: MUTED }));
+      w.y -= lines.length * 10 + 4;
+    }
+    w.text('The payments add up to the total price. Net metering service amounts include VAT.', M, 7.5, { color: MUTED });
+
+    w.heading('Maintenance plan');
+    w.text(cp.maintenance.text, M, 9.5);
+    if (cp.guarantee) {
+      w.y -= 2;
+      w.text(`Installation guarantee: ${cp.guarantee.text} The contract states the same terms.`, M, 9.5);
+    }
+  }
 
   w.heading('Savings');
   w.pairs(doc.savings);

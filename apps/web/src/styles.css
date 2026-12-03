@@ -451,3 +451,4 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .survey-use { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 14px; padding: 10px; border: 1px dashed var(--line); border-radius: 8px; }
 .survey-use small { display: block; color: var(--muted); }
 @media (max-width: 480px) { .survey-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .survey-photo-add button { flex: 1 1 auto; } }
+.card label.check { flex-direction: row; display: flex; gap: 8px; align-items: center; margin-top: 8px; }

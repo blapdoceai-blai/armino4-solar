@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertMatch } from 'jsr:@std/assert@1';
 import * as engineJs from '../_shared/solar-engine.js';
-import { engine, manilaToday, parseRequest, quoteInput, quoteNumber, type QuoteRows } from './logic.ts';
+import { engine, manilaToday, parseRequest, quoteInput, quoteNumber, pricingColumns, type QuoteRows } from './logic.ts';
 import { renderQuotePdf } from './render.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -161,4 +161,27 @@ Deno.test('financing: optional plans are validated, defaults print when absent',
   const custom = quoteInput(ids.Better!, rows, r.terms, 'Q-261201-TEST');
   assert(typeof custom !== 'string');
   assertMatch(engine.buildQuoteDocument(custom).financing![0]!.label, /BPI solar loan \(5\.99%\/yr, 60 mo, 10% down\)/);
+});
+
+Deno.test('turnkey pricing (doc 07): client categories, milestones and columns; PDF prints them', async () => {
+  const r = parseRequest({ ...body, pricing: { marginPct: 0.2, mobilizationTier: 'T2' } }, '2026-12-03');
+  assert(typeof r !== 'string');
+  assertMatch(parseRequest({ ...body, pricing: { vatPct: 12 } }, '2026-12-03') as string, /pricing\.vatPct/);
+  const { rows, ids } = revBRows();
+  const input = quoteInput(ids.Better!, rows, { ...r.terms, warranties: { workmanship: '2 years on installation' } }, 'Q-261203-TEST');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  const cp = doc.clientPricing!;
+  const sum = (xs: { amountPhp: number }[]) => Math.round(xs.reduce((s, x) => s + x.amountPhp, 0) * 100);
+  assertEquals(sum(cp.categories as { amountPhp: number }[]), Math.round(doc.totals.totalPhp * 100));
+  assertEquals(sum(cp.milestones as { amountPhp: number }[]), Math.round(doc.totals.totalPhp * 100));
+  assertEquals(doc.price.length, cp.categories.length);
+  const cols = pricingColumns(doc);
+  assertEquals((cols.milestones as unknown[]).length, 4);
+  for (const word of ['overhead', 'margin', 'profit', 'contingency']) assert(!JSON.stringify(cols).toLowerCase().includes(word));
+  assertEquals(pricingColumns({ clientPricing: null }), { client_breakdown: null, milestones: null, maintenance_plan: null });
+  const bytes = await renderQuotePdf(doc);
+  assertMatch(new TextDecoder().decode(bytes.slice(0, 5)), /%PDF-/);
+  const out = Deno.env.get('QUOTE_PDF_OUT_TURNKEY');
+  if (out) await Deno.writeFile(out, bytes);
 });

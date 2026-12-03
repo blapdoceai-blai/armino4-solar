@@ -1,5 +1,5 @@
 // Supabase Edge Function: create-quote
-// POST { design_id, markup_pct, labor_php, labor_rates?: { per_kwp_php, fixed_php, pct_of_equipment? }, permit_rates?: { fixed_php, pct_of_equipment? }, permits_php, contingency_pct, validity_days, warranties?, notes? }
+// POST { design_id, markup_pct, labor_php, labor_rates?: { per_kwp_php, fixed_php, pct_of_equipment? }, permit_rates?: { fixed_php, pct_of_equipment? }, permits_php, contingency_pct, validity_days, warranties?, notes?, financing?, pricing? }  (pricing: engine PricingTerms, doc 07 turnkey build-up; when set it prices the quote)
 // Prices the saved design from its stored purchasing list (never from numbers sent by the browser),
 // renders the client PDF, stores it in quote-pdfs/<company_id>/<quote_id>.pdf and records the quote
 // with a snapshot of the prices used. Each issued quote is counted against the company's plan,
@@ -9,7 +9,7 @@
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from '@supabase/supabase-js';
-import { engine, imageKind, manilaToday, parseRequest, quoteInput, quoteNumber, type QuoteRows } from './logic.ts';
+import { engine, imageKind, manilaToday, parseRequest, quoteInput, quoteNumber, pricingColumns, type QuoteRows } from './logic.ts';
 import { renderQuotePdf } from './render.ts';
 
 const cors = {
@@ -128,6 +128,7 @@ Deno.serve(async (req) => {
     contingency_pct: r.terms.contingencyPct,
     total_php: doc.totals.totalPhp,
     price_snapshot: { ...doc.snapshot, quoteNo, draft: doc.draft },
+    ...pricingColumns(doc), // doc 07 turnkey pricing (migration 47): client breakdown, milestones, maintenance plan
     issued_on: r.terms.issuedOn,
     valid_until: doc.validUntil,
     pdf_path: path,
