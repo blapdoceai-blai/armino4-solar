@@ -131,6 +131,31 @@ export const INVERTERS = [...goodwe6k.GOODWE_6K_INVERTERS, ...datasheets.DATASHE
 export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES, ...dynessPowerbrick.DYNESS_POWERBRICKS, ...sofar.SOFAR_BATTERIES];
 
 /**
+ * Products added after this build (supplier products read from their datasheets, migration 50, 2026-12-04):
+ * their specs come from the catalog table after sign-in, like save-design reads them. Products already
+ * built in are left as they are. Returns how many were added.
+ */
+const REQUIRED: Record<'panel' | 'inverter' | 'battery', string[]> = {
+  panel: ['watts', 'vocV', 'vmpV', 'iscA', 'impA', 'lengthMm', 'widthMm'],
+  inverter: ['acKw', 'mpptCount', 'inputsPerMppt', 'maxDcV', 'maxInputCurrentPerMpptA', 'maxIscPerMpptA', 'maxPvKwp'],
+  battery: ['nominalV', 'ah', 'kwh'],
+};
+export function addCatalogSpecs(rows: { type: string; engine_key: string | null; specs: unknown }[]): number {
+  let added = 0;
+  for (const r of rows) {
+    const t = r.type as 'panel' | 'inverter' | 'battery';
+    const s = r.specs as Record<string, unknown> | null;
+    if (!REQUIRED[t] || !r.engine_key || !s || s.id !== r.engine_key || !REQUIRED[t].every((k) => typeof s[k] === 'number')) continue;
+    const list = (t === 'panel' ? PANELS : t === 'inverter' ? INVERTERS : BATTERIES) as { id: string }[];
+    if (list.some((x) => x.id === r.engine_key)) continue;
+    if (t === 'inverter' && !Array.isArray(s.compatibleBatteryIds)) s.compatibleBatteryIds = [];
+    list.push(s as unknown as { id: string });
+    added++;
+  }
+  return added;
+}
+
+/**
  * On the supplier's price list but without datasheet values in the app yet, so the safety checks
  * cannot run on them. Shown greyed out in the pickers until their datasheets are added.
  */

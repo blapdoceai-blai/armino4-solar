@@ -71,7 +71,7 @@ function atLeastHoursText(h) {
 }
 function cleanBackupLoads(raw) {
   if (!Array.isArray(raw)) return void 0;
-  const num3 = (x, max) => {
+  const num4 = (x, max) => {
     const n2 = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
     return Number.isFinite(n2) && n2 >= 0 ? Math.min(n2, max) : 0;
   };
@@ -84,9 +84,9 @@ function cleanBackupLoads(raw) {
       {
         id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `load-${i}`,
         name,
-        watts: num3(r.watts, 2e4),
-        qty: Math.round(num3(r.qty, 100)),
-        hoursPerDay: num3(r.hoursPerDay, 24),
+        watts: num4(r.watts, 2e4),
+        qty: Math.round(num4(r.qty, 100)),
+        hoursPerDay: num4(r.hoursPerDay, 24),
         on: r.on === true,
         ...r.motor === true ? { motor: true } : {}
       }
@@ -583,7 +583,7 @@ function applyLoadList(x) {
 }
 function cleanLoadList(raw) {
   if (!Array.isArray(raw)) return void 0;
-  const num3 = (x, max, dflt = 0) => {
+  const num4 = (x, max, dflt = 0) => {
     const n2 = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
     return Number.isFinite(n2) && n2 >= 0 ? Math.min(n2, max) : dflt;
   };
@@ -596,11 +596,11 @@ function cleanLoadList(raw) {
       {
         id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `appliance-${i}`,
         name,
-        watts: num3(r.watts, 5e4),
-        qty: Math.round(num3(r.qty, 200)),
-        dayHours: num3(r.dayHours, 12),
-        nightHours: num3(r.nightHours, 12),
-        useFactor: num3(r.useFactor, 1, 1),
+        watts: num4(r.watts, 5e4),
+        qty: Math.round(num4(r.qty, 200)),
+        dayHours: num4(r.dayHours, 12),
+        nightHours: num4(r.nightHours, 12),
+        useFactor: num4(r.useFactor, 1, 1),
         ...r.backup === true ? { backup: true } : {},
         ...r.motor === true ? { motor: true } : {}
       }
@@ -746,8 +746,8 @@ function maxSeries(panel, inv, a) {
   return Math.floor((designDcLimitV(inv) - 1e-9) / (panel.vocV * a.coldVocFactor));
 }
 function minSeries(panel, inv, a) {
-  const need = inv.mpptRangeV[0] * (1 + a.mpptMinMargin);
-  return Math.max(1, Math.ceil(need / (panel.vmpV * hotVmpFactor(panel, a))));
+  const need2 = inv.mpptRangeV[0] * (1 + a.mpptMinMargin);
+  return Math.max(1, Math.ceil(need2 / (panel.vmpV * hotVmpFactor(panel, a))));
 }
 function mpptLimits(inv, mppt) {
   const o = inv.mppts?.[mppt - 1];
@@ -961,6 +961,18 @@ function runSafetyChecks(c) {
     push({ code: "BRAND_PANEL", status: "warn", value: panel.brand, message: `${panel.brand} ${panel.model} is not marked BNEF Tier 1 \u2014 verify.` });
   else push({ code: "BRAND_PANEL", status: "pass", value: panel.brand, message: `${panel.brand} is BNEF Tier 1.` });
   if (!inv.tier1OrKnownBrand) push({ code: "BRAND_INVERTER", status: "warn", value: inv.brand, message: `Inverter brand ${inv.brand} is unknown \u2014 verify PH warranty support.` });
+  const unchecked = [
+    panel.specsUnverified ? `panel ${panel.model}` : null,
+    inv.specsUnverified ? `inverter ${inv.model}` : null,
+    c.battery?.specsUnverified ? `battery ${c.battery.model}` : null
+  ].filter((x) => !!x);
+  if (unchecked.length)
+    push({
+      code: "SPECS_UNVERIFIED",
+      status: "warn",
+      value: unchecked.length,
+      message: `Specs not checked against the datasheet yet: ${unchecked.join("; ")}. The safety checks use them as read, so have them checked before this goes to the client.`
+    });
   const kwp = c.totalPanels * panel.watts / 1e3;
   push({
     code: "PV_MAX_INPUT",
@@ -1384,11 +1396,11 @@ function parseFinancingPlans(x) {
     const name = typeof o.name === "string" ? o.name.trim().slice(0, 60) : "";
     const kind = o.kind === "cash" || o.kind === "loan" || o.kind === "card" ? o.kind : null;
     const rateBasis = o.rateBasis === "annual" || o.rateBasis === "addOnMonthly" ? o.rateBasis : null;
-    const num3 = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
-    const rate = num3(o.rate, 0, 1);
-    const termMonths = num3(o.termMonths, 0, 360);
-    const downPaymentPct = num3(o.downPaymentPct, 0, 1);
-    const feePct = o.feePct == null ? 0 : num3(o.feePct, 0, 0.5);
+    const num4 = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
+    const rate = num4(o.rate, 0, 1);
+    const termMonths = num4(o.termMonths, 0, 360);
+    const downPaymentPct = num4(o.downPaymentPct, 0, 1);
+    const feePct = o.feePct == null ? 0 : num4(o.feePct, 0, 0.5);
     if (!name || !kind || !rateBasis || rate === null || termMonths === null || downPaymentPct === null || feePct === null)
       return `financing[${k}] needs name, kind (cash/loan/card), rateBasis (annual/addOnMonthly), rate 0\u20131, termMonths 0\u2013360, downPaymentPct 0\u20131`;
     if (kind !== "cash" && termMonths < 1) return `financing[${k}]: termMonths must be at least 1`;
@@ -2065,8 +2077,8 @@ function fillSurfaces(targetDailyKwh, surfaces, panel, inv, a) {
       }
       continue;
     }
-    const need = Math.ceil(remaining / (perPanel * s.orientationFactor) - 1e-9);
-    const n2 = options.find((x) => x >= need) ?? options[options.length - 1];
+    const need2 = Math.ceil(remaining / (perPanel * s.orientationFactor) - 1e-9);
+    const n2 = options.find((x) => x >= need2) ?? options[options.length - 1];
     alloc.place(s, n2);
     arrays.push({ surfaceId: s.id, panels: n2 });
     remaining -= n2 * perPanel * s.orientationFactor;
@@ -3425,8 +3437,8 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
   const maxKwp = Math.max(...(standard.length ? standard : raw).map((x) => x.kWp));
   const ranked = raw.map((x) => ({ ...x, largeFormat: large(x.panel), fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 })).sort(
     (a, b2) => cmp(
-      [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, -Math.round(a.kWp * 10), heatLoss(a.panel), a.phpPerW ?? 0],
-      [b2.largeFormat ? 1 : 0, b2.eligibility, b2.fitsRoof ? 0 : 1, b2.phpPerW == null ? 1 : 0, b2.shortOfMinQty ? 1 : 0, -Math.round(b2.kWp * 10), heatLoss(b2.panel), b2.phpPerW ?? 0]
+      [a.largeFormat ? 1 : 0, a.panel.specsUnverified ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, -Math.round(a.kWp * 10), heatLoss(a.panel), a.phpPerW ?? 0],
+      [b2.largeFormat ? 1 : 0, b2.panel.specsUnverified ? 1 : 0, b2.eligibility, b2.fitsRoof ? 0 : 1, b2.phpPerW == null ? 1 : 0, b2.shortOfMinQty ? 1 : 0, -Math.round(b2.kWp * 10), heatLoss(b2.panel), b2.phpPerW ?? 0]
     )
   );
   const best = ranked[0];
@@ -3477,6 +3489,8 @@ function batteryScore(x, inverters, supplyPhase, prices) {
   const life = batteryLifetimeCycles(x);
   return [
     FIT_RANK[batteryFit(x, inverters, supplyPhase)],
+    // Specs nobody has checked against the datasheet yet are never the first pick (2026-12-04).
+    x.specsUnverified ? 1 : 0,
     p2 == null ? 1 : 0,
     x.knownBrand ? 0 : 1,
     life == null ? 1 : 0,
@@ -3785,8 +3799,8 @@ function voltageDropPct(lengthM, currentA, areaMm2, voltageV, threePhase = false
   return k * lengthM * currentA * RHO_CU_75 / areaMm2 / voltageV * 100;
 }
 function dcSpdClassV(vocColdV) {
-  const need = 1.2 * vocColdV;
-  return [600, 800, 1e3, 1500].find((v) => v >= need) ?? 1500;
+  const need2 = 1.2 * vocColdV;
+  return [600, 800, 1e3, 1500].find((v) => v >= need2) ?? 1500;
 }
 var PV_CABLE_MM2 = 6;
 var PV_CABLE_A = 70;
@@ -4111,14 +4125,14 @@ function sheetStrings(c) {
     const py = y0 + 4.5;
     const ph = Math.min(7, rowH - 11);
     const show = st.series <= maxShown ? [...Array(st.series).keys()].map((x2) => x2 + 1) : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, st.series];
-    show.forEach((num3, j) => {
+    show.forEach((num4, j) => {
       const x2 = AREA.x + j * (pw + pg);
-      if (num3 === -1) {
+      if (num4 === -1) {
         s.text(x2 + pw / 2, py + ph / 2 + 0.8, "\u2026", { size: 3, anchor: "middle" });
         return;
       }
       s.rect(x2, py, pw, ph, { fill: mpptColor(st.mppt).fill, stroke: "#333", width: 0.25 });
-      s.text(x2 + pw / 2, py + ph / 2 + 0.7, String(num3), { size: 2, anchor: "middle" });
+      s.text(x2 + pw / 2, py + ph / 2 + 0.7, String(num4), { size: 2, anchor: "middle" });
       if (j > 0) s.line(x2 - pg, py + ph + 1.2, x2, py + ph + 1.2, { stroke: "#666", width: 0.2 });
     });
     const endX = AREA.x + show.length * (pw + pg) - pg;
@@ -5510,6 +5524,227 @@ function proposalStory(p2) {
     assumptions
   };
 }
+
+// src/datasheet-spec.ts
+var num3 = (x) => typeof x === "number" && Number.isFinite(x) ? x : null;
+var r28 = (x) => Math.round(x * 100) / 100;
+var LABELS = {
+  watts: "Rated power (W)",
+  vocV: "Voc (V)",
+  vmpV: "Vmp (V)",
+  iscA: "Isc (A)",
+  impA: "Imp (A)",
+  tempCoeffVocPct: "Temp. coefficient of Voc (%/\xB0C)",
+  tempCoeffPmaxPct: "Temp. coefficient of Pmax (%/\xB0C)",
+  maxSeriesFuseA: "Max series fuse (A)",
+  lengthMm: "Length (mm)",
+  widthMm: "Width (mm)",
+  phase: "Phase",
+  acKw: "Rated AC power (kW)",
+  batteryType: "Battery type (LV / HV / none)",
+  batteryVoltageMinV: "Battery voltage min (V)",
+  batteryVoltageMaxV: "Battery voltage max (V)",
+  mpptCount: "Number of MPPTs",
+  inputsPerMppt: "Strings per MPPT",
+  mpptMinV: "MPPT range min (V)",
+  mpptMaxV: "MPPT range max (V)",
+  maxDcV: "Max DC input voltage (V)",
+  maxInputCurrentPerMpptA: "Max input current per MPPT (A)",
+  maxIscPerMpptA: "Max short-circuit current per MPPT (A)",
+  maxPvKw: "Max PV input power (kW)",
+  nominalV: "Nominal voltage (V)",
+  ah: "Capacity (Ah)",
+  kwh: "Energy (kWh)",
+  dodPct: "Depth of discharge (%)",
+  cycleLife: "Cycle life"
+};
+var readingFieldLabel = (field) => LABELS[field] ?? field;
+function need(problems, reading, fields) {
+  for (const f2 of fields) {
+    const v = reading[f2];
+    if (v == null || typeof v === "number" && !Number.isFinite(v) || v === "")
+      problems.push({ field: f2, level: "missing", message: `${readingFieldLabel(f2)} was not found. Find it in the datasheet and type it in.` });
+  }
+}
+function panelFromReading(r, who) {
+  const problems = [];
+  need(problems, r, ["watts", "vocV", "vmpV", "iscA", "impA", "lengthMm", "widthMm"]);
+  if (r.tempCoeffVocPct == null)
+    problems.push({ field: "tempCoeffVocPct", level: "check", message: "No Voc temperature coefficient found: the cold-morning Voc check uses the safety default (-0.30 %/\xB0C)." });
+  if (problems.some((p2) => p2.level === "missing")) return { spec: null, problems };
+  const spec = {
+    id: who.id,
+    brand: who.brand,
+    model: who.model,
+    watts: r.watts,
+    vocV: r.vocV,
+    vmpV: r.vmpV,
+    iscA: r.iscA,
+    impA: r.impA,
+    ...num3(r.tempCoeffVocPct) != null ? { tempCoeffVocPct: -Math.abs(r.tempCoeffVocPct) } : {},
+    ...num3(r.tempCoeffPmaxPct) != null ? { tempCoeffPmaxPct: -Math.abs(r.tempCoeffPmaxPct) } : {},
+    ...num3(r.maxSeriesFuseA) != null ? { maxSeriesFuseA: r.maxSeriesFuseA } : {},
+    lengthMm: r.lengthMm,
+    widthMm: r.widthMm,
+    tier1: !!who.tier1,
+    specsUnverified: true
+  };
+  problems.push(...panelProblems(spec));
+  return { spec, problems };
+}
+function panelProblems(p2) {
+  const out = [];
+  if (p2.vmpV >= p2.vocV) out.push({ field: "vmpV", level: "error", message: `Vmp ${p2.vmpV} V must be below Voc ${p2.vocV} V. A column may be swapped.` });
+  if (p2.impA >= p2.iscA) out.push({ field: "impA", level: "error", message: `Imp ${p2.impA} A must be below Isc ${p2.iscA} A. A column may be swapped.` });
+  if (p2.vocV < 20 || p2.vocV > 120) out.push({ field: "vocV", level: "error", message: `Voc ${p2.vocV} V is outside 20\u2013120 V for one module.` });
+  if (p2.watts < 100 || p2.watts > 1e3) out.push({ field: "watts", level: "error", message: `${p2.watts} W is outside 100\u20131,000 W for one module.` });
+  const pmp = p2.vmpV * p2.impA;
+  if (Math.abs(pmp - p2.watts) / p2.watts > 0.03)
+    out.push({ field: "watts", level: "check", message: `Vmp \xD7 Imp = ${Math.round(pmp)} W, not ${p2.watts} W. Check that all values come from the ${p2.watts} W column (STC, not NOCT).` });
+  if (p2.tempCoeffVocPct != null && (p2.tempCoeffVocPct < -0.5 || p2.tempCoeffVocPct > -0.1))
+    out.push({ field: "tempCoeffVocPct", level: "check", message: `Voc temperature coefficient ${p2.tempCoeffVocPct} %/\xB0C is unusual (normally -0.20 to -0.35). It may be the Isc coefficient.` });
+  if (p2.tempCoeffPmaxPct != null && (p2.tempCoeffPmaxPct < -0.6 || p2.tempCoeffPmaxPct > -0.2))
+    out.push({ field: "tempCoeffPmaxPct", level: "check", message: `Pmax temperature coefficient ${p2.tempCoeffPmaxPct} %/\xB0C is unusual (normally -0.25 to -0.40).` });
+  if (p2.lengthMm < 1e3 || p2.lengthMm > 2600 || p2.widthMm < 600 || p2.widthMm > 1400 || p2.widthMm > p2.lengthMm)
+    out.push({ field: "lengthMm", level: "error", message: `${p2.lengthMm} \xD7 ${p2.widthMm} mm doesn't look like a module size (length first, in mm).` });
+  return out;
+}
+function inverterFromReading(r, who) {
+  const problems = [];
+  const perTracker = Array.isArray(r.mppts) && r.mppts.length > 0 && r.mppts.every((m) => num3(m.inputs) != null && num3(m.maxInputCurrentA) != null && num3(m.maxIscA) != null);
+  need(problems, r, ["phase", "acKw", "batteryType", "mpptMinV", "mpptMaxV", "maxDcV"]);
+  if (!perTracker) need(problems, r, ["mpptCount", "inputsPerMppt", "maxInputCurrentPerMpptA", "maxIscPerMpptA"]);
+  if (r.batteryType && r.batteryType !== "none" && (r.batteryVoltageMinV == null || r.batteryVoltageMaxV == null))
+    problems.push({ field: "batteryVoltageMinV", level: "missing", message: "Battery voltage range was not found. Find it in the datasheet and type it in." });
+  if (problems.some((p2) => p2.level === "missing")) return { spec: null, problems };
+  const trackers = perTracker ? r.mppts.map((m) => ({ inputs: m.inputs, maxInputCurrentA: m.maxInputCurrentA, maxIscA: m.maxIscA })) : null;
+  const allSame = trackers ? trackers.every((t) => t.inputs === trackers[0].inputs && t.maxInputCurrentA === trackers[0].maxInputCurrentA && t.maxIscA === trackers[0].maxIscA) : true;
+  const mpptCount = trackers ? trackers.length : r.mpptCount;
+  let maxPvKwp = num3(r.maxPvKw);
+  if (maxPvKwp == null) {
+    maxPvKwp = r28(1.3 * r.acKw);
+    problems.push({ field: "maxPvKw", level: "check", message: `No max PV input power found: using 1.3 \xD7 the AC rating (${maxPvKwp} kWp). Type the datasheet value if it is printed.` });
+  }
+  const hybrid = r.batteryType === "LV" || r.batteryType === "HV";
+  const spec = {
+    id: who.id,
+    brand: who.brand,
+    model: who.model,
+    phase: r.phase,
+    ...hybrid ? { batteryClass: r.batteryType, batteryVoltageRangeV: [r.batteryVoltageMinV, r.batteryVoltageMaxV] } : {},
+    acKw: r.acKw,
+    mpptCount,
+    inputsPerMppt: trackers ? Math.min(...trackers.map((t) => t.inputs)) : r.inputsPerMppt,
+    mpptRangeV: [r.mpptMinV, r.mpptMaxV],
+    maxDcV: r.maxDcV,
+    maxInputCurrentPerMpptA: trackers ? Math.min(...trackers.map((t) => t.maxInputCurrentA)) : r.maxInputCurrentPerMpptA,
+    maxIscPerMpptA: trackers ? Math.min(...trackers.map((t) => t.maxIscA)) : r.maxIscPerMpptA,
+    ...trackers && !allSame ? { mppts: trackers } : {},
+    maxPvKwp,
+    ...num3(r.maxAcOutputA) != null ? { maxAcOutputA: r.maxAcOutputA } : {},
+    ...num3(r.maxAcInputA) != null ? { maxAcInputA: r.maxAcInputA } : {},
+    ...num3(r.acPassThroughA) != null ? { acPassThroughA: r.acPassThroughA } : {},
+    ...hybrid && num3(r.maxBatteryCurrentA) != null ? { maxBatteryCurrentA: r.maxBatteryCurrentA } : {},
+    compatibleBatteryIds: [],
+    specsUnverified: true,
+    tier1OrKnownBrand: !!who.knownBrand
+  };
+  problems.push(...inverterProblems(spec));
+  return { spec, problems };
+}
+function inverterProblems(s) {
+  const out = [];
+  const [lo, hi] = s.mpptRangeV;
+  if (lo >= hi) out.push({ field: "mpptMinV", level: "error", message: `MPPT range ${lo}\u2013${hi} V: the minimum must be below the maximum.` });
+  if (hi > s.maxDcV) out.push({ field: "mpptMaxV", level: "error", message: `MPPT maximum ${hi} V is above the max DC input ${s.maxDcV} V.` });
+  if (s.maxDcV < 100 || s.maxDcV > 1500) out.push({ field: "maxDcV", level: "error", message: `Max DC input ${s.maxDcV} V is outside 100\u20131,500 V.` });
+  if (lo < 50 && s.maxDcV > 200)
+    out.push({ field: "mpptMinV", level: "check", message: `MPPT minimum ${lo} V looks like the start-up voltage. Use the "MPPT voltage range" (full-load range if both are printed).` });
+  if (s.acKw < 0.5 || s.acKw > 150) out.push({ field: "acKw", level: "error", message: `${s.acKw} kW is outside 0.5\u2013150 kW. Type kW, not W.` });
+  if (!Number.isInteger(s.mpptCount) || s.mpptCount < 1 || s.mpptCount > 12) out.push({ field: "mpptCount", level: "error", message: `${s.mpptCount} MPPTs is not a whole number from 1 to 12.` });
+  if (s.maxIscPerMpptA < s.maxInputCurrentPerMpptA) out.push({ field: "maxIscPerMpptA", level: "error", message: `Max short-circuit current ${s.maxIscPerMpptA} A is below the max input current ${s.maxInputCurrentPerMpptA} A. They may be swapped.` });
+  if (s.batteryVoltageRangeV) {
+    const [bLo, bHi] = s.batteryVoltageRangeV;
+    if (bLo >= bHi) out.push({ field: "batteryVoltageMinV", level: "error", message: `Battery voltage range ${bLo}\u2013${bHi} V: the minimum must be below the maximum.` });
+    const lv = bHi <= 70;
+    if (s.batteryClass === "LV" && !lv) out.push({ field: "batteryType", level: "error", message: `Battery range up to ${bHi} V is high-voltage, but the type says LV (48 V).` });
+    if (s.batteryClass === "HV" && lv) out.push({ field: "batteryType", level: "error", message: `Battery range ${bLo}\u2013${bHi} V is a 48 V (LV) range, but the type says HV.` });
+  }
+  if (s.maxPvKwp < s.acKw) out.push({ field: "maxPvKw", level: "check", message: `Max PV input ${s.maxPvKwp} kW is below the AC rating ${s.acKw} kW. Check that it is the PV (DC) input power.` });
+  return out;
+}
+function batteryFromReading(r, who) {
+  const problems = [];
+  need(problems, r, ["nominalV", "ah", "kwh"]);
+  if (r.maxChargeA == null || r.maxDischargeA == null)
+    problems.push({ field: "maxDischargeA", level: "check", message: "Max charge/discharge current not found: battery fuse and backup checks will estimate it." });
+  if (problems.some((p2) => p2.level === "missing")) return { spec: null, problems };
+  const brands = (r.inverterBrandsListed ?? []).map((b2) => b2.trim()).filter(Boolean);
+  const spec = {
+    id: who.id,
+    brand: who.brand,
+    model: who.model,
+    nominalV: r.nominalV,
+    ah: r.ah,
+    kwh: r.kwh,
+    ...num3(r.maxChargeA) != null ? { maxChargeA: r.maxChargeA } : {},
+    ...num3(r.maxDischargeA) != null ? { maxDischargeA: r.maxDischargeA } : {},
+    ...r.ip ? { ip: r.ip.trim().toUpperCase() } : {},
+    knownBrand: !!who.knownBrand,
+    ...brands.length ? { inverterBrandsListed: brands } : {},
+    ...num3(r.cycleLife) != null ? { cycleLife: r.cycleLife } : {},
+    ...num3(r.dodPct) != null ? { dodPct: r.dodPct } : {},
+    ...num3(r.warrantyYears) != null ? { warrantyYears: r.warrantyYears } : {},
+    specsUnverified: true
+  };
+  problems.push(...batteryProblems(spec));
+  return { spec, problems };
+}
+function batteryProblems(b2) {
+  const out = [];
+  const calc = b2.nominalV * b2.ah / 1e3;
+  if (Math.abs(calc - b2.kwh) / b2.kwh > 0.1)
+    out.push({ field: "kwh", level: "check", message: `${b2.nominalV} V \xD7 ${b2.ah} Ah = ${r28(calc)} kWh, not ${b2.kwh} kWh. Check whether one of them is the usable or the per-module value.` });
+  if (b2.nominalV < 40 || b2.nominalV > 60 && b2.nominalV < 80 || b2.nominalV > 1e3)
+    out.push({ field: "nominalV", level: "error", message: `${b2.nominalV} V is neither a 48 V (LV) nor a high-voltage battery.` });
+  if (b2.kwh < 1 || b2.kwh > 100) out.push({ field: "kwh", level: "error", message: `${b2.kwh} kWh is outside 1\u2013100 kWh. Type kWh, not Wh.` });
+  if (b2.dodPct != null && (b2.dodPct < 50 || b2.dodPct > 100)) out.push({ field: "dodPct", level: "error", message: `Depth of discharge ${b2.dodPct}% is outside 50\u2013100%.` });
+  if (b2.maxChargeA != null && b2.maxDischargeA != null && b2.maxDischargeA < b2.maxChargeA * 0.5)
+    out.push({ field: "maxDischargeA", level: "check", message: "Max discharge current is much lower than max charge current. Check the columns." });
+  return out;
+}
+function specFromReading(type, r, who) {
+  if (type === "panel") return panelFromReading(r, who);
+  if (type === "inverter") return inverterFromReading(r, who);
+  return batteryFromReading(r, who);
+}
+var readingCanBeVerified = (x) => x.spec != null && !x.problems.some((p2) => p2.level !== "check");
+function emptyReading(type) {
+  if (type === "panel")
+    return { watts: null, vocV: null, vmpV: null, iscA: null, impA: null, tempCoeffVocPct: null, tempCoeffPmaxPct: null, maxSeriesFuseA: null, lengthMm: null, widthMm: null };
+  if (type === "inverter")
+    return {
+      phase: null,
+      acKw: null,
+      batteryType: null,
+      batteryVoltageMinV: null,
+      batteryVoltageMaxV: null,
+      maxBatteryCurrentA: null,
+      mpptCount: null,
+      inputsPerMppt: null,
+      mpptMinV: null,
+      mpptMaxV: null,
+      maxDcV: null,
+      maxInputCurrentPerMpptA: null,
+      maxIscPerMpptA: null,
+      mppts: null,
+      maxPvKw: null,
+      maxAcOutputA: null,
+      maxAcInputA: null,
+      acPassThroughA: null
+    };
+  return { nominalV: null, ah: null, kwh: null, maxChargeA: null, maxDischargeA: null, ip: null, cycleLife: null, dodPct: null, warrantyYears: null, inverterBrandsListed: null };
+}
 export {
   AC_BREAKERS_A,
   APPLIANCE_PRESETS,
@@ -5583,9 +5818,11 @@ export {
   batteryCapBySurplus,
   batteryFill,
   batteryFit,
+  batteryFromReading,
   batteryKwhForTarget,
   batteryLifetimeCycles,
   batteryOutdoorRated,
+  batteryProblems,
   batteryProtection,
   billProjection,
   billRecommendation,
@@ -5619,6 +5856,7 @@ export {
   dyness_2026_11_29_exports as dyness,
   dyness_powerbrick_2026_12_01_exports as dynessPowerbrick,
   egcMm2,
+  emptyReading,
   equalSplits,
   equipmentCostPhp,
   expectedIscAt,
@@ -5635,7 +5873,9 @@ export {
   includedLines,
   insulationTest,
   inverterBatteryFit,
+  inverterFromReading,
   inverterPrices,
+  inverterProblems,
   isNetMetering,
   jinko_590_2026_11_30_exports as jinko590,
   loadDay,
@@ -5661,7 +5901,9 @@ export {
   optionPermitsPhp,
   optionTotals,
   panelCode,
+  panelFromReading,
   panelLabel,
+  panelProblems,
   panelsForKwp,
   parseFinancingPlans,
   parsePricingTerms,
@@ -5681,6 +5923,8 @@ export {
   quoteOptionFromProject,
   quoteTotals,
   rankBatteries,
+  readingCanBeVerified,
+  readingFieldLabel,
   recommendBattery,
   recommendPanel,
   recommendPanelForJob,
@@ -5699,6 +5943,7 @@ export {
   sofar_2026_11_30_exports as sofar,
   solarDay,
   solarShape,
+  specFromReading,
   specificYield,
   standardLaborPhp,
   standardPermitsPhp,

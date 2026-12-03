@@ -1,0 +1,22 @@
+{
+  "name": "@armino4/datasheet-reader",
+  "version": "0.1.0",
+  "description": "Reads a panel, inverter or battery datasheet (PDF or photo) with the Claude API and returns the values the safety checks use, with the page and printed text for each.",
+  "type": "module",
+  "private": true,
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  },
+  "license": "UNLICENSED"
+}

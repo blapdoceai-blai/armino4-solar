@@ -306,8 +306,8 @@ export function recommendPanelForJob(
     .map((x) => ({ ...x, largeFormat: large(x.panel), fitsRoof: x.kWp > 0 && x.kWp >= maxKwp * 0.95 }))
     .sort((a, b) =>
       cmp(
-        [a.largeFormat ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, -Math.round(a.kWp * 10), heatLoss(a.panel), a.phpPerW ?? 0],
-        [b.largeFormat ? 1 : 0, b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, -Math.round(b.kWp * 10), heatLoss(b.panel), b.phpPerW ?? 0],
+        [a.largeFormat ? 1 : 0, a.panel.specsUnverified ? 1 : 0, a.eligibility, a.fitsRoof ? 0 : 1, a.phpPerW == null ? 1 : 0, a.shortOfMinQty ? 1 : 0, -Math.round(a.kWp * 10), heatLoss(a.panel), a.phpPerW ?? 0],
+        [b.largeFormat ? 1 : 0, b.panel.specsUnverified ? 1 : 0, b.eligibility, b.fitsRoof ? 0 : 1, b.phpPerW == null ? 1 : 0, b.shortOfMinQty ? 1 : 0, -Math.round(b.kWp * 10), heatLoss(b.panel), b.phpPerW ?? 0],
       ),
     );
   const best = ranked[0]!;
@@ -373,6 +373,8 @@ function batteryScore(x: BatterySpec, inverters: InverterSpec[], supplyPhase: Su
   const life = batteryLifetimeCycles(x);
   return [
     FIT_RANK[batteryFit(x, inverters, supplyPhase)],
+    // Specs nobody has checked against the datasheet yet are never the first pick (2026-12-04).
+    x.specsUnverified ? 1 : 0,
     p == null ? 1 : 0,
     x.knownBrand ? 0 : 1,
     life == null ? 1 : 0,

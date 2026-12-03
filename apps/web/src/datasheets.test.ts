@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { deye202612, dynessPowerbrick, inverterFromReading, batteryFromReading, type InverterReading, type BatteryReading } from '@armino4/solar-engine';
+import { readingFromSpecs } from './cloud/datasheets';
+import { BATTERIES, INVERTERS, addCatalogSpecs } from './state';
+
+describe('datasheet review form', () => {
+  it('rebuilds a reading from saved inverter specs, per-tracker MPPTs included', () => {
+    const r = readingFromSpecs('inverter', deye202612.DEYE_SG06_10K as unknown as Record<string, unknown>) as InverterReading;
+    expect(r).toMatchObject({ phase: 'single', batteryType: 'LV', mpptMinV: 150, mpptMaxV: 425, maxDcV: 500, maxPvKw: 20, batteryVoltageMaxV: 60 });
+    const back = inverterFromReading(r, { id: 'x', brand: 'Deye', model: 'm', knownBrand: true });
+    expect(back.spec?.mppts).toEqual(deye202612.DEYE_SG06_10K.mppts);
+  });
+  it('rebuilds a battery reading with IP and brand list', () => {
+    const r = readingFromSpecs('battery', dynessPowerbrick.DYNESS_POWERBRICK_PLUS as unknown as Record<string, unknown>) as BatteryReading;
+    expect(batteryFromReading(r, { id: 'x', brand: 'Dyness', model: 'm' }).spec).toMatchObject({ kwh: 16.08, ip: 'IP65', cycleLife: 8000 });
+  });
+});
+
+describe('supplier products from the catalog table', () => {
+  it('adds a new read product once, skips built-in ids and incomplete specs', () => {
+    const before = BATTERIES.length;
+    const spec = { ...dynessPowerbrick.DYNESS_POWERBRICK_PLUS, id: 'acme-ac-16-abc123', model: 'Acme AC-16 (specs unverified)', specsUnverified: true };
+    const rows = [
+      { type: 'battery', engine_key: 'acme-ac-16-abc123', specs: spec },
+      { type: 'battery', engine_key: 'dyness-powerbrick-plus', specs: dynessPowerbrick.DYNESS_POWERBRICK_PLUS },
+      { type: 'inverter', engine_key: 'half-read', specs: { id: 'half-read', acKw: 5 } },
+      { type: 'mounting', engine_key: 'rail', specs: {} },
+    ];
+    expect(addCatalogSpecs(rows)).toBe(1);
+    expect(addCatalogSpecs(rows)).toBe(0);
+    expect(BATTERIES.length).toBe(before + 1);
+    expect(INVERTERS.some((x) => x.id === 'half-read')).toBe(false);
+  });
+});
