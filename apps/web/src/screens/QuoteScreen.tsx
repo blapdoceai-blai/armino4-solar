@@ -6,7 +6,9 @@ import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
 import type { ProjectState, QuoteTermsInput } from '../state';
 import { PriceAlertsCard } from './PriceAlertsCard';
-import { createQuote, getQuoteRates, listQuotes, quotePdfUrl, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
+import { createQuote, getPricingDefaults, getQuoteRates, listQuotes, quotePdfUrl, recentPricePerKwp, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
+import { DEFAULT_PRICING, type PricingTerms } from '@armino4/solar-engine';
+import { PricingFields, TurnkeyPanel } from './PricingCard';
 import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
 import { FinancingCard } from './FinancingCard';
@@ -47,13 +49,16 @@ function Num({ label, value, onChange, unit, step = 1 }: { label: string; value:
 
 export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const [rates, setRates] = useState<CompanyRates | null>(null);
+  const [companyPricing, setCompanyPricing] = useState<PricingTerms>(DEFAULT_PRICING);
+  const [recent, setRecent] = useState<number[]>([]);
   // Until this client's terms are changed, they follow the company's quote defaults (Company tab).
   const base = companyTerms(rates);
   const t: QuoteTermsInput = p.quoteTerms ?? base;
   const upd = (patch: Partial<QuoteTermsInput>) => set((s) => ({ ...s, quoteTerms: { ...(s.quoteTerms ?? base), ...patch } }));
   const updW = (k: keyof QuoteTermsInput['warranties'], v: string) => upd({ warranties: { ...t.warranties, [k]: v } });
 
-  const eff = effectiveTerms(t, rates);
+  const eff = effectiveTerms(t, rates, companyPricing);
+  const turnkey = !!eff.pricing;
   const src = priceSources(t, rates);
   const terms = { ...eff, issuedOn: today() };
   const rows = c.options.map((v) => {
@@ -79,6 +84,8 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
 
   useEffect(() => {
     if (cloud) getQuoteRates(cloud.db, cloud.companyId).then(setRates).catch((e: Error) => setErr(e.message));
+    if (cloud) getPricingDefaults(cloud.db, cloud.companyId).then((d) => setCompanyPricing(d.pricing)).catch(() => undefined);
+    if (cloud) recentPricePerKwp(cloud.db, cloud.companyId).then(setRecent).catch(() => setRecent([]));
   }, [cloud?.db, cloud?.companyId]);
 
   const refresh = useCallback(() => {
@@ -161,6 +168,29 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             </button>
           )}
         </div>
+        {turnkey && eff.pricing && (
+          <>
+            <p className="muted small">
+              Turnkey pricing (doc 07): your costs, then overhead, margin and VAT. Starts from your company pricing (Company tab); changes here apply to this client
+              only.{' '}
+              <button className="link" onClick={() => upd({ markupMethod: true })}>
+                Use the older markup pricing
+              </button>
+            </p>
+            <PricingFields p={eff.pricing} set={(pricing) => upd({ pricing })} perQuote />
+            <div className="grid4" style={{ maxWidth: 260 }}>
+              <Num label="Valid for" value={t.validityDays} onChange={(v) => upd({ validityDays: Math.max(1, Math.round(v)) })} unit="days" />
+            </div>
+          </>
+        )}
+        {!turnkey && (
+        <>
+        <p className="muted small">
+          Older markup pricing.{' '}
+          <button className="link" onClick={() => upd({ markupMethod: false })}>
+            Use turnkey pricing (margin, VAT and payment milestones)
+          </button>
+        </p>
         <div className="grid4">
           <Num label="Markup on equipment" value={Math.round(t.markupPct * 1000) / 10} onChange={(v) => upd({ markupPct: v / 100 })} unit="%" step={0.5} />
           <Num
@@ -223,9 +253,11 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
         <p className="muted small">
           Markup applies to equipment only; contingency applies to equipment, markup, labour and permits. The client sees equipment and markup as one line.
         </p>
+        </>
+        )}
       </section>
 
-      {cloud && rates && <RatesCard rates={rates} cloud={cloud} onSaved={setRates} />}
+      {!turnkey && cloud && rates && <RatesCard rates={rates} cloud={cloud} onSaved={setRates} />}
 
       <section className="card">
         <h2>Price per option</h2>
@@ -234,10 +266,10 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             <thead>
               <tr>
                 <th>Option</th>
-                <th className="num">Equipment (cost)</th>
-                <th className="num">Markup</th>
-                <th className="num">Labour + permits</th>
-                <th className="num">Contingency</th>
+                <th className="num">Materials (cost)</th>
+                <th className="num">{turnkey ? 'Total cost' : 'Markup'}</th>
+                <th className="num">{turnkey ? 'Overhead + margin' : 'Labour + permits'}</th>
+                <th className="num">{turnkey ? 'VAT' : 'Contingency'}</th>
                 <th className="num">Client price</th>
                 <th className="num">Saving/month</th>
                 <th className="num">Payback</th>
@@ -252,10 +284,21 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
                     </button>
                     {r.blocked && <span className="pill fail">red checks</span>}
                   </td>
-                  <td className="num">{peso(r.totals.equipmentPhp)}</td>
-                  <td className="num">{peso(r.totals.markupPhp)}</td>
-                  <td className="num">{peso(r.totals.laborPhp + r.totals.permitsPhp)}</td>
-                  <td className="num">{peso(r.totals.contingencyPhp)}</td>
+                  {r.totals.turnkey ? (
+                    <>
+                      <td className="num">{peso(r.totals.turnkey.costLines[0]!.amountPhp)}</td>
+                      <td className="num">{peso(r.totals.turnkey.totalCostPhp)}</td>
+                      <td className="num">{peso(r.totals.markupPhp)}</td>
+                      <td className="num">{peso(r.totals.vatPhp ?? 0)}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="num">{peso(r.totals.equipmentPhp)}</td>
+                      <td className="num">{peso(r.totals.markupPhp)}</td>
+                      <td className="num">{peso(r.totals.laborPhp + r.totals.permitsPhp)}</td>
+                      <td className="num">{peso(r.totals.contingencyPhp)}</td>
+                    </>
+                  )}
                   <td className="num">
                     <strong>{peso2(r.totals.totalPhp)}</strong>
                   </td>
@@ -266,7 +309,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             </tbody>
           </table>
         </div>
-        {sel && (
+        {sel && !turnkey && (
           <p className="muted small">
             Markup and contingency on {p.selectedOption}: {peso(sel.totals.totalPhp - sel.totals.equipmentPhp - sel.totals.laborPhp - sel.totals.permitsPhp)} (
             {pct((sel.totals.totalPhp - sel.totals.equipmentPhp - sel.totals.laborPhp - sel.totals.permitsPhp) / Math.max(1, sel.totals.totalPhp))} of the
@@ -279,6 +322,10 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             : 'Savings assume zero export (no net metering). Switch to net metering under Project & assumptions if the client will apply for it.'}
         </p>
       </section>
+
+      {turnkey && sel?.totals.turnkey && eff.pricing && (
+        <TurnkeyPanel label={p.selectedOption} tk={sel.totals.turnkey} pricing={eff.pricing} workmanship={t.warranties.workmanship} recent={recent} />
+      )}
 
       <FinancingCard
         plans={t.financing}

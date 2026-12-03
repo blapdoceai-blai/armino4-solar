@@ -12,6 +12,7 @@ export * from './bom.js';
 export * from './savings.js';
 export * from './financing.js';
 export * from './quote.js';
+export * from './pricing.js';
 export * from './quote-doc.js';
 export * from './sizing.js';
 export * from './bom-builder.js';

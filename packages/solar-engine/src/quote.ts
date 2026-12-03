@@ -18,6 +18,15 @@ export interface QuoteTotals {
   contingencyPhp: number;
   totalPhp: number;
   validUntil?: string;
+  /**
+   * Doc 07 turnkey pricing (3 Dec 2026), when the quote uses it. The fields above are then filled for
+   * the screens and job costing that read them: equipment = materials + extra BOS + structures;
+   * labour = installation labour + hauling + mobilization + first-year maintenance + warranty reserve;
+   * permits = PEE plans + LGU permit/CFEI + Meralco processing; markup = overhead + profit;
+   * vatPhp = VAT; totalPhp = the selling price (incl. VAT).
+   */
+  vatPhp?: number;
+  turnkey?: import('./pricing.js').TurnkeyPricing;
 }
 
 const round2 = (x: number) => Math.round(x * 100) / 100;

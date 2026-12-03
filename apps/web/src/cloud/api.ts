@@ -5,7 +5,8 @@
  */
 import { DEFAULT_ASSUMPTIONS, DEFAULT_FINANCING_PLANS, type BomLine } from '@armino4/solar-engine';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { ratesFromRow, ratesToRow, type CompanyRates } from '../quote-terms';
+import { pricingFromRow, pricingToRow, ratesFromRow, ratesToRow, type CompanyRates } from '../quote-terms';
+import type { PricingTerms } from '@armino4/solar-engine';
 import { displayName, getCompany, logoUrl, type CompanyInfo } from './company';
 import { equipment } from '../equipment';
 import { referenceProject, type CloudLink, type Override, type ProjectState, type QuoteTermsInput, type SurfaceInput } from '../state';
@@ -373,6 +374,7 @@ export async function createQuote(db: SupabaseClient, designId: string, t: Quote
       warranties: t.warranties,
       notes: t.notes ?? '',
       financing: t.financing ?? DEFAULT_FINANCING_PLANS,
+      ...(t.pricing && !t.markupMethod ? { pricing: t.pricing } : {}),
     },
   });
   if (error) throw new Error(await invokeError(error));
@@ -463,4 +465,37 @@ function storedPicks(raw: unknown): ProjectState['optionPicks'] {
     if (Object.keys(pick).length) out[label] = pick;
   }
   return Object.keys(out).length ? out : undefined;
+}
+
+/** The company's turnkey pricing defaults (doc 07; migration 47). */
+export async function getPricingDefaults(db: SupabaseClient, companyId: string): Promise<ReturnType<typeof pricingFromRow>> {
+  const row = maybe(await db.from('companies').select('pricing_defaults').eq('id', companyId).maybeSingle());
+  return pricingFromRow(row?.pricing_defaults);
+}
+
+/** Owners only (RLS); returns false when the row was not updated. */
+export async function savePricingDefaults(db: SupabaseClient, companyId: string, p: PricingTerms, updatedOn: string): Promise<boolean> {
+  const rows = maybe(await db.from('companies').update({ pricing_defaults: pricingToRow(p, updatedOn) }).eq('id', companyId).select('id'));
+  return (rows ?? []).length > 0;
+}
+
+/** Price per kWp of the company's last 10 issued (non-draft) turnkey quotes, newest first, for the profit panel. */
+export async function recentPricePerKwp(db: SupabaseClient, companyId: string): Promise<number[]> {
+  const rows = must(
+    await db
+      .from('quotes')
+      .select('price_snapshot, created_at')
+      .eq('company_id', companyId)
+      .not('client_breakdown', 'is', null)
+      .order('created_at', { ascending: false })
+      .limit(30),
+  );
+  const out: number[] = [];
+  for (const r of rows) {
+    const s = r.price_snapshot as { draft?: boolean; totals?: { turnkey?: { profit?: { pricePerKwpPhp?: number } } } } | null;
+    const v = s?.totals?.turnkey?.profit?.pricePerKwpPhp;
+    if (!s?.draft && typeof v === 'number' && v > 0) out.push(v);
+    if (out.length === 10) break;
+  }
+  return out;
 }
