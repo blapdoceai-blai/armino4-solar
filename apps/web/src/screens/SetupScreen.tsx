@@ -1,4 +1,5 @@
 import { starterLoadList, batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
+import { applyBillsToSizing, billDrift, type BillSizing } from '../cloud/bills';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { skippedLines } from '../skipped-text';
@@ -14,6 +15,8 @@ interface Props {
   compat: { inverterId: string; batteryId: string }[];
   /** Computed designs (null while there is no project). */
   c: Computed | null;
+  /** The client's saved Meralco bills (cloud only), to flag a hand-typed monthly use that no longer matches them. */
+  bills?: BillSizing | null;
 }
 
 type NumKey = { [K in keyof Assumptions]-?: Assumptions[K] extends number ? K : never }[keyof Assumptions];
@@ -287,8 +290,9 @@ export function inverterSummary(c: Computed | null | undefined, _battery?: Equip
   return { short, reason: `${each}. Top pick = the smallest that fits; between two of the same size the better one: datasheet-checked, more grid-to-load pass-through, more battery current, more MPPTs; price only after that.` };
 }
 
-export function SetupScreen({ p, set, eq, compat, c }: Props) {
+export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
   const a = p.assumptions;
+  const drift = billDrift(p, bills ?? null);
   const fromAppliances = a.usageSource === 'appliances';
   const invWithCompat = withCompatibility(INVERTERS, compat);
   const suitable = suitableInverters(invWithCompat, p.supplyPhase, eq.battery);
@@ -342,6 +346,14 @@ export function SetupScreen({ p, set, eq, compat, c }: Props) {
               {fromAppliances ? 'From the appliance list below.' : 'Average of up to 12 bills.'} At {peso2(a.ratePhpPerKwh)} per kWh that is about{' '}
               {peso(p.monthlyKwh * a.ratePhpPerKwh)} a month.
             </small>
+            {bills && drift.kwh && (
+              <small className="warn-text bill-typed">
+                Typed by hand: the bills average {num(bills.kwh, 1)} kWh{bills.avg.php != null ? ` (${peso(bills.avg.php)})` : ''}.{' '}
+                <button type="button" className="link" onClick={() => set((s) => applyBillsToSizing(s, bills))}>
+                  Use the bills
+                </button>
+              </small>
+            )}
           </label>
           <label>
             Or monthly bill (₱)

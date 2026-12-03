@@ -392,7 +392,14 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             {cloud && p.cloud && (
               <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} billsState={billsState} />
             )}
-            <SetupScreen p={p} set={set} eq={c?.eq ?? equipment(p, compat)} compat={compat} c={c} />
+            <SetupScreen
+              p={p}
+              set={set}
+              eq={c?.eq ?? equipment(p, compat)}
+              compat={compat}
+              c={c}
+              bills={cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
+            />
           </div>
         )}
         {p && c && view === 'survey' && cloud && p.cloud && (
