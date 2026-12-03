@@ -71,7 +71,7 @@ function atLeastHoursText(h) {
 }
 function cleanBackupLoads(raw) {
   if (!Array.isArray(raw)) return void 0;
-  const num2 = (x, max) => {
+  const num3 = (x, max) => {
     const n2 = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
     return Number.isFinite(n2) && n2 >= 0 ? Math.min(n2, max) : 0;
   };
@@ -84,9 +84,9 @@ function cleanBackupLoads(raw) {
       {
         id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `load-${i}`,
         name,
-        watts: num2(r.watts, 2e4),
-        qty: Math.round(num2(r.qty, 100)),
-        hoursPerDay: num2(r.hoursPerDay, 24),
+        watts: num3(r.watts, 2e4),
+        qty: Math.round(num3(r.qty, 100)),
+        hoursPerDay: num3(r.hoursPerDay, 24),
         on: r.on === true,
         ...r.motor === true ? { motor: true } : {}
       }
@@ -583,7 +583,7 @@ function applyLoadList(x) {
 }
 function cleanLoadList(raw) {
   if (!Array.isArray(raw)) return void 0;
-  const num2 = (x, max, dflt = 0) => {
+  const num3 = (x, max, dflt = 0) => {
     const n2 = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
     return Number.isFinite(n2) && n2 >= 0 ? Math.min(n2, max) : dflt;
   };
@@ -596,11 +596,11 @@ function cleanLoadList(raw) {
       {
         id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `appliance-${i}`,
         name,
-        watts: num2(r.watts, 5e4),
-        qty: Math.round(num2(r.qty, 200)),
-        dayHours: num2(r.dayHours, 12),
-        nightHours: num2(r.nightHours, 12),
-        useFactor: num2(r.useFactor, 1, 1),
+        watts: num3(r.watts, 5e4),
+        qty: Math.round(num3(r.qty, 200)),
+        dayHours: num3(r.dayHours, 12),
+        nightHours: num3(r.nightHours, 12),
+        useFactor: num3(r.useFactor, 1, 1),
         ...r.backup === true ? { backup: true } : {},
         ...r.motor === true ? { motor: true } : {}
       }
@@ -1345,8 +1345,8 @@ function monthlyPayment(amount, plan) {
 }
 var planTermsText = (p2) => {
   if (p2.kind === "cash") return "Full price upfront";
-  const pctTxt = `${Math.round(p2.rate * 1e4) / 100}%`;
-  const rate = p2.rate === 0 ? "0% interest" : p2.rateBasis === "annual" ? `${pctTxt}/yr` : `${pctTxt}/mo add-on`;
+  const pctTxt2 = `${Math.round(p2.rate * 1e4) / 100}%`;
+  const rate = p2.rate === 0 ? "0% interest" : p2.rateBasis === "annual" ? `${pctTxt2}/yr` : `${pctTxt2}/mo add-on`;
   const dp = p2.downPaymentPct > 0 ? `, ${Math.round(p2.downPaymentPct * 100)}% down` : "";
   return `${rate}, ${Math.round(p2.termMonths)} mo${dp}`;
 };
@@ -1384,11 +1384,11 @@ function parseFinancingPlans(x) {
     const name = typeof o.name === "string" ? o.name.trim().slice(0, 60) : "";
     const kind = o.kind === "cash" || o.kind === "loan" || o.kind === "card" ? o.kind : null;
     const rateBasis = o.rateBasis === "annual" || o.rateBasis === "addOnMonthly" ? o.rateBasis : null;
-    const num2 = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
-    const rate = num2(o.rate, 0, 1);
-    const termMonths = num2(o.termMonths, 0, 360);
-    const downPaymentPct = num2(o.downPaymentPct, 0, 1);
-    const feePct = o.feePct == null ? 0 : num2(o.feePct, 0, 0.5);
+    const num3 = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
+    const rate = num3(o.rate, 0, 1);
+    const termMonths = num3(o.termMonths, 0, 360);
+    const downPaymentPct = num3(o.downPaymentPct, 0, 1);
+    const feePct = o.feePct == null ? 0 : num3(o.feePct, 0, 0.5);
     if (!name || !kind || !rateBasis || rate === null || termMonths === null || downPaymentPct === null || feePct === null)
       return `financing[${k}] needs name, kind (cash/loan/card), rateBasis (annual/addOnMonthly), rate 0\u20131, termMonths 0\u2013360, downPaymentPct 0\u20131`;
     if (kind !== "cash" && termMonths < 1) return `financing[${k}]: termMonths must be at least 1`;
@@ -1433,6 +1433,281 @@ function quoteTotals(q) {
 }
 var PEE_DISCLAIMER = "Prepared for review \u2014 must be signed and sealed by a licensed PEE before permit submission.";
 
+// src/pricing.ts
+var MOBILIZATION_TIERS = [
+  { tier: "T1", label: "Metro Manila" },
+  { tier: "T2", label: "Nearby provinces" },
+  { tier: "T3", label: "Far Luzon" },
+  { tier: "T4", label: "Visayas\u2013Mindanao" }
+];
+var DEFAULT_PRICING = {
+  extraBosPct: 0.03,
+  laborPerKwpPhp: 8e3,
+  peePlansPhp: 35e3,
+  lguPermitCfeiPhp: 15e3,
+  meralcoNmPhp: 1e4,
+  haulingPhp: 1e4,
+  mobilizationPhp: { T1: 15e3, T2: 3e4, T3: 5e4, T4: 8e4 },
+  firstYearMaintenancePhp: 8e3,
+  firstYearMaintenanceFree: true,
+  warrantyReservePct: 0.03,
+  contingencyPct: 0.05,
+  overheadPct: 0.1,
+  marginPct: 0.2,
+  vatPct: 0.12,
+  depositPhp: 3e4,
+  preInstallPct: 0.5,
+  energizedNmPct: 0.5,
+  maintenanceAnnualPct: 0.015,
+  mobilizationTier: "T1",
+  structuresPhp: 0
+};
+var r22 = (x) => Math.round(x * 100) / 100;
+var peso = (x) => "\u20B1" + Math.round(x).toLocaleString("en-PH");
+var pctTxt = (x) => `${Math.round(x * 1e3) / 10}%`;
+function turnkeyPricing(i) {
+  const t = i.terms;
+  const materials = Math.max(0, i.materialsPhp);
+  const extraBos = materials * t.extraBosPct;
+  const labor = t.laborPerKwpPhp * i.kWp;
+  const mob = t.mobilizationPhp[t.mobilizationTier] ?? 0;
+  const warranty = (materials + labor) * t.warrantyReservePct;
+  const lines = [];
+  const add = (key, label, basis, amount) => lines.push({ key, label, basis, amount });
+  add("materials", "Materials", "Purchasing list at supplier cost", materials);
+  add("extraBos", "Extra BOS not in the purchasing list", `${pctTxt(t.extraBosPct)} of materials`, extraBos);
+  add("labor", "Installation labour", `${peso(t.laborPerKwpPhp)}/kWp \xD7 ${i.kWp.toFixed(2)} kWp`, labor);
+  add("peePlans", "PEE plans, signing & sealing", "Lump sum", t.peePlansPhp);
+  add("lguPermit", "LGU electrical permit + CFEI", "Lump sum", t.lguPermitCfeiPhp);
+  add("meralcoNm", "Meralco net-metering processing", "Lump sum", t.meralcoNmPhp);
+  add("hauling", "Hauling, delivery, scaffolding", "Lump sum (local)", t.haulingPhp);
+  add("mobilization", "Mobilization", `${t.mobilizationTier} ${MOBILIZATION_TIERS.find((m) => m.tier === t.mobilizationTier)?.label ?? ""}`.trim(), mob);
+  add(
+    "firstYearMaintenance",
+    t.firstYearMaintenanceFree ? "First-year maintenance (free to client)" : "First-year maintenance",
+    "Lump sum",
+    t.firstYearMaintenancePhp
+  );
+  add("structures", "Structures (carport, raised frames)", "Lump sum", t.structuresPhp);
+  add("warrantyReserve", "Warranty reserve", `${pctTxt(t.warrantyReservePct)} of materials + labour`, warranty);
+  const contBase = lines.filter((l) => l.key !== "mobilization" && l.key !== "firstYearMaintenance").reduce((s, l) => s + l.amount, 0);
+  const contingency = contBase * t.contingencyPct;
+  add("contingency", "Contingency", `${pctTxt(t.contingencyPct)} of the lines above except mobilization and first-year maintenance`, contingency);
+  const totalCost = lines.reduce((s, l) => s + l.amount, 0);
+  const overhead = totalCost * t.overheadPct;
+  const margin = Math.min(0.95, Math.max(0, t.marginPct));
+  const priceBeforeVat = (totalCost + overhead) / (1 - margin);
+  const profit = priceBeforeVat - totalCost - overhead;
+  const vat = priceBeforeVat * t.vatPct;
+  const selling = r22(priceBeforeVat + vat);
+  const factor = totalCost > 0 ? priceBeforeVat / totalCost : 1;
+  const nmCost = t.peePlansPhp + t.lguPermitCfeiPhp + t.meralcoNmPhp;
+  const vatR = r22(vat);
+  const cat = (key, label, cost) => ({ key, label, amountPhp: r22(cost * factor) });
+  const fixed = [
+    cat("inverter", "Inverter", i.inverterPhp),
+    cat("battery", "Battery", i.batteryPhp),
+    cat("netMetering", "Net metering service (plans, permit, CFEI, Meralco)", nmCost),
+    cat("mobilization", "Mobilization", mob)
+  ];
+  const remainder = r22(selling - vatR - fixed.reduce((s, c) => s + c.amountPhp, 0));
+  const categories = [
+    ...fixed,
+    { key: "solarInstallation", label: "Solar, wiring, mounting, design & installation", amountPhp: remainder },
+    { key: "vat", label: t.vatPct > 0 ? `VAT ${pctTxt(t.vatPct)}` : "VAT (not VAT-registered)", amountPhp: vatR }
+  ].filter((c) => c.amountPhp !== 0 || c.key === "solarInstallation" || c.key === "vat");
+  const nmAmount = r22(nmCost * factor * (1 + t.vatPct));
+  const nonNm = r22(selling - nmAmount);
+  const p1 = r22(Math.min(t.depositPhp, selling));
+  const p2 = r22(Math.max(0, nonNm * t.preInstallPct - p1));
+  const p4 = r22(nmAmount * (1 - t.energizedNmPct));
+  const p3 = r22(selling - p1 - p2 - p4);
+  const milestones = [
+    { no: 1, key: "signing", label: "Deposit", due: "On signing the contract", basis: "Fixed amount", amountPhp: p1 },
+    {
+      no: 2,
+      key: "pre_install",
+      label: "Pre-installation",
+      due: "1 day before installation",
+      basis: `${pctTxt(t.preInstallPct)} of the system price (excluding net metering service), less the deposit`,
+      amountPhp: p2
+    },
+    {
+      no: 3,
+      key: "energized",
+      label: "System energized",
+      due: "7 days after commissioning",
+      basis: `Rest of the system price + ${pctTxt(t.energizedNmPct)} of the net metering service`,
+      amountPhp: p3
+    },
+    {
+      no: 4,
+      key: "net_metering",
+      label: "Net metering approved",
+      due: "7 days after the Meralco net-metering contract",
+      basis: "Rest of the net metering service",
+      amountPhp: p4
+    }
+  ];
+  const needed = r22(materials + extraBos + t.structuresPhp);
+  const paidBefore = r22(p1 + p2);
+  const short = r22(Math.max(0, needed - paidBefore));
+  const annualFee = r22(selling * t.maintenanceAnnualPct);
+  const g = t.guarantee?.enabled ? t.guarantee : null;
+  const pricePerKwp = i.kWp > 0 ? selling / i.kWp : 0;
+  const kwpRange = t.pricePerKwpMinPhp == null && t.pricePerKwpMaxPhp == null ? null : t.pricePerKwpMinPhp != null && pricePerKwp < t.pricePerKwpMinPhp ? "below" : t.pricePerKwpMaxPhp != null && pricePerKwp > t.pricePerKwpMaxPhp ? "above" : "inside";
+  const warnings = [];
+  if (t.minMarginPct != null && margin < t.minMarginPct) warnings.push(`Margin ${pctTxt(margin)} is under your minimum of ${pctTxt(t.minMarginPct)}.`);
+  if (kwpRange === "below") warnings.push(`Price per kWp ${peso(pricePerKwp)} is below your range (from ${peso(t.pricePerKwpMinPhp)}).`);
+  if (kwpRange === "above") warnings.push(`Price per kWp ${peso(pricePerKwp)} is above your range (up to ${peso(t.pricePerKwpMaxPhp)}).`);
+  if (short > 0) warnings.push(`Short by ${peso(short)} \u2014 raise deposit or payment 2 %.`);
+  return {
+    costLines: lines.map((l) => ({ key: l.key, label: l.label, basis: l.basis, amountPhp: r22(l.amount) })),
+    totalCostPhp: r22(totalCost),
+    overheadPhp: r22(overhead),
+    profitPhp: r22(profit),
+    priceBeforeVatPhp: r22(priceBeforeVat),
+    vatPhp: vatR,
+    sellingPricePhp: selling,
+    factor,
+    categories,
+    netMeteringAmountPhp: nmAmount,
+    milestones,
+    cashFlow: {
+      neededPhp: needed,
+      paidBeforeInstallPhp: paidBefore,
+      shortPhp: short,
+      ok: short === 0,
+      message: short > 0 ? `Short by ${peso(short)} \u2014 raise deposit or payment 2 %` : null
+    },
+    maintenance: {
+      firstYearFree: t.firstYearMaintenanceFree,
+      annualPct: t.maintenanceAnnualPct,
+      annualFeePhp: annualFee,
+      text: (t.firstYearMaintenanceFree ? "Year 1: FREE. " : "") + `From year ${t.firstYearMaintenanceFree ? 2 : 1}: ${peso(annualFee)} per year (${pctTxt(t.maintenanceAnnualPct)} of the system price), optional.`
+    },
+    guarantee: g ? {
+      days: g.days,
+      refundPctPerDay: g.refundPctPerDay,
+      refundPerDayPhp: r22(selling * g.refundPctPerDay),
+      text: `Installed within ${g.days} days, or we refund ${pctTxt(g.refundPctPerDay)} of the price (${peso(selling * g.refundPctPerDay)}) per day of delay.`
+    } : null,
+    profit: {
+      grossProfitPhp: r22(priceBeforeVat - totalCost),
+      grossProfitPct: priceBeforeVat > 0 ? (priceBeforeVat - totalCost) / priceBeforeVat : 0,
+      netProfitPhp: r22(profit),
+      netProfitPct: priceBeforeVat > 0 ? profit / priceBeforeVat : 0,
+      pricePerKwpPhp: r22(pricePerKwp),
+      pricePerBatteryKwhPhp: i.batteryKwh > 0 ? r22(selling / i.batteryKwh) : null,
+      kwpRange,
+      warnings
+    }
+  };
+}
+function includedLines(t, workmanship) {
+  return [
+    { label: "Design & engineering", value: "Included" },
+    { label: "Transfer switch / bypass", value: "Included" },
+    { label: "Workmanship warranty", value: workmanship?.trim() ? `Included (${workmanship.trim()})` : "Included" },
+    { label: "Monitoring setup", value: "Included" },
+    ...t.firstYearMaintenanceFree ? [{ label: "First-year maintenance", value: "FREE" }] : []
+  ];
+}
+var clientPricing = (p2, t, workmanship) => ({
+  sellingPricePhp: p2.sellingPricePhp,
+  vatPhp: p2.vatPhp,
+  categories: p2.categories,
+  included: includedLines(t, workmanship),
+  milestones: p2.milestones,
+  maintenance: p2.maintenance,
+  guarantee: p2.guarantee
+});
+var num = (x, min, max) => typeof x === "number" && Number.isFinite(x) && x >= min && x <= max ? x : void 0;
+function parsePricingTerms(x, base5 = DEFAULT_PRICING) {
+  if (x == null) return base5;
+  if (typeof x !== "object" || Array.isArray(x)) return "pricing must be an object";
+  const o = x;
+  const out = { ...base5, mobilizationPhp: { ...base5.mobilizationPhp } };
+  const fracs = [
+    "extraBosPct",
+    "warrantyReservePct",
+    "contingencyPct",
+    "overheadPct",
+    "vatPct",
+    "preInstallPct",
+    "energizedNmPct",
+    "maintenanceAnnualPct"
+  ];
+  for (const k of fracs) {
+    if (o[k] == null) continue;
+    const v = num(o[k], 0, 1);
+    if (v === void 0) return `pricing.${k} must be a fraction from 0 to 1`;
+    out[k] = v;
+  }
+  if (o.marginPct != null) {
+    const v = num(o.marginPct, 0, 0.9);
+    if (v === void 0) return "pricing.marginPct must be a fraction from 0 to 0.9";
+    out.marginPct = v;
+  }
+  const amounts = [
+    "laborPerKwpPhp",
+    "peePlansPhp",
+    "lguPermitCfeiPhp",
+    "meralcoNmPhp",
+    "haulingPhp",
+    "firstYearMaintenancePhp",
+    "depositPhp",
+    "structuresPhp"
+  ];
+  for (const k of amounts) {
+    if (o[k] == null) continue;
+    const v = num(o[k], 0, 1e9);
+    if (v === void 0) return `pricing.${k} must be zero or more`;
+    out[k] = v;
+  }
+  if (o.mobilizationPhp != null) {
+    if (typeof o.mobilizationPhp !== "object") return "pricing.mobilizationPhp must be { T1, T2, T3, T4 }";
+    const m = o.mobilizationPhp;
+    for (const tier of ["T1", "T2", "T3", "T4"]) {
+      if (m[tier] == null) continue;
+      const v = num(m[tier], 0, 1e9);
+      if (v === void 0) return `pricing.mobilizationPhp.${tier} must be zero or more`;
+      out.mobilizationPhp[tier] = v;
+    }
+  }
+  if (o.mobilizationTier != null) {
+    if (!["T1", "T2", "T3", "T4"].includes(String(o.mobilizationTier))) return "pricing.mobilizationTier must be T1, T2, T3 or T4";
+    out.mobilizationTier = o.mobilizationTier;
+  }
+  if (o.firstYearMaintenanceFree != null) out.firstYearMaintenanceFree = o.firstYearMaintenanceFree === true;
+  for (const k of ["minMarginPct"]) {
+    if (o[k] === null) delete out[k];
+    else if (o[k] != null) {
+      const v = num(o[k], 0, 0.9);
+      if (v === void 0) return `pricing.${k} must be a fraction from 0 to 0.9`;
+      out[k] = v;
+    }
+  }
+  for (const k of ["pricePerKwpMinPhp", "pricePerKwpMaxPhp"]) {
+    if (o[k] === null) delete out[k];
+    else if (o[k] != null) {
+      const v = num(o[k], 0, 1e7);
+      if (v === void 0) return `pricing.${k} must be zero or more`;
+      out[k] = v;
+    }
+  }
+  if (o.guarantee === null) delete out.guarantee;
+  else if (o.guarantee != null) {
+    const g = o.guarantee;
+    const days = num(g.days, 1, 365);
+    const refund = num(g.refundPctPerDay, 0, 0.1);
+    if (typeof g !== "object" || days === void 0 || refund === void 0)
+      return "pricing.guarantee needs days (1\u2013365) and refundPctPerDay (0 to 0.1)";
+    out.guarantee = { enabled: g.enabled === true, days: Math.round(days), refundPctPerDay: refund };
+  }
+  return out;
+}
+
 // src/quote-doc.ts
 var RECOMMENDED_LABOR = { perKwpPhp: 0, fixedPhp: 0, pctOfEquipment: 0.1 };
 var RECOMMENDED_PERMITS = { fixedPhp: 0, pctOfEquipment: 0.04 };
@@ -1473,18 +1748,44 @@ var SECTION_NAMES = {
   earthing: "Earthing",
   other: "Other"
 };
-var peso = (x) => "\u20B1" + x.toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
+var peso2 = (x) => "\u20B1" + x.toLocaleString("en-PH", { minimumFractionDigits: 0, maximumFractionDigits: 0 });
 var pct = (x) => `${Math.round(x * 100)}%`;
-var r22 = (x) => Math.round(x * 100) / 100;
+var r23 = (x) => Math.round(x * 100) / 100;
 var to12h = (hhmm) => {
   const [h, m] = hhmm.split(":").map(Number);
   return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
 };
-var equipmentCostPhp = (o) => r22(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
+var equipmentCostPhp = (o) => r23(o.lines.reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
 var optionLaborPhp = (o, t) => t.laborRates ? standardLaborPhp(t.laborRates, o.kWp, o.equipmentPhp ?? 0) : t.laborPhp;
 var optionPermitsPhp = (o, t) => t.permitRates ? standardPermitsPhp(t.permitRates, o.equipmentPhp ?? 0) : t.permitsPhp;
+var sectionCostPhp = (o, section) => r23(o.lines.filter((l) => l.section === section).reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
 function optionTotals(o, t) {
   const equipmentPhp = equipmentCostPhp(o);
+  if (t.pricing) {
+    const tk = turnkeyPricing({
+      materialsPhp: equipmentPhp,
+      inverterPhp: sectionCostPhp(o, "inverter"),
+      batteryPhp: sectionCostPhp(o, "battery"),
+      kWp: o.kWp,
+      batteryKwh: o.batteryKwh,
+      terms: t.pricing
+    });
+    const amt = (...keys) => r23(tk.costLines.filter((l) => keys.includes(l.key)).reduce((s, l) => s + l.amountPhp, 0));
+    const contingencyPhp = amt("contingency");
+    const base5 = quoteTotals({ equipmentPhp: 0, markupPct: 0, laborPhp: 0, permitsPhp: 0, contingencyPct: 0, validityDays: t.validityDays, issuedOn: t.issuedOn });
+    return {
+      equipmentPhp: amt("materials", "extraBos", "structures"),
+      markupPhp: r23(tk.overheadPhp + tk.profitPhp),
+      laborPhp: amt("labor", "hauling", "mobilization", "firstYearMaintenance", "warrantyReserve"),
+      permitsPhp: amt("peePlans", "lguPermit", "meralcoNm"),
+      subtotalPhp: r23(tk.totalCostPhp - contingencyPhp),
+      contingencyPhp,
+      totalPhp: tk.sellingPricePhp,
+      validUntil: base5.validUntil,
+      vatPhp: tk.vatPhp,
+      turnkey: tk
+    };
+  }
   return quoteTotals({
     equipmentPhp,
     markupPct: t.markupPct,
@@ -1520,10 +1821,10 @@ var brownoutShort = (o) => o.batteryCount > 0 && o.brownout ? `; brownout backup
 var brownoutLine = (b2) => `${atLeastHoursText(b2.hoursAllOn).replace(/^at/, "At").replace(/^under/, "Under")} with your chosen loads (${b2.runningKw.toFixed(1)} kW) all running, from a full battery` + (b2.runningKw > b2.inverterKw + 1e-9 ? `. Warning: that is more than the inverter's ${b2.inverterKw} kW backup output, so not everything can run together.` : ".");
 var nightLine = (o) => o.batteryCount === 0 ? "No battery" : o.lastsNight ? "Whole night (6 pm to 6 am) on an average day" : `${pct(o.nightShareCovered)} of night use${o.runsOutAt ? `, lasts until about ${to12h(o.runsOutAt)}` : ""}`;
 var financingLine = (r) => {
-  if (r.kind === "cash" || r.termMonths === 0) return { label: r.name, value: `${peso(r.downPaymentPhp)} upfront; saves ${peso(r.monthlySavingPhp)}/month from day one` };
-  const down = r.downPaymentPhp > 0 ? `${peso(r.downPaymentPhp)} down, then ` : "";
-  const net = r.netMonthlyPhp <= 0 ? `the saving covers it with ${peso(-r.netMonthlyPhp)}/month to spare` : `about ${peso(r.netMonthlyPhp)}/month more than the saving`;
-  return { label: `${r.name} (${r.terms})`, value: `${down}${peso(r.monthlyPaymentPhp)}/month; saves ${peso(r.monthlySavingPhp)}/month, so ${net}` };
+  if (r.kind === "cash" || r.termMonths === 0) return { label: r.name, value: `${peso2(r.downPaymentPhp)} upfront; saves ${peso2(r.monthlySavingPhp)}/month from day one` };
+  const down = r.downPaymentPhp > 0 ? `${peso2(r.downPaymentPhp)} down, then ` : "";
+  const net = r.netMonthlyPhp <= 0 ? `the saving covers it with ${peso2(-r.netMonthlyPhp)}/month to spare` : `about ${peso2(r.netMonthlyPhp)}/month more than the saving`;
+  return { label: `${r.name} (${r.terms})`, value: `${down}${peso2(r.monthlyPaymentPhp)}/month; saves ${peso2(r.monthlySavingPhp)}/month, so ${net}` };
 };
 function buildQuoteDocument(i) {
   const t = i.terms;
@@ -1539,6 +1840,7 @@ function buildQuoteDocument(i) {
     sel.label
   );
   const loanPlans = plans.filter((p2) => p2.enabled !== false && p2.kind !== "cash");
+  const cp = totals.turnkey && t.pricing ? clientPricing(totals.turnkey, t.pricing, t.warranties.workmanship) : null;
   const sections = /* @__PURE__ */ new Map();
   for (const l of sel.lines) {
     if (l.qty <= 0) continue;
@@ -1584,20 +1886,21 @@ function buildQuoteDocument(i) {
       ...sel.batteryCount > 0 && sel.brownout ? [{ label: "Brownout backup", value: brownoutLine(sel.brownout) }] : []
     ],
     equipment: [...sections].map(([section, items]) => ({ section, items })),
-    price: [
-      { label: "Equipment and materials", amountPhp: r22(totals.equipmentPhp + totals.markupPhp) },
+    price: cp ? cp.categories.map((c) => ({ label: c.label, amountPhp: c.amountPhp })) : [
+      { label: "Equipment and materials", amountPhp: r23(totals.equipmentPhp + totals.markupPhp) },
       { label: "Installation labour", amountPhp: totals.laborPhp },
       { label: "Permits and processing", amountPhp: totals.permitsPhp },
       { label: "Contingency", amountPhp: totals.contingencyPhp }
     ].filter((p2) => p2.amountPhp > 0 || p2.label === "Equipment and materials"),
     totals,
+    clientPricing: cp,
     savings: [
-      { label: "Current bill", value: `${peso(i.monthlyBillPhp)}/month (${Math.round(i.monthlyUseKwh).toLocaleString("en-PH")} kWh)` },
-      { label: "Estimated saving", value: `${peso(sel.monthlySavingPhp)}/month, ${peso(sel.monthlySavingPhp * 12)}/year` },
+      { label: "Current bill", value: `${peso2(i.monthlyBillPhp)}/month (${Math.round(i.monthlyUseKwh).toLocaleString("en-PH")} kWh)` },
+      { label: "Estimated saving", value: `${peso2(sel.monthlySavingPhp)}/month, ${peso2(sel.monthlySavingPhp * 12)}/year` },
       ...netMetering && (sel.exportCreditMonthlyPhp ?? 0) > 0 ? [
         {
           label: "Net-metering credit",
-          value: `${peso(sel.exportCreditMonthlyPhp)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString("en-PH")} kWh/month sent to Meralco`
+          value: `${peso2(sel.exportCreditMonthlyPhp)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString("en-PH")} kWh/month sent to Meralco`
         }
       ] : [],
       { label: "Share of the bill covered", value: pct(sel.billCoverage) },
@@ -3095,14 +3398,14 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
     )
   );
   const best = ranked[0];
-  const peso3 = (x) => `\u20B1${x.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
+  const peso4 = (x) => `\u20B1${x.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
   const parts = [];
   parts.push(
     best.eligibility === 0 ? "Tier 1 with PH warranty support" : best.eligibility === 1 ? "Tier 1 (PH warranty support not confirmed yet)" : "No Tier 1 panel with PH warranty support is available: verify the brand"
   );
   parts.push(`the most power on this roof (${best.kWp.toFixed(2)} kWp)`);
   if (best.panel.tempCoeffPmaxPct != null) parts.push(`${Math.abs(best.panel.tempCoeffPmaxPct)}%/\xB0C power loss in the heat`);
-  if (best.phpPerW != null) parts.push(`${peso3(best.unitPricePhp)} each for ${best.panels} panels (${peso3(best.phpPerW)}/W, ${best.supplier})`);
+  if (best.phpPerW != null) parts.push(`${peso4(best.unitPricePhp)} each for ${best.panels} panels (${peso4(best.phpPerW)}/W, ${best.supplier})`);
   else parts.push("no supplier price yet");
   const cheaperNoFit = ranked.filter((x) => !x.largeFormat && x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   let reason = parts.join(", ") + ".";
@@ -3110,7 +3413,7 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
     (x) => x !== best && !x.largeFormat && x.eligibility === best.eligibility && x.fitsRoof && !x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW
   );
   if (cheaperFit.length)
-    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/\xB0C` : ""}, ${peso3(x.phpPerW)}/W)`).join(", ")}.`;
+    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/\xB0C` : ""}, ${peso4(x.phpPerW)}/W)`).join(", ")}.`;
   if (cheaperNoFit.length)
     reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(", ")}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
@@ -3241,7 +3544,7 @@ function perOptionOf(t) {
 // src/persist.ts
 var str = (x) => x === void 0 || x === null ? null : String(x);
 var r12 = (x) => Math.round(x * 10) / 10;
-var r23 = (x) => Math.round(x * 100) / 100;
+var r24 = (x) => Math.round(x * 100) / 100;
 function toDesignBundle(r, ctx) {
   return {
     client_id: ctx.clientId,
@@ -3277,7 +3580,7 @@ function toDesignBundle(r, ctx) {
         series_count: s.series,
         parallel_count: 1,
         voc: r12(stringVocCold(s.series, o.panel ?? ctx.panel, o.assumptions)),
-        isc: r23((o.panel ?? ctx.panel).iscA)
+        isc: r24((o.panel ?? ctx.panel).iscA)
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
       bom_lines: bom.lines.map((l, i) => ({
@@ -3776,14 +4079,14 @@ function sheetStrings(c) {
     const py = y0 + 4.5;
     const ph = Math.min(7, rowH - 11);
     const show = st.series <= maxShown ? [...Array(st.series).keys()].map((x2) => x2 + 1) : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, st.series];
-    show.forEach((num2, j) => {
+    show.forEach((num3, j) => {
       const x2 = AREA.x + j * (pw + pg);
-      if (num2 === -1) {
+      if (num3 === -1) {
         s.text(x2 + pw / 2, py + ph / 2 + 0.8, "\u2026", { size: 3, anchor: "middle" });
         return;
       }
       s.rect(x2, py, pw, ph, { fill: mpptColor(st.mppt).fill, stroke: "#333", width: 0.25 });
-      s.text(x2 + pw / 2, py + ph / 2 + 0.7, String(num2), { size: 2, anchor: "middle" });
+      s.text(x2 + pw / 2, py + ph / 2 + 0.7, String(num3), { size: 2, anchor: "middle" });
       if (j > 0) s.line(x2 - pg, py + ph + 1.2, x2, py + ph + 1.2, { stroke: "#666", width: 0.2 });
     });
     const endX = AREA.x + show.length * (pw + pg) - pg;
@@ -4252,13 +4555,13 @@ function defaultNetMeteringForm(seed = {}) {
     ...seed
   };
 }
-var r24 = (x) => Math.round(x * 100) / 100;
+var r25 = (x) => Math.round(x * 100) / 100;
 var noBrand = (brand, model) => model.toLowerCase().startsWith(`${brand.toLowerCase()} `) ? model.slice(brand.length + 1) : model;
 function netMeteringSystem(option, supplyPhase) {
   const p2 = option.panel;
   const inv = option.inverter;
   const count2 = option.production.panels;
-  const kWp = r24(count2 * p2.watts / 1e3);
+  const kWp = r25(count2 * p2.watts / 1e3);
   const three = inv.phase === "three" || supplyPhase === "three";
   const b2 = option.battery;
   return {
@@ -4284,9 +4587,9 @@ function netMeteringSystem(option, supplyPhase) {
       ahPerUnit: b2.ah,
       kwhPerUnit: b2.kwh,
       transferSwitch: "Automatic",
-      totalKwh: r24(option.batteryKwh)
+      totalKwh: r25(option.batteryKwh)
     } : null,
-    dcAcRatio: r24(kWp / inv.acKw),
+    dcAcRatio: r25(kWp / inv.acKw),
     annualKwh: Math.round(option.production.dailyKwh * 365),
     annexNeeded: false
   };
@@ -4868,7 +5171,7 @@ var DEFAULT_MONEY_ASSUMPTIONS = {
 };
 var DEFAULT_PROPOSAL_FINANCING = { downPct: 0.2, months: 36, annualRate: 0 };
 var r0 = (x) => Math.round(x);
-var r25 = (x) => Math.round(x * 100) / 100;
+var r26 = (x) => Math.round(x * 100) / 100;
 function billProjection(monthlyBillPhp, escalation, years, startYear) {
   const out = [];
   let cum = 0;
@@ -4892,7 +5195,7 @@ function twoStageSavings(billTodayPhp, months, a) {
       const avail = earned + carry;
       const used = Math.min(avail, imports);
       carry = avail - used;
-      rows.push({ month: m.month, newBillBeforePhp: r25(before), newBillAfterPhp: r25(Math.max(fixed, before - used)), creditUsedPhp: r25(used), creditCarriedPhp: r25(carry) });
+      rows.push({ month: m.month, newBillBeforePhp: r26(before), newBillAfterPhp: r26(Math.max(fixed, before - used)), creditUsedPhp: r26(used), creditCarriedPhp: r26(carry) });
     }
     if (pass === 0) carry = rows[rows.length - 1].creditCarriedPhp;
   }
@@ -4901,14 +5204,14 @@ function twoStageSavings(billTodayPhp, months, a) {
   const nbBefore = cap(avg((r) => r.newBillBeforePhp));
   const nbAfter = a.netMetering ? cap(avg((r) => r.newBillAfterPhp)) : nbBefore;
   return {
-    billTodayPhp: r25(billTodayPhp),
-    fixedChargesPhp: r25(fixed),
-    maxSavingPhp: r25(billTodayPhp - fixed),
-    newBillBeforePhp: r25(nbBefore),
-    newBillAfterPhp: r25(nbAfter),
-    savingBeforePhp: r25(billTodayPhp - nbBefore),
-    savingAfterPhp: r25(billTodayPhp - nbAfter),
-    creditCarriedYearEndPhp: a.netMetering ? r25(rows[rows.length - 1]?.creditCarriedPhp ?? 0) : 0,
+    billTodayPhp: r26(billTodayPhp),
+    fixedChargesPhp: r26(fixed),
+    maxSavingPhp: r26(billTodayPhp - fixed),
+    newBillBeforePhp: r26(nbBefore),
+    newBillAfterPhp: r26(nbAfter),
+    savingBeforePhp: r26(billTodayPhp - nbBefore),
+    savingAfterPhp: r26(billTodayPhp - nbAfter),
+    creditCarriedYearEndPhp: a.netMetering ? r26(rows[rows.length - 1]?.creditCarriedPhp ?? 0) : 0,
     months: rows,
     reachesFixedCharges: rows.some((r) => (a.netMetering ? r.newBillAfterPhp : r.newBillBeforePhp) <= fixed + 0.5)
   };
@@ -4982,7 +5285,7 @@ function moneyStory(p2) {
     payback: paybackOf(yearly, p2.systemPricePhp, p2.startDate),
     financing: fin,
     paybackFinanced: fin ? paybackOf(yearly, fin.totalPaidPhp, p2.startDate) : null,
-    lcoePhpPerKwh: lcoe === null ? null : r25(lcoe),
+    lcoePhpPerKwh: lcoe === null ? null : r26(lcoe),
     timesCheaper: lcoe ? Math.round(a.ratePhpPerKwh / lcoe * 10) / 10 : null,
     lifetimeSolarKwh: r0(lifeKwh),
     netSavingsPhp: r0(cum - p2.systemPricePhp - (fin?.interestPhp ?? 0) - (repl?.costPhp ?? 0) - omTotal),
@@ -4991,18 +5294,18 @@ function moneyStory(p2) {
   };
 }
 var pct3 = (x, d = 0) => `${(x * 100).toFixed(d)}%`;
-var peso2 = (x) => "\u20B1" + x.toLocaleString("en-PH", { maximumFractionDigits: 2 });
+var peso3 = (x) => "\u20B1" + x.toLocaleString("en-PH", { maximumFractionDigits: 2 });
 function moneyAssumptionLines(m, extra = {}) {
   const a = m.assumptions;
   const lines = [
-    `Meralco rate today ${peso2(a.ratePhpPerKwh)}/kWh${extra.rateDate ? ` (${extra.rateDate})` : ""}, rising ${pct3(a.escalation)} a year (an assumption, not a forecast)`,
-    `Fixed charges that stay on the bill: ${peso2(a.fixedChargesPhp)}/month`,
-    a.netMetering ? `Net metering: exported solar is credited at ${peso2(a.exportCreditPhpPerKwh)}/kWh${extra.exportCreditDate ? ` (${extra.exportCreditDate})` : ""}, Meralco's generation charge, not the full rate. Credits only lower the bill; unused credits carry over and are not paid in cash` : "No net metering: solar the house and battery cannot use earns nothing",
+    `Meralco rate today ${peso3(a.ratePhpPerKwh)}/kWh${extra.rateDate ? ` (${extra.rateDate})` : ""}, rising ${pct3(a.escalation)} a year (an assumption, not a forecast)`,
+    `Fixed charges that stay on the bill: ${peso3(a.fixedChargesPhp)}/month`,
+    a.netMetering ? `Net metering: exported solar is credited at ${peso3(a.exportCreditPhpPerKwh)}/kWh${extra.exportCreditDate ? ` (${extra.exportCreditDate})` : ""}, Meralco's generation charge, not the full rate. Credits only lower the bill; unused credits carry over and are not paid in cash` : "No net metering: solar the house and battery cannot use earns nothing",
     a.netMetering ? `Net metering approval assumed ${a.netMeteringWaitMonths} months after switch-on; no credits before then. Approval is up to Meralco` : "",
     `Panels lose ${pct3(a.degradation, 1)} of their output each year`,
     `Analysis period ${a.years} years`,
-    m.batteryReplacement ? `Battery replaced once, in year ${m.batteryReplacement.year}, at about ${peso2(m.batteryReplacement.costPhp)}` : "No battery replacement counted in the cost per kWh",
-    m.omPhpPerYear > 0 ? `Maintenance plan ${peso2(m.omPhpPerYear)}/year from year 2` : "No paid maintenance plan counted"
+    m.batteryReplacement ? `Battery replaced once, in year ${m.batteryReplacement.year}, at about ${peso3(m.batteryReplacement.costPhp)}` : "No battery replacement counted in the cost per kWh",
+    m.omPhpPerYear > 0 ? `Maintenance plan ${peso3(m.omPhpPerYear)}/year from year 2` : "No paid maintenance plan counted"
   ];
   return lines.filter(Boolean);
 }
@@ -5019,7 +5322,7 @@ var DEFAULT_PROPOSAL_SETTINGS = {
   batteryReplacementYear: 15,
   omPhpPerYear: 0
 };
-var num = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
+var num2 = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
 function parseProposalSettings(x, base5 = DEFAULT_PROPOSAL_SETTINGS) {
   if (x == null) return base5;
   if (typeof x !== "object" || Array.isArray(x)) return "settings must be an object";
@@ -5027,7 +5330,7 @@ function parseProposalSettings(x, base5 = DEFAULT_PROPOSAL_SETTINGS) {
   const out = { ...base5 };
   const field = (k, min, max, label) => {
     if (o[k] === void 0) return null;
-    const v = num(o[k], min, max);
+    const v = num2(o[k], min, max);
     if (v === null) return `${label} must be from ${min} to ${max}`;
     out[k] = v;
     return null;
@@ -5042,7 +5345,7 @@ function parseProposalSettings(x, base5 = DEFAULT_PROPOSAL_SETTINGS) {
   ].filter(Boolean);
   if (errs.length) return errs[0];
   if (o.exportCreditPhpPerKwh !== void 0 && o.exportCreditPhpPerKwh !== null) {
-    const v = num(o.exportCreditPhpPerKwh, 0, 30);
+    const v = num2(o.exportCreditPhpPerKwh, 0, 30);
     if (v === null) return "Export credit must be from \u20B10 to \u20B130 per kWh";
     out.exportCreditPhpPerKwh = v;
   }
@@ -5053,7 +5356,7 @@ function parseProposalSettings(x, base5 = DEFAULT_PROPOSAL_SETTINGS) {
   }
   if (out.loadProfile === "custom") {
     const c = o.customLoad ?? base5.customLoad;
-    if (!Array.isArray(c) || c.length !== 24 || c.some((v) => num(v, 0, 1e3) === null) || !c.some((v) => v > 0))
+    if (!Array.isArray(c) || c.length !== 24 || c.some((v) => num2(v, 0, 1e3) === null) || !c.some((v) => v > 0))
       return "A logger profile needs 24 hourly values";
     out.customLoad = c;
   }
@@ -5061,16 +5364,16 @@ function parseProposalSettings(x, base5 = DEFAULT_PROPOSAL_SETTINGS) {
     if (o.financing === null) out.financing = null;
     else if (typeof o.financing === "object") {
       const f2 = o.financing;
-      const downPct = num(f2.downPct, 0, 1);
-      const months = num(f2.months, 1, 360);
-      const annualRate = num(f2.annualRate, 0, 1);
+      const downPct = num2(f2.downPct, 0, 1);
+      const months = num2(f2.months, 1, 360);
+      const annualRate = num2(f2.annualRate, 0, 1);
       if (downPct === null || months === null || annualRate === null) return "Financing needs down % (0\u20131), months (1\u2013360) and interest a year (0\u20131)";
       out.financing = { downPct, months: Math.round(months), annualRate };
     } else return "financing must be an object or null";
   }
   return out;
 }
-var r26 = (x) => Math.round(x * 100) / 100;
+var r27 = (x) => Math.round(x * 100) / 100;
 function proposalStory(p2) {
   const a = p2.assumptions;
   const s = p2.settings;
@@ -5118,18 +5421,18 @@ function proposalStory(p2) {
         {
           hours: d.hours.map((r) => ({
             hour: r.hour,
-            load: r26(r.load),
-            direct: r26(r.direct),
-            battIn: r26(r.battIn),
-            battOut: r26(r.battOut),
-            export: r26(r.export),
-            grid: r26(r.grid),
+            load: r27(r.load),
+            direct: r27(r.direct),
+            battIn: r27(r.battIn),
+            battOut: r27(r.battOut),
+            export: r27(r.export),
+            grid: r27(r.grid),
             soc: Math.round(r.soc * 100)
           })),
           caption: dayCaption(d, p2.batteryKwh),
           batteryEmptyAt: d.batteryEmptyAt,
           lastsNight: d.lastsNight,
-          totals: { solar: r26(d.totals.solar), load: r26(d.totals.load), selfUse: r26(d.totals.selfUse), export: r26(d.totals.export), grid: r26(d.totals.grid) }
+          totals: { solar: r27(d.totals.solar), load: r27(d.totals.load), selfUse: r27(d.totals.selfUse), export: r27(d.totals.export), grid: r27(d.totals.grid) }
         }
       ];
     })
@@ -5139,13 +5442,13 @@ function proposalStory(p2) {
     `Sun: ${a.peakSunHours} peak sun hours a day on average (\xD71.05 in the dry season November\u2013April, \xD70.8 in the rainy season May\u2013October), system losses ${Math.round((1 - a.derating) * 100)}%`,
     p2.batteryKwh > 0 ? `Battery: ${Math.round(hourlyA.batteryDoD * 100)}% of its capacity is usable, ${Math.round(hourlyA.chargeEfficiency * 100)}% charging efficiency` : "",
     ...moneyAssumptionLines(m, { rateDate: a.rateDate, exportCreditDate: a.exportCreditDate }),
-    s.financing ? `Financing example: ${Math.round(s.financing.downPct * 100)}% down, ${s.financing.months} months at ${r26(s.financing.annualRate * 100)}% a year. Subject to the lender's approval` : ""
+    s.financing ? `Financing example: ${Math.round(s.financing.downPct * 100)}% down, ${s.financing.months} months at ${r27(s.financing.annualRate * 100)}% a year. Subject to the lender's approval` : ""
   ].filter(Boolean);
   return {
     version: 1,
     settings: s,
-    ratePhpPerKwh: r26(a.ratePhpPerKwh),
-    exportCreditPhpPerKwh: r26(exportCredit),
+    ratePhpPerKwh: r27(a.ratePhpPerKwh),
+    exportCreditPhpPerKwh: r27(exportCredit),
     billTodayPhp: Math.round(p2.monthlyBillPhp),
     monthlyUseKwh: Math.round(p2.monthlyUseKwh),
     pricePhp: Math.round(p2.pricePhp),
@@ -5190,6 +5493,7 @@ export {
   DEFAULT_LOAD_ALLOWANCE,
   DEFAULT_MONEY_ASSUMPTIONS,
   DEFAULT_MOUNTING,
+  DEFAULT_PRICING,
   DEFAULT_PROPOSAL_FINANCING,
   DEFAULT_PROPOSAL_SETTINGS,
   DEFAULT_RUNS,
@@ -5211,6 +5515,7 @@ export {
   MERALCO_NM_CHECKED,
   MERALCO_NM_FORMS,
   MERALCO_NM_SOURCE,
+  MOBILIZATION_TIERS,
   MONTH_SEASON,
   NET_METERING_CAP_KW,
   PACK_SHEETS,
@@ -5260,6 +5565,7 @@ export {
   chosenInverters,
   cleanBackupLoads,
   cleanLoadList,
+  clientPricing,
   clientText,
   computeProject,
   consumptionFromBillPhp,
@@ -5294,6 +5600,7 @@ export {
   hotVmpFactor,
   hourlyModel,
   hoursText,
+  includedLines,
   insulationTest,
   inverterBatteryFit,
   inverterPrices,
@@ -5325,6 +5632,7 @@ export {
   panelLabel,
   panelsForKwp,
   parseFinancingPlans,
+  parsePricingTerms,
   parseProposalSettings,
   paybackOf,
   paybackYears,
@@ -5373,6 +5681,7 @@ export {
   toDesignBundle,
   totalBom,
   totalInputs,
+  turnkeyPricing,
   twoStageSavings,
   unresolvedReds,
   voltageDropPct,

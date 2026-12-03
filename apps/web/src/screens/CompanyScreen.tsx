@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../cloud/api';
-import { getQuoteRates, saveQuoteRates } from '../cloud/api';
+import { getPricingDefaults, getQuoteRates, saveQuoteRates } from '../cloud/api';
+import { PricingDefaultsCard } from './PricingCard';
 import {
   displayName,
   inviteMember,
@@ -46,8 +47,10 @@ export function CompanyScreen({ db, profile, refresh, openGuide }: Props) {
   const isOwner = profile.role === 'owner';
   const [rates, setRates] = useState<CompanyRates | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [pricing, setPricing] = useState<Awaited<ReturnType<typeof getPricingDefaults>> | null>(null);
   useEffect(() => {
     getQuoteRates(db, profile.companyId).then(setRates).catch((e: Error) => setErr(e.message));
+    getPricingDefaults(db, profile.companyId).then(setPricing).catch((e: Error) => setErr(e.message));
   }, [db, profile.companyId]);
 
   return (
@@ -65,6 +68,15 @@ export function CompanyScreen({ db, profile, refresh, openGuide }: Props) {
       <DetailsCard db={db} profile={profile} isOwner={isOwner} refresh={refresh} />
       <LogoCard db={db} company={profile.company} isOwner={isOwner} refresh={refresh} />
       {rates && <DefaultsCard db={db} companyId={profile.companyId} rates={rates} isOwner={isOwner} onSaved={setRates} />}
+      {pricing && (
+        <PricingDefaultsCard
+          db={db}
+          companyId={profile.companyId}
+          isOwner={isOwner}
+          start={pricing}
+          onSaved={(p) => setPricing({ pricing: p, updatedOn: new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10), set: true })}
+        />
+      )}
       {rates && <RatesCard rates={rates} cloud={{ db, companyId: profile.companyId, isOwner }} onSaved={setRates} />}
       <TeamCard db={db} profile={profile} isOwner={isOwner} />
       <RemindersCard db={db} profile={profile} />

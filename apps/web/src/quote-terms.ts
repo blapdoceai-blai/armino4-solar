@@ -11,7 +11,22 @@ import {
   type LaborRates,
   type PermitRates,
 } from '@armino4/solar-engine';
+import { DEFAULT_PRICING, parsePricingTerms, type PricingTerms } from '@armino4/solar-engine';
 import { defaultTerms, type QuoteTermsInput } from './state';
+
+/** The company's turnkey pricing defaults (companies.pricing_defaults); empty or broken = doc 07 placeholders. */
+export function pricingFromRow(j: unknown): { pricing: PricingTerms; updatedOn: string | null; set: boolean } {
+  const o = j && typeof j === 'object' && !Array.isArray(j) ? (j as Record<string, unknown>) : {};
+  const { updatedOn, ...rest } = o;
+  const p = parsePricingTerms(rest);
+  return { pricing: typeof p === 'string' ? DEFAULT_PRICING : p, updatedOn: typeof updatedOn === 'string' ? updatedOn : null, set: Object.keys(rest).length > 0 };
+}
+
+/** Per-quote fields (tier, structures) are not company defaults. */
+export function pricingToRow(p: PricingTerms, updatedOn: string): Record<string, unknown> {
+  const { mobilizationTier: _t, structuresPhp: _s, ...rates } = p;
+  return { ...rates, mobilizationTier: 'T1', structuresPhp: 0, updatedOn };
+}
 
 export interface CompanyRates {
   laborPerKwpPhp: number;
@@ -126,10 +141,16 @@ export function ratesFor(t: QuoteTermsInput, r: CompanyRates | null): { labor?: 
  * The terms that price the quote. Until the installer types a price on this quote, each option's
  * labour and permits follow the standard rates (or the app's recommendation) by its own size and cost.
  */
-export function effectiveTerms(t: QuoteTermsInput, r: CompanyRates | null): QuoteTermsInput {
-  const { laborRates: _l, permitRates: _p, ...rest } = t;
+export function effectiveTerms(t: QuoteTermsInput, r: CompanyRates | null, companyPricing: PricingTerms = DEFAULT_PRICING): QuoteTermsInput {
+  const { laborRates: _l, permitRates: _p, pricing: _pr, ...rest } = t;
   const { labor, permits } = ratesFor(t, r);
-  return { ...rest, ...(labor ? { laborRates: labor } : {}), ...(permits ? { permitRates: permits } : {}) };
+  return {
+    ...rest,
+    ...(labor ? { laborRates: labor } : {}),
+    ...(permits ? { permitRates: permits } : {}),
+    // Doc 07 turnkey pricing unless this quote uses the older markup method.
+    ...(t.markupMethod ? {} : { pricing: t.pricing ?? companyPricing }),
+  };
 }
 
 export const laborFor = (kWp: number, t: QuoteTermsInput, equipmentPhp = 0) => optionLaborPhp({ kWp, equipmentPhp }, t);

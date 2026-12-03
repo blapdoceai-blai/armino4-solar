@@ -23,10 +23,21 @@ export interface Terms {
   notes?: string;
   /** Ways to pay (engine FinancingPlan). Absent: the engine's dated defaults. */
   financing?: unknown[];
+  /** Doc 07 turnkey pricing (engine PricingTerms, 3 Dec 2026). Absent: the older markup pricing. */
+  pricing?: unknown;
 }
 
-interface QuoteDocument extends QuoteDoc {
+export interface QuoteDocument extends QuoteDoc {
   totals: { totalPhp: number; equipmentPhp: number; markupPhp: number; laborPhp: number; permitsPhp: number; contingencyPhp: number; validUntil?: string };
+  clientPricing:
+    | (NonNullable<QuoteDoc['clientPricing']> & {
+        sellingPricePhp: number;
+        vatPhp: number;
+        categories: { key: string; label: string; amountPhp: number }[];
+        maintenance: Json & { text: string };
+        guarantee: (Json & { text: string }) | null;
+      })
+    | null;
   snapshot: Json;
 }
 interface EngineApi {
@@ -37,6 +48,7 @@ interface EngineApi {
   /** Doc 08 (proposal function). */
   parseProposalSettings(x: unknown, base?: unknown): Json | string;
   proposalStory(input: unknown): Json;
+  parsePricingTerms(x: unknown): unknown;
 }
 export const engine = engineJs as unknown as EngineApi;
 
@@ -86,6 +98,12 @@ export function parseRequest(body: unknown, today: string): QuoteRequest | strin
     if (typeof f === 'string') return f;
     financing = f;
   }
+  let pricing: unknown;
+  if (body.pricing != null) {
+    const p = engine.parsePricingTerms(body.pricing);
+    if (typeof p === 'string') return p;
+    pricing = p;
+  }
   const w = isObj(body.warranties) ? body.warranties : {};
   return {
     designId: body.design_id,
@@ -101,7 +119,19 @@ export function parseRequest(body: unknown, today: string): QuoteRequest | strin
       warranties: { panels: text(w.panels, 120), inverter: text(w.inverter, 120), battery: text(w.battery, 120), workmanship: text(w.workmanship, 120) },
       notes: text(body.notes, 1500),
       ...(financing ? { financing } : {}),
+      ...(pricing ? { pricing } : {}),
     },
+  };
+}
+
+/** The client-facing pricing columns of a quotes row (migration 47); all null on markup-priced quotes. */
+export function pricingColumns(doc: Pick<QuoteDocument, 'clientPricing'>) {
+  const c = doc.clientPricing;
+  if (!c) return { client_breakdown: null, milestones: null, maintenance_plan: null };
+  return {
+    client_breakdown: { sellingPricePhp: c.sellingPricePhp, vatPhp: c.vatPhp, categories: c.categories, included: c.included },
+    milestones: c.milestones,
+    maintenance_plan: { ...c.maintenance, guarantee: c.guarantee },
   };
 }
 

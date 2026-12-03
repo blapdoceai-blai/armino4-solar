@@ -101,6 +101,12 @@ export type QuoteTermsInput = Omit<QuoteTerms, 'issuedOn'> & {
   laborManual?: boolean;
   /** Same for permits. */
   permitsManual?: boolean;
+  /**
+   * Price with the older markup method (markup + labour + permits + contingency) instead of doc 07's
+   * turnkey build-up. Off by default since 3 Dec 2026. `pricing` (when set) holds this quote's own
+   * turnkey rates; absent = the company's pricing defaults.
+   */
+  markupMethod?: boolean;
 };
 export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranties: {} });
 

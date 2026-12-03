@@ -7,6 +7,7 @@
 import type { OptionLabel } from './sizing.js';
 import type { Direction, SurfaceType } from './types.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
+import { clientPricing, turnkeyPricing, type ClientPricing, type PricingTerms } from './pricing.js';
 import { panelLabel } from './production.js';
 import { atLeastHoursText } from './backup.js';
 import { DEFAULT_FINANCING_PLANS, financingRows, FINANCING_AS_OF, type FinancingPlan, type FinancingRow } from './financing.js';
@@ -61,6 +62,11 @@ export interface QuoteTerms {
   notes?: string;
   /** Ways to pay printed on the quote. Absent: DEFAULT_FINANCING_PLANS (dated public offers). [] prints none. */
   financing?: FinancingPlan[];
+  /**
+   * Doc 07 turnkey pricing (3 Dec 2026). When set, it prices the quote and markup, labour, permits
+   * and contingency above are ignored. Absent: the older markup pricing (quotes before 3 Dec 2026).
+   */
+  pricing?: PricingTerms;
 }
 
 export const DEFAULT_TERMS: Omit<QuoteTerms, 'issuedOn'> = {
@@ -206,6 +212,12 @@ export interface QuoteDocument {
   equipment: { section: string; items: { description: string; qty: number }[] }[];
   price: { label: string; amountPhp: number }[];
   totals: QuoteTotals;
+  /**
+   * Turnkey quotes only: what the client sees of the price (categories adding up to the selling price,
+   * Included/FREE lines, the four payment milestones, maintenance plan, optional guarantee).
+   * Saved as quotes.client_breakdown / quotes.milestones / quotes.maintenance_plan.
+   */
+  clientPricing: ClientPricing | null;
   savings: { label: string; value: string }[];
   /** Ways to pay for the priced option, as label/value lines (proposal page, PDF). */
   financing: { label: string; value: string }[];
@@ -255,8 +267,36 @@ export const optionLaborPhp = (o: Pick<QuoteOptionInput, 'kWp'> & { equipmentPhp
 export const optionPermitsPhp = (o: { equipmentPhp?: number }, t: Pick<QuoteTerms, 'permitsPhp' | 'permitRates'>) =>
   t.permitRates ? standardPermitsPhp(t.permitRates, o.equipmentPhp ?? 0) : t.permitsPhp;
 
+const sectionCostPhp = (o: QuoteOptionInput, section: string) =>
+  r2(o.lines.filter((l) => l.section === section).reduce((s, l) => s + (l.unitPricePhp ?? 0) * l.qty, 0));
+
 export function optionTotals(o: QuoteOptionInput, t: QuoteTerms): QuoteTotals {
   const equipmentPhp = equipmentCostPhp(o);
+  if (t.pricing) {
+    const tk = turnkeyPricing({
+      materialsPhp: equipmentPhp,
+      inverterPhp: sectionCostPhp(o, 'inverter'),
+      batteryPhp: sectionCostPhp(o, 'battery'),
+      kWp: o.kWp,
+      batteryKwh: o.batteryKwh,
+      terms: t.pricing,
+    });
+    const amt = (...keys: string[]) => r2(tk.costLines.filter((l) => keys.includes(l.key)).reduce((s, l) => s + l.amountPhp, 0));
+    const contingencyPhp = amt('contingency');
+    const base = quoteTotals({ equipmentPhp: 0, markupPct: 0, laborPhp: 0, permitsPhp: 0, contingencyPct: 0, validityDays: t.validityDays, issuedOn: t.issuedOn });
+    return {
+      equipmentPhp: amt('materials', 'extraBos', 'structures'),
+      markupPhp: r2(tk.overheadPhp + tk.profitPhp),
+      laborPhp: amt('labor', 'hauling', 'mobilization', 'firstYearMaintenance', 'warrantyReserve'),
+      permitsPhp: amt('peePlans', 'lguPermit', 'meralcoNm'),
+      subtotalPhp: r2(tk.totalCostPhp - contingencyPhp),
+      contingencyPhp,
+      totalPhp: tk.sellingPricePhp,
+      validUntil: base.validUntil,
+      vatPhp: tk.vatPhp,
+      turnkey: tk,
+    };
+  }
   return quoteTotals({
     equipmentPhp,
     markupPct: t.markupPct,
@@ -354,6 +394,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     sel.label,
   );
   const loanPlans = plans.filter((p) => p.enabled !== false && p.kind !== 'cash');
+  const cp = totals.turnkey && t.pricing ? clientPricing(totals.turnkey, t.pricing, t.warranties.workmanship) : null;
 
   const sections = new Map<string, { description: string; qty: number }[]>();
   for (const l of sel.lines) {
@@ -401,13 +442,16 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
       ...(sel.batteryCount > 0 && sel.brownout ? [{ label: 'Brownout backup', value: brownoutLine(sel.brownout) }] : []),
     ],
     equipment: [...sections].map(([section, items]) => ({ section, items })),
-    price: [
-      { label: 'Equipment and materials', amountPhp: r2(totals.equipmentPhp + totals.markupPhp) },
-      { label: 'Installation labour', amountPhp: totals.laborPhp },
-      { label: 'Permits and processing', amountPhp: totals.permitsPhp },
-      { label: 'Contingency', amountPhp: totals.contingencyPhp },
-    ].filter((p) => p.amountPhp > 0 || p.label === 'Equipment and materials'),
+    price: cp
+      ? cp.categories.map((c) => ({ label: c.label, amountPhp: c.amountPhp }))
+      : [
+          { label: 'Equipment and materials', amountPhp: r2(totals.equipmentPhp + totals.markupPhp) },
+          { label: 'Installation labour', amountPhp: totals.laborPhp },
+          { label: 'Permits and processing', amountPhp: totals.permitsPhp },
+          { label: 'Contingency', amountPhp: totals.contingencyPhp },
+        ].filter((p) => p.amountPhp > 0 || p.label === 'Equipment and materials'),
     totals,
+    clientPricing: cp,
     savings: [
       { label: 'Current bill', value: `${peso(i.monthlyBillPhp)}/month (${Math.round(i.monthlyUseKwh).toLocaleString('en-PH')} kWh)` },
       { label: 'Estimated saving', value: `${peso(sel.monthlySavingPhp)}/month, ${peso(sel.monthlySavingPhp * 12)}/year` },

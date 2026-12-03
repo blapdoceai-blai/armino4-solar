@@ -514,3 +514,4 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .pp-requests ul { padding-left: 18px; }
 .pp-requests li { margin: 4px 0; }
 @media print { .pp, .pp * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } }
+.card label.check { flex-direction: row; display: flex; gap: 8px; align-items: center; margin-top: 8px; }
