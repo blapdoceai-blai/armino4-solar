@@ -139,3 +139,100 @@ export const acceptProposal = (
   f: { option: string; name: string; email: string; signature: string; consentText: string },
 ) => call<PublicProposal>(db, { action: 'accept', token, option: f.option, name: f.name, email: f.email, agree: true, signature: f.signature, consent_text: f.consentText });
 export const payDeposit = (db: SupabaseClient, token: string) => call<{ checkout_url?: string } & Partial<PublicProposal>>(db, { action: 'pay', token });
+
+/** Doc 08 §7: the client's Save proposal / Book site visit buttons. */
+export const sendProposalRequest = (
+  db: SupabaseClient,
+  token: string,
+  kind: 'save' | 'book',
+  f: { name: string; mobile: string; email: string; date: string; time: string; note: string },
+) => call<{ ok: true }>(db, { action: kind, token, name: f.name, mobile: f.mobile, email: f.email, date: f.date, time: f.time, note: f.note });
+
+// ---------------------------------------------------------------- doc 08 settings and client requests (migration 48)
+
+/** engine ProposalSettings, as the installer edits it (fractions, not %). */
+export interface ProposalPageSettings {
+  escalation: number;
+  netMeteringWaitMonths: number;
+  fixedChargesPhp: number;
+  degradation: number;
+  netMetering: boolean;
+  exportCreditPhpPerKwh?: number;
+  loadProfile: 'residential' | 'home-office' | 'commercial-daytime';
+  financing: { downPct: number; months: number; annualRate: number } | null;
+  batteryReplacementYear: number;
+  omPhpPerYear: number;
+}
+
+export interface ServiceTermsRow {
+  workmanship_yr?: number;
+  response_hr?: number;
+  onsite_hr?: number;
+  monitoring?: boolean;
+  coverage?: string;
+}
+
+/** Company defaults (missing before migration 48: empty). */
+export async function getProposalPageDefaults(db: SupabaseClient, companyId: string): Promise<{ defaults: Partial<ProposalPageSettings>; service: ServiceTermsRow; ready: boolean }> {
+  const { data, error } = await db.from('companies').select('proposal_defaults, service_terms').eq('id', companyId).maybeSingle();
+  if (error) {
+    if (/proposal_defaults|service_terms/.test(error.message)) return { defaults: {}, service: {}, ready: false };
+    throw new Error(error.message);
+  }
+  return { defaults: (data?.proposal_defaults ?? {}) as Partial<ProposalPageSettings>, service: (data?.service_terms ?? {}) as ServiceTermsRow, ready: true };
+}
+
+/** Owner only; false when RLS let nothing through. */
+export async function saveProposalPageDefaults(db: SupabaseClient, companyId: string, patch: { proposal_defaults?: Partial<ProposalPageSettings>; service_terms?: ServiceTermsRow }): Promise<boolean> {
+  const { data, error } = await db.from('companies').update(patch).eq('id', companyId).select('id');
+  if (error) throw new Error(error.message);
+  return !!data?.length;
+}
+
+export const createProposalWithSettings = (db: SupabaseClient, quoteId: string, depositPct: number, settings: ProposalPageSettings) =>
+  call<{ proposal_id: string; token: string }>(db, { action: 'create', quote_id: quoteId, deposit_pct: depositPct, settings });
+
+export interface ProposalRequestRow {
+  id: string;
+  proposalId: string;
+  kind: 'save' | 'visit';
+  name: string | null;
+  mobile: string | null;
+  email: string | null;
+  preferredDate: string | null;
+  preferredTime: string | null;
+  note: string | null;
+  status: 'new' | 'done' | 'cancelled';
+  createdAt: string;
+}
+
+export async function listProposalRequests(db: SupabaseClient, proposalIds: string[]): Promise<ProposalRequestRow[]> {
+  if (!proposalIds.length) return [];
+  const { data, error } = await db
+    .from('proposal_requests')
+    .select('id, proposal_id, kind, name, mobile, email, preferred_date, preferred_time, note, status, created_at')
+    .in('proposal_id', proposalIds)
+    .order('created_at', { ascending: false });
+  if (error) {
+    if (/proposal_requests/.test(error.message)) return []; // before migration 48
+    throw new Error(error.message);
+  }
+  return (data ?? []).map((r) => ({
+    id: r.id,
+    proposalId: r.proposal_id,
+    kind: r.kind,
+    name: r.name,
+    mobile: r.mobile,
+    email: r.email,
+    preferredDate: r.preferred_date,
+    preferredTime: r.preferred_time,
+    note: r.note,
+    status: r.status,
+    createdAt: r.created_at,
+  }));
+}
+
+export async function setProposalRequestStatus(db: SupabaseClient, id: string, status: 'new' | 'done' | 'cancelled') {
+  const { error } = await db.from('proposal_requests').update({ status }).eq('id', id);
+  if (error) throw new Error(error.message);
+}

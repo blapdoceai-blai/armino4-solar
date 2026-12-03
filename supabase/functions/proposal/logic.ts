@@ -23,10 +23,29 @@ export interface ProposalOption {
   financing?: Row[];
   warranties: Row[];
   assumptions: string[];
+  /**
+   * Doc 08 money story and 24-hour day (engine proposalStory), since 2026-12-03. Absent on older links,
+   * which the page still shows the old way.
+   */
+  story?: J;
+  /** Doc 08 §8: safety checks; 'reviewed' = a red check an engineer accepted with a reason. */
+  checks?: { status: string; message: string }[];
+  /** Doc 07 client price breakdown, payment milestones and maintenance plan (engine clientPricing). */
+  pricing?: J;
+}
+
+/** Doc 08 §10: the installer's service promise, frozen with the proposal. */
+export interface ServiceTerms {
+  workmanshipYears: number | null;
+  responseHours: number | null;
+  onsiteHours: number | null;
+  monitoring: boolean | null;
+  coverage: string | null;
 }
 
 export interface ProposalContent {
-  version: 1;
+  /** 2: doc 08 page (options carry `story`). */
+  version: 1 | 2;
   quoteNo: string;
   issuedOn: string;
   validUntil: string;
@@ -38,6 +57,7 @@ export interface ProposalContent {
   sameAs?: { label: Label; sameAs: Label }[];
   notes: string | null;
   disclaimers: string[];
+  service?: ServiceTerms | null;
 }
 
 /** The parts of the engine's QuoteDocument read here. */
@@ -73,6 +93,9 @@ export function buildProposalContent(
   input: J,
   quote: { quoteNo: string; issuedOn: string; validUntil: string; totalPhp: number },
   build: (input: J) => QuoteDocument,
+  /** Doc 08: the engine's proposalStory for one option (absent: a version 1 proposal). */
+  story?: (args: J) => J,
+  extra: { settings?: J; service?: ServiceTerms | null } = {},
 ): ProposalContent | string {
   const opts = (Array.isArray(input.options) ? input.options : []) as { label: string; designId: string }[];
   const selected = String(input.selected);
@@ -91,6 +114,7 @@ export function buildProposalContent(
       const d = docs.get(o.label)!;
       const s = d.summary.find((x) => x.label === o.label)!;
       const financing = rows(d.financing);
+      const opt = (input.options as J[]).find((x) => x.label === o.label) ?? {};
       return {
         label: o.label as Label,
         designId: o.designId,
@@ -104,11 +128,23 @@ export function buildProposalContent(
         ...(financing && financing.length ? { financing } : {}),
         warranties: d.warranties,
         assumptions: d.assumptions,
+        // Doc 07 turnkey pricing (client categories, milestones, maintenance) once the quote uses it.
+        ...((d as J).clientPricing ? { pricing: (d as J).clientPricing } : {}),
+        ...(story
+          ? {
+              story: story(storyArgs(input, opt, d.totals.totalPhp, quote.issuedOn, extra.settings)),
+              // Doc 08 §8: the safety checks, pass/warn/fail with their plain message (no names of who overrode).
+              checks: (Array.isArray(opt.checks) ? opt.checks : []).map((c: J) => ({
+                status: c.status === 'fail' && c.override ? 'reviewed' : String(c.status),
+                message: String(c.message ?? ''),
+              })),
+            }
+          : {}),
       };
     });
 
   return {
-    version: 1,
+    version: story ? 2 : 1,
     quoteNo: quote.quoteNo,
     issuedOn: quote.issuedOn,
     validUntil: quote.validUntil,
@@ -119,7 +155,46 @@ export function buildProposalContent(
     ...(main.sameAs?.length ? { sameAs: main.sameAs as { label: Label; sameAs: Label }[] } : {}),
     notes: main.notes,
     disclaimers: main.disclaimers,
+    ...(story ? { service: extra.service ?? null } : {}),
   };
+}
+
+/**
+ * The engine's proposalStory input for one saved option: the design's own numbers and assumptions, the
+ * quoted price, and the battery's price to the client today (its cost × the quote's markup) for the
+ * replacement counted in year N.
+ */
+export function storyArgs(input: J, opt: J, totalPhp: number, startDate: string, settings: J | undefined): J {
+  const markup = Number(input.terms?.markupPct ?? 0);
+  const lines: J[] = Array.isArray(opt.lines) ? opt.lines : [];
+  const batteryCost = lines.filter((l) => l.section === 'battery').reduce((s, l) => s + Number(l.unitPricePhp ?? 0) * Number(l.qty ?? 0), 0);
+  return {
+    ...(Array.isArray(opt.arrays) && opt.arrays.length ? { arrays: opt.arrays } : {}),
+    kWp: Number(opt.kWp ?? 0),
+    dailyKwh: Number(opt.dailyKwh ?? 0),
+    batteryKwh: Number(opt.batteryCount ?? 0) > 0 ? Number(opt.batteryKwh ?? 0) : 0,
+    monthlyUseKwh: Number(input.monthlyUseKwh ?? 0),
+    monthlyBillPhp: Number(input.monthlyBillPhp ?? 0),
+    pricePhp: totalPhp,
+    batteryPricePhp: Math.round(batteryCost * (1 + markup)),
+    startDate,
+    assumptions: input.assumptions ?? {},
+    settings,
+  };
+}
+
+/** Doc 08 §10 from companies.service_terms (untrusted jsonb). */
+export function serviceTermsFrom(x: unknown): ServiceTerms | null {
+  if (!isObj(x)) return null;
+  const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
+  const t: ServiceTerms = {
+    workmanshipYears: n(x.workmanship_yr, 50),
+    responseHours: n(x.response_hr, 720),
+    onsiteHours: n(x.onsite_hr, 720),
+    monitoring: typeof x.monitoring === 'boolean' ? x.monitoring : null,
+    coverage: typeof x.coverage === 'string' && x.coverage.trim() ? x.coverage.trim().slice(0, 1000) : null,
+  };
+  return Object.values(t).some((v) => v !== null) ? t : null;
 }
 
 /** JSON with sorted keys, so the hash is the same after Postgres jsonb reorders them. */
@@ -357,4 +432,69 @@ export const webhookCreateBody = (url: string) => ({ data: { attributes: { url, 
 export function paymongoError(body: J, status: number): string {
   const d = Array.isArray(body?.errors) ? body.errors.map((e: J) => e?.detail).filter(Boolean).join('; ') : '';
   return (d || `PayMongo answered ${status}`).slice(0, 300);
+}
+
+// ---------------------------------------------------------------- doc 08 §7: Save proposal, Book site visit
+
+export interface ClientRequest {
+  kind: 'save' | 'visit';
+  name: string | null;
+  mobile: string | null;
+  email: string | null;
+  preferredDate: string | null;
+  preferredTime: 'morning' | 'afternoon' | 'any' | null;
+  note: string | null;
+}
+
+const MOBILE = /^\+?[0-9 ()-]{7,20}$/;
+/** At most this many Save/Book requests per proposal per day (a public link must not become a spam gun). */
+export const MAX_REQUESTS_PER_DAY = 10;
+
+const addDays = (iso: string, n: number) => {
+  const d = new Date(iso + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+};
+
+/** Checks what the client typed. `today` is Manila's date: a visit is from tomorrow up to 90 days out. */
+export function parseClientRequest(body: J, today: string): ClientRequest | string {
+  const kind = body.action === 'book' ? 'visit' : body.action === 'save' ? 'save' : null;
+  if (!kind) return 'Unknown request';
+  const s = (v: unknown, max: number) => (typeof v === 'string' && v.trim() ? v.trim().replace(/\s+/g, ' ').slice(0, max) : null);
+  const name = s(body.name, 120);
+  if (name && name.length < 2) return 'Type your name';
+  const mobile = s(body.mobile, 20);
+  if (mobile && !MOBILE.test(mobile)) return 'That mobile number does not look right';
+  const email = s(body.email, 254)?.toLowerCase() ?? null;
+  if (email && !EMAIL.test(email)) return 'That email address does not look right';
+  if (!mobile && !email) return 'Type your mobile number or email so we can reach you';
+  let preferredDate: string | null = null;
+  let preferredTime: ClientRequest['preferredTime'] = null;
+  if (kind === 'visit') {
+    const d = typeof body.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(body.date) ? body.date : null;
+    if (!d || Number.isNaN(Date.parse(d + 'T00:00:00Z'))) return 'Pick a date for the site visit';
+    if (d <= today) return 'Pick a date from tomorrow on';
+    if (d > addDays(today, 90)) return 'Pick a date within the next 3 months';
+    preferredDate = d;
+    preferredTime = body.time === 'morning' || body.time === 'afternoon' ? body.time : 'any';
+  }
+  return { kind, name, mobile, email, preferredDate, preferredTime, note: s(body.note, 500) };
+}
+
+/** What the installer's webhook (reminder settings, e.g. n8n → Messenger/Telegram) receives. */
+export function requestWebhookBody(p: { company: string; quoteNo: string; client: string; path: string; base: string }, r: ClientRequest) {
+  const what = r.kind === 'visit' ? `wants a site visit on ${r.preferredDate} (${r.preferredTime})` : 'saved the proposal and wants to be contacted';
+  const contact = [r.name, r.mobile, r.email].filter(Boolean).join(', ');
+  return {
+    type: r.kind === 'visit' ? 'proposal_book_visit' : 'proposal_saved',
+    company: p.company,
+    quote_no: p.quoteNo,
+    client: p.client,
+    contact: { name: r.name, mobile: r.mobile, email: r.email },
+    preferred_date: r.preferredDate,
+    preferred_time: r.preferredTime,
+    note: r.note,
+    link: `${p.base}${p.path}`,
+    text: `${p.client} (${contact}) ${what}. Quote ${p.quoteNo}.${r.note ? ` Note: ${r.note}` : ''}`,
+  };
 }

@@ -9,6 +9,14 @@ the quoted prices, accepts one, signs on screen and pays the deposit. No sign-in
   If the quoted option no longer prices exactly as quoted, or the quote is a DRAFT, it refuses. A trigger stops
   the content, token or signature from ever changing. Monthly payment rows (`financing`) and net-metering rows
   come through when the engine's quote document has them.
+- **Doc 08 money story** (content version 2, since 3 Dec 2026): on `create` each option also gets `story` (engine
+  `proposalStory`: rent vs own, 10-year bill chart, savings before and after net metering, payback counting the waiting
+  months, financing, cost per kWh, the 24-hour day per season, every assumption) and `checks`; the content gets
+  `service` (`companies.service_terms`). Settings: `companies.proposal_defaults`, then `settings` in the create body.
+  Panels' facing comes from `design_arrays → surfaces`. Version 1 links still show the old way.
+- **Save / Book** (doc 08 §7): `save` and `book` store a `proposal_requests` row (migration 48), log `saved` / `book_visit`,
+  and POST to the company's reminders webhook (`reminder_settings.webhook_url`, n8n → Messenger/Telegram) when set.
+  At most 10 a day per link. Every opening after the first logs `opened` with the browser (up to 50).
 - **Signature**: typed full name + finger-drawn PNG (`proposal-signatures/<company_id>/<proposal_id>.png`, private)
   + the exact consent wording (RA 8792) + time, IP and browser. Events go to `proposal_events`.
 - **Quote status**: making a link marks a clean quote `sent`; signing the quoted option marks it `approved`.

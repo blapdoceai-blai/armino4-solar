@@ -45,6 +45,9 @@ interface EngineApi {
   panelLabel(p: { brand: string; model: string; watts: number }): string;
   parseFinancingPlans(x: unknown): unknown[] | string;
   quoteBrownoutFrom(x: unknown): unknown;
+  /** Doc 08 (proposal function). */
+  parseProposalSettings(x: unknown, base?: unknown): Json | string;
+  proposalStory(input: unknown): Json;
   parsePricingTerms(x: unknown): unknown;
 }
 export const engine = engineJs as unknown as EngineApi;
@@ -148,7 +151,8 @@ export interface QuoteRows {
     battery_id: string | null;
     battery_count: number;
   }[];
-  arrays: { design_id: string; panel_id: string; count: number }[];
+  /** surfaces: since the doc 08 proposal (2026-12-03); older callers may leave it out. */
+  arrays: { design_id: string; panel_id: string; count: number; surfaces?: { type: string; direction: string; orientation_factor: number | string } | null }[];
   items: { id: string; brand: string; model: string; specs: Json }[];
   lines: { design_id: string; description: string; section: string; qty: number | string; unit_price: number | string | null; price_date: string | null; supplier_name: string | null; sort_order: number }[];
   checks: { design_id: string; check_code: string; status: 'pass' | 'warn' | 'fail'; message: string; overridden_by: string | null; override_reason: string | null; overridden_at: string | null }[];
@@ -215,6 +219,17 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       exportedKwhPerDay: n(at(r, 'savings', 'exportedKwhPerDay')),
       exportCreditMonthlyPhp: n(at(r, 'savings', 'exportCreditMonthlyPhp')),
       brownout: engine.quoteBrownoutFrom(at(r, 'brownout')),
+      // Doc 08 hourly model: each surface's kWp and facing (west walls produce later in the day).
+      ...(arrays.length && arrays.every((x) => x.surfaces)
+        ? {
+            arrays: arrays.map((x) => ({
+              kWp: (x.count * n(item(x.panel_id)?.specs?.watts)) / 1000,
+              orientationFactor: n(x.surfaces!.orientation_factor) || 1,
+              direction: x.surfaces!.direction,
+              type: x.surfaces!.type,
+            })),
+          }
+        : {}),
       lines: rows.lines
         .filter((l) => l.design_id === d.id)
         .sort((a, b) => a.sort_order - b.sort_order)

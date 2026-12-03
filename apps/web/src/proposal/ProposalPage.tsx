@@ -2,7 +2,8 @@ import { useEffect, useState } from 'react';
 import { clientText } from '@armino4/solar-engine';
 import { supabase } from '../cloud/supabase';
 import { logoUrl } from '../cloud/company';
-import { acceptProposal, payDeposit, viewProposal } from '../cloud/proposals';
+import { acceptProposal, payDeposit, sendProposalRequest, viewProposal } from '../cloud/proposals';
+import { MoneyStory, RequestForm, StickyBar } from './MoneyStory';
 import { SignaturePad } from './SignaturePad';
 import { longDate, methodName, type Label, type PublicOption, type PublicProposal } from './view';
 
@@ -15,7 +16,15 @@ export function ProposalPage({ token }: { token: string }) {
   const [data, setData] = useState<PublicProposal | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [pick, setPick] = useState<Label | null>(null);
+  const [request, setRequest] = useState<'save' | 'book' | null>(null);
   const backFromPayment = new URLSearchParams(window.location.search).get('paid') === '1';
+
+  useEffect(() => {
+    // The PDF is the page printed: open every collapsed section first.
+    const open = () => document.querySelectorAll<HTMLDetailsElement>('.pp details:not([hidden])').forEach((d) => (d.open = true));
+    window.addEventListener('beforeprint', open);
+    return () => window.removeEventListener('beforeprint', open);
+  }, []);
 
   useEffect(() => {
     document.title = 'Solar proposal';
@@ -48,18 +57,28 @@ export function ProposalPage({ token }: { token: string }) {
   const opt = c.options.find((o) => o.label === pick) ?? c.options[0]!;
   const locked = data.status !== 'open';
 
+  const openRequest = (k: 'save' | 'book') => {
+    setRequest(k);
+    setTimeout(() => document.getElementById('pp-request')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
+  };
+
   return (
-    <div className="pp">
+    <div className={`pp${opt.story ? ' pp-v2' : ''}`}>
       <header className="pp-head">
         <div>
           {data.logoPath && supabase && <img className="pp-logo" src={logoUrl(supabase, data.logoPath) ?? ''} alt={c.company.name} />}
           <div className="pp-company">{c.company.name}</div>
           <h1>Solar proposal for {c.client.name}</h1>
           <p className="muted small">
-            Quotation {c.quoteNo} · {longDate(c.issuedOn)} · valid until {longDate(c.validUntil)}
+            Proposal {c.quoteNo} · {longDate(c.issuedOn)} · valid until {longDate(c.validUntil)}
             {c.client.address ? ` · ${c.client.address}` : ''}
           </p>
         </div>
+        {opt.story && (
+          <button className="no-print" onClick={() => window.print()}>
+            Download PDF
+          </button>
+        )}
       </header>
 
       <StatusBanner data={data} backFromPayment={backFromPayment} />
@@ -84,8 +103,21 @@ export function ProposalPage({ token }: { token: string }) {
                 ) : null}
               </span>
               <span className="pp-total">{peso(o.totalPhp)}</span>
-              <span className="small">Saves about {peso(o.headline.monthlySavingPhp)}/month</span>
-              <span className="small">{o.headline.paybackYears != null ? `Pays back in about ${o.headline.paybackYears} years` : 'Payback: n/a'}</span>
+              {o.story ? (
+                // Doc 08: the same numbers as the sections below (two-stage savings, payback with the waiting months).
+                <>
+                  <span className="small">
+                    Saves about {peso(o.story.settings.netMetering ? o.story.savings.savingAfterPhp : o.story.savings.savingBeforePhp)}/month
+                    {o.story.settings.netMetering ? ' after net metering' : ''}
+                  </span>
+                  <span className="small">{o.story.payback.calendarYear ? `Pays for itself in ${o.story.payback.calendarYear}` : 'Payback beyond 25 years'}</span>
+                </>
+              ) : (
+                <>
+                  <span className="small">Saves about {peso(o.headline.monthlySavingPhp)}/month</span>
+                  <span className="small">{o.headline.paybackYears != null ? `Pays back in about ${o.headline.paybackYears} years` : 'Payback: n/a'}</span>
+                </>
+              )}
               <span className="small">{clientText(o.headline.system)}</span>
               <span className="small">Battery: {clientText(o.headline.battery)}</span>
               <span className="small">Covers {pct(o.headline.offset)} of your use</span>
@@ -100,6 +132,8 @@ export function ProposalPage({ token }: { token: string }) {
         ))}
       </section>
 
+      <MoneyStory data={data} o={opt} />
+
       <OptionDetail o={opt} />
 
       {c.notes && (
@@ -112,6 +146,19 @@ export function ProposalPage({ token }: { token: string }) {
       {data.status === 'open' && <AcceptForm token={token} data={data} o={opt} onDone={setData} />}
       {(data.status === 'accepted' || data.status === 'paid') && <Deposit token={token} data={data} onDone={setData} />}
 
+      {request && (
+        <RequestForm
+          key={request}
+          kind={request}
+          company={c.company.name}
+          onClose={() => setRequest(null)}
+          onSend={async (f) => {
+            if (!supabase) throw new Error('This page is not connected to the server.');
+            await sendProposalRequest(supabase, token, request, f);
+          }}
+        />
+      )}
+
       <footer className="pp-foot muted small">
         {c.disclaimers.map((d) => (
           <p key={d}>{d}</p>
@@ -123,6 +170,9 @@ export function ProposalPage({ token }: { token: string }) {
         </p>
         <p>Prepared with ARMINO4 Solar Edition.</p>
       </footer>
+      {opt.story && data.status !== 'withdrawn' && data.status !== 'expired' && (
+        <StickyBar s={opt.story} o={opt} onSave={() => openRequest('save')} onBook={() => openRequest('book')} />
+      )}
     </div>
   );
 }
@@ -164,12 +214,17 @@ function Rows({ rows }: { rows: { label: string; value: string }[] }) {
 function OptionDetail({ o }: { o: PublicOption }) {
   return (
     <section className="card">
-      <h2>{o.label}: what you get</h2>
+      <h2>{o.label}: your system</h2>
       {/* Proposals saved before the clean-up still carry supplier notes in the names. */}
-      <Rows rows={o.system.map((r) => (/inverter|panel|battery/i.test(r.label) ? { ...r, value: clientText(r.value) } : r))} />
+      <Rows
+        rows={o.system
+          // Doc 08: night coverage comes from the hourly day above (the caption under the 24-hour chart).
+          .filter((r) => !(o.story && /night coverage/i.test(r.label)))
+          .map((r) => (/inverter|panel|battery/i.test(r.label) ? { ...r, value: clientText(r.value) } : r))}
+      />
 
       <h3>Price</h3>
-      <table className="pp-price">
+      <table className="pp-price" hidden={!!o.pricing}>
         <tbody>
           {o.price.map((p) => (
             <tr key={p.label}>
@@ -184,10 +239,15 @@ function OptionDetail({ o }: { o: PublicOption }) {
         </tbody>
       </table>
 
-      <h3>Savings</h3>
-      <Rows rows={o.savings} />
+      {!o.story && (
+        <>
+          <h3>Savings</h3>
+          <Rows rows={o.savings} />
+        </>
+      )}
 
-      {o.financing && o.financing.length > 0 && (
+      {/* Doc 08 pages show financing next to the two-stage savings instead (these rows count savings from day one). */}
+      {!o.story && o.financing && o.financing.length > 0 && (
         <>
           <h3>Monthly payment options</h3>
           <Rows rows={o.financing} />
@@ -209,11 +269,13 @@ function OptionDetail({ o }: { o: PublicOption }) {
           </div>
         ))}
       </details>
-      <details>
-        <summary>Warranties</summary>
-        <Rows rows={o.warranties} />
-      </details>
-      <details>
+      {!o.story && (
+        <details>
+          <summary>Warranties</summary>
+          <Rows rows={o.warranties} />
+        </details>
+      )}
+      <details hidden={!!o.story}>
         <summary>How these numbers were worked out</summary>
         <ul className="small">
           {o.assumptions.map((a) => (

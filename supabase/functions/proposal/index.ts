@@ -5,6 +5,8 @@
 //     view   { token }                                        → the frozen proposal and where it stands
 //     accept { token, option, name, email?, agree, signature } → signs (PNG drawn on screen), then the deposit
 //     pay    { token }                                        → opens a PayMongo checkout for the deposit
+//     save   { token, name?, mobile?, email?, note? }          → doc 08 "Save proposal": the installer gets the contact
+//     book   { token, name?, mobile?, email?, date, time?, note? } → doc 08 "Book site visit"
 //   Staff (signed in; owner, engineer or sales of the company):
 //     create   { quote_id, deposit_pct? }   → makes the link from a sent-ready quote
 //     withdraw { proposal_id }
@@ -36,11 +38,15 @@ import {
   newToken,
   parseAccept,
   paymentMethods,
+  MAX_REQUESTS_PER_DAY,
+  parseClientRequest,
   paymongoError,
+  requestWebhookBody,
   publicView,
   readPaidSession,
   readWebhook,
   returnBase,
+  serviceTermsFrom,
   sha256Hex,
   stableStringify,
   TOKEN,
@@ -81,7 +87,7 @@ Deno.serve(async (req) => {
   const admin = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } });
   const action = String(body.action ?? '');
   try {
-    if (action === 'view' || action === 'accept' || action === 'pay') return await publicAction(req, admin, action, body);
+    if (action === 'view' || action === 'accept' || action === 'pay' || action === 'save' || action === 'book') return await publicAction(req, admin, action, body);
     return await staffAction(req, url, admin, action, body);
   } catch (e) {
     console.error('proposal', action, e);
@@ -111,12 +117,51 @@ async function publicAction(req: Request, admin: SupabaseClient, action: string,
       .update({ first_viewed_at: p.first_viewed_at ?? new Date().toISOString(), last_viewed_at: new Date().toISOString(), view_count: p.view_count + 1 })
       .eq('id', p.id);
     if (!p.first_viewed_at) await event(admin, p, 'viewed', meta);
+    // Doc 08 §6: every opening, with the device (no more than 50 kept per proposal).
+    else if (p.view_count < 50) await event(admin, p, 'opened', meta);
     // Back from PayMongo, or a later visit: confirm the deposit with PayMongo itself.
     if (p.status === 'accepted' && p.checkout_id && key) p = (await confirmPaid(admin, p, key, meta, null)) ?? p;
     return json(publicView(p, today, pay, logo));
   }
 
   if (p.status === 'withdrawn') return json({ error: 'The installer has withdrawn this proposal. Please contact them.' }, 409);
+
+  if (action === 'save' || action === 'book') {
+    const r = parseClientRequest(body, today);
+    if (typeof r === 'string') return json({ error: r }, 400);
+    const since = new Date(Date.now() - 24 * 3600 * 1000).toISOString();
+    const { count } = await admin.from('proposal_requests').select('id', { count: 'exact', head: true }).eq('proposal_id', p.id).gte('created_at', since);
+    if ((count ?? 0) >= MAX_REQUESTS_PER_DAY) return json({ error: 'We already have your request. The installer will contact you.' }, 429);
+    const ins = await admin.from('proposal_requests').insert({
+      proposal_id: p.id,
+      company_id: p.company_id,
+      kind: r.kind,
+      name: r.name,
+      mobile: r.mobile,
+      email: r.email,
+      preferred_date: r.preferredDate,
+      preferred_time: r.preferredTime,
+      note: r.note,
+    });
+    if (ins.error) return json({ error: ins.error.message }, 400);
+    await event(admin, p, r.kind === 'visit' ? 'book_visit' : 'saved', meta, { preferred_date: r.preferredDate });
+    // Tell the installer now, through their reminders webhook (n8n → Messenger / Telegram / email), when set.
+    const { data: rs } = await admin.from('reminder_settings').select('webhook_url, enabled').eq('company_id', p.company_id).maybeSingle();
+    const hook = (rs?.webhook_url as string | null) ?? null;
+    if (hook) {
+      const payload = requestWebhookBody(
+        { company: p.content.company.name, quoteNo: p.content.quoteNo, client: p.content.client.name, path: `/p/${p.token}`, base: returnBase(req.headers.get('origin'), Deno.env.get('APP_URL')) },
+        r,
+      );
+      try {
+        const res = await fetch(hook, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: AbortSignal.timeout(8000) });
+        if (!res.ok) console.warn('request webhook', res.status);
+      } catch (e) {
+        console.warn('request webhook failed', e instanceof Error ? e.message : e);
+      }
+    }
+    return json({ ok: true, kind: r.kind });
+  }
 
   if (action === 'accept') {
     if (p.status !== 'open') return json({ error: 'This proposal was already accepted' }, 409);
@@ -331,15 +376,23 @@ async function staffAction(req: Request, url: string, admin: SupabaseClient, act
     if (typeof loaded === 'string') return json({ error: loaded }, 500);
     const input = quoteInput(q.design_id, loaded.rows, terms, q.quote_no);
     if (typeof input === 'string') return json({ error: input }, 422);
+    // Doc 08 settings: the company's defaults (migration 47), then what the installer set for this link.
+    const { data: co } = await db.from('companies').select('*').eq('id', companyId).single();
+    const base = engine.parseProposalSettings(co?.proposal_defaults ?? null);
+    if (typeof base === 'string') return json({ error: `Company proposal defaults: ${base}` }, 400);
+    const settings = engine.parseProposalSettings(body.settings ?? null, base);
+    if (typeof settings === 'string') return json({ error: settings }, 400);
     const content = buildProposalContent(
       input,
       { quoteNo: q.quote_no, issuedOn: q.issued_on, validUntil: q.valid_until, totalPhp: Number(q.total_php) },
       // deno-lint-ignore no-explicit-any
       (i) => engine.buildQuoteDocument(i) as any,
+      // deno-lint-ignore no-explicit-any
+      (a) => engine.proposalStory(a as any) as any,
+      { settings, service: serviceTermsFrom(co?.service_terms) },
     );
     if (typeof content === 'string') return json({ error: content }, 409);
 
-    const { data: co } = await db.from('companies').select('deposit_pct').eq('id', companyId).single();
     const dp = body.deposit_pct == null ? Number(co?.deposit_pct ?? 0.3) : Number(body.deposit_pct);
     if (!Number.isFinite(dp) || dp < 0 || dp > 1) return json({ error: 'deposit_pct must be from 0 to 1 (0.3 = 30%)' }, 400);
 
