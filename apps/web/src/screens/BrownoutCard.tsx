@@ -1,6 +1,7 @@
 import { BACKUP_LOAD_PRESETS, backupDailyKwh, backupRunningKw, DEFAULT_BACKUP_EFFICIENCY, atLeastHoursText, hoursText, type BackupLoad } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { num, pct } from '../format';
+import { NumberField } from '../NumberField';
 import type { ProjectState } from '../state';
 
 interface Props {
@@ -25,18 +26,7 @@ export function BrownoutCard({ p, c, set }: Props) {
   const daily = backupDailyKwh(loads);
   const eff = a.backupEfficiency ?? DEFAULT_BACKUP_EFFICIENCY;
   const numIn = (v: number, on: (n: number) => void, label: string, step = 1) => (
-    <input
-      type="number"
-      inputMode="decimal"
-      aria-label={label}
-      min={0}
-      step={step}
-      value={Number.isFinite(v) ? v : ''}
-      onChange={(e) => {
-        const n = parseFloat(e.target.value);
-        on(Number.isFinite(n) && n >= 0 ? n : 0);
-      }}
-    />
+    <NumberField aria-label={label} min={0} step={step} value={v} onChange={on} />
   );
 
   return (

@@ -12,6 +12,7 @@ import { PricingFields, TurnkeyPanel } from './PricingCard';
 import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
 import { FinancingCard } from './FinancingCard';
+import { NumberField } from '../NumberField';
 import { companyTerms, effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
 
 interface Props {
@@ -30,17 +31,7 @@ function Num({ label, value, onChange, unit, step = 1 }: { label: string; value:
     <label>
       {label}
       <div className="with-unit">
-        <input
-          type="number"
-          inputMode="decimal"
-          min={0}
-          step={step}
-          value={Number.isFinite(value) ? value : ''}
-          onChange={(e) => {
-            const v = parseFloat(e.target.value);
-            onChange(Number.isFinite(v) && v >= 0 ? v : 0);
-          }}
-        />
+        <NumberField min={0} step={step} value={value} onChange={onChange} />
         <span>{unit}</span>
       </div>
     </label>

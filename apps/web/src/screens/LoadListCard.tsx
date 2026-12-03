@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { APPLIANCE_PRESETS, applianceFromPreset, applianceKwh, DEFAULT_LOAD_ALLOWANCE, loadListSummary, starterLoadList, type ApplianceLoad } from '@armino4/solar-engine';
 import { num, peso, pct } from '../format';
+import { NumberField } from '../NumberField';
 import type { ProjectState } from '../state';
 
 interface Props {
@@ -33,20 +34,7 @@ export function LoadListCard({ p, set }: Props) {
     if (row) setList((xs) => [...xs, row]);
   };
   const numIn = (v: number, on: (n: number) => void, label: string, step = 1, max?: number) => (
-    <input
-      type="number"
-      inputMode="decimal"
-      aria-label={label}
-      min={0}
-      max={max}
-      step={step}
-      value={Number.isFinite(v) ? v : ''}
-      onChange={(e) => {
-        const n = parseFloat(e.target.value);
-        const x = Number.isFinite(n) && n >= 0 ? n : 0;
-        on(max != null ? Math.min(max, x) : x);
-      }}
-    />
+    <NumberField aria-label={label} min={0} max={max} step={step} value={v} onChange={on} />
   );
 
   return (

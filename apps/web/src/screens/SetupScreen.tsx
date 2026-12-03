@@ -5,6 +5,7 @@ import type { Computed } from '../compute';
 import { skippedLines } from '../skipped-text';
 import { LoadListCard } from './LoadListCard';
 import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, PRICES, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
+import { NumberField } from '../NumberField';
 import { num, peso, peso2, wiringText } from '../format';
 
 interface Props {
@@ -39,22 +40,8 @@ const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: stri
   { key: 'backupLoadKw', label: 'Backup load if no brownout loads are ticked', step: 0.5, unit: 'kW' },
 ];
 
-function NumberInput({ value, onChange, step = 1, min = 0, label, disabled }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string; disabled?: boolean }) {
-  return (
-    <input
-      type="number"
-      inputMode="decimal"
-      aria-label={label}
-      value={Number.isFinite(value) ? value : ''}
-      step={step}
-      min={min}
-      disabled={disabled}
-      onChange={(e) => {
-        const v = parseFloat(e.target.value);
-        if (Number.isFinite(v)) onChange(v);
-      }}
-    />
-  );
+function NumberInput({ value, onChange, min = 0, label, disabled, integer }: { value: number; onChange: (v: number) => void; step?: number; min?: number; label: string; disabled?: boolean; integer?: boolean }) {
+  return <NumberField aria-label={label} value={value} min={min} integer={integer} disabled={disabled} onChange={onChange} />;
 }
 
 function uniqueBy<T>(xs: T[], key: (x: T) => string): T[] {
@@ -547,11 +534,11 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
               </label>
               <label>
                 Max panels
-                <NumberInput label="Max panels" value={s.maxPanels} onChange={(v) => updSurface(s.id, { maxPanels: Math.floor(v) })} />
+                <NumberInput label="Max panels" integer value={s.maxPanels} onChange={(v) => updSurface(s.id, { maxPanels: Math.floor(v) })} />
               </label>
               <label>
                 Panels per row
-                <NumberInput label="Panels per row" value={s.panelsPerRow} min={1} onChange={(v) => updSurface(s.id, { panelsPerRow: Math.max(1, Math.floor(v)) })} />
+                <NumberInput label="Panels per row" integer value={s.panelsPerRow} min={1} onChange={(v) => updSurface(s.id, { panelsPerRow: Math.max(1, Math.floor(v)) })} />
               </label>
               <button className="ghost danger" aria-label={`Remove ${s.name}`} onClick={() => set((x) => ({ ...x, surfaces: x.surfaces.filter((y) => y.id !== s.id) }))}>
                 Remove
