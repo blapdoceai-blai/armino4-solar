@@ -24,7 +24,7 @@ export async function loadQuoteRows(db: SupabaseClient, designId: string, compan
   const ids = designs.map((d) => d.id);
 
   const [arrays, lines, checks, people] = await Promise.all([
-    db.from('design_arrays').select('design_id, panel_id, count').in('design_id', ids),
+    db.from('design_arrays').select('design_id, panel_id, count, surfaces(type, direction, orientation_factor)').in('design_id', ids),
     db.from('bom_lines').select('description, section, qty, unit_price, price_date, sort_order, boms!inner(design_id), suppliers(name)').in('boms.design_id', ids),
     db.from('design_checks').select('design_id, check_code, status, message, overridden_by, override_reason, overridden_at').in('design_id', ids),
     db.from('profiles').select('user_id, full_name, prc_license'),
@@ -41,7 +41,7 @@ export async function loadQuoteRows(db: SupabaseClient, designId: string, compan
       company: company.data!,
       client: client.data!,
       designs,
-      arrays: arrays.data ?? [],
+      arrays: (arrays.data ?? []) as unknown as QuoteRows['arrays'],
       items: items.data ?? [],
       lines: (lines.data ?? []).map((l) => {
         const bom = l.boms as unknown as { design_id: string };

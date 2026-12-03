@@ -5,6 +5,7 @@
  * into "Equipment and materials" (the installer's own price breakdown stays in the price snapshot).
  */
 import type { OptionLabel } from './sizing.js';
+import type { Direction, SurfaceType } from './types.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
 import { panelLabel } from './production.js';
 import { atLeastHoursText } from './backup.js';
@@ -141,6 +142,8 @@ export interface QuoteOptionInput {
   exportCreditMonthlyPhp?: number;
   /** Brownout backup on the client's ticked loads (absent on designs saved before 2026-12-01, or no loads). */
   brownout?: QuoteBrownout | null;
+  /** Panels by surface and facing (doc 08 hourly model). Absent: one group at the option's average orientation. */
+  arrays?: { kWp: number; orientationFactor: number; direction?: Direction; type?: SurfaceType }[];
   lines: QuoteBomLine[];
   checks: QuoteCheck[];
 }

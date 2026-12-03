@@ -71,7 +71,7 @@ function atLeastHoursText(h) {
 }
 function cleanBackupLoads(raw) {
   if (!Array.isArray(raw)) return void 0;
-  const num = (x, max) => {
+  const num2 = (x, max) => {
     const n2 = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
     return Number.isFinite(n2) && n2 >= 0 ? Math.min(n2, max) : 0;
   };
@@ -84,9 +84,9 @@ function cleanBackupLoads(raw) {
       {
         id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `load-${i}`,
         name,
-        watts: num(r.watts, 2e4),
-        qty: Math.round(num(r.qty, 100)),
-        hoursPerDay: num(r.hoursPerDay, 24),
+        watts: num2(r.watts, 2e4),
+        qty: Math.round(num2(r.qty, 100)),
+        hoursPerDay: num2(r.hoursPerDay, 24),
         on: r.on === true,
         ...r.motor === true ? { motor: true } : {}
       }
@@ -583,7 +583,7 @@ function applyLoadList(x) {
 }
 function cleanLoadList(raw) {
   if (!Array.isArray(raw)) return void 0;
-  const num = (x, max, dflt = 0) => {
+  const num2 = (x, max, dflt = 0) => {
     const n2 = typeof x === "number" ? x : typeof x === "string" ? parseFloat(x) : NaN;
     return Number.isFinite(n2) && n2 >= 0 ? Math.min(n2, max) : dflt;
   };
@@ -596,11 +596,11 @@ function cleanLoadList(raw) {
       {
         id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `appliance-${i}`,
         name,
-        watts: num(r.watts, 5e4),
-        qty: Math.round(num(r.qty, 200)),
-        dayHours: num(r.dayHours, 12),
-        nightHours: num(r.nightHours, 12),
-        useFactor: num(r.useFactor, 1, 1),
+        watts: num2(r.watts, 5e4),
+        qty: Math.round(num2(r.qty, 200)),
+        dayHours: num2(r.dayHours, 12),
+        nightHours: num2(r.nightHours, 12),
+        useFactor: num2(r.useFactor, 1, 1),
         ...r.backup === true ? { backup: true } : {},
         ...r.motor === true ? { motor: true } : {}
       }
@@ -1384,11 +1384,11 @@ function parseFinancingPlans(x) {
     const name = typeof o.name === "string" ? o.name.trim().slice(0, 60) : "";
     const kind = o.kind === "cash" || o.kind === "loan" || o.kind === "card" ? o.kind : null;
     const rateBasis = o.rateBasis === "annual" || o.rateBasis === "addOnMonthly" ? o.rateBasis : null;
-    const num = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
-    const rate = num(o.rate, 0, 1);
-    const termMonths = num(o.termMonths, 0, 360);
-    const downPaymentPct = num(o.downPaymentPct, 0, 1);
-    const feePct = o.feePct == null ? 0 : num(o.feePct, 0, 0.5);
+    const num2 = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
+    const rate = num2(o.rate, 0, 1);
+    const termMonths = num2(o.termMonths, 0, 360);
+    const downPaymentPct = num2(o.downPaymentPct, 0, 1);
+    const feePct = o.feePct == null ? 0 : num2(o.feePct, 0, 0.5);
     if (!name || !kind || !rateBasis || rate === null || termMonths === null || downPaymentPct === null || feePct === null)
       return `financing[${k}] needs name, kind (cash/loan/card), rateBasis (annual/addOnMonthly), rate 0\u20131, termMonths 0\u2013360, downPaymentPct 0\u20131`;
     if (kind !== "cash" && termMonths < 1) return `financing[${k}]: termMonths must be at least 1`;
@@ -3095,14 +3095,14 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
     )
   );
   const best = ranked[0];
-  const peso2 = (x) => `\u20B1${x.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
+  const peso3 = (x) => `\u20B1${x.toLocaleString("en-PH", { maximumFractionDigits: 2 })}`;
   const parts = [];
   parts.push(
     best.eligibility === 0 ? "Tier 1 with PH warranty support" : best.eligibility === 1 ? "Tier 1 (PH warranty support not confirmed yet)" : "No Tier 1 panel with PH warranty support is available: verify the brand"
   );
   parts.push(`the most power on this roof (${best.kWp.toFixed(2)} kWp)`);
   if (best.panel.tempCoeffPmaxPct != null) parts.push(`${Math.abs(best.panel.tempCoeffPmaxPct)}%/\xB0C power loss in the heat`);
-  if (best.phpPerW != null) parts.push(`${peso2(best.unitPricePhp)} each for ${best.panels} panels (${peso2(best.phpPerW)}/W, ${best.supplier})`);
+  if (best.phpPerW != null) parts.push(`${peso3(best.unitPricePhp)} each for ${best.panels} panels (${peso3(best.phpPerW)}/W, ${best.supplier})`);
   else parts.push("no supplier price yet");
   const cheaperNoFit = ranked.filter((x) => !x.largeFormat && x.eligibility === best.eligibility && !x.fitsRoof && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
   let reason = parts.join(", ") + ".";
@@ -3110,7 +3110,7 @@ function recommendPanelForJob(input, panels, phWarranty = () => "unknown") {
     (x) => x !== best && !x.largeFormat && x.eligibility === best.eligibility && x.fitsRoof && !x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW
   );
   if (cheaperFit.length)
-    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/\xB0C` : ""}, ${peso2(x.phpPerW)}/W)`).join(", ")}.`;
+    reason += ` Cheaper but not as good here: ${cheaperFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(2)} kWp${x.panel.tempCoeffPmaxPct != null ? `, ${Math.abs(x.panel.tempCoeffPmaxPct)}%/\xB0C` : ""}, ${peso3(x.phpPerW)}/W)`).join(", ")}.`;
   if (cheaperNoFit.length)
     reason += ` Cheaper per watt but less power on this roof: ${cheaperNoFit.map((x) => `${panelLabel(x.panel)} (${x.kWp.toFixed(1)} kWp vs ${best.kWp.toFixed(1)})`).join(", ")}.`;
   const pallet = ranked.filter((x) => x.eligibility === best.eligibility && x.fitsRoof && x.shortOfMinQty && x.phpPerW != null && best.phpPerW != null && x.phpPerW < best.phpPerW);
@@ -3776,14 +3776,14 @@ function sheetStrings(c) {
     const py = y0 + 4.5;
     const ph = Math.min(7, rowH - 11);
     const show = st.series <= maxShown ? [...Array(st.series).keys()].map((x2) => x2 + 1) : [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, -1, st.series];
-    show.forEach((num, j) => {
+    show.forEach((num2, j) => {
       const x2 = AREA.x + j * (pw + pg);
-      if (num === -1) {
+      if (num2 === -1) {
         s.text(x2 + pw / 2, py + ph / 2 + 0.8, "\u2026", { size: 3, anchor: "middle" });
         return;
       }
       s.rect(x2, py, pw, ph, { fill: mpptColor(st.mppt).fill, stroke: "#333", width: 0.25 });
-      s.text(x2 + pw / 2, py + ph / 2 + 0.7, String(num), { size: 2, anchor: "middle" });
+      s.text(x2 + pw / 2, py + ph / 2 + 0.7, String(num2), { size: 2, anchor: "middle" });
       if (j > 0) s.line(x2 - pg, py + ph + 1.2, x2, py + ph + 1.2, { stroke: "#666", width: 0.2 });
     });
     const endX = AREA.x + show.length * (pw + pg) - pg;
@@ -4140,8 +4140,8 @@ function sheetLoads(c) {
   s.text(AREA.x, y, "Voltage drop (copper at 75 \xB0C, \u03C1 = 0.021 \u03A9\xB7mm\xB2/m)", { size: 2.8, weight: "bold" });
   const vdRows = [["Circuit", "Current A", "Length m (one way)", "Size", "Voltage V", "Drop V", "Drop %", "Limit"]];
   const pushVd = (name, i, l, a, v, three, limit) => {
-    const pct3 = voltageDropPct(l, i, a, v, three);
-    vdRows.push([name, n1(i), n1(l), mm2(a), n0(v), n1(pct3 / 100 * v), `${pct3.toFixed(2)} %`, `${limit} % ${pct3 <= limit ? "\u2713" : "\u2717"}`]);
+    const pct4 = voltageDropPct(l, i, a, v, three);
+    vdRows.push([name, n1(i), n1(l), mm2(a), n0(v), n1(pct4 / 100 * v), `${pct4.toFixed(2)} %`, `${limit} % ${pct4 <= limit ? "\u2713" : "\u2717"}`]);
   };
   for (const st of c.strings) pushVd(`PV string ${st.name} (${st.surfaceName}), at hot Vmp`, pv.impA * st.parallel, c.runs.pvStringM, PV_CABLE_MM2, st.vmpHotV, false, 3);
   if (bp) pushVd("Battery \u2192 inverter", bp.currentA, c.runs.batteryM, bp.mm2, c.i.battery.nominalV, false, 2);
@@ -4693,6 +4693,488 @@ function slopeLength(planMm, tiltDeg) {
   const t = Math.min(Math.max(tiltDeg, 0), 80);
   return planMm / Math.cos(t * Math.PI / 180);
 }
+
+// src/hourly.ts
+var SEASONS = ["dry", "average", "rainy"];
+var SEASON_PSH_FACTOR = { dry: 1.05, rainy: 0.8, average: 1 };
+var MONTH_SEASON = ["dry", "dry", "dry", "dry", "rainy", "rainy", "rainy", "rainy", "rainy", "rainy", "dry", "dry"];
+var LOAD_PROFILES = {
+  // Low midnight–5 am (aircon on low, ref), morning bump, medium midday, evening peak 6–10 pm.
+  residential: [0.9, 0.8, 0.75, 0.7, 0.7, 0.8, 1.1, 1.3, 1.1, 0.9, 0.9, 1, 1.1, 1, 0.95, 0.95, 1, 1.2, 1.6, 1.8, 1.8, 1.7, 1.4, 1.1],
+  // Someone works from home: higher, flatter daytime.
+  "home-office": [0.8, 0.7, 0.65, 0.6, 0.6, 0.7, 1, 1.2, 1.3, 1.4, 1.4, 1.4, 1.3, 1.4, 1.4, 1.4, 1.3, 1.3, 1.5, 1.6, 1.5, 1.4, 1.2, 1],
+  // Shop or office open 8 am–6 pm.
+  "commercial-daytime": [0.3, 0.3, 0.3, 0.3, 0.3, 0.3, 0.5, 1.2, 1.8, 2, 2, 2, 1.8, 2, 2, 2, 1.9, 1.6, 0.8, 0.5, 0.4, 0.3, 0.3, 0.3]
+};
+var LOAD_PROFILE_NAMES = {
+  residential: "Typical home",
+  "home-office": "Home with someone working from home",
+  "commercial-daytime": "Daytime business",
+  custom: "Hourly use from a logger"
+};
+var SUNRISE = 6;
+var SUNSET = 18;
+function skewOf(a) {
+  const d = a.direction ?? "unknown";
+  const west = d === "W" || d === "SW" || d === "NW";
+  const east = d === "E" || d === "SE" || d === "NE";
+  if (!west && !east) return 0;
+  const k = a.type === "wall" ? 0.9 : 0.4;
+  return west ? k : -k;
+}
+function solarShape(skew = 0) {
+  const w = Array.from({ length: 24 }, (_, h) => {
+    let s = 0;
+    for (let k = 0; k < 6; k++) {
+      const t = h + (k + 0.5) / 6;
+      if (t <= SUNRISE || t >= SUNSET) continue;
+      s += Math.sin(Math.PI * (t - SUNRISE) / (SUNSET - SUNRISE)) * Math.max(0, 1 + skew * (t - 12) / 6);
+    }
+    return s / 6;
+  });
+  const total = w.reduce((a, b2) => a + b2, 0);
+  return w.map((x) => x / total);
+}
+function solarDay(arrays, a, seasonFactor = 1) {
+  const out = new Array(24).fill(0);
+  for (const arr of arrays) {
+    const day = arr.kWp * a.peakSunHours * seasonFactor * a.derating * arr.orientationFactor;
+    solarShape(skewOf(arr)).forEach((f2, h) => out[h] += day * f2);
+  }
+  return out;
+}
+var isNight = (h) => h < SUNRISE || h >= SUNSET;
+function loadDay(dailyKwh, nightShare, kind = "residential", custom) {
+  const shape = kind === "custom" && custom && custom.length === 24 ? custom.map((x) => Math.max(0, x)) : LOAD_PROFILES[kind === "custom" ? "residential" : kind];
+  const nightW = shape.reduce((s, x, h) => s + (isNight(h) ? x : 0), 0);
+  const dayW = shape.reduce((s, x, h) => s + (isNight(h) ? 0 : x), 0);
+  return shape.map((x, h) => {
+    if (isNight(h)) return nightW > 0 ? x / nightW * dailyKwh * nightShare : dailyKwh * nightShare / 12;
+    return dayW > 0 ? x / dayW * dailyKwh * (1 - nightShare) : dailyKwh * (1 - nightShare) / 12;
+  });
+}
+var clockAt = (hour, frac) => {
+  const min = Math.round((hour + frac) * 60) % 1440;
+  return `${String(Math.floor(min / 60)).padStart(2, "0")}:${String(min % 60).padStart(2, "0")}`;
+};
+function simulateDay(p2, season = "average") {
+  const a = p2.assumptions;
+  const solar = solarDay(p2.arrays, a, SEASON_PSH_FACTOR[season]);
+  const load = loadDay(p2.dailyLoadKwh, a.nightShare, p2.loadProfile, p2.customLoad);
+  const cap = Math.max(0, p2.batteryKwh);
+  const minSoc = 1 - a.batteryDoD;
+  const maxKw = p2.batteryMaxKw && p2.batteryMaxKw > 0 ? p2.batteryMaxKw : Infinity;
+  let soc = minSoc;
+  let rows = [];
+  let emptyAt = null;
+  for (let pass = 0; pass < 4; pass++) {
+    rows = [];
+    emptyAt = null;
+    for (let k = 0; k < 24; k++) {
+      const h = (SUNSET + k) % 24;
+      const s = solar[h];
+      const l = load[h];
+      const direct = Math.min(s, l);
+      let surplus2 = s - direct;
+      let short = l - direct;
+      let battIn = 0;
+      let battOut = 0;
+      if (cap > 0 && surplus2 > 0) {
+        const room = (1 - soc) * cap;
+        battIn = Math.min(surplus2, room / a.chargeEfficiency, maxKw);
+        soc += battIn * a.chargeEfficiency / cap;
+        surplus2 -= battIn;
+      }
+      if (cap > 0 && short > 0) {
+        const avail = Math.max(0, (soc - minSoc) * cap);
+        battOut = Math.min(short, avail, maxKw);
+        soc -= battOut / cap;
+        if (emptyAt === null && isNight(h) && soc <= minSoc + 1e-9) emptyAt = clockAt(h, battOut / short);
+        short -= battOut;
+      }
+      soc = Math.min(1, Math.max(minSoc, soc));
+      rows.push({ hour: h, solar: s, load: l, direct, battIn, battOut, export: Math.max(0, surplus2), grid: Math.max(0, short), soc });
+    }
+  }
+  rows.sort((x, y) => x.hour - y.hour);
+  const sum = (f2) => rows.reduce((t, r) => t + f2(r), 0);
+  const totals = {
+    solar: sum((r) => r.solar),
+    load: sum((r) => r.load),
+    direct: sum((r) => r.direct),
+    battIn: sum((r) => r.battIn),
+    battOut: sum((r) => r.battOut),
+    export: sum((r) => r.export),
+    grid: sum((r) => r.grid),
+    selfUse: sum((r) => r.direct + r.battOut)
+  };
+  const nightFromGridKwh = rows.filter((r) => isNight(r.hour)).reduce((t, r) => t + r.grid, 0);
+  return {
+    season,
+    hours: rows,
+    totals,
+    batteryEmptyAt: cap > 0 ? emptyAt : null,
+    lastsNight: cap > 0 && nightFromGridKwh < 0.05,
+    fillsUp: cap > 0 && rows.some((r) => r.soc >= 0.999),
+    nightFromGridKwh
+  };
+}
+function hourlyModel(p2, daysPerMonth = 30) {
+  const days = { dry: simulateDay(p2, "dry"), rainy: simulateDay(p2, "rainy"), average: simulateDay(p2, "average") };
+  const months = MONTH_SEASON.map((season, i) => {
+    const t = days[season].totals;
+    return {
+      month: i + 1,
+      season,
+      solarKwh: t.solar * daysPerMonth,
+      loadKwh: t.load * daysPerMonth,
+      selfKwh: t.selfUse * daysPerMonth,
+      gridKwh: t.grid * daysPerMonth,
+      exportKwh: t.export * daysPerMonth
+    };
+  });
+  const y = (f2) => months.reduce((s, m) => s + f2(m), 0);
+  return {
+    days,
+    months,
+    year: { solarKwh: y((m) => m.solarKwh), loadKwh: y((m) => m.loadKwh), selfKwh: y((m) => m.selfKwh), gridKwh: y((m) => m.gridKwh), exportKwh: y((m) => m.exportKwh) }
+  };
+}
+var to12h2 = (hhmm) => {
+  const [h, m] = hhmm.split(":").map(Number);
+  return `${(h + 11) % 12 + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
+};
+function dayCaption(d, batteryKwh) {
+  const label = d.season === "average" ? "an average day" : d.season === "dry" ? "a dry-season day" : "a rainy-season day";
+  if (batteryKwh <= 0) return `No battery: on ${label} the house uses the grid from sunset to sunrise.`;
+  if (d.lastsNight) return `On ${label} the battery lasts the whole night until the sun is back.`;
+  const fill = d.fillsUp ? "" : " The battery does not fill up on this day.";
+  const at = d.batteryEmptyAt ? `the battery lasts until about ${to12h2(d.batteryEmptyAt)}` : "the battery runs out during the night";
+  const nightLoad = d.hours.filter((r) => isNight(r.hour)).reduce((t, r) => t + r.load, 0);
+  const small2 = d.nightFromGridKwh > 0.25 * nightLoad ? " The battery is small for this night use, so the rest of the night comes from the grid." : " The rest of the night comes from the grid.";
+  return `On ${label} ${at}.${small2}${fill}`;
+}
+
+// src/proposal-money.ts
+var DEFAULT_MONEY_ASSUMPTIONS = {
+  escalation: 0.05,
+  netMeteringWaitMonths: 6,
+  // Meralco's per-customer charges that do not depend on kWh (supply ₱16.38 + metering ₱5.00 a month, plus VAT),
+  // from Meralco's published residential rate schedule. Check the client's bill and edit.
+  fixedChargesPhp: 24,
+  degradation: 4e-3,
+  years: 25,
+  netMetering: true
+};
+var DEFAULT_PROPOSAL_FINANCING = { downPct: 0.2, months: 36, annualRate: 0 };
+var r0 = (x) => Math.round(x);
+var r25 = (x) => Math.round(x * 100) / 100;
+function billProjection(monthlyBillPhp, escalation, years, startYear) {
+  const out = [];
+  let cum = 0;
+  for (let y = 1; y <= years; y++) {
+    const b2 = monthlyBillPhp * 12 * Math.pow(1 + escalation, y - 1);
+    out.push({ year: startYear + y - 1, billPhp: r0(b2), paidBeforePhp: r0(cum), cumulativePhp: r0(cum + b2) });
+    cum += b2;
+  }
+  return out;
+}
+function twoStageSavings(billTodayPhp, months, a) {
+  const fixed = Math.max(0, Math.min(a.fixedChargesPhp, billTodayPhp));
+  let carry = 0;
+  const rows = [];
+  for (let pass = 0; pass < 2; pass++) {
+    rows.length = 0;
+    for (const m of months) {
+      const imports = m.gridKwh * a.ratePhpPerKwh;
+      const before = fixed + imports;
+      const earned = a.netMetering ? m.exportKwh * Math.max(0, a.exportCreditPhpPerKwh) : 0;
+      const avail = earned + carry;
+      const used = Math.min(avail, imports);
+      carry = avail - used;
+      rows.push({ month: m.month, newBillBeforePhp: r25(before), newBillAfterPhp: r25(Math.max(fixed, before - used)), creditUsedPhp: r25(used), creditCarriedPhp: r25(carry) });
+    }
+    if (pass === 0) carry = rows[rows.length - 1].creditCarriedPhp;
+  }
+  const avg = (f2) => rows.reduce((s, r) => s + f2(r), 0) / Math.max(1, rows.length);
+  const cap = (bill) => Math.max(fixed, Math.min(billTodayPhp, bill));
+  const nbBefore = cap(avg((r) => r.newBillBeforePhp));
+  const nbAfter = a.netMetering ? cap(avg((r) => r.newBillAfterPhp)) : nbBefore;
+  return {
+    billTodayPhp: r25(billTodayPhp),
+    fixedChargesPhp: r25(fixed),
+    maxSavingPhp: r25(billTodayPhp - fixed),
+    newBillBeforePhp: r25(nbBefore),
+    newBillAfterPhp: r25(nbAfter),
+    savingBeforePhp: r25(billTodayPhp - nbBefore),
+    savingAfterPhp: r25(billTodayPhp - nbAfter),
+    creditCarriedYearEndPhp: a.netMetering ? r25(rows[rows.length - 1]?.creditCarriedPhp ?? 0) : 0,
+    months: rows,
+    reachesFixedCharges: rows.some((r) => (a.netMetering ? r.newBillAfterPhp : r.newBillBeforePhp) <= fixed + 0.5)
+  };
+}
+function proposalFinancing(pricePhp, f2, monthlySavingPhp) {
+  const down = pricePhp * Math.min(1, Math.max(0, f2.downPct));
+  const P = pricePhp - down;
+  const n2 = Math.max(0, Math.round(f2.months));
+  const pay = n2 > 0 ? monthlyPayment(P, { rate: Math.max(0, f2.annualRate), rateBasis: "annual", termMonths: n2 }) : 0;
+  const total = down + pay * n2 + (n2 > 0 ? 0 : P);
+  return {
+    downPaymentPhp: r0(down),
+    financedPhp: r0(P),
+    monthlyPaymentPhp: r0(pay),
+    months: n2,
+    totalPaidPhp: r0(total),
+    interestPhp: r0(Math.max(0, total - pricePhp)),
+    netMonthlyPhp: r0(pay - monthlySavingPhp)
+  };
+}
+function paybackOf(yearly, amount, startDate) {
+  let prev = 0;
+  for (let i = 0; i < yearly.length; i++) {
+    const y = yearly[i];
+    if (y.cumulativePhp >= amount - 1e-6) {
+      const frac = y.savingPhp > 0 ? (amount - prev) / y.savingPhp : 0;
+      const years = Math.round((i + Math.min(1, Math.max(0, frac))) * 10) / 10;
+      const d = /* @__PURE__ */ new Date(startDate + "T00:00:00Z");
+      const start = d.getUTCFullYear() + d.getUTCMonth() / 12;
+      return { years, calendarYear: Math.floor(start + years) };
+    }
+    prev = y.cumulativePhp;
+  }
+  return { years: null, calendarYear: null };
+}
+function moneyStory(p2) {
+  const a = p2.assumptions;
+  const startYear = Number(p2.startDate.slice(0, 4));
+  const bills = billProjection(p2.billTodayPhp, a.escalation, a.years, startYear);
+  const s = twoStageSavings(p2.billTodayPhp, p2.months, a);
+  const wait = a.netMetering ? Math.min(12, Math.max(0, a.netMeteringWaitMonths)) : 12;
+  const year1 = wait * s.savingBeforePhp + (12 - wait) * s.savingAfterPhp;
+  const yearlyBase = 12 * s.savingAfterPhp;
+  const yearly = [];
+  let cum = 0;
+  for (let y = 1; y <= a.years; y++) {
+    const save = y === 1 ? year1 : yearlyBase * Math.pow(1 + a.escalation, y - 1) * Math.pow(1 - a.degradation, y - 1);
+    cum += save;
+    yearly.push({ year: startYear + y - 1, savingPhp: r0(save), cumulativePhp: r0(cum) });
+  }
+  const fin = p2.financing && p2.financing.months > 0 ? proposalFinancing(p2.systemPricePhp, p2.financing, s.savingAfterPhp) : null;
+  const repl = p2.batteryReplacement && p2.batteryReplacement.costPhp > 0 && p2.batteryReplacement.year <= a.years ? p2.batteryReplacement : null;
+  const om = Math.max(0, p2.omPhpPerYear ?? 0);
+  const omTotal = om * Math.max(0, a.years - 1);
+  const y1Self = p2.months.reduce((t, m) => t + m.selfKwh, 0);
+  const y1Exp = a.netMetering ? p2.months.reduce((t, m) => t + m.exportKwh, 0) : 0;
+  let lifeKwh = 0;
+  for (let y = 1; y <= a.years; y++) lifeKwh += (y1Self + y1Exp) * Math.pow(1 - a.degradation, y - 1);
+  const lifeCost = p2.systemPricePhp + (repl?.costPhp ?? 0) + omTotal;
+  const lcoe = lifeKwh > 0 ? lifeCost / lifeKwh : null;
+  return {
+    assumptions: a,
+    startYear,
+    bills,
+    meralco10yrPhp: bills[Math.min(9, bills.length - 1)]?.cumulativePhp ?? 0,
+    meralco25yrPhp: bills[Math.min(24, bills.length - 1)]?.cumulativePhp ?? 0,
+    savings: s,
+    year1SavingPhp: r0(year1),
+    yearly,
+    lifetimeSavingPhp: r0(cum),
+    payback: paybackOf(yearly, p2.systemPricePhp, p2.startDate),
+    financing: fin,
+    paybackFinanced: fin ? paybackOf(yearly, fin.totalPaidPhp, p2.startDate) : null,
+    lcoePhpPerKwh: lcoe === null ? null : r25(lcoe),
+    timesCheaper: lcoe ? Math.round(a.ratePhpPerKwh / lcoe * 10) / 10 : null,
+    lifetimeSolarKwh: r0(lifeKwh),
+    netSavingsPhp: r0(cum - p2.systemPricePhp - (fin?.interestPhp ?? 0) - (repl?.costPhp ?? 0) - omTotal),
+    batteryReplacement: repl,
+    omPhpPerYear: om
+  };
+}
+var pct3 = (x, d = 0) => `${(x * 100).toFixed(d)}%`;
+var peso2 = (x) => "\u20B1" + x.toLocaleString("en-PH", { maximumFractionDigits: 2 });
+function moneyAssumptionLines(m, extra = {}) {
+  const a = m.assumptions;
+  const lines = [
+    `Meralco rate today ${peso2(a.ratePhpPerKwh)}/kWh${extra.rateDate ? ` (${extra.rateDate})` : ""}, rising ${pct3(a.escalation)} a year (an assumption, not a forecast)`,
+    `Fixed charges that stay on the bill: ${peso2(a.fixedChargesPhp)}/month`,
+    a.netMetering ? `Net metering: exported solar is credited at ${peso2(a.exportCreditPhpPerKwh)}/kWh${extra.exportCreditDate ? ` (${extra.exportCreditDate})` : ""}, Meralco's generation charge, not the full rate. Credits only lower the bill; unused credits carry over and are not paid in cash` : "No net metering: solar the house and battery cannot use earns nothing",
+    a.netMetering ? `Net metering approval assumed ${a.netMeteringWaitMonths} months after switch-on; no credits before then. Approval is up to Meralco` : "",
+    `Panels lose ${pct3(a.degradation, 1)} of their output each year`,
+    `Analysis period ${a.years} years`,
+    m.batteryReplacement ? `Battery replaced once, in year ${m.batteryReplacement.year}, at about ${peso2(m.batteryReplacement.costPhp)}` : "No battery replacement counted in the cost per kWh",
+    m.omPhpPerYear > 0 ? `Maintenance plan ${peso2(m.omPhpPerYear)}/year from year 2` : "No paid maintenance plan counted"
+  ];
+  return lines.filter(Boolean);
+}
+
+// src/proposal-story.ts
+var DEFAULT_PROPOSAL_SETTINGS = {
+  escalation: DEFAULT_MONEY_ASSUMPTIONS.escalation,
+  netMeteringWaitMonths: DEFAULT_MONEY_ASSUMPTIONS.netMeteringWaitMonths,
+  fixedChargesPhp: DEFAULT_MONEY_ASSUMPTIONS.fixedChargesPhp,
+  degradation: DEFAULT_MONEY_ASSUMPTIONS.degradation,
+  netMetering: true,
+  loadProfile: "residential",
+  financing: DEFAULT_PROPOSAL_FINANCING,
+  batteryReplacementYear: 15,
+  omPhpPerYear: 0
+};
+var num = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
+function parseProposalSettings(x, base5 = DEFAULT_PROPOSAL_SETTINGS) {
+  if (x == null) return base5;
+  if (typeof x !== "object" || Array.isArray(x)) return "settings must be an object";
+  const o = x;
+  const out = { ...base5 };
+  const field = (k, min, max, label) => {
+    if (o[k] === void 0) return null;
+    const v = num(o[k], min, max);
+    if (v === null) return `${label} must be from ${min} to ${max}`;
+    out[k] = v;
+    return null;
+  };
+  const errs = [
+    field("escalation", 0, 0.2, "Rate escalation"),
+    field("netMeteringWaitMonths", 0, 12, "Net metering wait (months)"),
+    field("fixedChargesPhp", 0, 5e3, "Fixed charges (\u20B1/month)"),
+    field("degradation", 0, 0.02, "Panel degradation"),
+    field("batteryReplacementYear", 0, 25, "Battery replacement year"),
+    field("omPhpPerYear", 0, 1e6, "Maintenance fee (\u20B1/year)")
+  ].filter(Boolean);
+  if (errs.length) return errs[0];
+  if (o.exportCreditPhpPerKwh !== void 0 && o.exportCreditPhpPerKwh !== null) {
+    const v = num(o.exportCreditPhpPerKwh, 0, 30);
+    if (v === null) return "Export credit must be from \u20B10 to \u20B130 per kWh";
+    out.exportCreditPhpPerKwh = v;
+  }
+  if (o.netMetering !== void 0) out.netMetering = o.netMetering === true;
+  if (o.loadProfile !== void 0) {
+    if (typeof o.loadProfile !== "string" || !(o.loadProfile in LOAD_PROFILE_NAMES)) return "Unknown load profile";
+    out.loadProfile = o.loadProfile;
+  }
+  if (out.loadProfile === "custom") {
+    const c = o.customLoad ?? base5.customLoad;
+    if (!Array.isArray(c) || c.length !== 24 || c.some((v) => num(v, 0, 1e3) === null) || !c.some((v) => v > 0))
+      return "A logger profile needs 24 hourly values";
+    out.customLoad = c;
+  }
+  if (o.financing !== void 0) {
+    if (o.financing === null) out.financing = null;
+    else if (typeof o.financing === "object") {
+      const f2 = o.financing;
+      const downPct = num(f2.downPct, 0, 1);
+      const months = num(f2.months, 1, 360);
+      const annualRate = num(f2.annualRate, 0, 1);
+      if (downPct === null || months === null || annualRate === null) return "Financing needs down % (0\u20131), months (1\u2013360) and interest a year (0\u20131)";
+      out.financing = { downPct, months: Math.round(months), annualRate };
+    } else return "financing must be an object or null";
+  }
+  return out;
+}
+var r26 = (x) => Math.round(x * 100) / 100;
+function proposalStory(p2) {
+  const a = p2.assumptions;
+  const s = p2.settings;
+  const hourlyA = {
+    peakSunHours: a.peakSunHours,
+    derating: a.derating,
+    nightShare: a.nightShare,
+    batteryDoD: a.batteryDoD ?? 0.9,
+    chargeEfficiency: a.chargeEfficiency ?? 0.95
+  };
+  const days = a.daysPerMonth ?? 30;
+  const ideal = p2.kWp * a.peakSunHours * a.derating;
+  const arrays = p2.arrays && p2.arrays.length ? p2.arrays : [{ kWp: p2.kWp, orientationFactor: ideal > 0 ? Math.min(1, p2.dailyKwh / ideal) : 1 }];
+  const h = hourlyModel(
+    { arrays, dailyLoadKwh: p2.monthlyUseKwh / days, batteryKwh: p2.batteryKwh, loadProfile: s.loadProfile, customLoad: s.customLoad, assumptions: hourlyA },
+    days
+  );
+  const exportCredit = s.exportCreditPhpPerKwh ?? a.exportCreditPhpPerKwh ?? 0;
+  const money = {
+    ratePhpPerKwh: a.ratePhpPerKwh,
+    escalation: s.escalation,
+    exportCreditPhpPerKwh: exportCredit,
+    netMeteringWaitMonths: s.netMeteringWaitMonths,
+    fixedChargesPhp: s.fixedChargesPhp,
+    degradation: s.degradation,
+    years: 25,
+    netMetering: s.netMetering
+  };
+  const replYear = Math.round(s.batteryReplacementYear);
+  const m = moneyStory({
+    billTodayPhp: p2.monthlyBillPhp,
+    months: h.months,
+    systemPricePhp: p2.pricePhp,
+    financing: s.financing,
+    assumptions: money,
+    startDate: p2.startDate,
+    batteryReplacement: p2.batteryKwh > 0 && replYear > 0 && (p2.batteryPricePhp ?? 0) > 0 ? { year: replYear, costPhp: Math.round(p2.batteryPricePhp) } : null,
+    omPhpPerYear: s.omPhpPerYear
+  });
+  const storyDays = Object.fromEntries(
+    SEASONS.map((season) => {
+      const d = h.days[season];
+      return [
+        season,
+        {
+          hours: d.hours.map((r) => ({
+            hour: r.hour,
+            load: r26(r.load),
+            direct: r26(r.direct),
+            battIn: r26(r.battIn),
+            battOut: r26(r.battOut),
+            export: r26(r.export),
+            grid: r26(r.grid),
+            soc: Math.round(r.soc * 100)
+          })),
+          caption: dayCaption(d, p2.batteryKwh),
+          batteryEmptyAt: d.batteryEmptyAt,
+          lastsNight: d.lastsNight,
+          totals: { solar: r26(d.totals.solar), load: r26(d.totals.load), selfUse: r26(d.totals.selfUse), export: r26(d.totals.export), grid: r26(d.totals.grid) }
+        }
+      ];
+    })
+  );
+  const assumptions = [
+    `Your use: ${Math.round(p2.monthlyUseKwh).toLocaleString("en-PH")} kWh a month (bill \u20B1${Math.round(p2.monthlyBillPhp).toLocaleString("en-PH")}), ${Math.round(a.nightShare * 100)}% of it from 6 pm to 6 am, shaped like: ${LOAD_PROFILE_NAMES[s.loadProfile].toLowerCase()}`,
+    `Sun: ${a.peakSunHours} peak sun hours a day on average (\xD71.05 in the dry season November\u2013April, \xD70.8 in the rainy season May\u2013October), system losses ${Math.round((1 - a.derating) * 100)}%`,
+    p2.batteryKwh > 0 ? `Battery: ${Math.round(hourlyA.batteryDoD * 100)}% of its capacity is usable, ${Math.round(hourlyA.chargeEfficiency * 100)}% charging efficiency` : "",
+    ...moneyAssumptionLines(m, { rateDate: a.rateDate, exportCreditDate: a.exportCreditDate }),
+    s.financing ? `Financing example: ${Math.round(s.financing.downPct * 100)}% down, ${s.financing.months} months at ${r26(s.financing.annualRate * 100)}% a year. Subject to the lender's approval` : ""
+  ].filter(Boolean);
+  return {
+    version: 1,
+    settings: s,
+    ratePhpPerKwh: r26(a.ratePhpPerKwh),
+    exportCreditPhpPerKwh: r26(exportCredit),
+    billTodayPhp: Math.round(p2.monthlyBillPhp),
+    monthlyUseKwh: Math.round(p2.monthlyUseKwh),
+    pricePhp: Math.round(p2.pricePhp),
+    startYear: m.startYear,
+    bills: m.bills.slice(0, 10).map((b2) => ({ year: b2.year, billPhp: b2.billPhp, paidBeforePhp: b2.paidBeforePhp })),
+    meralco10yrPhp: m.meralco10yrPhp,
+    meralco25yrPhp: m.meralco25yrPhp,
+    savings: {
+      fixedChargesPhp: m.savings.fixedChargesPhp,
+      maxSavingPhp: m.savings.maxSavingPhp,
+      newBillBeforePhp: Math.round(m.savings.newBillBeforePhp),
+      newBillAfterPhp: Math.round(m.savings.newBillAfterPhp),
+      savingBeforePhp: Math.round(m.savings.savingBeforePhp),
+      savingAfterPhp: Math.round(m.savings.savingAfterPhp),
+      creditCarriedYearEndPhp: Math.round(m.savings.creditCarriedYearEndPhp),
+      reachesFixedCharges: m.savings.reachesFixedCharges
+    },
+    year1SavingPhp: m.year1SavingPhp,
+    lifetimeSavingPhp: m.lifetimeSavingPhp,
+    payback: m.payback,
+    financing: m.financing,
+    paybackFinanced: m.paybackFinanced,
+    lcoePhpPerKwh: m.lcoePhpPerKwh,
+    timesCheaper: m.timesCheaper,
+    netSavingsPhp: m.netSavingsPhp,
+    days: storyDays,
+    assumptions
+  };
+}
 export {
   AC_BREAKERS_A,
   APPLIANCE_PRESETS,
@@ -4706,7 +5188,10 @@ export {
   DEFAULT_BACKUP_EFFICIENCY,
   DEFAULT_FINANCING_PLANS,
   DEFAULT_LOAD_ALLOWANCE,
+  DEFAULT_MONEY_ASSUMPTIONS,
   DEFAULT_MOUNTING,
+  DEFAULT_PROPOSAL_FINANCING,
+  DEFAULT_PROPOSAL_SETTINGS,
   DEFAULT_RUNS,
   DEFAULT_TC_VOC_PCT,
   DEFAULT_TERMS,
@@ -4719,11 +5204,14 @@ export {
   FIT_TYPHOON_CLEARANCE_MM,
   IDEAL_ROOF,
   INSTALLATION_LABEL,
+  LOAD_PROFILES,
+  LOAD_PROFILE_NAMES,
   MATCH_TOLERANCE_V,
   MERALCO_HOSTING_1PH,
   MERALCO_NM_CHECKED,
   MERALCO_NM_FORMS,
   MERALCO_NM_SOURCE,
+  MONTH_SEASON,
   NET_METERING_CAP_KW,
   PACK_SHEETS,
   PAGE_H,
@@ -4734,6 +5222,8 @@ export {
   RECOMMENDED_LABOR,
   RECOMMENDED_PERMITS,
   RHO_CU_75,
+  SEASONS,
+  SEASON_PSH_FACTOR,
   SHEET_TITLES,
   STANDARD_PANEL_WIDTH_MM,
   StringAllocator,
@@ -4760,6 +5250,7 @@ export {
   batteryLifetimeCycles,
   batteryOutdoorRated,
   batteryProtection,
+  billProjection,
   billRecommendation,
   blockingFailures,
   brownoutBackup,
@@ -4777,6 +5268,7 @@ export {
   dah_2026_11_30_exports as dah,
   datasheets_2026_11_30_exports as datasheets,
   datasheets_2026_12_01_exports as datasheets202612,
+  dayCaption,
   dcSpdClassV,
   defaultNetMeteringForm,
   defaultOrientationFactor,
@@ -4800,18 +5292,22 @@ export {
   fitRectangle,
   goodwe_6k_2026_11_30_exports as goodwe6k,
   hotVmpFactor,
+  hourlyModel,
   hoursText,
   insulationTest,
   inverterBatteryFit,
   inverterPrices,
   isNetMetering,
   jinko_590_2026_11_30_exports as jinko590,
+  loadDay,
   loadListSummary,
   matchChecks,
   maxSeries,
   minQtyNote,
   minSeries,
   minimumKwp,
+  moneyAssumptionLines,
+  moneyStory,
   monthlyPayment,
   mountingQuantities,
   mpptLimits,
@@ -4829,6 +5325,8 @@ export {
   panelLabel,
   panelsForKwp,
   parseFinancingPlans,
+  parseProposalSettings,
+  paybackOf,
   paybackYears,
   perOptionOf,
   phWarrantyOf,
@@ -4836,6 +5334,8 @@ export {
   planTermsText,
   priceLine,
   production,
+  proposalFinancing,
+  proposalStory,
   proposeStrings,
   quoteBrownoutFrom,
   quoteOptionFromProject,
@@ -4852,9 +5352,13 @@ export {
   sameOrientation,
   savings,
   secondBattery,
+  simulateDay,
   sizeOptions,
+  skewOf,
   slopeLength,
   sofar_2026_11_30_exports as sofar,
+  solarDay,
+  solarShape,
   specificYield,
   standardLaborPhp,
   standardPermitsPhp,
@@ -4869,6 +5373,7 @@ export {
   toDesignBundle,
   totalBom,
   totalInputs,
+  twoStageSavings,
   unresolvedReds,
   voltageDropPct,
   withAssumptions,

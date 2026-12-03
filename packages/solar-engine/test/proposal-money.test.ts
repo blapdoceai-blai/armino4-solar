@@ -217,3 +217,44 @@ describe('§8 acceptance: reference project money story', () => {
     expect(lines).not.toMatch(/guarantee/i);
   });
 });
+
+import { DEFAULT_PROPOSAL_SETTINGS, parseProposalSettings, proposalStory } from '../src/index.js';
+
+describe('proposal story (stored on the page)', () => {
+  const story = proposalStory({
+    arrays: ARRAYS,
+    kWp: 28 * 0.615,
+    dailyKwh: 57.6,
+    batteryKwh: 32,
+    monthlyUseKwh: KWH,
+    monthlyBillPhp: BILL,
+    pricePhp: 1_540_053,
+    batteryPricePhp: 264_000,
+    startDate: '2026-12-03',
+    assumptions: { ...A, ratePhpPerKwh: RATE },
+    settings: DEFAULT_PROPOSAL_SETTINGS,
+  });
+
+  it('carries 10 chart years, both stages, 3 seasons × 24 hours and the assumptions', () => {
+    expect(story.bills).toHaveLength(10);
+    expect(story.bills[0]!.year).toBe(2026);
+    expect(story.savings.savingAfterPhp).toBeGreaterThan(story.savings.savingBeforePhp);
+    expect(story.savings.newBillAfterPhp).toBeGreaterThanOrEqual(story.savings.fixedChargesPhp);
+    for (const s of ['dry', 'average', 'rainy'] as const) expect(story.days[s].hours).toHaveLength(24);
+    expect(story.days.average.caption).toMatch(/battery/);
+    expect(story.assumptions.join('\n')).toMatch(/year 15/);
+    expect(JSON.parse(JSON.stringify(story))).toEqual(story); // plain JSON, no Infinity
+  });
+
+  it('settings: bad values refused, partial input keeps defaults', () => {
+    expect(parseProposalSettings({ escalation: 0.5 })).toMatch(/escalation/i);
+    expect(parseProposalSettings({ loadProfile: 'custom' })).toMatch(/24 hourly/);
+    const s = parseProposalSettings({ netMeteringWaitMonths: 4, financing: null });
+    expect(s).toMatchObject({ netMeteringWaitMonths: 4, financing: null, escalation: 0.05 });
+  });
+
+  it('no battery price: no replacement counted, and the list says so', () => {
+    const s2 = proposalStory({ ...{ arrays: ARRAYS, kWp: 17.22, dailyKwh: 57.6, batteryKwh: 32, monthlyUseKwh: KWH, monthlyBillPhp: BILL, pricePhp: 1_540_053, startDate: '2026-12-03', assumptions: { ...A, ratePhpPerKwh: RATE }, settings: DEFAULT_PROPOSAL_SETTINGS } });
+    expect(s2.assumptions.join('\n')).toMatch(/No battery replacement/);
+  });
+});

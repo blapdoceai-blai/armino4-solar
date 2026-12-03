@@ -41,6 +41,7 @@ import {
   readPaidSession,
   readWebhook,
   returnBase,
+  serviceTermsFrom,
   sha256Hex,
   stableStringify,
   TOKEN,
@@ -331,15 +332,23 @@ async function staffAction(req: Request, url: string, admin: SupabaseClient, act
     if (typeof loaded === 'string') return json({ error: loaded }, 500);
     const input = quoteInput(q.design_id, loaded.rows, terms, q.quote_no);
     if (typeof input === 'string') return json({ error: input }, 422);
+    // Doc 08 settings: the company's defaults (migration 47), then what the installer set for this link.
+    const { data: co } = await db.from('companies').select('*').eq('id', companyId).single();
+    const base = engine.parseProposalSettings(co?.proposal_defaults ?? null);
+    if (typeof base === 'string') return json({ error: `Company proposal defaults: ${base}` }, 400);
+    const settings = engine.parseProposalSettings(body.settings ?? null, base);
+    if (typeof settings === 'string') return json({ error: settings }, 400);
     const content = buildProposalContent(
       input,
       { quoteNo: q.quote_no, issuedOn: q.issued_on, validUntil: q.valid_until, totalPhp: Number(q.total_php) },
       // deno-lint-ignore no-explicit-any
       (i) => engine.buildQuoteDocument(i) as any,
+      // deno-lint-ignore no-explicit-any
+      (a) => engine.proposalStory(a as any) as any,
+      { settings, service: serviceTermsFrom(co?.service_terms) },
     );
     if (typeof content === 'string') return json({ error: content }, 409);
 
-    const { data: co } = await db.from('companies').select('deposit_pct').eq('id', companyId).single();
     const dp = body.deposit_pct == null ? Number(co?.deposit_pct ?? 0.3) : Number(body.deposit_pct);
     if (!Number.isFinite(dp) || dp < 0 || dp > 1) return json({ error: 'deposit_pct must be from 0 to 1 (0.3 = 30%)' }, 400);
 

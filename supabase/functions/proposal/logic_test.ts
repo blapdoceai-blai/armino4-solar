@@ -16,6 +16,7 @@ import {
   readPaidSession,
   readWebhook,
   returnBase,
+  serviceTermsFrom,
   sha256Hex,
   stableStringify,
   TOKEN,
@@ -73,7 +74,8 @@ function revBRows(): { rows: QuoteRows; ids: Record<string, string> } {
     ids[d.option_label] = id;
     rows.designs.push({ id, option_label: d.option_label, assumptions: d.assumptions, results: d.results, inverter_id: 'i', battery_id: d.battery_key ? 'b' : null, battery_count: d.battery_count });
     // deno-lint-ignore no-explicit-any
-    for (const a of d.arrays) rows.arrays.push({ design_id: id, panel_id: 'p', count: a.count });
+    for (const a of d.arrays)
+      rows.arrays.push({ design_id: id, panel_id: 'p', count: a.count, surfaces: { type: a.surface_id === 's3' ? 'carport' : 'roof', direction: 'unknown', orientation_factor: '1.000' } });
     // deno-lint-ignore no-explicit-any
     for (const l of d.bom_lines) rows.lines.push({ design_id: id, description: l.description, section: l.section, qty: String(l.qty), unit_price: l.unit_price == null ? null : String(l.unit_price), price_date: l.price_date, supplier_name: l.supplier_name, sort_order: l.sort_order });
     // deno-lint-ignore no-explicit-any
@@ -251,4 +253,32 @@ Deno.test('deposit webhook: address, reuse of an existing one, create body, erro
   assertEquals(webhookCreateBody(url), { data: { attributes: { url, events: ['checkout_session.payment.paid'] } } });
   assertEquals(paymongoError({ errors: [{ detail: 'url is invalid' }, { detail: 'x' }] }, 400), 'url is invalid; x');
   assertEquals(paymongoError(null as never, 500), 'PayMongo answered 500');
+});
+
+Deno.test('doc 08: each option carries its money story and 24-hour day; honesty rules hold', () => {
+  const { input, total } = overridden();
+  const settings = engine.parseProposalSettings({ netMeteringWaitMonths: 6, fixedChargesPhp: 50 });
+  assert(typeof settings !== 'string');
+  const service = serviceTermsFrom({ workmanship_yr: 2, response_hr: 24, onsite_hr: 72, monitoring: true, coverage: 'Roof leaks at the mounting points' });
+  const c = buildProposalContent(input, { quoteNo: 'Q-261129-TEST', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: total }, build, (a) => engine.proposalStory(a), { settings, service });
+  assert(typeof c !== 'string', String(c));
+  assertEquals(c.version, 2);
+  assertEquals(c.service?.workmanshipYears, 2);
+  for (const o of c.options) {
+    const s = o.story!;
+    assertEquals(s.pricePhp, Math.round(o.totalPhp));
+    assert(s.savings.savingAfterPhp >= s.savings.savingBeforePhp);
+    assert(s.savings.savingAfterPhp <= s.billTodayPhp - 50);
+    assert(s.savings.newBillAfterPhp >= 50);
+    assertEquals(s.days.average.hours.length, 24);
+    // Arrays come from the surfaces: Rev B has roofs and a carport only.
+    assert(s.assumptions.some((l: string) => /6 months/.test(l)));
+    assert(!JSON.stringify(s).match(/guarantee/i));
+  }
+  // A version 1 build (no story builder) is unchanged.
+  const v1 = buildProposalContent(input, { quoteNo: 'Q-261129-TEST', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: total }, build);
+  assert(typeof v1 !== 'string');
+  assertEquals(v1.version, 1);
+  assert(!('story' in v1.options[0]!));
+  assertEquals(serviceTermsFrom({}), null);
 });

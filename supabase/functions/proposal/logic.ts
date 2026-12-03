@@ -23,10 +23,27 @@ export interface ProposalOption {
   financing?: Row[];
   warranties: Row[];
   assumptions: string[];
+  /**
+   * Doc 08 money story and 24-hour day (engine proposalStory), since 2026-12-03. Absent on older links,
+   * which the page still shows the old way.
+   */
+  story?: J;
+  /** Doc 07 client price breakdown, payment milestones and maintenance plan (engine clientPricing). */
+  pricing?: J;
+}
+
+/** Doc 08 §10: the installer's service promise, frozen with the proposal. */
+export interface ServiceTerms {
+  workmanshipYears: number | null;
+  responseHours: number | null;
+  onsiteHours: number | null;
+  monitoring: boolean | null;
+  coverage: string | null;
 }
 
 export interface ProposalContent {
-  version: 1;
+  /** 2: doc 08 page (options carry `story`). */
+  version: 1 | 2;
   quoteNo: string;
   issuedOn: string;
   validUntil: string;
@@ -38,6 +55,7 @@ export interface ProposalContent {
   sameAs?: { label: Label; sameAs: Label }[];
   notes: string | null;
   disclaimers: string[];
+  service?: ServiceTerms | null;
 }
 
 /** The parts of the engine's QuoteDocument read here. */
@@ -73,6 +91,9 @@ export function buildProposalContent(
   input: J,
   quote: { quoteNo: string; issuedOn: string; validUntil: string; totalPhp: number },
   build: (input: J) => QuoteDocument,
+  /** Doc 08: the engine's proposalStory for one option (absent: a version 1 proposal). */
+  story?: (args: J) => J,
+  extra: { settings?: J; service?: ServiceTerms | null } = {},
 ): ProposalContent | string {
   const opts = (Array.isArray(input.options) ? input.options : []) as { label: string; designId: string }[];
   const selected = String(input.selected);
@@ -91,6 +112,7 @@ export function buildProposalContent(
       const d = docs.get(o.label)!;
       const s = d.summary.find((x) => x.label === o.label)!;
       const financing = rows(d.financing);
+      const opt = (input.options as J[]).find((x) => x.label === o.label) ?? {};
       return {
         label: o.label as Label,
         designId: o.designId,
@@ -104,11 +126,14 @@ export function buildProposalContent(
         ...(financing && financing.length ? { financing } : {}),
         warranties: d.warranties,
         assumptions: d.assumptions,
+        // Doc 07 turnkey pricing (client categories, milestones, maintenance) once the quote uses it.
+        ...((d as J).clientPricing ? { pricing: (d as J).clientPricing } : {}),
+        ...(story ? { story: story(storyArgs(input, opt, d.totals.totalPhp, quote.issuedOn, extra.settings)) } : {}),
       };
     });
 
   return {
-    version: 1,
+    version: story ? 2 : 1,
     quoteNo: quote.quoteNo,
     issuedOn: quote.issuedOn,
     validUntil: quote.validUntil,
@@ -119,7 +144,46 @@ export function buildProposalContent(
     ...(main.sameAs?.length ? { sameAs: main.sameAs as { label: Label; sameAs: Label }[] } : {}),
     notes: main.notes,
     disclaimers: main.disclaimers,
+    ...(story ? { service: extra.service ?? null } : {}),
   };
+}
+
+/**
+ * The engine's proposalStory input for one saved option: the design's own numbers and assumptions, the
+ * quoted price, and the battery's price to the client today (its cost × the quote's markup) for the
+ * replacement counted in year N.
+ */
+export function storyArgs(input: J, opt: J, totalPhp: number, startDate: string, settings: J | undefined): J {
+  const markup = Number(input.terms?.markupPct ?? 0);
+  const lines: J[] = Array.isArray(opt.lines) ? opt.lines : [];
+  const batteryCost = lines.filter((l) => l.section === 'battery').reduce((s, l) => s + Number(l.unitPricePhp ?? 0) * Number(l.qty ?? 0), 0);
+  return {
+    ...(Array.isArray(opt.arrays) && opt.arrays.length ? { arrays: opt.arrays } : {}),
+    kWp: Number(opt.kWp ?? 0),
+    dailyKwh: Number(opt.dailyKwh ?? 0),
+    batteryKwh: Number(opt.batteryCount ?? 0) > 0 ? Number(opt.batteryKwh ?? 0) : 0,
+    monthlyUseKwh: Number(input.monthlyUseKwh ?? 0),
+    monthlyBillPhp: Number(input.monthlyBillPhp ?? 0),
+    pricePhp: totalPhp,
+    batteryPricePhp: Math.round(batteryCost * (1 + markup)),
+    startDate,
+    assumptions: input.assumptions ?? {},
+    settings,
+  };
+}
+
+/** Doc 08 §10 from companies.service_terms (untrusted jsonb). */
+export function serviceTermsFrom(x: unknown): ServiceTerms | null {
+  if (!isObj(x)) return null;
+  const n = (v: unknown, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= max ? v : null);
+  const t: ServiceTerms = {
+    workmanshipYears: n(x.workmanship_yr, 50),
+    responseHours: n(x.response_hr, 720),
+    onsiteHours: n(x.onsite_hr, 720),
+    monitoring: typeof x.monitoring === 'boolean' ? x.monitoring : null,
+    coverage: typeof x.coverage === 'string' && x.coverage.trim() ? x.coverage.trim().slice(0, 1000) : null,
+  };
+  return Object.values(t).some((v) => v !== null) ? t : null;
 }
 
 /** JSON with sorted keys, so the hash is the same after Postgres jsonb reorders them. */
