@@ -96,6 +96,7 @@
 .landing footer.lp-foot { margin: 0; }
 .lp-foot { border-top: 1px solid var(--lp-line); padding: 24px 0 32px; font-size: 14px; color: var(--lp-muted); background: #fff; }
 .lp-foot-row { display: flex; flex-direction: column; gap: 8px; }
+.lp-foot-brand { display: flex; align-items: center; gap: 10px; }
 .lp-foot b { color: var(--lp-ink); }
 
 @media (min-width: 420px) {
@@ -123,3 +124,5 @@
   .lp-foot-row { flex-direction: row; justify-content: space-between; align-items: flex-start; gap: 24px; }
   .lp-foot-row .lp-fine { margin: 0; max-width: 520px; text-align: right; }
 }
+/* The landing page stays light in dark mode, so the app logo keeps its light-page shadow there. */
+.landing .app-logo { box-shadow: 0 0 0 1px rgba(15, 35, 60, 0.12), 0 1px 3px rgba(15, 35, 60, 0.18) !important; }

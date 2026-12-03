@@ -300,6 +300,12 @@ table.team small { margin: 0; }
 .invite-row label:first-child { flex: 1; min-width: 200px; }
 ul.roles { margin: 10px 0 0; padding-left: 18px; }
 .header-brand { display: flex; align-items: center; gap: 10px; }
+/* ARMINO4 Solar Edition app logo (platform brand). Rounded like the tile; a faint ring keeps the dark-blue
+   tile from melting into the dark theme. Installer company logos keep .header-logo / .pp-logo. */
+.app-logo { flex: none; display: block; border-radius: 19%; box-shadow: 0 0 0 1px rgba(15, 35, 60, 0.12), 0 1px 3px rgba(15, 35, 60, 0.18); }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .app-logo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14); } }
+@media screen { :root[data-theme="dark"] .app-logo { box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.14); } }
+.auth-logo { align-self: center; }
 .header-logo { height: 36px; max-width: 120px; object-fit: contain; }
 .pp-logo { max-height: 56px; max-width: 200px; object-fit: contain; display: block; margin-bottom: 6px; }
 .invites { display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }

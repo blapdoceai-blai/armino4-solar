@@ -123,6 +123,7 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
       <div className="pp-theme">
         <ThemeSwitch />
       </div>
+      <img className="app-logo auth-logo" src="/icons/app-logo-320.png" width={112} height={112} alt="" />
       <h1>ARMINO4 Solar Edition</h1>
       <p className="muted">
         {intro ?? (mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account. Your first 3 quotes are free, no card needed.')}

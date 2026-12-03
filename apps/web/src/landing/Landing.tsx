@@ -12,7 +12,7 @@ export function Landing() {
       <header className="lp-top">
         <div className="lp-wrap lp-top-row">
           <a className="lp-brand" href="/">
-            <SunMark />
+            <img className="app-logo lp-logo" src="/icons/app-logo-96.png" width={36} height={36} alt="" />
             <span>
               ARMINO4 <b>Solar Edition</b>
             </span>
@@ -202,23 +202,15 @@ export function Landing() {
 
       <footer className="lp-foot">
         <div className="lp-wrap lp-foot-row">
-          <span>
-            <b>ARMINO4 Solar Edition</b> · part of the ARMINO4 AI-Automation family
+          <span className="lp-foot-brand">
+            <img className="app-logo" src="/icons/app-logo-96.png" width={28} height={28} alt="" />
+            <span>
+              <b>ARMINO4 Solar Edition</b> · part of the ARMINO4 AI-Automation family
+            </span>
           </span>
           <span className="lp-fine">Drawings and permit outputs are prepared for review and must be signed and sealed by a licensed PEE before permit submission.</span>
         </div>
       </footer>
     </div>
-  );
-}
-
-function SunMark() {
-  return (
-    <svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true">
-      <circle cx="14" cy="14" r="6" fill="#f5a524" />
-      <g stroke="#f5a524" strokeWidth="2" strokeLinecap="round">
-        <path d="M14 2v3M14 23v3M2 14h3M23 14h3M5.5 5.5l2.1 2.1M20.4 20.4l2.1 2.1M5.5 22.5l2.1-2.1M20.4 7.6l2.1-2.1" />
-      </g>
-    </svg>
   );
 }

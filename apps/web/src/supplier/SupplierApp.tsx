@@ -139,9 +139,12 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
   return (
     <div className="app">
       <header>
-        <div>
-          <h1>ARMINO4 Solar Edition</h1>
-          <span className="muted">{supplier.name} · supplier price list</span>
+        <div className="header-brand">
+          <img className="app-logo" src="/icons/app-logo-96.png" width={40} height={40} alt="ARMINO4 Solar Edition" />
+          <div>
+            <h1>ARMINO4 Solar Edition</h1>
+            <span className="muted">{supplier.name} · supplier price list</span>
+          </div>
         </div>
         <button className="ghost small" onClick={signOut}>
           Sign out
