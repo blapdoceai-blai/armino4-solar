@@ -43,6 +43,7 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
   const [made, setMade] = useState<string | null>(null);
+  const [replaced, setReplaced] = useState(0);
   const [copied, setCopied] = useState<string | null>(null);
   const [page, setPage] = useState(DEFAULT_PAGE_SETTINGS);
 
@@ -84,6 +85,7 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
       if (!Number.isFinite(pctNum) || pctNum < 0 || pctNum > 100) throw new Error('Deposit must be from 0 to 100%');
       const r = await createProposalWithSettings(db, quoteId, pctNum / 100, page);
       setMade(proposalUrl(r.token));
+      setReplaced(r.replaced ?? 0);
       onChanged(); // the quote is now marked sent
     });
 
@@ -155,6 +157,12 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
           <button className="ghost small" onClick={() => copy(made)}>
             {copied === made ? 'Copied' : 'Copy'}
           </button>
+          {replaced > 0 && (
+            <div className="small">
+              {replaced === 1 ? 'The older link' : `${replaced} older links`} for this client {replaced === 1 ? 'is' : 'are'} now closed and point{replaced === 1 ? 's' : ''} the
+              client to this one.
+            </div>
+          )}
         </div>
       )}
       {err && <div className="banner fail">{err}</div>}

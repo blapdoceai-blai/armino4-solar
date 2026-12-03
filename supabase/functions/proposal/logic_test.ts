@@ -215,6 +215,11 @@ Deno.test('deposit, consent text and the public view', () => {
   const signed = { ...row, status: 'accepted' as const, accepted_option: 'Better', accepted_total_php: '1000000.00', deposit_php: '300000.00', signer_name: 'Juan', signed_at: '2026-12-01T04:00:00Z' };
   assertEquals(publicView(signed, '2026-12-20', { online: false, instructions: 'BDO 0000' }).status, 'accepted');
   assertEquals(publicView(signed, '2026-12-01', { online: false, instructions: 'BDO 0000' }).accepted?.depositPhp, 300000);
+  // Revised proposal (3 Dec 2026): a replaced link points to the new one; an open link never does.
+  const replaced = publicView({ ...row, status: 'withdrawn' }, '2026-12-01', { online: true, instructions: null }, null, '/p/newtoken');
+  assertEquals(replaced.status, 'withdrawn');
+  assertEquals(replaced.replacedBy, '/p/newtoken');
+  assertEquals(publicView(row, '2026-12-01', { online: true, instructions: null }, null, '/p/newtoken').replacedBy, null);
 });
 
 Deno.test('PayMongo: deposit checkout body, paid session, keys and return address', () => {

@@ -121,10 +121,13 @@ async function publicAction(req: Request, admin: SupabaseClient, action: string,
     else if (p.view_count < 50) await event(admin, p, 'opened', meta);
     // Back from PayMongo, or a later visit: confirm the deposit with PayMongo itself.
     if (p.status === 'accepted' && p.checkout_id && key) p = (await confirmPaid(admin, p, key, meta, null)) ?? p;
-    return json(publicView(p, today, pay, logo));
+    return json(publicView(p, today, pay, logo, p.status === 'withdrawn' ? await replacedByPath(admin, p.id) : null));
   }
 
-  if (p.status === 'withdrawn') return json({ error: 'The installer has withdrawn this proposal. Please contact them.' }, 409);
+  if (p.status === 'withdrawn') {
+    const next = await replacedByPath(admin, p.id);
+    return json({ error: next ? 'This proposal was replaced by a newer one. Open the new link.' : 'The installer has withdrawn this proposal. Please contact them.', replacedBy: next }, 409);
+  }
 
   if (action === 'save' || action === 'book') {
     const r = parseClientRequest(body, today);
@@ -380,8 +383,11 @@ async function staffAction(req: Request, url: string, admin: SupabaseClient, act
     const { data: co } = await db.from('companies').select('*').eq('id', companyId).single();
     const base = engine.parseProposalSettings(co?.proposal_defaults ?? null);
     if (typeof base === 'string') return json({ error: `Company proposal defaults: ${base}` }, 400);
-    const settings = engine.parseProposalSettings(body.settings ?? null, base);
-    if (typeof settings === 'string') return json({ error: settings }, 400);
+    const parsed = engine.parseProposalSettings(body.settings ?? null, base);
+    if (typeof parsed === 'string') return json({ error: parsed }, 400);
+    // Net metering follows the quote (the design's export mode), so the savings story matches the price.
+    const quoteNm = (input as { assumptions?: { exportMode?: string } }).assumptions?.exportMode === 'net-metering';
+    const settings = { ...parsed, netMetering: quoteNm };
     const content = buildProposalContent(
       input,
       { quoteNo: q.quote_no, issuedOn: q.issued_on, validUntil: q.valid_until, totalPhp: Number(q.total_php) },
@@ -418,7 +424,27 @@ async function staffAction(req: Request, url: string, admin: SupabaseClient, act
       const r = await admin.from('quotes').update({ status: 'sent' }).eq('id', q.id);
       if (r.error) console.warn('mark sent failed', r.error.message);
     }
-    return json({ proposal_id: ins.data.id, token, path: `/p/${token}` });
+    // A revised proposal replaces the client's older open links (signed ones stay on record).
+    const older = await admin
+      .from('proposals')
+      .select('id, company_id')
+      .eq('company_id', companyId)
+      .eq('client_id', loaded.clientId)
+      .eq('status', 'open')
+      .neq('id', ins.data.id);
+    const replaced: string[] = [];
+    for (const o of older.data ?? []) {
+      let r = await admin.from('proposals').update({ status: 'withdrawn', superseded_by: ins.data.id }).eq('id', o.id).eq('status', 'open');
+      // Before migration 49 there is no superseded_by column: still withdraw the old link.
+      if (r.error) r = await admin.from('proposals').update({ status: 'withdrawn' }).eq('id', o.id).eq('status', 'open');
+      if (r.error) {
+        console.warn('withdraw older proposal failed', o.id, r.error.message);
+        continue;
+      }
+      replaced.push(o.id);
+      await event(admin, o, 'withdrawn', meta, { superseded_by: ins.data.id, quote_no: q.quote_no });
+    }
+    return json({ proposal_id: ins.data.id, token, path: `/p/${token}`, replaced: replaced.length });
   }
 
   // The rest act on one proposal of the caller's company.
@@ -531,4 +557,19 @@ async function disableWebhook(admin: SupabaseClient, companyId: string): Promise
   if (!data || !id || !/^hook_[A-Za-z0-9]+$/.test(id)) return;
   const res = await fetch(`${WEBHOOKS}/${id}/disable`, { method: 'POST', headers: authHeader(String(data.paymongo_secret)) }).catch(() => null);
   if (!res?.ok) console.warn('disable deposit webhook failed', companyId, res?.status);
+}
+
+/** The newest link that replaced this proposal (follows a chain of revisions), or null. */
+async function replacedByPath(admin: SupabaseClient, id: string): Promise<string | null> {
+  let cur = id;
+  let token: string | null = null;
+  for (let i = 0; i < 10; i++) {
+    const { data, error } = await admin.from('proposals').select('superseded_by').eq('id', cur).maybeSingle();
+    if (error || !data?.superseded_by) break;
+    const next = await admin.from('proposals').select('id, token').eq('id', data.superseded_by).maybeSingle();
+    if (!next.data) break;
+    cur = next.data.id as string;
+    token = next.data.token as string;
+  }
+  return token ? `/p/${token}` : null;
 }

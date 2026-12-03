@@ -33,6 +33,34 @@ const Php = (p: { label: string; value: number; onChange: (v: number) => void; d
   <Num label={p.label} value={p.value} onChange={p.onChange} unit="₱" step={p.step ?? 1000} disabled={p.disabled} />
 );
 
+/** What the tax setting means, in plain words (Company tab), or which one this quote uses (Quote tab). */
+export function TaxNote({ p, perQuote }: { p: PricingTerms; perQuote?: boolean }) {
+  const mode = p.taxMode ?? (p.vatPct > 0 ? 'vat' : 'non-vat');
+  if (perQuote)
+    return (
+      <p className="muted small">
+        Tax:{' '}
+        {mode === 'vat'
+          ? `VAT-registered, ${pctTxt(p.vatPct)} VAT added to the price.`
+          : `non-VAT, no VAT line; ${pctTxt(p.percentageTaxPct ?? 0)} percentage tax is built into the price.`}{' '}
+        Set once for the company on the Company tab (it follows your BIR registration, not the client).
+      </p>
+    );
+  return (
+    <div className="muted small tax-note">
+      <p>
+        <strong>VAT-registered:</strong> the law makes you charge {pctTxt(p.vatPct > 0 ? p.vatPct : 0.12)} VAT on every sale (NIRC Sec. 106), so the quote shows
+        a VAT line. You cannot drop it because a client asks: if you do, you still owe BIR the VAT out of your own pocket.
+      </p>
+      <p>
+        <strong>Non-VAT:</strong> only if you are not VAT-registered (gross sales up to ₱3,000,000 a year). No VAT line on the quote; you pay {pctTxt(p.percentageTaxPct ?? 0.03)}{' '}
+        percentage tax on gross sales instead (NIRC Sec. 116), which the app builds into the price so your margin stays the same. Set it to 0% only if you
+        chose the 8% income-tax option, which replaces percentage tax. Confirm with your accountant.
+      </p>
+    </div>
+  );
+}
+
 /** Every rate of the build-up. `perQuote` adds the mobilization tier and structures. */
 export function PricingFields({ p, set, disabled, perQuote }: { p: PricingTerms; set: (p: PricingTerms) => void; disabled?: boolean; perQuote?: boolean }) {
   const u = (patch: Partial<PricingTerms>) => set({ ...p, ...patch });
@@ -80,9 +108,39 @@ export function PricingFields({ p, set, disabled, perQuote }: { p: PricingTerms;
       <div className="grid4">
         <Pct label="Overhead (% of total cost)" value={p.overheadPct} onChange={(v) => u({ overheadPct: v })} disabled={disabled} />
         <Pct label="Profit margin (% of price before VAT)" value={p.marginPct} onChange={(v) => u({ marginPct: v })} disabled={disabled} max={90} />
-        <Pct label="VAT (0 if not VAT-registered)" value={p.vatPct} onChange={(v) => u({ vatPct: v })} disabled={disabled} />
+        {!perQuote && (
+          <label>
+            Tax registration (BIR)
+            <select
+              value={p.taxMode ?? (p.vatPct > 0 ? 'vat' : 'non-vat')}
+              disabled={disabled}
+              onChange={(e) =>
+                u(
+                  e.target.value === 'non-vat'
+                    ? { taxMode: 'non-vat', percentageTaxPct: p.percentageTaxPct ?? 0.03 }
+                    : { taxMode: 'vat', vatPct: p.vatPct > 0 ? p.vatPct : 0.12 },
+                )
+              }
+            >
+              <option value="vat">VAT-registered (adds VAT)</option>
+              <option value="non-vat">Non-VAT (percentage tax)</option>
+            </select>
+          </label>
+        )}
+        {!perQuote && (p.taxMode ?? (p.vatPct > 0 ? 'vat' : 'non-vat')) === 'vat' && (
+          <Pct label="VAT" value={p.vatPct} onChange={(v) => u({ vatPct: v })} disabled={disabled} />
+        )}
+        {!perQuote && (p.taxMode ?? (p.vatPct > 0 ? 'vat' : 'non-vat')) === 'non-vat' && (
+          <Pct
+            label="Percentage tax (built into the price)"
+            value={p.percentageTaxPct ?? 0.03}
+            onChange={(v) => u({ percentageTaxPct: v })}
+            disabled={disabled}
+          />
+        )}
         <Pct label="Maintenance plan from year 2 (% of price/yr)" value={p.maintenanceAnnualPct} onChange={(v) => u({ maintenanceAnnualPct: v })} disabled={disabled} />
       </div>
+      <TaxNote p={p} perQuote={perQuote} />
       <h3>Payments</h3>
       <div className="grid4">
         <Php label="1. Deposit at signing" value={p.depositPhp} onChange={(v) => u({ depositPhp: v })} disabled={disabled} />
@@ -295,19 +353,42 @@ export function TurnkeyPanel({
               </tr>
               <tr>
                 <td>Profit margin</td>
-                <td className="muted small">{pctTxt(pricing.marginPct)} of price before VAT</td>
+                <td className="muted small">{pctTxt(pricing.marginPct)} of price before VAT{tk.discountPhp > 0 ? ', less the discount' : ''}</td>
                 <td className="num">{peso2(tk.profitPhp)}</td>
               </tr>
+              {tk.percentageTaxPhp > 0 && (
+                <tr>
+                  <td>Percentage tax (you pay BIR)</td>
+                  <td className="muted small">{pctTxt(pricing.percentageTaxPct ?? 0)} of the price, built in (non-VAT)</td>
+                  <td className="num">{peso2(tk.percentageTaxPhp)}</td>
+                </tr>
+              )}
+              {tk.discountPhp > 0 && (
+                <>
+                  <tr>
+                    <td>List price before VAT</td>
+                    <td />
+                    <td className="num">{peso2(tk.listPriceBeforeVatPhp)}</td>
+                  </tr>
+                  <tr>
+                    <td>Special discount</td>
+                    <td className="muted small">Comes out of your profit</td>
+                    <td className="num">−{peso2(tk.discountPhp)}</td>
+                  </tr>
+                </>
+              )}
               <tr>
-                <td>Price before VAT</td>
+                <td>{tk.taxMode === 'non-vat' ? 'Price' : 'Price before VAT'}</td>
                 <td />
                 <td className="num">{peso2(tk.priceBeforeVatPhp)}</td>
               </tr>
-              <tr>
-                <td>VAT</td>
-                <td className="muted small">{pctTxt(pricing.vatPct)} of price before VAT</td>
-                <td className="num">{peso2(tk.vatPhp)}</td>
-              </tr>
+              {tk.taxMode !== 'non-vat' && (
+                <tr>
+                  <td>VAT</td>
+                  <td className="muted small">{pctTxt(pricing.vatPct)} of price before VAT</td>
+                  <td className="num">{peso2(tk.vatPhp)}</td>
+                </tr>
+              )}
               <tr>
                 <td>
                   <strong>Selling price</strong>

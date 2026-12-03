@@ -94,6 +94,23 @@ Deno.serve(async (req) => {
     people: people.data ?? [],
   };
 
+  // The quote charges net metering only when the design exports (Setup / Quote tab: net metering on),
+  // so the price and the savings always tell the same story.
+  if (r.terms.pricing && typeof r.terms.pricing === 'object')
+    r.terms.pricing = { ...(r.terms.pricing as Record<string, unknown>), netMetering: selected.data?.assumptions?.exportMode === 'net-metering' };
+
+  // Revision: this client's quotes so far + 1 (Rev 2 replaces the latest one). The columns come with
+  // migration 49; before it, the PDF still says Rev N and the row is stored without them.
+  const prevRes = await db
+    .from('quotes')
+    .select('id, quote_no, designs!inner(client_id)', { count: 'exact' })
+    .eq('designs.client_id', sel.client_id)
+    .order('created_at', { ascending: false })
+    .limit(1);
+  const prev = prevRes.data?.[0] as { id: string; quote_no: string | null } | undefined;
+  const revision = { no: (prevRes.count ?? 0) + 1, replaces: prev?.quote_no ?? null };
+  const hasRevisions = !(await db.from('quotes').select('revision').limit(1)).error;
+
   const quoteId = crypto.randomUUID();
   const quoteNo = quoteNumber(r.terms.issuedOn, quoteId);
   const input = quoteInput(sel.id, rows, r.terms, quoteNo);
@@ -111,7 +128,7 @@ Deno.serve(async (req) => {
   if (pre.error) return json({ error: `Could not check your plan: ${pre.error.message}` }, 500);
   if (!pre.data?.allowed) return json({ error: pre.data?.reason ?? 'No quotes left', billing: pre.data }, 402);
 
-  const pdf = await renderQuotePdf(doc, await loadLogo(admin, logoPath));
+  const pdf = await renderQuotePdf({ ...doc, revision }, await loadLogo(admin, logoPath));
 
   const path = `${profile.company_id}/${quoteId}.pdf`;
   const up = await admin.storage.from('quote-pdfs').upload(path, pdf, { contentType: 'application/pdf', upsert: false });
@@ -134,6 +151,7 @@ Deno.serve(async (req) => {
     pdf_path: path,
     status: 'draft',
     created_by: userId,
+    ...(hasRevisions ? { revision: revision.no, replaces_quote_id: prev?.id ?? null } : {}),
   });
   if (ins.error) {
     await admin.storage.from('quote-pdfs').remove([path]);
@@ -158,6 +176,8 @@ Deno.serve(async (req) => {
     draft: doc.draft,
     draft_reasons: doc.draftReasons,
     pdf_path: path,
+    revision: revision.no,
+    replaces: revision.replaces,
     billing: used.data, // { counted_as: draft | reissue | plan | trial | credit, trial_left, credits, plan, plan_until }
   });
 });

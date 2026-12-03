@@ -289,9 +289,17 @@ export interface ProposalRow {
 
 /** What the public page gets: the frozen content without internal ids, plus where the proposal stands. */
 /** `logoPath`: the company's current logo in the public company-logos bucket (migration 32), or null. */
-export function publicView(r: ProposalRow, today: string, pay: { online: boolean; instructions: string | null }, logoPath: string | null = null) {
+/** `replacedBy`: the newer proposal link that replaced this one (`/p/<token>`), when it was withdrawn for a revision. */
+export function publicView(
+  r: ProposalRow,
+  today: string,
+  pay: { online: boolean; instructions: string | null },
+  logoPath: string | null = null,
+  replacedBy: string | null = null,
+) {
   const expired = r.status === 'open' && today > r.expires_on;
   return {
+    replacedBy: r.status === 'withdrawn' ? replacedBy : null,
     content: { ...r.content, options: r.content.options.map(({ designId: _d, ...o }) => o) },
     status: expired ? 'expired' : r.status,
     depositPct: Number(r.deposit_pct),

@@ -190,7 +190,7 @@ export async function saveProposalPageDefaults(db: SupabaseClient, companyId: st
 }
 
 export const createProposalWithSettings = (db: SupabaseClient, quoteId: string, depositPct: number, settings: ProposalPageSettings) =>
-  call<{ proposal_id: string; token: string }>(db, { action: 'create', quote_id: quoteId, deposit_pct: depositPct, settings });
+  call<{ proposal_id: string; token: string; replaced?: number }>(db, { action: 'create', quote_id: quoteId, deposit_pct: depositPct, settings });
 
 export interface ProposalRequestRow {
   id: string;

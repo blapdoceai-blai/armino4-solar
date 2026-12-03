@@ -37,8 +37,17 @@ export interface PricingRates {
   overheadPct: number; // share of total cost
   /** Share of the price before VAT: price = (cost + overhead) ÷ (1 − margin). */
   marginPct: number;
-  /** 0 when the company is not VAT-registered. */
+  /** VAT on the price (0.12). Ignored (0) when taxMode is 'non-vat'. */
   vatPct: number;
+  /**
+   * BIR registration (3 Dec 2026). 'vat': VAT-registered, 12% VAT is added and shown on the quote (NIRC
+   * Sec. 106: a VAT-registered seller must charge it). 'non-vat': no VAT line; the seller pays percentage
+   * tax (NIRC Sec. 116, 3%) on gross sales, so it is built into the price like a cost.
+   * Absent: quotes before 3 Dec 2026 (vatPct as set, no percentage tax).
+   */
+  taxMode?: 'vat' | 'non-vat';
+  /** Percentage tax for non-VAT sellers (0.03). 0 if the owner chose the 8% income-tax option instead. */
+  percentageTaxPct?: number;
   /** Payment milestones. */
   depositPhp: number;
   /** Payment 2 = this share of the non-net-metering amount − deposit. */
@@ -60,6 +69,21 @@ export interface PricingTerms extends PricingRates {
   mobilizationTier: MobilizationTier;
   /** Carport, raised frames: from the BOM or a lump sum. */
   structuresPhp: number;
+  /**
+   * The client applies for Meralco net metering (3 Dec 2026). False: zero export, so no Meralco
+   * net-metering processing and no 4th payment; PEE plans and the LGU permit stay (a zero-export system
+   * still needs the local permit and DU notification, DOE DC2026-08-0017). Absent = true (older quotes).
+   */
+  netMetering?: boolean;
+  /** Special discount on this quote, taken off the price before VAT (comes out of the margin). */
+  discountPhp?: number;
+}
+
+/** The tax setup actually used. */
+export function taxOf(t: Pick<PricingRates, 'taxMode' | 'vatPct' | 'percentageTaxPct'>): { vatPct: number; percentageTaxPct: number; mode: 'vat' | 'non-vat' | 'legacy' } {
+  if (t.taxMode === 'non-vat') return { vatPct: 0, percentageTaxPct: t.percentageTaxPct ?? 0.03, mode: 'non-vat' };
+  if (t.taxMode === 'vat') return { vatPct: t.vatPct, percentageTaxPct: 0, mode: 'vat' };
+  return { vatPct: t.vatPct, percentageTaxPct: 0, mode: 'legacy' };
 }
 
 /** Doc 07 placeholders (3 Dec 2026). Each company sets its own. */
@@ -78,6 +102,8 @@ export const DEFAULT_PRICING: PricingTerms = {
   overheadPct: 0.1,
   marginPct: 0.2,
   vatPct: 0.12,
+  taxMode: 'vat',
+  percentageTaxPct: 0.03,
   depositPhp: 30000,
   preInstallPct: 0.5,
   energizedNmPct: 0.5,
@@ -107,7 +133,7 @@ export interface CostLine {
   amountPhp: number;
 }
 
-export type CategoryKey = 'inverter' | 'battery' | 'netMetering' | 'mobilization' | 'solarInstallation' | 'vat';
+export type CategoryKey = 'inverter' | 'battery' | 'netMetering' | 'permits' | 'mobilization' | 'solarInstallation' | 'discount' | 'vat';
 
 export interface ClientCategory {
   key: CategoryKey;
@@ -141,8 +167,16 @@ export interface TurnkeyPricing {
   costLines: CostLine[];
   totalCostPhp: number;
   overheadPhp: number;
-  /** Profit = margin × price before VAT. */
+  /** Profit = margin × price before VAT (less any discount). */
   profitPhp: number;
+  /** Price before VAT and before the discount. */
+  listPriceBeforeVatPhp: number;
+  discountPhp: number;
+  /** Non-VAT sellers: percentage tax paid to BIR, built into the price (0 for VAT-registered). */
+  percentageTaxPhp: number;
+  /** The client applies for net metering (Meralco processing and payment 4 included). */
+  netMetering: boolean;
+  taxMode: 'vat' | 'non-vat' | 'legacy';
   priceBeforeVatPhp: number;
   vatPhp: number;
   sellingPricePhp: number;
@@ -196,7 +230,8 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
   add('labor', 'Installation labour', `${peso(t.laborPerKwpPhp)}/kWp × ${i.kWp.toFixed(2)} kWp`, labor);
   add('peePlans', 'PEE plans, signing & sealing', 'Lump sum', t.peePlansPhp);
   add('lguPermit', 'LGU electrical permit + CFEI', 'Lump sum', t.lguPermitCfeiPhp);
-  add('meralcoNm', 'Meralco net-metering processing', 'Lump sum', t.meralcoNmPhp);
+  const nm = t.netMetering !== false;
+  if (nm) add('meralcoNm', 'Meralco net-metering processing', 'Lump sum', t.meralcoNmPhp);
   add('hauling', 'Hauling, delivery, scaffolding', 'Lump sum (local)', t.haulingPhp);
   add('mobilization', 'Mobilization', `${t.mobilizationTier} ${MOBILIZATION_TIERS.find((m) => m.tier === t.mobilizationTier)?.label ?? ''}`.trim(), mob);
   add(
@@ -214,45 +249,56 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
   const totalCost = lines.reduce((s, l) => s + l.amount, 0);
   const overhead = totalCost * t.overheadPct;
   const margin = Math.min(0.95, Math.max(0, t.marginPct));
-  const priceBeforeVat = (totalCost + overhead) / (1 - margin);
-  const profit = priceBeforeVat - totalCost - overhead;
-  const vat = priceBeforeVat * t.vatPct;
+  const tax = taxOf(t);
+  // Non-VAT: percentage tax is a share of the price, like the margin, so the margin is kept.
+  const listPrice = (totalCost + overhead) / Math.max(0.05, 1 - margin - tax.percentageTaxPct);
+  const discount = Math.min(Math.max(0, t.discountPhp ?? 0), listPrice);
+  const priceBeforeVat = listPrice - discount;
+  const ptax = priceBeforeVat * tax.percentageTaxPct;
+  const profit = priceBeforeVat - totalCost - overhead - ptax;
+  const vat = priceBeforeVat * tax.vatPct;
   const selling = r2(priceBeforeVat + vat);
-  const factor = totalCost > 0 ? priceBeforeVat / totalCost : 1;
+  // Categories are shown at the list price; the discount is its own line.
+  const factor = totalCost > 0 ? listPrice / totalCost : 1;
 
   // Client categories: cost × factor, rounded to centavos; "Solar, wiring…" takes the remainder so
   // the lines add up exactly to the selling price.
-  const nmCost = t.peePlansPhp + t.lguPermitCfeiPhp + t.meralcoNmPhp;
+  const nmCost = t.peePlansPhp + t.lguPermitCfeiPhp + (nm ? t.meralcoNmPhp : 0);
   const vatR = r2(vat);
+  const discR = r2(discount);
   const cat = (key: CategoryKey, label: string, cost: number): ClientCategory => ({ key, label, amountPhp: r2(cost * factor) });
   const fixed = [
     cat('inverter', 'Inverter', i.inverterPhp),
     cat('battery', 'Battery', i.batteryPhp),
-    cat('netMetering', 'Net metering', nmCost),
+    nm ? cat('netMetering', 'Net metering', nmCost) : cat('permits', 'Permits & PEE plans', nmCost),
     cat('mobilization', 'Mobilization', mob),
   ];
-  const remainder = r2(selling - vatR - fixed.reduce((s, c) => s + c.amountPhp, 0));
+  const remainder = r2(selling - vatR + discR - fixed.reduce((s, c) => s + c.amountPhp, 0));
   const categories: ClientCategory[] = [
     ...fixed,
     { key: 'solarInstallation' as const, label: 'Solar, wiring, mounting, design & installation', amountPhp: remainder },
-    { key: 'vat' as const, label: t.vatPct > 0 ? `VAT ${pctTxt(t.vatPct)}` : 'VAT (not VAT-registered)', amountPhp: vatR },
-  ].filter((c) => c.amountPhp !== 0 || c.key === 'solarInstallation' || c.key === 'vat');
+    { key: 'discount' as const, label: 'Special discount', amountPhp: -discR },
+    { key: 'vat' as const, label: tax.vatPct > 0 ? `VAT ${pctTxt(tax.vatPct)}` : 'VAT (not VAT-registered)', amountPhp: vatR },
+  ].filter((c) => c.amountPhp !== 0 || c.key === 'solarInstallation' || (c.key === 'vat' && tax.mode === 'legacy'));
 
   // Milestones. Net-metering amount includes VAT.
-  const nmAmount = r2(nmCost * factor * (1 + t.vatPct));
+  // Zero export: no net-metering service, so no 4th payment; payment 3 is the rest.
+  const nmAmount = nm ? r2(nmCost * factor * (1 + tax.vatPct)) : 0;
   const nonNm = r2(selling - nmAmount);
   const p1 = r2(Math.min(t.depositPhp, selling));
   const p2 = r2(Math.max(0, nonNm * t.preInstallPct - p1));
-  const p4 = r2(nmAmount * (1 - t.energizedNmPct));
+  const p4 = nm ? r2(nmAmount * (1 - t.energizedNmPct)) : 0;
   const p3 = r2(selling - p1 - p2 - p4);
-  const milestones: Milestone[] = [
+  const allMilestones: Milestone[] = [
     { no: 1, key: 'signing', label: 'Deposit', due: 'On signing the contract', basis: 'Fixed amount', amountPhp: p1 },
     {
       no: 2,
       key: 'pre_install',
       label: 'Pre-installation',
       due: '1 day before installation',
-      basis: `${pctTxt(t.preInstallPct)} of the system price (excluding net metering service), less the deposit`,
+      basis: nm
+        ? `${pctTxt(t.preInstallPct)} of the system price (excluding net metering service), less the deposit`
+        : `${pctTxt(t.preInstallPct)} of the system price, less the deposit`,
       amountPhp: p2,
     },
     {
@@ -260,7 +306,7 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
       key: 'energized',
       label: 'System energized',
       due: '7 days after commissioning',
-      basis: `Rest of the system price + ${pctTxt(t.energizedNmPct)} of the net metering service`,
+      basis: nm ? `Rest of the system price + ${pctTxt(t.energizedNmPct)} of the net metering service` : 'Rest of the system price',
       amountPhp: p3,
     },
     {
@@ -272,6 +318,7 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
       amountPhp: p4,
     },
   ];
+  const milestones = nm ? allMilestones : allMilestones.filter((m) => m.key !== 'net_metering');
 
   const needed = r2(materials + extraBos + t.structuresPhp);
   const paidBefore = r2(p1 + p2);
@@ -289,16 +336,24 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
           ? 'above'
           : 'inside';
   const warnings: string[] = [];
-  if (t.minMarginPct != null && margin < t.minMarginPct) warnings.push(`Margin ${pctTxt(margin)} is under your minimum of ${pctTxt(t.minMarginPct)}.`);
+  const effMargin = priceBeforeVat > 0 ? profit / priceBeforeVat : 0;
+  if (t.minMarginPct != null && effMargin < t.minMarginPct - 1e-9) warnings.push(`Margin ${pctTxt(effMargin)} is under your minimum of ${pctTxt(t.minMarginPct)}.`);
   if (kwpRange === 'below') warnings.push(`Price per kWp ${peso(pricePerKwp)} is below your range (from ${peso(t.pricePerKwpMinPhp!)}).`);
   if (kwpRange === 'above') warnings.push(`Price per kWp ${peso(pricePerKwp)} is above your range (up to ${peso(t.pricePerKwpMaxPhp!)}).`);
   if (short > 0) warnings.push(`Short by ${peso(short)} — raise deposit or payment 2 %.`);
+  if (discount > 0 && profit < 0) warnings.push(`The ${peso(discount)} discount is more than your profit: this job loses ${peso(-profit)}.`);
+  else if (discount > 0) warnings.push(`Discount ${peso(discount)} comes out of your profit (now ${peso(profit)}).`);
 
   return {
     costLines: lines.map((l) => ({ key: l.key, label: l.label, basis: l.basis, amountPhp: r2(l.amount) })),
     totalCostPhp: r2(totalCost),
     overheadPhp: r2(overhead),
     profitPhp: r2(profit),
+    listPriceBeforeVatPhp: r2(listPrice),
+    discountPhp: discR,
+    percentageTaxPhp: r2(ptax),
+    netMetering: nm,
+    taxMode: tax.mode,
     priceBeforeVatPhp: r2(priceBeforeVat),
     vatPhp: vatR,
     sellingPricePhp: selling,
@@ -330,8 +385,8 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
         }
       : null,
     profit: {
-      grossProfitPhp: r2(priceBeforeVat - totalCost),
-      grossProfitPct: priceBeforeVat > 0 ? (priceBeforeVat - totalCost) / priceBeforeVat : 0,
+      grossProfitPhp: r2(priceBeforeVat - ptax - totalCost),
+      grossProfitPct: priceBeforeVat > 0 ? (priceBeforeVat - ptax - totalCost) / priceBeforeVat : 0,
       netProfitPhp: r2(profit),
       netProfitPct: priceBeforeVat > 0 ? profit / priceBeforeVat : 0,
       pricePerKwpPhp: r2(pricePerKwp),
@@ -362,6 +417,10 @@ export interface ClientPricing {
   milestones: Milestone[];
   maintenance: TurnkeyPricing['maintenance'];
   guarantee: TurnkeyPricing['guarantee'];
+  /** False: zero export, no net-metering service in the price (3 Dec 2026; absent on older quotes = true). */
+  netMetering?: boolean;
+  /** One line about tax for the client, e.g. "VAT-exempt sale: we are not VAT-registered (non-VAT)." */
+  taxNote?: string | null;
 }
 
 export const clientPricing = (p: TurnkeyPricing, t: PricingTerms, workmanship?: string): ClientPricing => ({
@@ -372,6 +431,13 @@ export const clientPricing = (p: TurnkeyPricing, t: PricingTerms, workmanship?: 
   milestones: p.milestones,
   maintenance: p.maintenance,
   guarantee: p.guarantee,
+  netMetering: p.netMetering,
+  taxNote:
+    p.taxMode === 'non-vat'
+      ? 'No VAT: we are not VAT-registered (non-VAT), so no VAT is added to this price.'
+      : p.taxMode === 'vat' && p.vatPhp > 0
+        ? `Price includes ${pctTxt(t.vatPct)} VAT (${peso(p.vatPhp)}).`
+        : null,
 });
 
 const num = (x: unknown, min: number, max: number): number | undefined =>
@@ -393,6 +459,7 @@ export function parsePricingTerms(x: unknown, base: PricingTerms = DEFAULT_PRICI
     'contingencyPct',
     'overheadPct',
     'vatPct',
+    'percentageTaxPct',
     'preInstallPct',
     'energizedNmPct',
     'maintenanceAnnualPct',
@@ -417,6 +484,7 @@ export function parsePricingTerms(x: unknown, base: PricingTerms = DEFAULT_PRICI
     'firstYearMaintenancePhp',
     'depositPhp',
     'structuresPhp',
+    'discountPhp',
   ];
   for (const k of amounts) {
     if (o[k] == null) continue;
@@ -439,6 +507,11 @@ export function parsePricingTerms(x: unknown, base: PricingTerms = DEFAULT_PRICI
     out.mobilizationTier = o.mobilizationTier as MobilizationTier;
   }
   if (o.firstYearMaintenanceFree != null) out.firstYearMaintenanceFree = o.firstYearMaintenanceFree === true;
+  if (o.netMetering != null) out.netMetering = o.netMetering !== false;
+  if (o.taxMode != null) {
+    if (o.taxMode !== 'vat' && o.taxMode !== 'non-vat') return "pricing.taxMode must be 'vat' or 'non-vat'";
+    out.taxMode = o.taxMode;
+  } else if (o.vatPct === 0) delete out.taxMode; // saved before 3 Dec 2026 with VAT 0: priced exactly as then
   for (const k of ['minMarginPct'] as const) {
     if (o[k] === null) delete out[k];
     else if (o[k] != null) {

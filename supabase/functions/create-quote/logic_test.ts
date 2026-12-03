@@ -185,3 +185,22 @@ Deno.test('turnkey pricing (doc 07): client categories, milestones and columns; 
   const out = Deno.env.get('QUOTE_PDF_OUT_TURNKEY');
   if (out) await Deno.writeFile(out, bytes);
 });
+
+Deno.test('revised quote (3 Dec 2026): zero export, non-VAT, discount; PDF says Rev 2', async () => {
+  const r = parseRequest({ ...body, pricing: { netMetering: false, taxMode: 'non-vat', discountPhp: 20000 } }, '2026-12-03');
+  assert(typeof r !== 'string');
+  const { rows, ids } = revBRows();
+  const input = quoteInput(ids.Better!, rows, r.terms, 'Q-261203-REV2');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  const cp = doc.clientPricing! as unknown as { categories: { key: string; amountPhp: number }[]; milestones: unknown[]; netMetering: boolean; taxNote: string };
+  assertEquals(cp.milestones.length, 3);
+  assertEquals(cp.netMetering, false);
+  assert(!cp.categories.some((c) => c.key === 'vat' || c.key === 'netMetering'));
+  assertEquals(cp.categories.find((c) => c.key === 'discount')?.amountPhp, -20000);
+  assertMatch(cp.taxNote, /not VAT-registered/);
+  const bytes = await renderQuotePdf({ ...doc, revision: { no: 2, replaces: 'Q-261201-ABCD' } });
+  assertMatch(new TextDecoder().decode(bytes.slice(0, 5)), /%PDF-/);
+  const out = Deno.env.get('QUOTE_PDF_OUT_REV2');
+  if (out) await Deno.writeFile(out, bytes);
+});

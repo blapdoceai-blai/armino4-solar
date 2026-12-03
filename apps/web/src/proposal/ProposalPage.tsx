@@ -8,7 +8,7 @@ import { MoneyStory, RequestForm, StickyBar } from './MoneyStory';
 import { SignaturePad } from './SignaturePad';
 import { longDate, methodName, type Label, type PublicOption, type PublicProposal } from './view';
 
-const peso = (x: number) => '₱' + Math.round(x).toLocaleString('en-PH');
+const peso = (x: number) => (x < 0 ? '−₱' : '₱') + Math.abs(Math.round(x)).toLocaleString('en-PH');
 const peso2 = (x: number) => '₱' + x.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 
@@ -183,6 +183,15 @@ export function ProposalPage({ token }: { token: string }) {
 
 function StatusBanner({ data, backFromPayment }: { data: PublicProposal; backFromPayment: boolean }) {
   const a = data.accepted;
+  if (data.status === 'withdrawn' && data.replacedBy)
+    return (
+      <div className="banner warn">
+        {data.content.company.name} sent you a revised proposal that replaces this one.{' '}
+        <a href={data.replacedBy}>
+          <strong>Open the revised proposal</strong>
+        </a>
+      </div>
+    );
   if (data.status === 'withdrawn') return <div className="banner warn">{data.content.company.name} has withdrawn this proposal. Please contact them for a new one.</div>;
   if (data.status === 'expired') return <div className="banner warn">This proposal expired on {longDate(data.content.validUntil)}. Please ask {data.content.company.name} for an updated one.</div>;
   if (data.status === 'paid' && a && data.paid)
