@@ -7,7 +7,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PriceEntry } from '@armino4/solar-engine';
-import { setOffers } from '../state';
+import { addCatalogSpecs, setOffers } from '../state';
 
 export interface PriceRow {
   catalog_item_id: string;
@@ -24,6 +24,8 @@ export interface ItemRow {
   engine_key: string | null;
   brand: string | null;
   model: string | null;
+  type?: string;
+  specs?: unknown;
 }
 
 /** Database rows to the engine's price entries (mirrors supabase/functions/save-design/logic.ts). */
@@ -66,9 +68,11 @@ let loading: Promise<number> | null = null;
 export function ensurePrices(db: SupabaseClient): Promise<number> {
   loading ??= (async () => {
     const [items, prices] = await Promise.all([
-      all<ItemRow>(db, 'catalog_items', 'id, engine_key, brand, model'),
+      all<ItemRow>(db, 'catalog_items', 'id, engine_key, brand, model, type, specs'),
       all<PriceRow>(db, 'latest_prices', 'catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description, min_qty'),
     ]);
+    // Supplier products whose datasheets were read (migration 50) join the equipment lists.
+    addCatalogSpecs(items.map((i) => ({ type: i.type ?? '', engine_key: i.engine_key, specs: i.specs })));
     const offers = offersFromRows(prices, items);
     setOffers(offers);
     return offers.length;

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { DatasheetReviewList } from './DatasheetReview';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../cloud/api';
 import {
@@ -36,6 +37,13 @@ export function SuppliersScreen({ db, profile }: { db: SupabaseClient; profile: 
       {canEdit && <InviteCard db={db} company={profile.companyName} />}
       <SupplierList db={db} />
       {admin && <AdminCard db={db} />}
+      {admin && (
+        <DatasheetReviewList
+          db={db}
+          title="Datasheet specs to check"
+          intro="Supplier panels, inverters and batteries. Each datasheet is read automatically; compare the values with the PDF and mark them checked. Until then designs show a “specs not checked” warning on the safety checks."
+        />
+      )}
     </div>
   );
 }
@@ -340,7 +348,7 @@ function AdminCard({ db }: { db: SupabaseClient }) {
             </button>
           </div>
           {(p.type === 'panel' || p.type === 'inverter' || p.type === 'battery') && (
-            <small className="muted">Approving lets installers see it. Designs use it only after its datasheet specs are added to the catalog, so the safety checks can run.</small>
+            <small className="muted">Approving lets installers see it. Designs can use it once its datasheet specs are read, with a warning until they are checked below.</small>
           )}
         </div>
       ))}

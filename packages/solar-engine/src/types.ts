@@ -110,6 +110,8 @@ export interface PanelSpec {
   lengthMm: number;
   widthMm: number;
   tier1: boolean;
+  /** True while the values are an automatic datasheet reading nobody has checked yet (2026-12-04). */
+  specsUnverified?: boolean;
 }
 
 export interface InverterSpec {
@@ -176,6 +178,8 @@ export interface BatterySpec {
   dodPct?: number;
   /** Product warranty, years. */
   warrantyYears?: number;
+  /** True while the values are an automatic datasheet reading nobody has checked yet (2026-12-04). */
+  specsUnverified?: boolean;
 }
 
 export interface Surface {

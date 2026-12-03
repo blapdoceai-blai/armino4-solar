@@ -131,6 +131,21 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
   else push({ code: 'BRAND_PANEL', status: 'pass', value: panel.brand, message: `${panel.brand} is BNEF Tier 1.` });
   if (!inv.tier1OrKnownBrand) push({ code: 'BRAND_INVERTER', status: 'warn', value: inv.brand, message: `Inverter brand ${inv.brand} is unknown — verify PH warranty support.` });
 
+  // Specs read automatically from a datasheet (or a best reading) that nobody has checked yet (2026-12-04).
+  // The other checks run on them, so a misread Voc or MPPT range could pass a string that is unsafe.
+  const unchecked = [
+    panel.specsUnverified ? `panel ${panel.model}` : null,
+    inv.specsUnverified ? `inverter ${inv.model}` : null,
+    c.battery?.specsUnverified ? `battery ${c.battery.model}` : null,
+  ].filter((x): x is string => !!x);
+  if (unchecked.length)
+    push({
+      code: 'SPECS_UNVERIFIED',
+      status: 'warn',
+      value: unchecked.length,
+      message: `Specs not checked against the datasheet yet: ${unchecked.join('; ')}. The safety checks use them as read, so have them checked before this goes to the client.`,
+    });
+
   // PV-to-inverter
   const kwp = (c.totalPanels * panel.watts) / 1000;
   push({

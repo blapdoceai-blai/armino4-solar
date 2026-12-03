@@ -1,0 +1,145 @@
+/**
+ * Datasheet reader (migration 50, 2026-12-04). A supplier's new panel, inverter or battery comes with a
+ * datasheet; the read-datasheet function reads it with Claude and saves the specs UNVERIFIED. The ARMINO4
+ * team or the supplier then checks them side by side with the PDF here and marks them checked.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  emptyReading,
+  readingCanBeVerified,
+  specFromReading,
+  type DatasheetItemType,
+  type DatasheetReading,
+  type SpecFromReading,
+  type SpecProblem,
+} from '@armino4/solar-engine';
+import { SUPPLIER_FILES_BUCKET, datasheetProblem, safeFileName } from './suppliers';
+
+export type SpecsReview = 'none' | 'unverified' | 'checked';
+
+export interface Evidence {
+  field: string;
+  page: number | null;
+  printed: string;
+}
+
+export interface ReviewItem {
+  id: string;
+  type: DatasheetItemType;
+  brand: string;
+  model: string;
+  status: 'approved' | 'pending' | 'rejected';
+  supplierName: string | null;
+  datasheetPath: string | null;
+  specsReview: SpecsReview;
+  /** What the review form shows: the last reading, or one rebuilt from the saved specs. */
+  reading: DatasheetReading;
+  problems: SpecProblem[];
+  specsSource: string | null;
+  checkedAs: 'armino4' | 'supplier' | null;
+  checkedAt: string | null;
+  lastReadAt: string | null;
+  lastReadStatus: 'done' | 'failed' | null;
+  lastReadError: string | null;
+  /** Page and printed text per reading field, from the last automatic read. */
+  evidence: Record<string, Evidence>;
+}
+
+const snakeToCamel = (f: string) => f.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
+
+/** A reading rebuilt from saved engine specs (products typed in before this screen existed). */
+export function readingFromSpecs(type: DatasheetItemType, s: Record<string, unknown>): DatasheetReading {
+  const n = (k: string) => (typeof s[k] === 'number' ? (s[k] as number) : null);
+  const r = emptyReading(type) as unknown as Record<string, unknown>;
+  for (const k of Object.keys(r)) if (n(k) != null) r[k] = n(k);
+  if (type === 'inverter') {
+    const range = s.mpptRangeV as [number, number] | undefined;
+    const bat = s.batteryVoltageRangeV as [number, number] | undefined;
+    Object.assign(r, {
+      phase: s.phase ?? null,
+      batteryType: s.batteryClass ?? (s.phase ? 'none' : null),
+      mpptMinV: range?.[0] ?? null,
+      mpptMaxV: range?.[1] ?? null,
+      batteryVoltageMinV: bat?.[0] ?? null,
+      batteryVoltageMaxV: bat?.[1] ?? null,
+      maxPvKw: n('maxPvKwp'),
+      mppts: Array.isArray(s.mppts) ? s.mppts : null,
+    });
+  }
+  if (type === 'battery') Object.assign(r, { ip: s.ip ?? null, inverterBrandsListed: Array.isArray(s.inverterBrandsListed) ? s.inverterBrandsListed : null });
+  return r as unknown as DatasheetReading;
+}
+
+export async function reviewQueue(db: SupabaseClient): Promise<ReviewItem[]> {
+  const { data, error } = await db.rpc('datasheet_review_queue');
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => {
+    const type = r.type as DatasheetItemType;
+    const specs = (r.specs as Record<string, unknown> | null) ?? {};
+    const reading = (r.specs_reading as DatasheetReading | null) ?? (Object.keys(specs).length ? readingFromSpecs(type, specs) : emptyReading(type));
+    const ex = r.last_extraction as { evidence?: Evidence[] } | null;
+    const evidence: Record<string, Evidence> = {};
+    for (const e of ex?.evidence ?? []) evidence[snakeToCamel(e.field)] ??= e;
+    return {
+      id: r.id as string,
+      type,
+      brand: String(r.brand ?? ''),
+      model: String(r.model ?? ''),
+      status: r.status as ReviewItem['status'],
+      supplierName: (r.supplier_name as string | null) ?? null,
+      datasheetPath: (r.datasheet_path as string | null) ?? null,
+      specsReview: (r.specs_review as SpecsReview) ?? 'none',
+      reading,
+      problems: (r.specs_problems as SpecProblem[] | null) ?? [],
+      specsSource: (r.specs_source as string | null) ?? null,
+      checkedAs: (r.specs_checked_as as ReviewItem['checkedAs']) ?? null,
+      checkedAt: (r.specs_checked_at as string | null) ?? null,
+      lastReadAt: (r.last_read_at as string | null) ?? null,
+      lastReadStatus: (r.last_read_status as ReviewItem['lastReadStatus']) ?? null,
+      lastReadError: (r.last_read_error as string | null) ?? null,
+      evidence,
+    };
+  });
+}
+
+/** Reads the product's datasheet with Claude (about a minute). Returns the error text, or null when done. */
+export async function readDatasheet(db: SupabaseClient, itemId: string): Promise<string | null> {
+  const { error } = await db.functions.invoke('read-datasheet', { body: { item_id: itemId } });
+  if (!error) return null;
+  try {
+    const body = await (error as { context?: Response }).context?.json();
+    if (body?.error) return body.error as string;
+  } catch {
+    /* keep the generic message */
+  }
+  return error.message.includes('Failed to send') || error.message.includes('non-2xx')
+    ? 'The datasheet reader is not available yet. Type the values in.'
+    : error.message;
+}
+
+/** The engine spec and problems for what is in the form now. */
+export function checkReading(item: Pick<ReviewItem, 'type' | 'brand' | 'model'>, reading: DatasheetReading): SpecFromReading<Record<string, unknown>> {
+  return specFromReading(item.type, reading, { id: 'pending', brand: item.brand, model: item.model }) as unknown as SpecFromReading<Record<string, unknown>>;
+}
+
+export async function saveSpecs(db: SupabaseClient, item: ReviewItem, reading: DatasheetReading, checked: boolean): Promise<void> {
+  const built = checkReading(item, reading);
+  if (!built.spec) throw new Error(built.problems.find((p) => p.level === 'missing')?.message ?? 'Fill in the values marked in red.');
+  if (checked && !readingCanBeVerified(built)) throw new Error('Fix the values marked in red before marking the specs checked.');
+  const { error } = await db.rpc('save_datasheet_specs', { p_item: item.id, p_reading: reading, p_specs: built.spec, p_problems: built.problems, p_checked: checked });
+  if (error) throw new Error(error.message);
+}
+
+/** Uploads a new datasheet for a product the supplier added (wrong file, newer version). */
+export async function replaceDatasheet(db: SupabaseClient, supplierId: string, itemId: string, file: File): Promise<void> {
+  const bad = datasheetProblem(file);
+  if (bad) throw new Error(bad);
+  const path = `${supplierId}/${Date.now()}-${safeFileName(file.name)}`;
+  const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  if (up.error) throw new Error(up.error.message);
+  const { error } = await db.rpc('replace_product_datasheet', { p_item: itemId, p_datasheet_path: path });
+  if (error) {
+    await db.storage.from(SUPPLIER_FILES_BUCKET).remove([path]);
+    throw new Error(error.message);
+  }
+}

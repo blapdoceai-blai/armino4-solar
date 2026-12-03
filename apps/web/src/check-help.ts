@@ -123,6 +123,11 @@ const HELP: Record<string, CheckHelp> = {
     why: 'Battery warranty and safety depend on the maker.',
     fix: 'Pick a known brand, or explain the choice to the client.',
   },
+  SPECS_UNVERIFIED: {
+    what: 'Whether the panel, inverter and battery specs were checked against the datasheet by a person.',
+    why: 'Specs read automatically from a datasheet can be misread. A wrong Voc or MPPT range could let an unsafe string pass the other checks.',
+    fix: 'Ask the ARMINO4 team or the supplier to check the specs side by side with the datasheet, or pick equipment whose specs are checked.',
+  },
 };
 
 export function checkHelp(code: string): CheckHelp | undefined {

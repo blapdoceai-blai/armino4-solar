@@ -26,6 +26,8 @@ import {
   type SupplierDetails,
 } from '../cloud/suppliers';
 import { SupplierClaims } from './SupplierClaims';
+import { DatasheetReviewList } from '../screens/DatasheetReview';
+import { readDatasheet } from '../cloud/datasheets';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blank: SupplierDetails = { name: '', address: '', contact: '', phone: '', email: '', tin: '', website: '', fullName: '' };
@@ -122,11 +124,13 @@ export function SupplierRegister({ db, token, isSupplier, onDone, signOut }: { d
   );
 }
 
-type View = 'prices' | 'claims' | 'add' | 'company';
+type View = 'prices' | 'products' | 'claims' | 'add' | 'company';
 
 /** The supplier's whole app: its price list, products to add, company details. Nothing of the installers. */
 export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseClient; supplier: MySupplier; signOut: () => void; refresh: () => Promise<void> }) {
   const [view, setView] = useState<View>('prices');
+  // The product just added, opened on "My products" after its datasheet is read.
+  const [openProduct, setOpenProduct] = useState<string | null>(null);
   // New claims waiting for an answer, for the tab label (migration 46; zero when not set up).
   const [newClaims, setNewClaims] = useState(0);
   useEffect(() => {
@@ -160,6 +164,7 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
         {(
           [
             ['prices', 'Price list'],
+            ['products', 'My products'],
             ['claims', newClaims ? `Warranty claims (${newClaims})` : 'Warranty claims'],
             ['add', 'Add a product'],
             ['company', 'Company'],
@@ -173,7 +178,25 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
       <main>
         {view === 'prices' && <PriceList db={db} supplier={supplier} />}
         {view === 'claims' && <SupplierClaims db={db} supplier={supplier} onCount={setNewClaims} />}
-        {view === 'add' && <AddProduct db={db} supplier={supplier} onAdded={() => setView('prices')} />}
+        {view === 'products' && (
+          <DatasheetReviewList
+            db={db}
+            supplierId={supplier.id}
+            openId={openProduct}
+            title="My products"
+            intro="Panels, inverters and batteries you added. We read each datasheet automatically; please compare the values with your datasheet and mark them checked. Installers see a product once our team approves it, with a warning until its specs are checked."
+          />
+        )}
+        {view === 'add' && (
+          <AddProduct
+            db={db}
+            supplier={supplier}
+            onAdded={(id, read) => {
+              setOpenProduct(read ? id : null);
+              setView(read ? 'products' : 'prices');
+            }}
+          />
+        )}
         {view === 'company' && <CompanyCard db={db} supplier={supplier} refresh={refresh} />}
       </main>
     </div>
@@ -422,7 +445,7 @@ function PriceRow({
   );
 }
 
-function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: MySupplier; onAdded: () => void }) {
+function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: MySupplier; onAdded: (id: string, read: boolean) => void }) {
   const [type, setType] = useState<CatalogType>('panel');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
@@ -436,8 +459,8 @@ function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: M
       <h2>Add a product</h2>
       <p className="muted small">
         For a product that isn't in the price list yet. Our team checks it first. Panels, inverters and batteries need the datasheet, because every design runs
-        safety checks on the real voltages and currents. Brands we don't know yet are flagged to installers until their Philippine warranty support is
-        confirmed.
+        safety checks on the real voltages and currents: we read the values from it automatically, and you check them. Brands we don't know yet are flagged to
+        installers until their Philippine warranty support is confirmed.
       </p>
       <div className="supplier-fields">
         <label>
@@ -475,12 +498,17 @@ function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: M
           setBusy(true);
           setMsg(null);
           try {
-            await submitProduct(db, supplier.id, { type, brand, model, note }, file);
+            const id = await submitProduct(db, supplier.id, { type, brand, model, note }, file);
             setBrand('');
             setModel('');
             setNote('');
             setFile(null);
-            onAdded();
+            if (major && file) {
+              setMsg({ ok: true, text: 'Sent. Reading the datasheet… (about a minute)' });
+              // A failed read is shown on "My products"; the supplier can type the values in there.
+              await readDatasheet(db, id);
+            }
+            onAdded(id, major && !!file);
           } catch (e) {
             setMsg({ ok: false, text: (e as Error).message });
           } finally {
@@ -488,7 +516,7 @@ function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: M
           }
         }}
       >
-        Send for review
+        {busy && major ? 'Sending and reading the datasheet…' : 'Send for review'}
       </button>
     </section>
   );
