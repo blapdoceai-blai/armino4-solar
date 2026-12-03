@@ -267,7 +267,7 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<
       lines.forEach((l, i) => w.page.drawText(l, { x: M + 12, y: w.y - 8 - i * 10, size: 8, font: f, color: MUTED }));
       w.y -= lines.length * 10 + 4;
     }
-    w.text('The payments add up to the total price. Net metering service amounts include VAT.', M, 7.5, { color: MUTED });
+    w.text('The payments add up to the total price. Net metering amounts include VAT.', M, 7.5, { color: MUTED });
 
     w.heading('Maintenance plan');
     w.text(cp.maintenance.text, M, 9.5);

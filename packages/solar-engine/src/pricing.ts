@@ -228,7 +228,7 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
   const fixed = [
     cat('inverter', 'Inverter', i.inverterPhp),
     cat('battery', 'Battery', i.batteryPhp),
-    cat('netMetering', 'Net metering service (plans, permit, CFEI, Meralco)', nmCost),
+    cat('netMetering', 'Net metering', nmCost),
     cat('mobilization', 'Mobilization', mob),
   ];
   const remainder = r2(selling - vatR - fixed.reduce((s, c) => s + c.amountPhp, 0));
