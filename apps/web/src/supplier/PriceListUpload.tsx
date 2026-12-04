@@ -1,6 +1,8 @@
 /**
  * "Upload your price list" on the supplier's Price list tab (migration 60): one read of the supplier's usual
  * list (PDF, photo or Excel), each line matched to a listed product, old and new price side by side, then Save.
+ * With `team`, the ARMINO4 team uploads a typed-in supplier's list from the installer Suppliers tab (migration 61):
+ * same read and review, saved as that supplier's shared prices.
  */
 import { useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
@@ -10,13 +12,14 @@ import {
   priceProblem,
   saveMyPrice,
   submitProduct,
+  teamSaveSupplierPrice,
   withVat,
   type CatalogEntry,
   type CatalogType,
   type MyPrice,
   type MySupplier,
 } from '../cloud/suppliers';
-import { PRICE_LIST_ACCEPT, readPriceListFile, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
+import { PRICE_LIST_ACCEPT, priceListFolder, readPriceListFile, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MAJOR: CatalogType[] = ['panel', 'inverter', 'battery'];
@@ -32,19 +35,22 @@ interface Row {
 export function PriceListUpload({
   db,
   supplier,
+  team = false,
   catalog,
   prices,
   reload,
   onAddDatasheet,
 }: {
   db: SupabaseClient;
-  supplier: MySupplier;
+  supplier: Pick<MySupplier, 'id' | 'name'>;
+  /** The ARMINO4 team uploads a typed-in supplier's list (no supplier account). */
+  team?: boolean;
   catalog: CatalogEntry[];
   /** This supplier's public prices by product. */
   prices: Map<string, MyPrice>;
   reload: () => Promise<void>;
   /** Opens "Add a product" for a panel, inverter or battery that isn't listed. */
-  onAddDatasheet: () => void;
+  onAddDatasheet?: () => void;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -67,10 +73,10 @@ export function PriceListUpload({
 
   const upload = async (f: File) => {
     setBusy('read');
-    setMsg({ ok: true, text: 'Reading your price list… (about a minute, longer for many pages)' });
+    setMsg({ ok: true, text: `Reading ${team ? 'the' : 'your'} price list… (about a minute, longer for many pages)` });
     setResult(null);
     try {
-      const r = await readPriceListFile(db, supplier.id, f);
+      const r = await readPriceListFile(db, priceListFolder(supplier.id, team), f);
       setResult(r);
       if (r.priceDate) setPriceDate(r.priceDate);
       setRows(
@@ -143,7 +149,7 @@ export function PriceListUpload({
         continue;
       }
       try {
-        await saveMyPrice(db, input);
+        await (team ? teamSaveSupplierPrice(db, supplier.id, input) : saveMyPrice(db, input));
         saved++;
       } catch (e) {
         failed.push(`${name(r.itemId)}: ${(e as Error).message}`);
@@ -160,10 +166,11 @@ export function PriceListUpload({
 
   return (
     <div className="price-upload">
-      <h3>Upload your price list</h3>
+      <h3>{team ? `Upload ${supplier.name}'s price list` : 'Upload your price list'}</h3>
       <p className="muted small">
-        Your usual price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show your old and new
-        prices. Nothing changes until you press Save.
+        {team
+          ? "Their newest price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show the old and new prices. Nothing changes until you press Save. Every installer's next quotes use the saved prices."
+          : 'Your usual price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show your old and new prices. Nothing changes until you press Save.'}
       </p>
       <label className="small">
         Price list (PDF, photo or Excel, up to 10 MB)
@@ -174,7 +181,7 @@ export function PriceListUpload({
         <>
           {result.notes.length > 0 && (
             <div className="banner warn small">
-              Notes from reading your list:
+              Notes from reading {team ? 'the' : 'your'} list:
               <ul>
                 {result.notes.map((n, i) => (
                   <li key={i}>{n}</li>
@@ -193,7 +200,7 @@ export function PriceListUpload({
             </label>
             {needVat && (
               <label>
-                Your list doesn't say about VAT. These prices:
+                {team ? 'The' : 'Your'} list doesn't say about VAT. These prices:
                 <select defaultValue="" onChange={(e) => setRows((rs) => rs.map((r) => (r.vat === '' ? { ...r, vat: e.target.value as Row['vat'] } : r)))}>
                   <option value="" disabled>
                     Choose…
@@ -209,9 +216,9 @@ export function PriceListUpload({
               <thead>
                 <tr>
                   <th>Save</th>
-                  <th>On your list</th>
+                  <th>{team ? 'On the list' : 'On your list'}</th>
                   <th>Product</th>
-                  <th>Your price now</th>
+                  <th>{team ? 'Price now' : 'Your price now'}</th>
                   <th>New price</th>
                   <th>VAT</th>
                 </tr>
@@ -248,11 +255,17 @@ export function PriceListUpload({
                         {!r.itemId &&
                           (major ? (
                             <div>
-                              <button className="link" onClick={onAddDatasheet}>
-                                Add its datasheet
-                              </button>{' '}
+                              {onAddDatasheet ? (
+                                <button className="link" onClick={onAddDatasheet}>
+                                  Add its datasheet
+                                </button>
+                              ) : (
+                                <span>Add its datasheet under “Datasheet specs to check”, then upload the list again.</span>
+                              )}{' '}
                               <span className="muted">(panels, inverters and batteries need it for the safety checks)</span>
                             </div>
+                          ) : team ? (
+                            <div className="muted">Pick the product above, or leave it out.</div>
                           ) : (
                             <div>
                               <button className="link" disabled={!!busy} onClick={() => void addProduct(i)}>

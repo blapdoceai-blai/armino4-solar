@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { Fragment, useCallback, useEffect, useState } from 'react';
+import { PriceListUpload } from '../supplier/PriceListUpload';
 import { DatasheetReviewList } from './DatasheetReview';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../cloud/api';
@@ -14,11 +15,15 @@ import {
   isPlatformAdmin,
   listSupplierInvites,
   revokeSupplierInvite,
+  supplierCatalog,
   supplierFileUrl,
   supplierInviteMessage,
   supplierLink,
+  teamSupplierPrices,
+  type CatalogEntry,
   type AdminSupplier,
   type InstallerSupplier,
+  type MyPrice,
   type PendingProduct,
   type SupplierInvite,
 } from '../cloud/suppliers';
@@ -35,7 +40,7 @@ export function SuppliersScreen({ db, profile }: { db: SupabaseClient; profile: 
   return (
     <div className="stack">
       {canEdit && <InviteCard db={db} company={profile.companyName} />}
-      <SupplierList db={db} />
+      <SupplierList db={db} admin={admin} />
       {admin && <AdminCard db={db} />}
       {admin && (
         <DatasheetReviewList
@@ -157,14 +162,21 @@ export function InviteCard({ db, company, onChange }: { db: SupabaseClient; comp
   );
 }
 
-export function SupplierList({ db }: { db: SupabaseClient }) {
+/** `admin`: the ARMINO4 team may upload a typed-in supplier's newest price list (migration 61). */
+export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?: boolean }) {
   const [rows, setRows] = useState<InstallerSupplier[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
+  const [uploadFor, setUploadFor] = useState<string | null>(null);
+  const load = useCallback(
+    () =>
+      installerSuppliers(db)
+        .then(setRows)
+        .catch((e: Error) => setErr(e.message)),
+    [db],
+  );
   useEffect(() => {
-    installerSuppliers(db)
-      .then(setRows)
-      .catch((e: Error) => setErr(e.message));
-  }, [db]);
+    void load();
+  }, [load]);
   return (
     <section className="card">
       <h2>Suppliers</h2>
@@ -190,8 +202,10 @@ export function SupplierList({ db }: { db: SupabaseClient }) {
             <tbody>
               {rows.map((s) => {
                 const f = freshness(s);
+                const canUpload = admin && !s.registered && !s.own;
                 return (
-                  <tr key={s.id}>
+                  <Fragment key={s.id}>
+                  <tr>
                     <td>
                       <strong>{s.name}</strong>
                       <div className="row small">
@@ -218,8 +232,23 @@ export function SupplierList({ db }: { db: SupabaseClient }) {
                     <td>{shortDate(s.latestPriceDate)}</td>
                     <td>
                       <span className={`pill ${f.ok ? 'pass' : 'warn'}`}>{f.text}</span>
+                      {canUpload && (
+                        <div>
+                          <button className="link small" onClick={() => setUploadFor(uploadFor === s.id ? null : s.id)}>
+                            {uploadFor === s.id ? 'Close upload' : 'Upload price list'}
+                          </button>
+                        </div>
+                      )}
                     </td>
                   </tr>
+                  {canUpload && uploadFor === s.id && (
+                    <tr>
+                      <td colSpan={5}>
+                        <TeamPriceListUpload db={db} supplier={s} onSaved={load} />
+                      </td>
+                    </tr>
+                  )}
+                  </Fragment>
                 );
               })}
             </tbody>
@@ -227,6 +256,40 @@ export function SupplierList({ db }: { db: SupabaseClient }) {
         </div>
       )}
     </section>
+  );
+}
+
+/** ARMINO4 team: upload a typed-in supplier's price list (same read and review as a supplier's own upload). */
+function TeamPriceListUpload({ db, supplier, onSaved }: { db: SupabaseClient; supplier: InstallerSupplier; onSaved: () => Promise<void> }) {
+  const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
+  const [prices, setPrices] = useState<Map<string, MyPrice>>(new Map());
+  const [err, setErr] = useState<string | null>(null);
+  const reload = useCallback(async () => {
+    try {
+      const [c, p] = await Promise.all([supplierCatalog(db), teamSupplierPrices(db, supplier.id)]);
+      setCatalog(c);
+      setPrices(new Map(p.map((x) => [x.itemId, x])));
+    } catch (e) {
+      setErr((e as Error).message);
+    }
+  }, [db, supplier.id]);
+  useEffect(() => {
+    void reload();
+  }, [reload]);
+  if (err) return <div className="banner fail small">{/migration|team_supplier_prices/i.test(err) ? 'Paste migration 61 in the SQL Editor first.' : err}</div>;
+  if (!catalog) return <p className="muted small">Loading…</p>;
+  return (
+    <PriceListUpload
+      db={db}
+      team
+      supplier={supplier}
+      catalog={catalog}
+      prices={prices}
+      reload={async () => {
+        await reload();
+        await onSaved();
+      }}
+    />
   );
 }
 

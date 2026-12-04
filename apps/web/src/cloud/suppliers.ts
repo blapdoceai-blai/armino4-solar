@@ -307,7 +307,15 @@ export interface MyPrice {
 }
 
 export async function mySupplierPrices(db: SupabaseClient): Promise<MyPrice[]> {
-  const rows = await rpc<Record<string, unknown>[]>(db, 'my_supplier_prices');
+  return toMyPrices(await rpc<Record<string, unknown>[]>(db, 'my_supplier_prices'));
+}
+
+/** ARMINO4 team: a typed-in supplier's current shared prices (migration 61). */
+export async function teamSupplierPrices(db: SupabaseClient, supplierId: string): Promise<MyPrice[]> {
+  return toMyPrices(await rpc<Record<string, unknown>[]>(db, 'team_supplier_prices', { p_supplier: supplierId }));
+}
+
+function toMyPrices(rows: Record<string, unknown>[] | null): MyPrice[] {
   return (rows ?? []).map((r) => ({
     itemId: r.catalog_item_id as string,
     forCompanyId: (r.for_company_id as string | null) ?? null,
@@ -349,6 +357,19 @@ export const saveMyPrice = (db: SupabaseClient, p: PriceInput) =>
   rpc<void>(db, 'save_my_price', {
     p_item: p.itemId,
     p_for_company: p.forCompanyId,
+    p_price: p.price,
+    p_vat_included: p.vatIncluded,
+    p_min_qty: p.minQty,
+    p_stock: p.stock,
+    p_price_date: p.priceDate,
+    p_valid_until: p.validUntil,
+    p_description: p.description.trim() || null,
+  });
+/** ARMINO4 team: saves a price from an uploaded list as a typed-in supplier's shared price (migration 61). */
+export const teamSaveSupplierPrice = (db: SupabaseClient, supplierId: string, p: PriceInput) =>
+  rpc<void>(db, 'team_save_supplier_price', {
+    p_supplier: supplierId,
+    p_item: p.itemId,
     p_price: p.price,
     p_vat_included: p.vatIncluded,
     p_min_qty: p.minQty,
