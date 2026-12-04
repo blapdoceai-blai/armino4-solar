@@ -181,6 +181,8 @@ export function inverterProblems(s: InverterSpec): SpecProblem[] {
     if (bLo >= bHi) out.push({ field: 'batteryVoltageMinV', level: 'error', message: `Battery voltage range ${bLo}–${bHi} V: the minimum must be below the maximum.` });
     const lv = bHi <= 70;
     if (s.batteryClass === 'LV' && !lv) out.push({ field: 'batteryType', level: 'error', message: `Battery range up to ${bHi} V is high-voltage, but the type says LV (48 V).` });
+    if (s.batteryClass === 'LV' && bHi <= 32)
+      out.push({ field: 'batteryVoltageMaxV', level: 'check', message: `Battery range ${bLo}–${bHi} V: this inverter takes a 24 V battery, not 48 V. Designs pair it only with 24 V batteries.` });
     if (s.batteryClass === 'HV' && lv) out.push({ field: 'batteryType', level: 'error', message: `Battery range ${bLo}–${bHi} V is a 48 V (LV) range, but the type says HV.` });
   }
   if (s.maxPvKwp < s.acKw) out.push({ field: 'maxPvKw', level: 'check', message: `Max PV input ${s.maxPvKwp} kW is below the AC rating ${s.acKw} kW. Check that it is the PV (DC) input power.` });
@@ -222,8 +224,8 @@ export function batteryProblems(b: BatterySpec): SpecProblem[] {
   const calc = (b.nominalV * b.ah) / 1000;
   if (Math.abs(calc - b.kwh) / b.kwh > 0.1)
     out.push({ field: 'kwh', level: 'check', message: `${b.nominalV} V × ${b.ah} Ah = ${r2(calc)} kWh, not ${b.kwh} kWh. Check whether one of them is the usable or the per-module value.` });
-  if (b.nominalV < 40 || (b.nominalV > 60 && b.nominalV < 80) || b.nominalV > 1000)
-    out.push({ field: 'nominalV', level: 'error', message: `${b.nominalV} V is neither a 48 V (LV) nor a high-voltage battery.` });
+  if (b.nominalV < 20 || (b.nominalV > 30 && b.nominalV < 40) || (b.nominalV > 60 && b.nominalV < 80) || b.nominalV > 1000)
+    out.push({ field: 'nominalV', level: 'error', message: `${b.nominalV} V is not a 24 V or 48 V (LV) or a high-voltage battery.` });
   if (b.kwh < 1 || b.kwh > 100) out.push({ field: 'kwh', level: 'error', message: `${b.kwh} kWh is outside 1–100 kWh. Type kWh, not Wh.` });
   if (b.dodPct != null && (b.dodPct < 50 || b.dodPct > 100)) out.push({ field: 'dodPct', level: 'error', message: `Depth of discharge ${b.dodPct}% is outside 50–100%.` });
   if (b.maxChargeA != null && b.maxDischargeA != null && b.maxDischargeA < b.maxChargeA * 0.5)
