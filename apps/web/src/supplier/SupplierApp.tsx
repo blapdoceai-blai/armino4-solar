@@ -29,8 +29,8 @@ import {
 } from '../cloud/suppliers';
 import { SameFileNotice, SameModelNotice, useSameModel } from '../screens/DuplicateNotice';
 import { SupplierClaims } from './SupplierClaims';
-import { DatasheetReviewList } from '../screens/DatasheetReview';
-import { readDatasheetFull, readSeries, seriesSummary } from '../cloud/datasheets';
+import { DatasheetReviewList, intakeText } from '../screens/DatasheetReview';
+import { intakeDatasheet, readSeries, seriesToRead, type SeriesModel } from '../cloud/datasheets';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blank: SupplierDetails = { name: '', address: '', contact: '', phone: '', email: '', tin: '', website: '', fullName: '' };
@@ -454,6 +454,12 @@ function PriceRow({
   );
 }
 
+type AddKind = 'datasheet' | Exclude<CatalogType, 'panel' | 'inverter' | 'battery'>;
+const ADD_KINDS: { id: AddKind; name: string }[] = [
+  { id: 'datasheet', name: 'Panel, inverter or battery (from its datasheet)' },
+  ...(CATALOG_TYPES.filter((t) => t.id !== 'panel' && t.id !== 'inverter' && t.id !== 'battery') as { id: AddKind; name: string }[]),
+];
+
 function AddProduct({
   db,
   supplier,
@@ -462,42 +468,67 @@ function AddProduct({
 }: {
   db: SupabaseClient;
   supplier: MySupplier;
-  onAdded: (id: string, read: boolean) => void;
+  onAdded: (id: string | null, read: boolean) => void;
   /** Opens the price list at an existing product (duplicate alert). */
   onAddPrice: (name: string) => void;
 }) {
-  const [type, setType] = useState<CatalogType>('panel');
+  const [kind, setKind] = useState<AddKind>('datasheet');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
   const [note, setNote] = useState('');
   const [file, setFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const major = type === 'panel' || type === 'inverter' || type === 'battery';
-  const same = useSameModel(db, brand, model);
+  const [others, setOthers] = useState<SeriesModel[]>([]);
+  const fromSheet = kind === 'datasheet';
+  const same = useSameModel(db, fromSheet ? '' : brand, fromSheet ? '' : model);
   const [sameFile, setSameFile] = useState<DuplicateProduct[] | null>(null);
+
+  const reset = () => {
+    setBrand('');
+    setModel('');
+    setNote('');
+    setFile(null);
+    setFileKey((k) => k + 1);
+  };
+
+  // Panels, inverters and batteries: only the file. The reader finds the kind, brand and every model (migration 58).
+  const sendSheet = async (allowSameFile: boolean) => {
+    if (!file) return;
+    const r = await intakeDatasheet(db, supplier.id, file, { note }, allowSameFile);
+    reset();
+    const head = intakeText(r);
+    if (r.status !== 'added') {
+      setMsg({ ok: false, text: `${head} It is listed under My products, where you can read it again or remove it and upload the right file.` });
+      return;
+    }
+    const mine = seriesToRead(r.products);
+    const theirs = r.products.filter((m) => m.action === 'other');
+    setOthers(theirs);
+    if (!mine.length) {
+      setMsg({ ok: true, text: theirs.length ? `${head} Add your price to it in your Price list.` : head });
+      return;
+    }
+    setMsg({ ok: true, text: `${head} Reading the values… (about a minute)` });
+    await readSeries(db, r.products, (d, t) => setMsg({ ok: true, text: `${head} Reading the values: ${d} of ${t} done…` }));
+    if (!theirs.length) onAdded(mine.length === 1 ? mine[0]!.id : null, true);
+    else setMsg({ ok: true, text: `${head} Check the new ones under My products, and add your price to the others in your Price list.` });
+  };
+
+  const sendOther = async (allowSameFile: boolean) => {
+    const id = await submitProduct(db, supplier.id, { type: kind as CatalogType, brand, model, note }, file, allowSameFile);
+    reset();
+    onAdded(id, false);
+  };
 
   const send = async (allowSameFile: boolean) => {
     setBusy(true);
     setMsg(null);
     setSameFile(null);
+    setOthers([]);
     try {
-      const id = await submitProduct(db, supplier.id, { type, brand, model, note }, file, allowSameFile);
-      setBrand('');
-      setModel('');
-      setNote('');
-      setFile(null);
-      if (major && file) {
-        setMsg({ ok: true, text: 'Sent. Reading the datasheet… (about a minute)' });
-        // A failed read is shown on "My products"; the supplier can type the values in there.
-        const { series } = await readDatasheetFull(db, id);
-        // A series sheet (one column per model) became one product per model: read each one.
-        if (series) {
-          const head = seriesSummary(series);
-          await readSeries(db, series, (d, t) => setMsg({ ok: true, text: `${head} Reading each one: ${d} of ${t} done…` }));
-        }
-      }
-      onAdded(id, major && !!file);
+      await (fromSheet ? sendSheet(allowSameFile) : sendOther(allowSameFile));
     } catch (e) {
       if (e instanceof SameDatasheetError) setSameFile(e.products);
       else setMsg({ ok: false, text: (e as Error).message });
@@ -510,37 +541,51 @@ function AddProduct({
     <section className="card">
       <h2>Add a product</h2>
       <p className="muted small">
-        For a product that isn't in the price list yet. Our team checks it first. Panels, inverters and batteries need the datasheet, because every design runs
-        safety checks on the real voltages and currents: we read the values from it automatically, and you check them. Brands we don't know yet are flagged to
-        installers until their Philippine warranty support is confirmed.
+        For a product that isn't in the price list yet. Our team checks it first. For panels, inverters and batteries just upload the datasheet: we work out the
+        brand and every model on it and read the values, because every design runs safety checks on the real voltages and currents. You then check them. If we
+        can't tell what the sheet is, it is held for our team instead of guessing. Brands we don't know yet are flagged to installers until their Philippine
+        warranty support is confirmed.
       </p>
       <div className="supplier-fields">
         <label>
-          Type
-          <select value={type} onChange={(e) => setType(e.target.value as CatalogType)}>
-            {CATALOG_TYPES.map((t) => (
+          What are you adding?
+          <select
+            value={kind}
+            onChange={(e) => {
+              setKind(e.target.value as AddKind);
+              setMsg(null);
+              setSameFile(null);
+            }}
+          >
+            {ADD_KINDS.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
           </select>
         </label>
+        {!fromSheet && (
+          <>
+            <label>
+              Brand
+              <input value={brand} maxLength={60} onChange={(e) => setBrand(e.target.value)} placeholder="e.g. Schneider" />
+            </label>
+            <label>
+              Model (full model code)
+              <input value={model} maxLength={120} onChange={(e) => setModel(e.target.value)} placeholder="e.g. iC60N 2P 32A" />
+            </label>
+          </>
+        )}
         <label>
-          Brand
-          <input value={brand} maxLength={60} onChange={(e) => setBrand(e.target.value)} placeholder="e.g. JA Solar" />
-        </label>
-        <label>
-          Model (full model code)
-          <input value={model} maxLength={120} onChange={(e) => setModel(e.target.value)} placeholder="e.g. JAM66D45-630/LB" />
-        </label>
-        <label>
-          Datasheet (PDF or photo, up to 10 MB){major ? ', required' : ''}
+          Datasheet (PDF or photo, up to 10 MB){fromSheet ? ', required' : ', optional'}
           <input
+            key={fileKey}
             type="file"
             accept="application/pdf,image/png,image/jpeg"
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setSameFile(null);
+              setMsg(null);
             }}
           />
         </label>
@@ -556,14 +601,24 @@ function AddProduct({
           onAction={same.status === 'approved' ? () => onAddPrice(same.name) : undefined}
         />
       )}
-      {sameFile && <SameFileNotice products={sameFile} busy={busy} onAddAnyway={() => void send(true)} />}
+      {sameFile && <SameFileNotice products={sameFile} busy={busy} label={fromSheet ? 'Read it anyway' : 'Add anyway'} onAddAnyway={() => void send(true)} />}
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
+      {others.length > 0 && (
+        <p className="small">
+          Add your price to:{' '}
+          {others.map((m) => (
+            <button key={m.id} className="link" onClick={() => onAddPrice(m.model)}>
+              {m.model}
+            </button>
+          ))}
+        </p>
+      )}
       <button
         className="primary"
-        disabled={busy || !!same || brand.trim().length < 2 || model.trim().length < 2 || (major && !file)}
+        disabled={busy || (fromSheet ? !file : !!same || brand.trim().length < 2 || model.trim().length < 2)}
         onClick={() => void send(false)}
       >
-        {busy && major ? 'Sending and reading the datasheet…' : 'Send for review'}
+        {busy && fromSheet ? 'Reading the datasheet…' : fromSheet ? 'Upload and read' : 'Send for review'}
       </button>
     </section>
   );

@@ -4,6 +4,7 @@ import { inverterFromReading, panelFromReading, type InverterReading, type Panel
 import { z } from 'zod';
 import {
   SCHEMAS,
+  IdentifySchema,
   DATASHEET_MODEL,
   DatasheetRefusedError,
   extractDatasheet,
@@ -80,6 +81,7 @@ describe('toReading', () => {
       expect(count, type).toBeLessThanOrEqual(16);
     }
     expect(unions(z.toJSONSchema(SCHEMAS.inverter))).toBeLessThanOrEqual(4);
+    expect(unions(z.toJSONSchema(IdentifySchema)), 'identify').toBe(0);
   });
   it('maps evidence field names', () => {
     expect(toReadingField('voc_v')).toBe('vocV');

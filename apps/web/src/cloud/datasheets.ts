@@ -172,6 +172,16 @@ export function seriesSummary(series: SeriesModel[]): string {
     n('kept') && `${n('kept')} already in the list (checked values kept)`,
     n('other') && `${n('other')} listed by someone else (left alone)`,
   ].filter(Boolean);
+  if (series.length === 1) {
+    const m = series[0]!;
+    const what = {
+      created: 'added',
+      read: 'already in the list, read again',
+      kept: 'already in the list (checked values kept)',
+      other: 'already in the list from someone else (left alone)',
+    }[m.action];
+    return `This datasheet is for ${m.model}: ${what}.`;
+  }
   return `This datasheet covers ${series.length} models, so each is now its own product: ${parts.join(', ')}.`;
 }
 
@@ -237,26 +247,99 @@ export async function replaceDatasheet(
   }
 }
 
-/** The ARMINO4 team adds a shared panel, inverter or battery with its datasheet (approved at once, specs read next). */
-export async function teamAddProduct(
+/** What the reader made of a datasheet sent on its own (migration 58). */
+export interface IntakeResult {
+  status: 'added' | 'held' | 'failed';
+  /** Why it was held or failed. */
+  reason: string | null;
+  type: string | null;
+  brand: string | null;
+  models: string[];
+  /** One per model: created, read (listed, not checked), kept (checked values kept), other (someone else's). */
+  products: SeriesModel[];
+}
+
+/**
+ * Only the file: uploads the datasheet and lets the reader work out the kind of product, the brand and every
+ * model on it, adding one product per model (migration 58). `folder` is TEAM_FOLDER for the ARMINO4 team (with
+ * the supplier it comes from) or the supplier's own id. A sheet the reader is not sure about is held, not guessed.
+ */
+export async function intakeDatasheet(
   db: SupabaseClient,
-  p: { type: DatasheetItemType; brand: string; model: string; supplierId: string | null },
+  folder: string,
   file: File,
+  opts: { supplierId?: string | null; note?: string },
   allowSameFile = false,
-): Promise<string> {
-  const path = await uploadCheckedDatasheet(db, TEAM_FOLDER, file, p, allowSameFile);
-  const { data, error } = await db.rpc('team_add_product', {
-    p_type: p.type,
-    p_brand: p.brand.trim(),
-    p_model: p.model.trim(),
-    p_datasheet_path: path,
-    p_supplier: p.supplierId,
+): Promise<IntakeResult> {
+  const path = await uploadCheckedDatasheet(db, folder, file, { brand: '', model: '' }, allowSameFile);
+  return sendIntake(db, path, opts, true);
+}
+
+/** Reads an uploaded datasheet again (a held one). */
+export async function retryIntake(db: SupabaseClient, path: string, supplierId: string | null): Promise<IntakeResult> {
+  return sendIntake(db, path, { supplierId }, false);
+}
+
+async function sendIntake(db: SupabaseClient, path: string, opts: { supplierId?: string | null; note?: string }, removeOnError: boolean): Promise<IntakeResult> {
+  const { data, error } = await db.functions.invoke('read-datasheet', {
+    body: { datasheet_path: path, supplier_id: opts.supplierId ?? null, note: opts.note?.trim() || null },
   });
-  if (error) {
-    await db.storage.from(SUPPLIER_FILES_BUCKET).remove([path]);
-    throw new Error(error.message);
+  if (!error && data?.intake) {
+    const i = data.intake as Record<string, unknown>;
+    return {
+      status: i.status as IntakeResult['status'],
+      reason: (i.reason as string) ?? null,
+      type: (i.type as string) ?? null,
+      brand: (i.brand as string) ?? null,
+      models: Array.isArray(i.models) ? (i.models as string[]) : [],
+      products: Array.isArray(i.products) ? (i.products as SeriesModel[]) : [],
+    };
   }
-  return data as string;
+  // Nothing was recorded: the upload is not kept.
+  if (removeOnError) await db.storage.from(SUPPLIER_FILES_BUCKET).remove([path]);
+  let msg = error?.message ?? 'The datasheet reader did not answer';
+  try {
+    const body = await (error as { context?: Response } | null)?.context?.json();
+    if (body?.error) msg = body.error as string;
+  } catch {
+    if (msg.includes('Failed to send') || msg.includes('non-2xx')) msg = 'The datasheet reader is not available right now. Try again later.';
+  }
+  throw new Error(msg);
+}
+
+/** A datasheet the reader could not place, waiting for a person (the team sees all, a supplier its own). */
+export interface HeldIntake {
+  id: string;
+  datasheetPath: string;
+  supplierId: string | null;
+  supplierName: string | null;
+  sheetProduct: string | null;
+  brand: string | null;
+  models: string[];
+  reason: string | null;
+  createdAt: string;
+}
+
+export async function heldIntakes(db: SupabaseClient): Promise<HeldIntake[]> {
+  const { data, error } = await db.rpc('held_datasheet_intakes');
+  if (error) throw new Error(error.message);
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: r.id as string,
+    datasheetPath: r.datasheet_path as string,
+    supplierId: (r.supplier_id as string) ?? null,
+    supplierName: (r.supplier_name as string) ?? null,
+    sheetProduct: (r.sheet_product as string) ?? null,
+    brand: (r.brand as string) ?? null,
+    models: Array.isArray(r.models) ? (r.models as string[]) : [],
+    reason: (r.reason as string) ?? null,
+    createdAt: r.created_at as string,
+  }));
+}
+
+/** Clears a held datasheet from the list (after reading it again, or when it was the wrong file). */
+export async function dismissIntake(db: SupabaseClient, id: string): Promise<void> {
+  const { error } = await db.rpc('dismiss_datasheet_intake', { p_id: id });
+  if (error) throw new Error(error.message);
 }
 
 /** The ARMINO4 team removes a product added by mistake (migration 57): it leaves every list. */
