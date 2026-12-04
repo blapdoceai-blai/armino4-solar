@@ -6,8 +6,19 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readingCanBeVerified, readingFieldLabel, type DatasheetItemType, type DatasheetReading, type MpptReading, type SpecProblem } from '@armino4/solar-engine';
-import { TEAM_FOLDER, checkReading, productName, readDatasheet, replaceDatasheet, reviewQueue, saveSpecs, teamAddProduct, type ReviewItem } from '../cloud/datasheets';
-import { supplierFileUrl } from '../cloud/suppliers';
+import {
+  TEAM_FOLDER,
+  checkReading,
+  productName,
+  readDatasheet,
+  replaceDatasheet,
+  reviewQueue,
+  saveSpecs,
+  setProductSupplier,
+  teamAddProduct,
+  type ReviewItem,
+} from '../cloud/datasheets';
+import { adminSuppliers, supplierFileUrl } from '../cloud/suppliers';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
 
@@ -119,6 +130,11 @@ export function DatasheetReviewList({
     void load();
   }, [load]);
   useEffect(() => setOpen(openId ?? null), [openId]);
+  // The team picks which supplier a product comes from.
+  const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
+  useEffect(() => {
+    if (team) void adminSuppliers(db).then((rows) => setSuppliers(rows.map((x) => ({ id: x.id, name: x.name }))), () => setSuppliers([]));
+  }, [db, team]);
 
   const current = items?.find((x) => x.id === open) ?? null;
   return (
@@ -129,6 +145,7 @@ export function DatasheetReviewList({
       {team && !current && (
         <TeamAddProduct
           db={db}
+          suppliers={suppliers}
           onAdded={async (id) => {
             await load();
             setOpen(id);
@@ -143,6 +160,7 @@ export function DatasheetReviewList({
             <thead>
               <tr>
                 <th>Product</th>
+                {!supplierId && <th>Supplier</th>}
                 <th>Specs</th>
                 <th>Listing</th>
                 <th />
@@ -157,11 +175,9 @@ export function DatasheetReviewList({
                       <strong>
                         {productName(it.brand, it.model)}
                       </strong>
-                      <div className="muted small">
-                        {it.type}
-                        {it.supplierName && !supplierId ? ` · ${it.supplierName}` : ''}
-                      </div>
+                      <div className="muted small">{it.type}</div>
                     </td>
+                    {!supplierId && <td className="small">{it.supplierName ?? <span className="muted">Not set</span>}</td>}
                     <td>
                       <span className={`pill ${cls}`}>{text}</span>
                       {it.lastReadStatus === 'failed' && <div className="small danger">Last read failed</div>}
@@ -185,6 +201,7 @@ export function DatasheetReviewList({
           db={db}
           item={current}
           uploadFolder={supplierId ?? (team ? TEAM_FOLDER : undefined)}
+          suppliers={team ? suppliers : undefined}
           onBack={() => setOpen(null)}
           reload={load}
         />
@@ -197,6 +214,7 @@ function SpecReview({
   db,
   item,
   uploadFolder,
+  suppliers,
   onBack,
   reload,
 }: {
@@ -204,6 +222,8 @@ function SpecReview({
   item: ReviewItem;
   /** Where a new datasheet goes: the supplier's folder or the team's; none = no upload. */
   uploadFolder?: string;
+  /** Team only: suppliers to pick from for "Supplier". */
+  suppliers?: SupplierOption[];
   onBack: () => void;
   reload: () => Promise<void>;
 }) {
@@ -262,6 +282,25 @@ function SpecReview({
       <h3>
         {productName(item.brand, item.model)}
       </h3>
+      {suppliers ? (
+        <label className="small spec-supplier">
+          Supplier{' '}
+          <select
+            value={item.sourceSupplier ?? ''}
+            disabled={!!busy}
+            onChange={(e) => void act('supplier', () => setProductSupplier(db, item.id, e.target.value || null), 'Supplier saved.')}
+          >
+            <option value="">{item.sourceSupplier ? 'Not set' : item.supplierName ? `Not set (priced by ${item.supplierName})` : 'Not set'}</option>
+            {suppliers.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+      ) : (
+        item.supplierName && <p className="small">Supplier: {item.supplierName}</p>
+      )}
       {item.specsSource && <p className="muted small">{item.specsSource}</p>}
       {item.lastReadStatus === 'failed' && item.lastReadError && <div className="banner warn small">Last automatic read: {item.lastReadError}</div>}
       <div className="spec-review-grid">
@@ -415,6 +454,11 @@ function SpecReview({
   );
 }
 
+interface SupplierOption {
+  id: string;
+  name: string;
+}
+
 const TEAM_TYPES: { id: DatasheetItemType; name: string }[] = [
   { id: 'panel', name: 'Panel' },
   { id: 'inverter', name: 'Inverter' },
@@ -422,8 +466,9 @@ const TEAM_TYPES: { id: DatasheetItemType; name: string }[] = [
 ];
 
 /** ARMINO4 team: add a shared panel, inverter or battery straight from its datasheet (no supplier account needed). */
-function TeamAddProduct({ db, onAdded }: { db: SupabaseClient; onAdded: (id: string) => Promise<void> }) {
+function TeamAddProduct({ db, suppliers, onAdded }: { db: SupabaseClient; suppliers: SupplierOption[]; onAdded: (id: string) => Promise<void> }) {
   const [type, setType] = useState<DatasheetItemType>('panel');
+  const [supplier, setSupplier] = useState('');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -457,6 +502,17 @@ function TeamAddProduct({ db, onAdded }: { db: SupabaseClient; onAdded: (id: str
           <input value={model} maxLength={120} onChange={(e) => setModel(e.target.value)} placeholder="e.g. JAM66D45-630/LB" />
         </label>
         <label>
+          Supplier (who sells it)
+          <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
+            <option value="">Not set</option>
+            {suppliers.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
           Datasheet (PDF or photo, up to 10 MB)
           <input key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
         </label>
@@ -470,7 +526,7 @@ function TeamAddProduct({ db, onAdded }: { db: SupabaseClient; onAdded: (id: str
           setBusy(true);
           setMsg(null);
           try {
-            const id = await teamAddProduct(db, { type, brand, model }, file);
+            const id = await teamAddProduct(db, { type, brand, model, supplierId: supplier || null }, file);
             setMsg({ ok: true, text: 'Added. Reading the datasheet… (about a minute)' });
             const readErr = await readDatasheet(db, id);
             setBrand('');

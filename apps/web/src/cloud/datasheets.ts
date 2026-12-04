@@ -29,7 +29,10 @@ export interface ReviewItem {
   brand: string;
   model: string;
   status: 'approved' | 'pending' | 'rejected';
+  /** The supplier that added it, the one the team picked, or else the suppliers with a price for it. */
   supplierName: string | null;
+  /** The supplier the team picked (migration 53). */
+  sourceSupplier: string | null;
   datasheetPath: string | null;
   specsReview: SpecsReview;
   /** What the review form shows: the last reading, or one rebuilt from the saved specs. */
@@ -97,6 +100,7 @@ export async function reviewQueue(db: SupabaseClient): Promise<ReviewItem[]> {
       model: String(r.model ?? ''),
       status: r.status as ReviewItem['status'],
       supplierName: (r.supplier_name as string | null) ?? null,
+      sourceSupplier: (r.source_supplier as string | null) ?? null,
       datasheetPath: (r.datasheet_path as string | null) ?? null,
       specsReview: (r.specs_review as SpecsReview) ?? 'none',
       reading,
@@ -166,12 +170,28 @@ export async function replaceDatasheet(db: SupabaseClient, folder: string, itemI
 }
 
 /** The ARMINO4 team adds a shared panel, inverter or battery with its datasheet (approved at once, specs read next). */
-export async function teamAddProduct(db: SupabaseClient, p: { type: DatasheetItemType; brand: string; model: string }, file: File): Promise<string> {
+export async function teamAddProduct(
+  db: SupabaseClient,
+  p: { type: DatasheetItemType; brand: string; model: string; supplierId: string | null },
+  file: File,
+): Promise<string> {
   const path = await uploadDatasheet(db, TEAM_FOLDER, file);
-  const { data, error } = await db.rpc('team_add_product', { p_type: p.type, p_brand: p.brand.trim(), p_model: p.model.trim(), p_datasheet_path: path });
+  const { data, error } = await db.rpc('team_add_product', {
+    p_type: p.type,
+    p_brand: p.brand.trim(),
+    p_model: p.model.trim(),
+    p_datasheet_path: path,
+    p_supplier: p.supplierId,
+  });
   if (error) {
     await db.storage.from(SUPPLIER_FILES_BUCKET).remove([path]);
     throw new Error(error.message);
   }
   return data as string;
+}
+
+/** The ARMINO4 team sets (or clears) which supplier a product comes from. */
+export async function setProductSupplier(db: SupabaseClient, itemId: string, supplierId: string | null): Promise<void> {
+  const { error } = await db.rpc('team_set_product_supplier', { p_item: itemId, p_supplier: supplierId });
+  if (error) throw new Error(error.message);
 }

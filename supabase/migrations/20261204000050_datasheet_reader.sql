@@ -218,7 +218,8 @@ end $$;
 
 -- What to review: the team sees every shared panel, inverter and battery whose specs aren't checked yet
 -- (pending or approved); a supplier sees the products it added.
-create or replace function public.datasheet_review_queue()
+drop function if exists public.datasheet_review_queue(); -- migration 53 widens its columns
+create function public.datasheet_review_queue()
 returns table (id uuid, type public.catalog_type, brand text, model text, status text, supplier_name text, datasheet_path text,
                specs_review text, specs jsonb, specs_reading jsonb, specs_problems jsonb, specs_source text, specs_checked_as text, specs_checked_at timestamptz,
                last_read_at timestamptz, last_read_status text, last_read_error text, last_extraction jsonb)
