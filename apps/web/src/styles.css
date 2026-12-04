@@ -577,3 +577,23 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .area-regions { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 8px 10px; margin: 0; }
 .area-regions .row { flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 4px 0; }
 .area-regions label.check { font-weight: normal; }
+
+/* Help & feedback box (migration 63): a side panel on wide screens, full screen on phones. */
+.help-button { position: relative; }
+.help-badge { display: inline-block; min-width: 18px; margin-left: 6px; padding: 0 5px; border-radius: 999px; background: var(--fail); color: #fff; font-size: 12px; font-weight: 700; line-height: 18px; text-align: center; }
+.help-overlay { position: fixed; inset: 0; z-index: 50; background: rgba(0, 0, 0, 0.35); display: flex; justify-content: flex-end; }
+.help-panel { width: min(460px, 100%); height: 100%; overflow-y: auto; background: var(--bg); border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
+.help-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.help-head h2 { margin: 0; }
+.help-answers details { border-bottom: 1px solid var(--line); padding: 8px 0; }
+.help-answers summary { cursor: pointer; font-weight: 500; }
+.help-answers details p { margin: 6px 0 0; color: var(--muted); }
+.help-form { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; gap: 10px; }
+.help-kinds { display: flex; flex-wrap: wrap; gap: 6px; }
+.help-msg { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.help-text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.help-reply { border-left: 3px solid var(--accent); padding: 4px 0 4px 10px; }
+.help-reply.help-ai { border-left-color: var(--warn); }
+.help-reply .help-text { margin-top: 4px; }
+.help-shot { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
+@media (max-width: 520px) { .help-panel { border-left: 0; padding: 12px 16px; } }

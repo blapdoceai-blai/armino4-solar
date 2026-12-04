@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ThemeSwitch } from './ThemeSwitch';
+import { HelpBox, INSTALLER_ANSWERS } from './HelpBox';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { compute } from './compute';
 import { clearCloudDraft, loadCloudDraft, loadProject, referenceProject, saveProject, withLoadList, type Override, type ProjectState } from './state';
@@ -311,6 +312,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               </button>
             </>
           )}
+          {cloud && <HelpBox db={cloud.db} page={TABS.find((t) => t.id === view)?.name ?? view} answers={INSTALLER_ANSWERS} />}
           <ThemeSwitch />
           {cloud ? (
             <button className="ghost small" onClick={cloud.signOut}>

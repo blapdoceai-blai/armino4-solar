@@ -33,6 +33,7 @@ import {
 import { SupplierAreaEditor } from '../SupplierAreaEditor';
 import { SameFileNotice, SameModelNotice, useSameModel } from '../screens/DuplicateNotice';
 import { SupplierClaims } from './SupplierClaims';
+import { HelpBox, SUPPLIER_ANSWERS } from '../HelpBox';
 import { PriceListUpload } from './PriceListUpload';
 import { DatasheetReviewList, intakeText } from '../screens/DatasheetReview';
 import { intakeDatasheet, readSeries, seriesReadText, seriesToRead, type SeriesModel } from '../cloud/datasheets';
@@ -135,6 +136,8 @@ export function SupplierRegister({ db, token, isSupplier, onDone, signOut }: { d
 type View = 'prices' | 'products' | 'claims' | 'add' | 'company';
 
 /** The supplier's whole app: its price list, products to add, company details. Nothing of the installers. */
+const SUPPLIER_TAB_NAMES: Record<View, string> = { prices: 'Price list', products: 'My products', claims: 'Warranty claims', add: 'Add a product', company: 'Company' };
+
 export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseClient; supplier: MySupplier; signOut: () => void; refresh: () => Promise<void> }) {
   const [view, setView] = useState<View>('prices');
   // The product just added, opened on "My products" after its datasheet is read.
@@ -166,9 +169,12 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
             <span className="muted">{supplier.name} · supplier price list</span>
           </div>
         </div>
-        <button className="ghost small" onClick={signOut}>
-          Sign out
-        </button>
+        <div className="row">
+          <HelpBox db={db} page={`Supplier · ${SUPPLIER_TAB_NAMES[view]}`} answers={SUPPLIER_ANSWERS} />
+          <button className="ghost small" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
       </header>
       {!supplier.listed && (
         <div className="banner warn">
