@@ -94,6 +94,25 @@ function currents(inv: InverterSpec) {
   };
 }
 
+/** PEC 2017 Table 2.50.6.13 (copper equipment grounding conductor by OCPD rating), in PH sizes. */
+const EGC_TABLE: [number, number][] = [
+  [15, 2.0],
+  [20, 3.5],
+  [60, 5.5],
+  [100, 8.0],
+  [200, 14],
+  [300, 22],
+  [400, 30],
+  [500, 38],
+  [600, 50],
+  [800, 60],
+];
+
+/** Equipment grounding conductor for an overcurrent device of `ocpdA`, mm² copper. */
+export function egcMm2(ocpdA: number): number {
+  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1]!)[1];
+}
+
 /** Battery circuit: the lower of the inverter's and the batteries' max current; cable, fuse and MCCB at 125%. */
 export function batteryProtection(inv: InverterSpec, battery: BatterySpec | undefined, batteryCount: number) {
   const invA = currents(inv).maxBatteryCurrentA ?? (inv.acKw * 1000) / 48;
@@ -192,7 +211,20 @@ export function buildBom(i: BomBuilderInput): Bom {
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : '';
   add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, 'ac'));
   add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm² (L + N, ${ac.wireA} A at 75 °C), in metres`, 20, 'ac'));
-  add(elsewhere('thhn-8-green', 'THHN 8.0 mm² green (equipment ground), in metres', 20, 'earthing'));
+  // Equipment grounding conductors sized from each circuit's breaker (PEC Table 2.50.6.13), the same sizes
+  // drawings E-3 and E-4 show: inverter, DC boxes and essential-loads panel by the AC breaker (8.0 mm² minimum),
+  // battery rack and DC breaker by the battery MCCB (e.g. 300 A → 22 mm²).
+  const egcAc = Math.max(8, egcMm2(ac.breakerA));
+  add(
+    egcAc === 8
+      ? elsewhere('thhn-8-green', `THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, 'earthing')
+      : elsewhere(`thhn-${egcAc}-green`, `THHN ${egcAc} mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, 'earthing', [`thhn-${egcAc}-green`, `thhn-${egcAc}`]),
+  );
+  if (i.battery && i.batteryCount > 0) {
+    const bp = batteryProtection(i.inverter, i.battery, i.batteryCount);
+    const egcBat = egcMm2(bp.mccbA);
+    add(elsewhere('battery-egc', `THHN ${egcBat} mm² green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the ${bp.mccbA} A battery MCCB), in metres`, 10, 'earthing', [`thhn-${egcBat}-green`, `thhn-${egcBat}`]));
+  }
 
   // Earthing (§5)
   add(elsewhere('ground-rod', 'Grounding rod 16 mm × 2.4 m', 3, 'earthing'));

@@ -9,7 +9,9 @@
  * Every sheet carries the PEE seal box and the disclaimer (project instructions, rule 3).
  */
 import { backupLoadKwOf } from '../backup.js';
-import { acProtection, batteryProtection, stringFuseA } from '../bom-builder.js';
+import { acProtection, batteryProtection, egcMm2, stringFuseA } from '../bom-builder.js';
+
+export { egcMm2 };
 import { rowsFromArrays } from '../mounting.js';
 import { panelLabel } from '../production.js';
 import { PEE_DISCLAIMER } from '../quote.js';
@@ -85,24 +87,6 @@ export const SHEET_TITLES: { number: string; title: string }[] = [
   { number: 'E-7', title: 'Load schedule, wire sizing and voltage drop' },
 ];
 
-/** PEC 2017 Table 2.50.6.13 (copper equipment grounding conductor by OCPD rating), in PH sizes. */
-const EGC_TABLE: [number, number][] = [
-  [15, 2.0],
-  [20, 3.5],
-  [60, 5.5],
-  [100, 8.0],
-  [200, 14],
-  [300, 22],
-  [400, 30],
-  [500, 38],
-  [600, 50],
-  [800, 60],
-];
-
-/** Equipment grounding conductor for an overcurrent device of `ocpdA`, mm² copper. */
-export function egcMm2(ocpdA: number): number {
-  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1]!)[1];
-}
 
 /** Flexible copper battery cable for `needA` (same table as the purchasing list), mm². */
 const BATTERY_CABLE: [number, number][] = [
