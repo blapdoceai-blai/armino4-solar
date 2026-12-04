@@ -125,15 +125,29 @@ export async function sendFeedback(
   return data as string;
 }
 
+/** The client open on screen, so Ask ARMINO4 can read its last saved design (help-answer, 2026-12-04). */
+export interface OpenClientRef {
+  id: string;
+  name: string;
+  /** The screen has changes that are not saved yet (the answer is from the last save). */
+  unsaved: boolean;
+}
+
 /**
- * Asks for the instant AI answer to a question just sent (help-answer function). Never throws: when it is not
- * set up or fails, the team simply replies.
+ * Asks for the instant AI answer to a question just sent (help-answer function). With a client, the function reads
+ * that client's last saved design with your own sign-in. Never throws: when it is not set up or fails, the team
+ * simply replies.
  */
-export async function askInstantAnswer(db: SupabaseClient, messageId: string): Promise<string | null> {
+export async function askInstantAnswer(
+  db: SupabaseClient,
+  messageId: string,
+  client?: OpenClientRef | null,
+): Promise<{ answer: string; usedDesign: boolean } | null> {
   try {
-    const { data, error } = await db.functions.invoke('help-answer', { body: { message_id: messageId } });
-    const answer = (data as { answer?: string } | null)?.answer;
-    return !error && answer ? answer : null;
+    const body = client ? { message_id: messageId, client_id: client.id, unsaved: client.unsaved } : { message_id: messageId };
+    const { data, error } = await db.functions.invoke('help-answer', { body });
+    const r = data as { answer?: string; used_design?: boolean } | null;
+    return !error && r?.answer ? { answer: r.answer, usedDesign: r.used_design === true } : null;
   } catch {
     return null;
   }

@@ -2,7 +2,7 @@
  * What the help assistant knows about ARMINO4 Solar Edition. Keep it short, plain and true: the assistant may only
  * answer from this guide. Update it when a tab or rule changes (dated so the team can see how fresh it is).
  */
-export const HELP_GUIDE_DATE = '2026-12-04 (rev 2)';
+export const HELP_GUIDE_DATE = '2026-12-04 (rev 3)';
 
 export const HELP_GUIDE = `ARMINO4 Solar Edition: app guide (${HELP_GUIDE_DATE})
 
@@ -61,5 +61,5 @@ ADDING PRODUCTS FROM A DATASHEET
 OTHER
 - Light / Auto / Dark colour switch is in the header of every tab.
 - The app works on phones; add it to the home screen from the browser menu.
-- The "Ask ARMINO4" button in the header (every tab, and in the supplier app) opens a chat that answers questions about using the app right away (10 instant answers a day per person; it cannot see clients, designs or prices). "Suggest or report" sends a Suggestion, Problem or Comment, with an optional screenshot, to the ARMINO4 team. The team reads every message and replies under My messages (a red number on the button shows a new reply).
+- The "Ask ARMINO4" button in the header (every tab, and in the supplier app) opens a chat that answers questions about using the app right away (10 instant answers a day per person). With a client open, it can also read that client's last SAVED design and safety checks ("Use <client>'s saved design" box above the question, on by default), so it can answer "why is my string check red?" from the real numbers; press Save first so it reads the latest. Crew get these answers without prices. It never sees other clients or other companies. "Suggest or report" sends a Suggestion, Problem or Comment, with an optional screenshot, to the ARMINO4 team. The team reads every message and replies under My messages (a red number on the button shows a new reply).
 `;
