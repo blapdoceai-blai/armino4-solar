@@ -47,7 +47,7 @@ UPLOADING A WHOLE PRICE LIST FILE
 - Who uploads it:
   - A supplier with its own supplier login: supplier app, Price list tab, "Upload your price list".
   - The ARMINO4 team: Suppliers tab, "Upload price list" on each typed-in supplier (a supplier without its own login). These prices are shared with every installer.
-  - An installer cannot upload a supplier's whole price list into the shared lists. Instead: invite the supplier from the Suppliers tab ("Invite a supplier", then "Make link and copy message") so the supplier keeps its own list up to date, or ask your supplier for a dealer price. You can also send the price list file to the ARMINO4 team through this Help box (attach it as a screenshot or photo) and the team uploads it.
+  - An installer cannot upload a supplier's whole price list into the shared lists. Instead: invite the supplier from the Suppliers tab ("Invite a supplier", then "Make link and copy message") so the supplier keeps its own list up to date, or ask your supplier for a dealer price. You can also send the price list file to the ARMINO4 team through Ask ARMINO4 > Suggest or report (attach it as a screenshot or photo) and the team uploads it.
 - Up to 20 price list uploads a day per supplier.
 
 ADDING PRODUCTS FROM A DATASHEET
@@ -61,5 +61,5 @@ ADDING PRODUCTS FROM A DATASHEET
 OTHER
 - Light / Auto / Dark colour switch is in the header of every tab.
 - The app works on phones; add it to the home screen from the browser menu.
-- The Help button in the header (every tab, and in the supplier app) opens Help & feedback: quick answers, then send a Question, Suggestion, Problem or Comment, with an optional screenshot. Questions get an instant answer; the ARMINO4 team reads every message and replies under My messages (a red number on the Help button shows a new reply).
+- The "Ask ARMINO4" button in the header (every tab, and in the supplier app) opens a chat that answers questions about using the app right away (10 instant answers a day per person; it cannot see clients, designs or prices). "Suggest or report" sends a Suggestion, Problem or Comment, with an optional screenshot, to the ARMINO4 team. The team reads every message and replies under My messages (a red number on the button shows a new reply).
 `;

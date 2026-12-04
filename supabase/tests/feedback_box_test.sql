@@ -4,6 +4,7 @@
 
 \ir ../migrations/20261204000063_feedback_box.sql
 \ir ../migrations/20261204000063_feedback_box.sql
+\ir ../migrations/20261204000064_ask_armino4_chat.sql
 
 create or replace function public.t_expect_error(q text, label text) returns void language plpgsql as $$
 begin

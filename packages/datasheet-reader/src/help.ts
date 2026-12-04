@@ -5,7 +5,7 @@ import { HELP_GUIDE } from './help-guide.ts';
 
 
 /**
- * Instant answer to a user's question in the Help box (Billy, 2026-12-04: "AI answers first, team checks").
+ * Instant answer to a user's question in Ask ARMINO4 (Billy, 2026-12-04: "AI answers first, team checks").
  * The answer is shown as an AI answer; the ARMINO4 team still sees the question and can correct it.
  */
 export const HELP_MODEL = 'claude-opus-5-5';
@@ -19,7 +19,9 @@ export const HelpAnswerSchema = z.object({
 export type HelpAnswer = z.infer<typeof HelpAnswerSchema>;
 
 const SYSTEM = `You are the help assistant inside ARMINO4 Solar Edition, an app for Philippine solar installers.
-A user (an installer's owner, engineer, sales or crew member, or a supplier) asked a question in the Help box.
+A user (an installer's owner, engineer, sales or crew member, or a supplier) asks questions in the "Ask ARMINO4" chat.
+Earlier turns of the same conversation come first; answer the last question, using them for context.
+You cannot see the user's clients, designs, prices or account: if they ask about their own data, tell them where in the app to look.
 Answer only from the app guide below. The ARMINO4 team reads every question and will correct or add to your answer.
 
 Rules:
@@ -58,9 +60,26 @@ export function helpPrompt(question: string, page: string | null, role: string |
   ].join('\n');
 }
 
+/** An earlier question and its answer in the same Ask ARMINO4 conversation (oldest first). */
+export interface HelpTurn {
+  q: string;
+  a: string | null;
+}
+
+/** Earlier turns as alternating user / assistant messages (a turn without an answer is skipped). */
+export function historyMessages(history: HelpTurn[]): Anthropic.Beta.BetaMessageParam[] {
+  return history
+    .filter((t) => t.q?.trim() && t.a?.trim())
+    .slice(-6)
+    .flatMap((t) => [
+      { role: 'user' as const, content: `<question>\n${t.q.trim().slice(0, 2000)}\n</question>` },
+      { role: 'assistant' as const, content: JSON.stringify({ answer: t.a!.trim().slice(0, 4000), covered_by_guide: true }) },
+    ]);
+}
+
 export async function answerHelpQuestion(
   client: Anthropic,
-  q: { question: string; page: string | null; role: string | null },
+  q: { question: string; page: string | null; role: string | null; history?: HelpTurn[] },
 ): Promise<HelpAnswerResult> {
   const response = await client.beta.messages.parse({
     model: HELP_MODEL,
@@ -70,7 +89,7 @@ export async function answerHelpQuestion(
     // The guide is the same for every question: cache it.
     system: [{ type: 'text', text: SYSTEM, cache_control: { type: 'ephemeral' } }],
     output_config: { effort: 'low', format: betaZodOutputFormat(HelpAnswerSchema) },
-    messages: [{ role: 'user', content: helpPrompt(q.question, q.page, q.role) }],
+    messages: [...historyMessages(q.history ?? []), { role: 'user', content: helpPrompt(q.question, q.page, q.role) }],
   });
   if (response.stop_reason === 'refusal') throw new HelpAnswerError('The question could not be answered automatically.');
   if (response.stop_reason === 'max_tokens') throw new HelpAnswerError('The answer was cut off.');

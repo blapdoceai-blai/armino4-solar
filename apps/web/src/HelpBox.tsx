@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   answerFeedback,
@@ -67,22 +67,34 @@ export const SUPPLIER_ANSWERS: QuickAnswer[] = [
   },
 ];
 
-type View = 'ask' | 'mine' | 'team';
+type View = 'chat' | 'send' | 'mine' | 'team';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-PH', { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
 
+/** One question and its answer in the Ask ARMINO4 chat. */
+interface Turn {
+  key: string;
+  q: string;
+  a: string | null;
+  state: 'waiting' | 'answered' | 'quick' | 'none' | 'error';
+  error?: string;
+}
+
 /**
- * "Help" button for the header. Opens a panel to ask a question or send a suggestion, problem or comment to the
- * ARMINO4 team, read the team's replies, and (for the ARMINO4 team) answer everyone's messages.
+ * "Ask ARMINO4" button for the header (Billy, 2026-12-04). Opens a panel with a chat that answers questions at once
+ * from the app guide (follow-ups remember the conversation), a form to send a suggestion, problem or comment to the
+ * ARMINO4 team, the person's own messages with the team's replies, and (for the ARMINO4 team) the team inbox.
+ * It never reads clients or designs.
  */
 export function HelpBox({ db, page, answers }: { db: SupabaseClient; page: string; answers: QuickAnswer[] }) {
   const [open, setOpen] = useState(false);
-  const [view, setView] = useState<View>('ask');
+  const [view, setView] = useState<View>('chat');
   const [counts, setCounts] = useState({ unreadReplies: 0, teamNew: 0 });
   const [team, setTeam] = useState(false);
-  // The question just sent, while its instant answer is on the way.
-  const [asking, setAsking] = useState<string | null>(null);
+  // The chat stays while the panel is closed and reopened (until "New conversation" or a reload).
+  const [turns, setTurns] = useState<Turn[]>([]);
+  const [thread, setThread] = useState<string | null>(null);
 
   const reloadCounts = useCallback(() => void feedbackCounts(db).then(setCounts), [db]);
   useEffect(() => {
@@ -101,19 +113,26 @@ export function HelpBox({ db, page, answers }: { db: SupabaseClient; page: strin
   }, [open]);
 
   const badge = counts.unreadReplies + (team ? counts.teamNew : 0);
-  const show = (v: View) => {
-    setView(v);
-    setOpen(true);
-  };
+  const tab = (v: View, label: string) => (
+    <button role="tab" aria-selected={view === v} className={view === v ? 'primary small' : 'small'} onClick={() => setView(v)}>
+      {label}
+    </button>
+  );
 
   return (
     <>
       <button
-        className="ghost small help-button"
-        title="Ask a question or send a suggestion to the ARMINO4 team"
-        onClick={() => show(counts.unreadReplies ? 'mine' : team && counts.teamNew ? 'team' : 'ask')}
+        className="small ask-button"
+        title="Ask how to do something in ARMINO4, or send a suggestion to the team"
+        onClick={() => {
+          setView(counts.unreadReplies ? 'mine' : 'chat');
+          setOpen(true);
+        }}
       >
-        Help
+        <span className="ask-icon" aria-hidden="true">
+          ?
+        </span>
+        Ask ARMINO4
         {badge > 0 && (
           <span className="help-badge" aria-label={`${badge} new`}>
             {badge}
@@ -122,39 +141,33 @@ export function HelpBox({ db, page, answers }: { db: SupabaseClient; page: strin
       </button>
       {open && (
         <div className="help-overlay" onClick={(e) => e.target === e.currentTarget && setOpen(false)}>
-          <aside className="help-panel" role="dialog" aria-modal="true" aria-label="Help and feedback">
+          <aside className="help-panel" role="dialog" aria-modal="true" aria-label="Ask ARMINO4">
             <div className="help-head">
-              <h2>Help & feedback</h2>
+              <h2>Ask ARMINO4</h2>
               <button className="ghost small" onClick={() => setOpen(false)} aria-label="Close">
                 Close
               </button>
             </div>
             <div className="sheet-tabs" role="tablist">
-              <button role="tab" aria-selected={view === 'ask'} className={view === 'ask' ? 'primary small' : 'small'} onClick={() => setView('ask')}>
-                Ask or suggest
-              </button>
-              <button role="tab" aria-selected={view === 'mine'} className={view === 'mine' ? 'primary small' : 'small'} onClick={() => setView('mine')}>
-                My messages{counts.unreadReplies ? ` (${counts.unreadReplies} new)` : ''}
-              </button>
-              {team && (
-                <button role="tab" aria-selected={view === 'team'} className={view === 'team' ? 'primary small' : 'small'} onClick={() => setView('team')}>
-                  Team inbox{counts.teamNew ? ` (${counts.teamNew})` : ''}
-                </button>
-              )}
+              {tab('chat', 'Ask')}
+              {tab('send', 'Suggest or report')}
+              {tab('mine', counts.unreadReplies ? `My messages (${counts.unreadReplies} new)` : 'My messages')}
+              {team && tab('team', counts.teamNew ? `Team inbox (${counts.teamNew})` : 'Team inbox')}
             </div>
-            {view === 'ask' && (
-              <AskForm
+            {view === 'chat' && (
+              <Chat
                 db={db}
                 page={page}
                 answers={answers}
-                sent={(id, kind) => {
-                  setAsking(kind === 'question' ? id : null);
-                  reloadCounts();
-                  setView('mine');
-                }}
+                turns={turns}
+                setTurns={setTurns}
+                thread={thread}
+                setThread={setThread}
+                sent={reloadCounts}
               />
             )}
-            {view === 'mine' && <MyMessages db={db} seen={reloadCounts} asking={asking} doneAsking={() => setAsking(null)} />}
+            {view === 'send' && <SendForm db={db} page={page} sent={() => (reloadCounts(), setView('mine'))} />}
+            {view === 'mine' && <MyMessages db={db} seen={reloadCounts} />}
             {view === 'team' && team && <TeamInbox db={db} changed={reloadCounts} />}
           </aside>
         </div>
@@ -163,8 +176,127 @@ export function HelpBox({ db, page, answers }: { db: SupabaseClient; page: strin
   );
 }
 
-function AskForm({ db, page, answers, sent }: { db: SupabaseClient; page: string; answers: QuickAnswer[]; sent: (id: string, kind: FeedbackKind) => void }) {
-  const [kind, setKind] = useState<FeedbackKind>('question');
+function Chat({
+  db,
+  page,
+  answers,
+  turns,
+  setTurns,
+  thread,
+  setThread,
+  sent,
+}: {
+  db: SupabaseClient;
+  page: string;
+  answers: QuickAnswer[];
+  turns: Turn[];
+  setTurns: (fn: (t: Turn[]) => Turn[]) => void;
+  thread: string | null;
+  setThread: (id: string | null) => void;
+  sent: () => void;
+}) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ block: 'end' });
+  }, [turns.length, turns[turns.length - 1]?.state]);
+
+  const update = (key: string, patch: Partial<Turn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...patch } : t)));
+
+  const ask = async () => {
+    const q = text.trim();
+    if (q.length < 3 || busy) return;
+    const key = `${Date.now()}`;
+    setTurns((ts) => [...ts, { key, q, a: null, state: 'waiting' }]);
+    setText('');
+    setBusy(true);
+    try {
+      const id = await sendFeedback(db, { kind: 'question', message: q, page, screenshot: null, thread });
+      if (!thread) setThread(id);
+      sent();
+      const a = await askInstantAnswer(db, id);
+      update(key, a ? { a, state: 'answered' } : { state: 'none' });
+    } catch (e) {
+      update(key, { state: 'error', error: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="stack chat">
+      {turns.length === 0 && (
+        <>
+          <p className="muted">
+            Ask how to do something in the app, in English or Tagalog. You get an answer right away, and the ARMINO4 team reads every question too. It can't see
+            your clients or designs.
+          </p>
+          {answers.length > 0 && (
+            <div className="help-answers">
+              <h3>Common questions</h3>
+              <div className="chat-chips">
+                {answers.map((x) => (
+                  <button key={x.q} className="small" onClick={() => setTurns((ts) => [...ts, { key: `${Date.now()}`, q: x.q, a: x.a, state: 'quick' }])}>
+                    {x.q}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+        </>
+      )}
+      {turns.map((t) => (
+        <div key={t.key} className="chat-turn">
+          <div className="chat-bubble me">{t.q}</div>
+          <div className={`chat-bubble bot ${t.state}`}>
+            {t.state === 'waiting' && <span className="muted">Thinking…</span>}
+            {(t.state === 'answered' || t.state === 'quick') && <p className="help-text">{t.a}</p>}
+            {t.state === 'none' && <span>No instant answer this time. The ARMINO4 team will reply under My messages.</span>}
+            {t.state === 'error' && <span className="danger">{t.error}</span>}
+          </div>
+        </div>
+      ))}
+      <div className="chat-input">
+        <textarea
+          rows={2}
+          value={text}
+          maxLength={MAX_MESSAGE}
+          placeholder={turns.length ? 'Ask a follow-up question' : 'e.g. How do I upload a price list?'}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+              e.preventDefault();
+              void ask();
+            }
+          }}
+        />
+        <div className="row">
+          <button className="primary" disabled={busy || text.trim().length < 3} onClick={() => void ask()}>
+            {busy ? 'Asking…' : 'Ask'}
+          </button>
+          {turns.length > 0 && (
+            <button
+              className="ghost small"
+              disabled={busy}
+              onClick={() => {
+                setTurns(() => []);
+                setThread(null);
+              }}
+            >
+              New conversation
+            </button>
+          )}
+        </div>
+        <small>Answers come from the ARMINO4 app guide and can be wrong; the team checks them. 10 instant answers a day per person.</small>
+      </div>
+      <div ref={endRef} />
+    </div>
+  );
+}
+
+function SendForm({ db, page, sent }: { db: SupabaseClient; page: string; sent: () => void }) {
+  const [kind, setKind] = useState<FeedbackKind>('suggestion');
   const [message, setMessage] = useState('');
   const [shot, setShot] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -174,10 +306,10 @@ function AskForm({ db, page, answers, sent }: { db: SupabaseClient; page: string
     setBusy(true);
     setErr(null);
     try {
-      const id = await sendFeedback(db, { kind, message, page, screenshot: shot });
+      await sendFeedback(db, { kind, message, page, screenshot: shot });
       setMessage('');
       setShot(null);
-      sent(id, kind);
+      sent();
     } catch (e) {
       setErr((e as Error).message);
     } finally {
@@ -186,70 +318,53 @@ function AskForm({ db, page, answers, sent }: { db: SupabaseClient; page: string
   };
 
   return (
-    <div className="stack">
-      {answers.length > 0 && (
-        <div className="help-answers">
-          <h3>Quick answers</h3>
-          {answers.map((x) => (
-            <details key={x.q}>
-              <summary>{x.q}</summary>
-              <p>{x.a}</p>
-            </details>
-          ))}
-        </div>
-      )}
-      <div className="stack help-form">
-        <h3>Ask the ARMINO4 team</h3>
-        <div className="help-kinds" role="radiogroup" aria-label="Type of message">
-          {KINDS.map((k) => (
-            <button key={k.id} role="radio" aria-checked={kind === k.id} className={kind === k.id ? 'primary small' : 'small'} title={k.hint} onClick={() => setKind(k.id)}>
-              {k.name}
-            </button>
-          ))}
-        </div>
-        <label>
-          {KINDS.find((k) => k.id === kind)?.hint}
-          <textarea
-            rows={5}
-            value={message}
-            maxLength={MAX_MESSAGE}
-            placeholder={kind === 'problem' ? 'What did you do, and what happened?' : 'Type your message'}
-            onChange={(e) => setMessage(e.target.value)}
-          />
-        </label>
-        <div className="row">
-          <label className="button-like">
-            {shot ? 'Change screenshot' : 'Add a screenshot (optional)'}
-            <input type="file" accept="image/*" hidden onChange={(e) => setShot(e.target.files?.[0] ?? null)} />
-          </label>
-          {shot && (
-            <span className="muted">
-              {shot.name}{' '}
-              <button className="link" onClick={() => setShot(null)}>
-                Remove
-              </button>
-            </span>
-          )}
-        </div>
-        <small>
-          Sent from: {page}. {kind === 'question' ? 'You get an instant answer first; ' : ''}The ARMINO4 team reads every message and replies here under My
-          messages.
-        </small>
-        {err && <div className="banner fail">{err}</div>}
-        <div className="row">
-          <button className="primary" disabled={busy || message.trim().length < 3} onClick={send}>
-            {busy ? 'Sending…' : 'Send'}
+    <div className="stack help-form">
+      <h3>Send to the ARMINO4 team</h3>
+      <div className="help-kinds" role="radiogroup" aria-label="Type of message">
+        {KINDS.map((k) => (
+          <button key={k.id} role="radio" aria-checked={kind === k.id} className={kind === k.id ? 'primary small' : 'small'} title={k.hint} onClick={() => setKind(k.id)}>
+            {k.name}
           </button>
-        </div>
+        ))}
+      </div>
+      <label>
+        {KINDS.find((k) => k.id === kind)?.hint}
+        <textarea
+          rows={5}
+          value={message}
+          maxLength={MAX_MESSAGE}
+          placeholder={kind === 'problem' ? 'What did you do, and what happened?' : 'Type your message'}
+          onChange={(e) => setMessage(e.target.value)}
+        />
+      </label>
+      <div className="row">
+        <label className="button-like">
+          {shot ? 'Change screenshot' : 'Add a screenshot (optional)'}
+          <input type="file" accept="image/*" hidden onChange={(e) => setShot(e.target.files?.[0] ?? null)} />
+        </label>
+        {shot && (
+          <span className="muted">
+            {shot.name}{' '}
+            <button className="link" onClick={() => setShot(null)}>
+              Remove
+            </button>
+          </span>
+        )}
+      </div>
+      <small>Sent from: {page}. The team reads every message and replies under My messages.</small>
+      {err && <div className="banner fail">{err}</div>}
+      <div className="row">
+        <button className="primary" disabled={busy || message.trim().length < 3} onClick={send}>
+          {busy ? 'Sending…' : 'Send'}
+        </button>
       </div>
     </div>
   );
 }
 
-function MyMessages({ db, seen, asking, doneAsking }: { db: SupabaseClient; seen: () => void; asking: string | null; doneAsking: () => void }) {
+function MyMessages({ db, seen }: { db: SupabaseClient; seen: () => void }) {
   const [list, setList] = useState<FeedbackMessage[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  const [tick, setTick] = useState(0);
   useEffect(() => {
     let live = true;
     myFeedback(db)
@@ -263,20 +378,7 @@ function MyMessages({ db, seen, asking, doneAsking }: { db: SupabaseClient; seen
     return () => {
       live = false;
     };
-  }, [db, tick]);
-  // A question just sent: fetch its instant answer, then show it.
-  useEffect(() => {
-    if (!asking) return;
-    let live = true;
-    void askInstantAnswer(db, asking).then(() => {
-      if (!live) return;
-      doneAsking();
-      setTick((t) => t + 1);
-    });
-    return () => {
-      live = false;
-    };
-  }, [db, asking]);
+  }, [db]);
   if (err) return <div className="banner fail">{err}</div>;
   if (!list) return <p className="muted">Loading…</p>;
   if (!list.length) return <p className="muted">No messages yet. Your questions and the team's replies show here.</p>;
@@ -291,7 +393,6 @@ function MyMessages({ db, seen, asking, doneAsking }: { db: SupabaseClient; seen
             <span className="muted">{when(m.createdAt)}</span>
           </div>
           <p className="help-text">{m.message}</p>
-          {asking === m.id && <p className="muted">Getting an instant answer…</p>}
           {m.aiAnswer && (
             <div className="help-reply help-ai">
               <strong>Instant answer</strong>
@@ -363,6 +464,7 @@ function TeamItem({ db, m, done }: { db: SupabaseClient; m: FeedbackMessage; don
     <div className="help-msg">
       <div className="row">
         <span className="pill">{kindName(m.kind)}</span>
+        {m.threadId && <span className="pill">Follow-up</span>}
         <span className={`pill ${m.status === 'new' ? 'warn' : 'pass'}`}>{STATUS_NAME[m.status]}</span>
         <span className="muted">{when(m.createdAt)}</span>
       </div>

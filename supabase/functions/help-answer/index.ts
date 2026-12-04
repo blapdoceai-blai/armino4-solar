@@ -1,5 +1,6 @@
 // Supabase Edge Function: help-answer
-// POST { message_id: uuid }  (a question the signed-in person just sent from the Help box, migration 63)
+// POST { message_id: uuid }  (a question the signed-in person just sent in Ask ARMINO4, migrations 63-64)
+// Follow-up questions get the earlier questions and answers of the same conversation (help_ai_target.history).
 // Answers it at once from the app guide with the Claude API (Billy, 2026-12-04: "AI answers first, team checks").
 // The answer shows to the sender as an instant answer; the message stays 'new' so the ARMINO4 team checks it.
 // Who may ask, which question and the daily caps are decided by the database (help_ai_target, with the caller's JWT).
@@ -44,11 +45,11 @@ Deno.serve(async (req) => {
   const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, { global: { headers: { Authorization: auth } } });
   const { data: target, error: tErr } = await db.rpc('help_ai_target', { p_id: id }).maybeSingle();
   if (tErr) return json({ error: tErr.message }, 400);
-  const t = target as { message: string; page: string | null; role: string | null } | null;
+  const t = target as { message: string; page: string | null; role: string | null; history?: { q: string; a: string | null }[] | null } | null;
   if (!t) return json({ error: 'Message not found' }, 404);
 
   try {
-    const r = await answerHelpQuestion(anthropic, { question: t.message, page: t.page, role: t.role });
+    const r = await answerHelpQuestion(anthropic, { question: t.message, page: t.page, role: t.role, history: Array.isArray(t.history) ? t.history : [] });
     const { error } = await serviceDb.rpc('save_help_ai_answer', {
       p_id: id, p_answer: r.answer.answer, p_covered: r.answer.covered_by_guide, p_model: r.model,
       p_input_tokens: r.inputTokens, p_output_tokens: r.outputTokens, p_error: null,
