@@ -29,11 +29,11 @@ electrical safety checks (string voltage in the cold, MPPT window, current per M
 so a wrong number can make an unsafe design look safe.
 
 Rules:
-- Return only values printed on the sheet, in the units asked for. Use null for anything not printed. Never estimate,
-  never fill from general knowledge of the brand.
+- Return only values printed on the sheet, in the units asked for. Use null for anything not printed (inverters: 0,
+  and name the field in not_printed). Never estimate, never fill from general knowledge of the brand.
 - Many sheets cover several models or power classes in one table. Use only the column or row for the exact model asked
   about, and say which in column_used. If the exact model is not on the sheet, set model_matches false and use null
-  unless one column clearly matches.
+  unless one column clearly matches. Never mix values from two columns.
 - Panels: use STC values, not NOCT/NMOT. Use front-side values for bifacial modules, not bifacial-gain rows.
 - Inverters: the MPPT range is the "MPPT voltage range", not the start-up voltage or the full DC range. When trackers differ
   (e.g. "2+1+1" strings, "36/18/18 A"), list them in mppts. Convert W to kW for power ratings.
