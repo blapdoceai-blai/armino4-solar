@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { createClient, getQuoteRates, type Profile } from '../cloud/api';
+import { createClient, getPricingDefaults, getQuoteRates, type Profile } from '../cloud/api';
 import { allowanceText, getBilling } from '../cloud/billing';
 import type { CompanyRates } from '../quote-terms';
 import { allSettled, doneCount, firstOpen, settled, type LocalChoices, type Step, type StepId } from '../onboarding';
 import { DefaultsCard, DetailsCard, LogoCard, TeamCard } from './CompanyScreen';
-import { RatesCard } from './QuoteScreen';
+import { PricingDefaultsCard } from './PricingCard';
 import { InviteCard, SupplierList } from './SuppliersScreen';
 
 interface Props {
@@ -108,7 +108,8 @@ export function SetupGuide({ db, profile, steps, choices, setChoices, refresh, r
         </div>
       </div>
       <p className="muted small">
-        Everything here can be changed later on the Company and Suppliers tabs.{' '}
+        Everything here can be changed later on the Company and Suppliers tabs. Stuck on a step? Tap <strong>Ask ARMINO4</strong> at the top for an answer
+        right away.{' '}
         <button className="link" onClick={hide}>
           Close the setup guide
         </button>
@@ -129,10 +130,17 @@ function StepBody({ step, db, profile, refresh, reload, open }: { step: StepId }
     case 'suppliers':
       return (
         <div className="stack">
+          {!profile.company.region && (
+            <div className="banner warn">
+              Set your region in step 1 so each job is priced from suppliers that deliver there. Until then every supplier's price counts, even from one
+              that does not deliver to you.
+            </div>
+          )}
           <InviteCard db={db} company={profile.companyName} onChange={reload} />
           <SupplierList db={db} />
           <p className="muted small">
-            No supplier of your own yet? Skip this step: quotes then use the shared supplier list above, and every line shows whose price it is and its date.
+            An invited supplier signs up, uploads its own price list (PDF, photo or Excel) and keeps it current; you see their dealer prices only for your
+            company. No supplier of your own yet? Skip this step: quotes then use the shared list above, and every line shows whose price it is and its date.
           </p>
         </div>
       );
@@ -145,22 +153,30 @@ function StepBody({ step, db, profile, refresh, reload, open }: { step: StepId }
 
 function PricesStep({ db, companyId, isOwner, reload }: { db: SupabaseClient; companyId: string; isOwner: boolean; reload: () => void }) {
   const [rates, setRates] = useState<CompanyRates | null>(null);
+  const [pricing, setPricing] = useState<Awaited<ReturnType<typeof getPricingDefaults>> | null>(null);
   const [err, setErr] = useState<string | null>(null);
   useEffect(() => {
     getQuoteRates(db, companyId).then(setRates).catch((e: Error) => setErr(e.message));
+    getPricingDefaults(db, companyId).then(setPricing).catch((e: Error) => setErr(e.message));
   }, [db, companyId]);
-  const saved = (r: CompanyRates) => {
-    setRates(r);
-    reload();
-  };
   if (err) return <div className="banner fail">{err}</div>;
-  if (!rates) return <p className="muted">Loading…</p>;
+  if (!rates || !pricing) return <p className="muted">Loading…</p>;
   return (
     <div className="stack">
-      <DefaultsCard db={db} companyId={companyId} rates={rates} isOwner={isOwner} onSaved={saved} />
-      <RatesCard rates={rates} cloud={{ db, companyId, isOwner }} onSaved={saved} />
+      <PricingDefaultsCard
+        db={db}
+        companyId={companyId}
+        isOwner={isOwner}
+        start={pricing}
+        onSaved={(p) => {
+          setPricing({ pricing: p, updatedOn: new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10), set: true });
+          reload();
+        }}
+      />
+      <DefaultsCard db={db} companyId={companyId} rates={rates} isOwner={isOwner} onSaved={setRates} />
       <p className="muted small">
-        Not sure yet? Save the recommended labour and permit prices now and change them after your first few quotes. Every quote also stays editable on its own.
+        Not sure of your numbers yet? Pick VAT-registered or non-VAT to match your BIR registration, save the pricing as it is, and adjust it after your
+        first few quotes. Every quote also stays editable on its own, and a client who says the price is too high can get a revised quote from the Quote tab.
       </p>
     </div>
   );
@@ -198,11 +214,16 @@ function ClientStep({ db, reload, open }: { db: SupabaseClient; reload: () => vo
       </div>
       <ol className="setup-next small">
         <li>
-          On <strong>Project &amp; assumptions</strong>, scan the client's Meralco bill with your phone camera, or type the monthly kWh.
+          On <strong>Project &amp; assumptions</strong>, scan the client's Meralco bill with your phone camera, or type the monthly kWh. New house with no
+          bills yet? Use the appliance list instead.
         </li>
-        <li>Add the roof, wall or carport surfaces, with how many panels fit on each, then Save.</li>
         <li>
-          <strong>Sizing</strong> shows Good, Better and Best options with safety checks, and <strong>Quote</strong> makes the PDF and the proposal link.
+          Measure the roof on the <strong>Site survey</strong> tab (it works on your phone at the site) and press Use in design, or type the surfaces and how
+          many panels fit on each, then Save.
+        </li>
+        <li>
+          <strong>Sizing</strong> shows Good, Better and Best options with safety checks, and <strong>Quote</strong> makes the PDF and the proposal link the
+          client can open and sign.
         </li>
       </ol>
       {err && <div className="banner fail">{err}</div>}

@@ -4,8 +4,9 @@ import { allSettled, autoOpen, doneCount, firstOpen, NO_CHOICES, readChoices, se
 const fresh: SetupFacts = {
   address: '',
   contact: '',
+  region: '',
   logoPath: null,
-  pricesSavedOn: null,
+  pricingSet: false,
   ownSuppliers: 0,
   supplierInvites: 0,
   sharedSuppliers: 4,
@@ -33,8 +34,9 @@ describe('setup guide for new installer companies', () => {
       ...fresh,
       address: 'Quezon City',
       contact: '0917 123 4567',
+      region: 'NCR',
       logoPath: 'c1/logo-1.png',
-      pricesSavedOn: '2026-12-02',
+      pricingSet: true,
       supplierInvites: 1,
       teamInvites: 1,
       clients: 1,
@@ -43,8 +45,17 @@ describe('setup guide for new installer companies', () => {
     expect(allSettled(s)).toBe(true);
   });
 
-  it('details need both address and contact; blanks do not count', () => {
-    expect(setupSteps({ ...fresh, address: 'QC', contact: '  ' })[0]!.done).toBe(false);
+  it('details need address, contact and region; blanks do not count', () => {
+    expect(setupSteps({ ...fresh, address: 'QC', contact: '  ', region: 'NCR' })[0]!.done).toBe(false);
+    expect(setupSteps({ ...fresh, address: 'QC', contact: '0917', region: '' })[0]!.done).toBe(false);
+    expect(setupSteps({ ...fresh, address: 'QC', contact: '0917', region: 'NCR' })[0]!.done).toBe(true);
+  });
+
+  it('prices are done once the quote pricing build-up is saved', () => {
+    const prices = (f: Partial<SetupFacts>) => setupSteps({ ...fresh, ...f }).find((x) => x.id === 'prices')!;
+    expect(prices({}).done).toBe(false);
+    expect(prices({ pricingSet: true }).done).toBe(true);
+    expect(prices({}).optional).toBe(false);
   });
 
   it('suppliers count when the company invited or typed in its own, not for the shared list alone', () => {
@@ -62,7 +73,7 @@ describe('setup guide for new installer companies', () => {
   });
 
   it('skipped optional steps count as settled and the guide moves on', () => {
-    const done = { ...fresh, address: 'QC', contact: '0917', pricesSavedOn: '2026-12-02', clients: 1 };
+    const done = { ...fresh, address: 'QC', contact: '0917', region: 'NCR', pricingSet: true, clients: 1 };
     const s = setupSteps(done, { skipped: ['logo', 'suppliers', 'team'], hidden: false });
     expect(s.find((x) => x.id === 'logo')!.skipped).toBe(true);
     expect(allSettled(s)).toBe(true);

@@ -245,7 +245,7 @@ export function PricingDefaultsCard({
       <p className="muted small">
         Materials are your cost. The quote adds these costs, then overhead, then your margin (price before VAT = (cost + overhead) ÷ (1 − margin)), then VAT. Clients see
         only the selling price split into Inverter, Battery, Net metering, Mobilization, Solar &amp; installation and VAT.
-        {start.set ? (start.updatedOn ? ` Last set ${start.updatedOn}.` : '') : ' Shown: doc 07 placeholders, not market prices. Change them and save to make them yours.'}
+        {start.set ? (start.updatedOn ? ` Last set ${start.updatedOn}.` : '') : ' Shown: starting placeholders, not market prices. Change them and save to make them yours.'}
       </p>
       <PricingFields p={p} set={setP} disabled={!isOwner} />
       <p className="muted small">
