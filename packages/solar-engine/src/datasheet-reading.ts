@@ -92,6 +92,8 @@ export interface SpecProblem {
   /** 'missing' and 'error' block a verified save; 'check' is a look-twice note. */
   level: 'missing' | 'error' | 'check';
   message: string;
+  /** A reader note's other value for one reading field (camelCase): the review screen's "Use this" button. */
+  suggest?: { field: string; value: number };
 }
 
 export interface SpecFromReading<S> {

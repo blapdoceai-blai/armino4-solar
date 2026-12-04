@@ -39,10 +39,16 @@ Rules:
   true and fill only values that are identical in every column; each model is then added and read on its own.
 - Panels: use STC values, not NOCT/NMOT. Use front-side values for bifacial modules, not bifacial-gain rows.
 - Inverters: the MPPT range is the "MPPT voltage range", not the start-up voltage or the full DC range. When trackers differ
-  (e.g. "2+1+1" strings, "36/18/18 A"), list them in mppts. Convert W to kW for power ratings.
+  (e.g. "2+1+1" strings, "36/18/18 A"), list them in mppts. Convert W to kW for power ratings. For max PV power use
+  "Max. PV access power" (or "Max. PV array power") when printed, else "Max. PV input power". An AC current printed as a
+  pair ("40/38.3") is input/output: first number = max AC input, second = max AC output.
 - Batteries: give one battery (module or pack as sold), not a stacked system, unless only the system is printed (then say so in notes).
+  For charge/discharge current use the recommended (standard) continuous current, not the max or peak C-rate row.
 - For every value you return, add an evidence entry with the page number and the text exactly as printed.
-- Put anything unclear, cut off, or that a reviewer should double-check in notes.`;
+- Put anything unclear, cut off, or that a reviewer should double-check in notes. The reviewer may be a supplier's
+  salesperson, not an engineer: one plain sentence per note, no jargon. When the sheet gives another reasonable value for
+  a field (e.g. the max current next to the recommended one you used), name that field and give it as suggested_value.
+  Do not write notes that only repeat what you did correctly.`;
 
 export interface DatasheetRead {
   parsed: DatasheetExtraction;

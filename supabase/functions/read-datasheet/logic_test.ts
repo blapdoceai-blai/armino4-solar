@@ -13,7 +13,7 @@ const ja: PanelExtraction = {
   model_matches: true,
   models_on_sheet: ['JAM66D45-630/LB'],
   asked_is_series: false,
-  notes: ['Bifacial gain rows ignored'],
+  notes: [{ text: 'Bifacial gain rows ignored', field: 'none', suggested_value: 0 }],
   values: {
     watts: 630, voc_v: 48.9, vmp_v: 40.7, isc_a: 16.18, imp_a: 15.48, temp_coeff_voc_pct: -0.25, temp_coeff_pmax_pct: -0.29,
     max_series_fuse_a: 35, length_mm: 2382, width_mm: 1134, max_system_voltage_v: 1500, product_warranty_years: 12,
@@ -73,4 +73,19 @@ Deno.test('model keys ignore brand, spacing, the unverified tag and a trailing s
   assert(k === 'sun12ksg06lp1eucm3', k);
   assert(modelKey('Deye', 'Deye SUN-12K-SG06LP1-EU-CM3 12 kW (specs unverified)') === k, 'catalog name matches the sheet code');
   assert(modelKey('Deye', 'SUN-12K-SG06 LP1-EU-CM3') === k, 'line-break space ignored');
+});
+
+Deno.test('a note with another value gives a Use this suggestion', () => {
+  const o = readOutcome('panel', product, {
+    ...ja,
+    notes: [
+      { text: 'The sheet also prints 49.1 V for a newer batch.', field: 'voc_v', suggested_value: 49.1 },
+      { text: 'Check the colder rating.', field: 'temp_coeff_voc_pct', suggested_value: -0.27 },
+      { text: 'Nothing to change.', field: 'watts', suggested_value: 0 },
+    ],
+  });
+  const notes = o.problems.filter((p) => p.field === 'notes');
+  assert(notes[0]?.suggest?.field === 'vocV' && notes[0].suggest.value === 49.1, 'Voc suggestion in engine field names');
+  assert(notes[1]?.suggest?.value === -0.27, 'negative suggestions kept');
+  assert(notes[2] && !notes[2].suggest, 'no suggestion when the value is 0');
 });

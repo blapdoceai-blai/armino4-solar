@@ -7,6 +7,8 @@
 
 \ir ../migrations/20261204000050_datasheet_reader.sql
 \ir ../migrations/20261204000050_datasheet_reader.sql
+\ir ../migrations/20261204000055_supplier_check_waits.sql
+\ir ../migrations/20261204000055_supplier_check_waits.sql
 
 create or replace function public.t_expect_error(q text, label text) returns void language plpgsql as $$
 begin
@@ -88,9 +90,12 @@ select public.t_expect_error($q$select public.save_datasheet_specs((select id fr
 select public.t_expect_error($q$select public.save_datasheet_specs((select id from b), '{}', '{"nominalV":51.2,"ah":314,"kwh":16.08}', '[{"field":"kwh","level":"error","message":"x"}]', true)$q$, 'values marked in red cannot be marked checked');
 select public.save_datasheet_specs((select id from b), '{}', '{"nominalV":51.2,"ah":314,"kwh":16.08,"knownBrand":true}', '[]', true) is not null as ok \gset
 reset role;
-select public.t_expect((select specs_review = 'checked' and specs_checked_as = 'supplier' and specs ? 'specsUnverified' = false and not (specs ->> 'knownBrand')::boolean
-                          and specs ->> 'model' = 'Acme Cells AC-16' and specs_source like 'Checked against the datasheet (ac16.pdf) by X Solar Trading%'
-                        from public.catalog_items where id = (select id from b)), 'the supplier can check its own specs; an unknown brand stays unknown');
+select public.t_expect((select specs_review = 'unverified' and specs_checked_as = 'supplier' and specs_checked_at is not null
+                          and (specs ->> 'specsUnverified')::boolean and not (specs ->> 'knownBrand')::boolean
+                          and specs ->> 'model' = 'Acme Cells AC-16 (specs unverified)'
+                          and specs_source like 'Checked against the datasheet (ac16.pdf) by X Solar Trading%waiting for the ARMINO4 team to confirm'
+                        from public.catalog_items where id = (select id from b)),
+  'the supplier''s check is recorded but the specs stay unverified until the team confirms; an unknown brand stays unknown');
 set role authenticated;
 
 -- ---------------------------------------------------------------- other people
@@ -123,6 +128,13 @@ select public.t_expect((select specs_review = 'checked' and specs_checked_as = '
                         from public.catalog_items where id = (select id from p)), 'the team marks the specs checked: the flag and the "(specs unverified)" text go');
 set role authenticated;
 select public.t_expect((select count(*) from public.datasheet_review_queue() q where q.id = (select id from p) and q.specs_review = 'checked') = 1, 'checked supplier products stay listed, last');
+select public.t_expect((select q.specs_review = 'unverified' and q.specs_checked_as = 'supplier' from public.datasheet_review_queue() q where q.id = (select id from b)),
+  'the team sees the supplier''s check waiting for it');
+select public.save_datasheet_specs((select id from b), '{}', '{"nominalV":51.2,"ah":314,"kwh":16.08}', '[]', true) is not null as ok \gset
+reset role;
+select public.t_expect((select specs_review = 'checked' and specs_checked_as = 'armino4' and not (specs ? 'specsUnverified') from public.catalog_items where id = (select id from b)),
+  'the team confirms the supplier''s check');
+set role authenticated;
 
 -- ---------------------------------------------------------------- cost guard
 reset role;

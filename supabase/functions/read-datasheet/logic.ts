@@ -3,7 +3,7 @@
 
 // Generated bundle of packages/solar-engine (npm run bundle:edge -w @armino4/solar-engine).
 import * as engineJs from '../_shared/solar-engine.js';
-import { toReading, type DatasheetExtraction } from '../../../packages/datasheet-reader/src/schema.ts';
+import { toReading, toReadingField, type DatasheetExtraction, type ReaderNote } from '../../../packages/datasheet-reader/src/schema.ts';
 import type { DatasheetItemType, DatasheetReading, SpecFromReading, SpecIdentity, SpecProblem } from '../../../packages/solar-engine/src/datasheet-reading.ts';
 
 interface EngineApi {
@@ -37,7 +37,14 @@ export function readOutcome(type: DatasheetItemType, product: { brand: string; m
       message: `The sheet doesn't list ${product.model} exactly${x.model_on_sheet ? ` (closest: ${x.model_on_sheet})` : ''}. Check the values are for this model.`,
     });
   if (x.column_used) problems.push({ field: 'model', level: 'check', message: `Values read from: ${x.column_used}.` });
-  for (const n of x.notes ?? []) if (n.trim()) problems.push({ field: 'notes', level: 'check', message: n.trim().slice(0, 300) });
+  for (const n of (x.notes ?? []) as ReaderNote[]) {
+    const text = (typeof n === 'string' ? n : n.text ?? '').trim();
+    if (!text) continue;
+    const p: SpecProblem = { field: 'notes', level: 'check', message: text.slice(0, 300) };
+    if (typeof n !== 'string' && n.field && n.field !== 'none' && Number.isFinite(n.suggested_value) && n.suggested_value !== 0)
+      p.suggest = { field: toReadingField(n.field), value: n.suggested_value };
+    problems.push(p);
+  }
   problems.push(...built.problems);
   return { reading, spec: x.is_datasheet_for_this_type ? built.spec : null, problems };
 }

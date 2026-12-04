@@ -80,6 +80,17 @@ const REVIEW_TEXT: Record<ReviewItem['specsReview'], [string, string]> = {
   checked: ['Specs checked', 'pass'],
 };
 
+/** Status pill: a supplier's check waits for the ARMINO4 team (migration 55). */
+function reviewText(it: Pick<ReviewItem, 'specsReview' | 'checkedAs'>): [string, string] {
+  if (it.specsReview === 'unverified' && it.checkedAs === 'supplier') return ['Supplier checked: waiting for the ARMINO4 team', 'warn'];
+  return REVIEW_TEXT[it.specsReview];
+}
+
+/** Field label for a "Use this" button. */
+function fieldLabel(type: ReviewItem['type'], key: string): Field | undefined {
+  return FIELDS[type].find((f) => f.key === key);
+}
+
 /** A number box that can be empty (null = not on the datasheet). */
 function NumIn({ value, onChange, id }: { value: number | null; onChange: (v: number | null) => void; id: string }) {
   const [draft, setDraft] = useState(value == null ? '' : String(value));
@@ -194,7 +205,7 @@ export function DatasheetReviewList({
             </thead>
             <tbody>
               {items.map((it) => {
-                const [text, cls] = REVIEW_TEXT[it.specsReview];
+                const [text, cls] = reviewText(it);
                 return (
                   <tr key={it.id}>
                     <td>
@@ -227,6 +238,7 @@ export function DatasheetReviewList({
           db={db}
           item={current}
           uploadFolder={supplierId ?? (team ? TEAM_FOLDER : undefined)}
+          team={!!team}
           suppliers={team ? suppliers : undefined}
           onBack={() => setOpen(null)}
           reload={load}
@@ -245,6 +257,7 @@ function SpecReview({
   onBack,
   reload,
   onSeries,
+  team,
 }: {
   db: SupabaseClient;
   item: ReviewItem;
@@ -256,6 +269,8 @@ function SpecReview({
   reload: () => Promise<void>;
   /** The product was a series name and is now one product per model. */
   onSeries: (series: SeriesModel[]) => Promise<void>;
+  /** The ARMINO4 team: its check is final. A supplier's check waits for the team. */
+  team: boolean;
 }) {
   const [reading, setReading] = useState<DatasheetReading>(item.reading);
   const [url, setUrl] = useState<string | null>(null);
@@ -306,7 +321,7 @@ function SpecReview({
 
   const fields = FIELDS[item.type];
   const mppts = (r.mppts as MpptReading[] | null) ?? null;
-  const [text, cls] = REVIEW_TEXT[item.specsReview];
+  const [text, cls] = reviewText(item);
 
   return (
     <div className="spec-review">
@@ -358,11 +373,31 @@ function SpecReview({
             Compare every value with the datasheet. The safety checks (string voltage in the cold, MPPT range, current per MPPT, battery voltage) run on these
             numbers.
           </p>
-          {readNotes.map((p, i) => (
-            <div key={i} className={`note small ${p.level === 'check' ? 'warn' : 'fail'}`}>
-              {p.message}
-            </div>
-          ))}
+          {readNotes.map((p, i) => {
+            const s = p.suggest;
+            const f = s ? fieldLabel(item.type, s.field) : undefined;
+            const unit = f?.unit ? ` ${f.unit}` : '';
+            return (
+              <div key={i} className={`note small ${p.level === 'check' ? 'warn' : 'fail'}`}>
+                {p.message}
+                {s && f && (
+                  <div className="note-action">
+                    {r[s.field] === s.value ? (
+                      <span className="muted">
+                        Using {s.value}
+                        {unit} for {f.label.toLowerCase()}.
+                      </span>
+                    ) : (
+                      <button className="ghost small" disabled={!!busy} onClick={() => set(s.field, s.value)}>
+                        Use this: {f.label} {s.value}
+                        {unit}
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+            );
+          })}
           {fields.map((f) => {
             const id = `spec-${f.key}`;
             const ev = item.evidence[f.key];
@@ -449,9 +484,17 @@ function SpecReview({
               className="primary"
               disabled={!!busy || !canCheck}
               title={canCheck ? '' : 'Fix the values marked in red first'}
-              onClick={() => act('check', () => saveSpecs(db, item, reading, true), 'Specs checked. Designs use them without the warning.')}
+              onClick={() =>
+                act(
+                  'check',
+                  () => saveSpecs(db, item, reading, true),
+                  team
+                    ? 'Specs checked. Designs use them without the warning.'
+                    : 'Sent to the ARMINO4 team. Designs keep the "specs not checked" warning until the team confirms.',
+                )
+              }
             >
-              {busy === 'check' ? 'Saving…' : 'Values match the datasheet: mark checked'}
+              {busy === 'check' ? 'Saving…' : team ? 'Values match the datasheet: mark checked' : 'Values match the datasheet: send to the ARMINO4 team'}
             </button>
             <button
               className="ghost"
