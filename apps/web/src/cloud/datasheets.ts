@@ -130,16 +130,38 @@ export async function saveSpecs(db: SupabaseClient, item: ReviewItem, reading: D
   if (error) throw new Error(error.message);
 }
 
-/** Uploads a new datasheet for a product the supplier added (wrong file, newer version). */
-export async function replaceDatasheet(db: SupabaseClient, supplierId: string, itemId: string, file: File): Promise<void> {
+/** The ARMINO4 team's own folder in supplier-files (migration 51). */
+export const TEAM_FOLDER = 'armino4';
+
+async function uploadDatasheet(db: SupabaseClient, folder: string, file: File): Promise<string> {
   const bad = datasheetProblem(file);
   if (bad) throw new Error(bad);
-  const path = `${supplierId}/${Date.now()}-${safeFileName(file.name)}`;
+  const path = `${folder}/${Date.now()}-${safeFileName(file.name)}`;
   const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
   if (up.error) throw new Error(up.error.message);
+  return path;
+}
+
+/**
+ * Uploads a new datasheet for a product (wrong file, newer version, or none yet). `folder` is the
+ * supplier's id for its own products, or TEAM_FOLDER for the ARMINO4 team.
+ */
+export async function replaceDatasheet(db: SupabaseClient, folder: string, itemId: string, file: File): Promise<void> {
+  const path = await uploadDatasheet(db, folder, file);
   const { error } = await db.rpc('replace_product_datasheet', { p_item: itemId, p_datasheet_path: path });
   if (error) {
     await db.storage.from(SUPPLIER_FILES_BUCKET).remove([path]);
     throw new Error(error.message);
   }
+}
+
+/** The ARMINO4 team adds a shared panel, inverter or battery with its datasheet (approved at once, specs read next). */
+export async function teamAddProduct(db: SupabaseClient, p: { type: DatasheetItemType; brand: string; model: string }, file: File): Promise<string> {
+  const path = await uploadDatasheet(db, TEAM_FOLDER, file);
+  const { data, error } = await db.rpc('team_add_product', { p_type: p.type, p_brand: p.brand.trim(), p_model: p.model.trim(), p_datasheet_path: path });
+  if (error) {
+    await db.storage.from(SUPPLIER_FILES_BUCKET).remove([path]);
+    throw new Error(error.message);
+  }
+  return data as string;
 }

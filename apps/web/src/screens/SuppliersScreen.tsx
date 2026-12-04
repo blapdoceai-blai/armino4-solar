@@ -40,6 +40,7 @@ export function SuppliersScreen({ db, profile }: { db: SupabaseClient; profile: 
       {admin && (
         <DatasheetReviewList
           db={db}
+          team
           title="Datasheet specs to check"
           intro="Supplier panels, inverters and batteries. Each datasheet is read automatically; compare the values with the PDF and mark them checked. Until then designs show a “specs not checked” warning on the safety checks."
         />
