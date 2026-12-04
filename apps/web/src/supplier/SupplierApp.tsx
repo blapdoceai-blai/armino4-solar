@@ -24,7 +24,10 @@ import {
   type MySupplier,
   type Stock,
   type SupplierDetails,
+  SameDatasheetError,
+  type DuplicateProduct,
 } from '../cloud/suppliers';
+import { SameFileNotice, SameModelNotice, useSameModel } from '../screens/DuplicateNotice';
 import { SupplierClaims } from './SupplierClaims';
 import { DatasheetReviewList } from '../screens/DatasheetReview';
 import { readDatasheetFull, readSeries, seriesSummary } from '../cloud/datasheets';
@@ -131,6 +134,8 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
   const [view, setView] = useState<View>('prices');
   // The product just added, opened on "My products" after its datasheet is read.
   const [openProduct, setOpenProduct] = useState<string | null>(null);
+  // "Add your price to it" from the duplicate alert: the price list opens searched for that product.
+  const [priceSearch, setPriceSearch] = useState('');
   // New claims waiting for an answer, for the tab label (migration 46; zero when not set up).
   const [newClaims, setNewClaims] = useState(0);
   useEffect(() => {
@@ -176,7 +181,7 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
         ))}
       </nav>
       <main>
-        {view === 'prices' && <PriceList db={db} supplier={supplier} />}
+        {view === 'prices' && <PriceList key={priceSearch} db={db} supplier={supplier} search={priceSearch} />}
         {view === 'claims' && <SupplierClaims db={db} supplier={supplier} onCount={setNewClaims} />}
         {view === 'products' && (
           <DatasheetReviewList
@@ -195,6 +200,10 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
               setOpenProduct(read ? id : null);
               setView(read ? 'products' : 'prices');
             }}
+            onAddPrice={(name) => {
+              setPriceSearch(name);
+              setView('prices');
+            }}
           />
         )}
         {view === 'company' && <CompanyCard db={db} supplier={supplier} refresh={refresh} />}
@@ -205,12 +214,12 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
 
 const priceKey = (itemId: string, forCompanyId: string | null) => `${itemId}|${forCompanyId ?? ''}`;
 
-function PriceList({ db, supplier }: { db: SupabaseClient; supplier: MySupplier }) {
+function PriceList({ db, supplier, search = '' }: { db: SupabaseClient; supplier: MySupplier; search?: string }) {
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   const [prices, setPrices] = useState<Map<string, MyPrice>>(new Map());
   const [audience, setAudience] = useState<string>('');
   const [type, setType] = useState<CatalogType | ''>('');
-  const [q, setQ] = useState('');
+  const [q, setQ] = useState(search);
   const [onlyPriced, setOnlyPriced] = useState(false);
   const [priceDate, setPriceDate] = useState(manilaToday());
   const [validUntil, setValidUntil] = useState('');
@@ -445,7 +454,18 @@ function PriceRow({
   );
 }
 
-function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: MySupplier; onAdded: (id: string, read: boolean) => void }) {
+function AddProduct({
+  db,
+  supplier,
+  onAdded,
+  onAddPrice,
+}: {
+  db: SupabaseClient;
+  supplier: MySupplier;
+  onAdded: (id: string, read: boolean) => void;
+  /** Opens the price list at an existing product (duplicate alert). */
+  onAddPrice: (name: string) => void;
+}) {
   const [type, setType] = useState<CatalogType>('panel');
   const [brand, setBrand] = useState('');
   const [model, setModel] = useState('');
@@ -454,6 +474,38 @@ function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: M
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const major = type === 'panel' || type === 'inverter' || type === 'battery';
+  const same = useSameModel(db, brand, model);
+  const [sameFile, setSameFile] = useState<DuplicateProduct[] | null>(null);
+
+  const send = async (allowSameFile: boolean) => {
+    setBusy(true);
+    setMsg(null);
+    setSameFile(null);
+    try {
+      const id = await submitProduct(db, supplier.id, { type, brand, model, note }, file, allowSameFile);
+      setBrand('');
+      setModel('');
+      setNote('');
+      setFile(null);
+      if (major && file) {
+        setMsg({ ok: true, text: 'Sent. Reading the datasheet… (about a minute)' });
+        // A failed read is shown on "My products"; the supplier can type the values in there.
+        const { series } = await readDatasheetFull(db, id);
+        // A series sheet (one column per model) became one product per model: read each one.
+        if (series) {
+          const head = seriesSummary(series);
+          await readSeries(db, series, (d, t) => setMsg({ ok: true, text: `${head} Reading each one: ${d} of ${t} done…` }));
+        }
+      }
+      onAdded(id, major && !!file);
+    } catch (e) {
+      if (e instanceof SameDatasheetError) setSameFile(e.products);
+      else setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <section className="card">
       <h2>Add a product</h2>
@@ -483,43 +535,33 @@ function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: M
         </label>
         <label>
           Datasheet (PDF or photo, up to 10 MB){major ? ', required' : ''}
-          <input type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input
+            type="file"
+            accept="application/pdf,image/png,image/jpeg"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              setSameFile(null);
+            }}
+          />
         </label>
         <label>
           Note for our team (optional)
           <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. PH distributor, 12-year warranty" />
         </label>
       </div>
+      {same && (
+        <SameModelNotice
+          same={same}
+          action={same.status === 'approved' ? 'Add your price to it' : undefined}
+          onAction={same.status === 'approved' ? () => onAddPrice(same.name) : undefined}
+        />
+      )}
+      {sameFile && <SameFileNotice products={sameFile} busy={busy} onAddAnyway={() => void send(true)} />}
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
       <button
         className="primary"
-        disabled={busy || brand.trim().length < 2 || model.trim().length < 2 || (major && !file)}
-        onClick={async () => {
-          setBusy(true);
-          setMsg(null);
-          try {
-            const id = await submitProduct(db, supplier.id, { type, brand, model, note }, file);
-            setBrand('');
-            setModel('');
-            setNote('');
-            setFile(null);
-            if (major && file) {
-              setMsg({ ok: true, text: 'Sent. Reading the datasheet… (about a minute)' });
-              // A failed read is shown on "My products"; the supplier can type the values in there.
-              const { series } = await readDatasheetFull(db, id);
-              // A series sheet (one column per model) became one product per model: read each one.
-              if (series) {
-                const head = seriesSummary(series);
-                await readSeries(db, series, (d, t) => setMsg({ ok: true, text: `${head} Reading each one: ${d} of ${t} done…` }));
-              }
-            }
-            onAdded(id, major && !!file);
-          } catch (e) {
-            setMsg({ ok: false, text: (e as Error).message });
-          } finally {
-            setBusy(false);
-          }
-        }}
+        disabled={busy || !!same || brand.trim().length < 2 || model.trim().length < 2 || (major && !file)}
+        onClick={() => void send(false)}
       >
         {busy && major ? 'Sending and reading the datasheet…' : 'Send for review'}
       </button>

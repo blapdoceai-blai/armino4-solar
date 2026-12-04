@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { deye202612, dynessPowerbrick, inverterFromReading, batteryFromReading, type InverterReading, type BatteryReading } from '@armino4/solar-engine';
 import { productName, readingFromSpecs, seriesSummary, seriesToRead, type SeriesModel } from './cloud/datasheets';
 import { BATTERIES, INVERTERS, addCatalogSpecs } from './state';
+import { duplicateText } from './cloud/suppliers';
 
 describe('datasheet review form', () => {
   it('rebuilds a reading from saved inverter specs, per-tracker MPPTs included', () => {
@@ -55,5 +56,14 @@ describe('series datasheet split', () => {
     expect(seriesSummary(series)).toBe(
       'This datasheet covers 5 models, so each is now its own product: 3 added, 1 already in the list, read again, 1 already in the list (checked values kept).',
     );
+  });
+});
+
+describe('duplicate alert', () => {
+  it('names the existing product with its state', () => {
+    const base = { id: 'x', type: 'inverter' as const, name: 'Deye SUN-10K-SG06LP1-EU-CM3 10 kW', match: 'model' as const };
+    expect(duplicateText({ ...base, status: 'approved', specsReview: 'checked' })).toBe('Deye SUN-10K-SG06LP1-EU-CM3 10 kW (specs checked)');
+    expect(duplicateText({ ...base, status: 'pending', specsReview: 'none' })).toBe('Deye SUN-10K-SG06LP1-EU-CM3 10 kW (waiting for the ARMINO4 team)');
+    expect(duplicateText({ ...base, status: 'approved', specsReview: 'unverified' })).toBe('Deye SUN-10K-SG06LP1-EU-CM3 10 kW');
   });
 });

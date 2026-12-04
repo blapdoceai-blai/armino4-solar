@@ -22,7 +22,8 @@ import {
   type ReviewItem,
   type SeriesModel,
 } from '../cloud/datasheets';
-import { adminSuppliers, supplierFileUrl } from '../cloud/suppliers';
+import { SameDatasheetError, adminSuppliers, supplierFileUrl, type DuplicateProduct } from '../cloud/suppliers';
+import { SameFileNotice, SameModelNotice, useSameModel } from './DuplicateNotice';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
 
@@ -183,6 +184,7 @@ export function DatasheetReviewList({
           db={db}
           suppliers={suppliers}
           onSeries={runSeries}
+          onOpen={(id) => (items?.some((x) => x.id === id) ? setOpen(id) : setErr('That product is already checked, so it is not on this list. Nothing to add.'))}
           onAdded={async (id) => {
             await load();
             setOpen(id);
@@ -294,6 +296,29 @@ function SpecReview({
   const byField = (k: string) => problems.filter((p) => p.field === k || (k === 'batteryVoltageMinV' && p.field === 'batteryVoltageMaxV'));
   const canCheck = readingCanBeVerified(built) && !readNotes.some((p) => p.level !== 'check');
   const dirty = JSON.stringify(reading) !== JSON.stringify(item.reading);
+
+  // The same file is already uploaded for another product: say so and let them upload it anyway.
+  const [sameFile, setSameFile] = useState<{ file: File; products: DuplicateProduct[] } | null>(null);
+  const upload = (f: File, allowSameFile: boolean) => {
+    if (!uploadFolder) return;
+    setSameFile(null);
+    void act(
+      'upload',
+      async () => {
+        try {
+          await replaceDatasheet(db, uploadFolder, item, f, allowSameFile);
+        } catch (e) {
+          if (e instanceof SameDatasheetError) {
+            setSameFile({ file: f, products: e.products });
+            return 'Not uploaded yet: see the note about the same datasheet.';
+          }
+          throw e;
+        }
+        return read();
+      },
+      'New datasheet uploaded and read. Check the values.',
+    );
+  };
 
   /** Reads the datasheet; a series sheet hands over to the list, which reads each model. */
   const read = async () => {
@@ -509,6 +534,7 @@ function SpecReview({
               </button>
             )}
           </div>
+          {sameFile && <SameFileNotice products={sameFile.products} busy={!!busy} label="Upload anyway" onAddAnyway={() => upload(sameFile.file, true)} />}
           {uploadFolder && (
             <label className="small">
               {item.datasheetPath
@@ -520,10 +546,7 @@ function SpecReview({
                 disabled={!!busy}
                 onChange={(e) => {
                   const f = e.target.files?.[0];
-                  if (f) void act('upload', async () => {
-                    await replaceDatasheet(db, uploadFolder, item.id, f);
-                    return read();
-                  }, 'New datasheet uploaded and read. Check the values.');
+                  if (f) upload(f, false);
                 }}
               />
             </label>
@@ -551,11 +574,14 @@ function TeamAddProduct({
   suppliers,
   onAdded,
   onSeries,
+  onOpen,
 }: {
   db: SupabaseClient;
   suppliers: SupplierOption[];
   onAdded: (id: string) => Promise<void>;
   onSeries: (series: SeriesModel[]) => Promise<void>;
+  /** Opens a product on the review list (only those still to check are there). */
+  onOpen?: (id: string) => void;
 }) {
   const [type, setType] = useState<DatasheetItemType>('panel');
   const [supplier, setSupplier] = useState('');
@@ -565,6 +591,33 @@ function TeamAddProduct({
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const same = useSameModel(db, brand, model);
+  const [sameFile, setSameFile] = useState<DuplicateProduct[] | null>(null);
+
+  const add = async (allowSameFile: boolean) => {
+    if (!file) return;
+    setBusy(true);
+    setMsg(null);
+    setSameFile(null);
+    try {
+      const id = await teamAddProduct(db, { type, brand, model, supplierId: supplier || null }, file, allowSameFile);
+      setMsg({ ok: true, text: 'Added. Reading the datasheet… (about a minute)' });
+      const { error: readErr, series } = await readDatasheetFull(db, id);
+      setBrand('');
+      setModel('');
+      setFile(null);
+      setFileKey((k) => k + 1);
+      setMsg(readErr ? { ok: false, text: `Added, but the datasheet could not be read: ${readErr}` } : { ok: true, text: 'Added and read. Check the values.' });
+      await onAdded(id);
+      if (series) void onSeries(series);
+    } catch (e) {
+      if (e instanceof SameDatasheetError) setSameFile(e.products);
+      else setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+
   return (
     <details className="spec-add">
       <summary>Add a product with its datasheet</summary>
@@ -604,35 +657,21 @@ function TeamAddProduct({
         </label>
         <label>
           Datasheet (PDF or photo, up to 10 MB)
-          <input key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+          <input
+            key={fileKey}
+            type="file"
+            accept="application/pdf,image/png,image/jpeg"
+            onChange={(e) => {
+              setFile(e.target.files?.[0] ?? null);
+              setSameFile(null);
+            }}
+          />
         </label>
       </div>
+      {same && <SameModelNotice same={same} action={onOpen ? 'Open it' : undefined} onAction={onOpen ? () => onOpen(same.id) : undefined} />}
+      {sameFile && <SameFileNotice products={sameFile} busy={busy} onAddAnyway={() => void add(true)} />}
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
-      <button
-        className="primary"
-        disabled={busy || brand.trim().length < 2 || model.trim().length < 2 || !file}
-        onClick={async () => {
-          if (!file) return;
-          setBusy(true);
-          setMsg(null);
-          try {
-            const id = await teamAddProduct(db, { type, brand, model, supplierId: supplier || null }, file);
-            setMsg({ ok: true, text: 'Added. Reading the datasheet… (about a minute)' });
-            const { error: readErr, series } = await readDatasheetFull(db, id);
-            setBrand('');
-            setModel('');
-            setFile(null);
-            setFileKey((k) => k + 1);
-            setMsg(readErr ? { ok: false, text: `Added, but the datasheet could not be read: ${readErr}` } : { ok: true, text: 'Added and read. Check the values.' });
-            await onAdded(id);
-            if (series) void onSeries(series);
-          } catch (e) {
-            setMsg({ ok: false, text: (e as Error).message });
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
+      <button className="primary" disabled={busy || !!same || brand.trim().length < 2 || model.trim().length < 2 || !file} onClick={() => void add(false)}>
         {busy ? 'Adding and reading the datasheet…' : 'Add and read the datasheet'}
       </button>
     </details>
