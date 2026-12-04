@@ -29,6 +29,7 @@ import {
 } from '../cloud/suppliers';
 import { SameFileNotice, SameModelNotice, useSameModel } from '../screens/DuplicateNotice';
 import { SupplierClaims } from './SupplierClaims';
+import { PriceListUpload } from './PriceListUpload';
 import { DatasheetReviewList, intakeText } from '../screens/DatasheetReview';
 import { intakeDatasheet, readSeries, seriesReadText, seriesToRead, type SeriesModel } from '../cloud/datasheets';
 
@@ -181,7 +182,7 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
         ))}
       </nav>
       <main>
-        {view === 'prices' && <PriceList key={priceSearch} db={db} supplier={supplier} search={priceSearch} />}
+        {view === 'prices' && <PriceList key={priceSearch} db={db} supplier={supplier} search={priceSearch} onAddDatasheet={() => setView('add')} />}
         {view === 'claims' && <SupplierClaims db={db} supplier={supplier} onCount={setNewClaims} />}
         {view === 'products' && (
           <DatasheetReviewList
@@ -214,7 +215,18 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
 
 const priceKey = (itemId: string, forCompanyId: string | null) => `${itemId}|${forCompanyId ?? ''}`;
 
-function PriceList({ db, supplier, search = '' }: { db: SupabaseClient; supplier: MySupplier; search?: string }) {
+function PriceList({
+  db,
+  supplier,
+  search = '',
+  onAddDatasheet,
+}: {
+  db: SupabaseClient;
+  supplier: MySupplier;
+  search?: string;
+  /** Opens "Add a product" (a panel, inverter or battery on the uploaded list isn't listed yet). */
+  onAddDatasheet: () => void;
+}) {
   const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
   const [prices, setPrices] = useState<Map<string, MyPrice>>(new Map());
   const [audience, setAudience] = useState<string>('');
@@ -257,7 +269,7 @@ function PriceList({ db, supplier, search = '' }: { db: SupabaseClient; supplier
         </span>
       </div>
       <p className="muted small">
-        Type your price, say if it includes VAT, and save each line. Installers' quotes include VAT, so a price without VAT gets 12% added. Out-of-stock items are
+        Upload your price list below, or type your price, say if it includes VAT, and save each line. Installers' quotes include VAT, so a price without VAT gets 12% added. Out-of-stock items are
         not picked for quotes. Can't find a product? Use “Add a product”.
       </p>
       <div className="row supplier-filters">
@@ -299,6 +311,16 @@ function PriceList({ db, supplier, search = '' }: { db: SupabaseClient; supplier
           <input type="checkbox" checked={onlyPriced} onChange={(e) => setOnlyPriced(e.target.checked)} /> Only my priced items
         </label>
       </div>
+      {catalog && !forCompany && (
+        <PriceListUpload
+          db={db}
+          supplier={supplier}
+          catalog={catalog}
+          prices={new Map([...prices.values()].filter((p) => p.forCompanyId === null).map((p) => [p.itemId, p]))}
+          reload={load}
+          onAddDatasheet={onAddDatasheet}
+        />
+      )}
       {forCompany && <div className="banner warn small">Dealer prices: only {supplier.linked.find((l) => l.id === forCompany)?.name} sees these. Quotes take the lower of your public and dealer price.</div>}
       {err && <div className="banner fail">{err}</div>}
       {!catalog && !err && <p className="muted">Loading…</p>}

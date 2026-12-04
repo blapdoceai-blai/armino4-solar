@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   SCHEMAS,
   IdentifySchema,
+  PriceListSchema,
   DATASHEET_MODEL,
   DatasheetRefusedError,
   extractDatasheet,
@@ -82,6 +83,7 @@ describe('toReading', () => {
     }
     expect(unions(z.toJSONSchema(SCHEMAS.inverter))).toBeLessThanOrEqual(4);
     expect(unions(z.toJSONSchema(IdentifySchema)), 'identify').toBe(0);
+    expect(unions(z.toJSONSchema(PriceListSchema)), 'price list').toBe(0);
   });
   it('maps evidence field names', () => {
     expect(toReadingField('voc_v')).toBe('vocV');

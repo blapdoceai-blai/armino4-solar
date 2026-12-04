@@ -1,5 +1,5 @@
 // deno test supabase/functions/read-datasheet/logic_test.ts
-import { intakeDecision, modelKey, readOutcome, seriesModels } from './logic.ts';
+import { intakeDecision, modelKey, priceLines, priceListDate, readOutcome, seriesModels } from './logic.ts';
 import type { PanelExtraction } from '../../../packages/datasheet-reader/src/schema.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -133,4 +133,25 @@ Deno.test('an unclear or wrong sheet is held, never guessed', () => {
   assert(intakeDecision({ ...deyeId, models: [] }).hold, 'no models');
   const d = intakeDecision({ ...deyeId, sure: false, notes: ['Page 2 is cut off.'] });
   assert(d.hold && d.reason.includes('Page 2 is cut off.'), 'not sure, with the reason');
+});
+
+const list = {
+  supplier_name: 'X Solar Trading',
+  price_date: '2026-11-28',
+  vat: 'exclusive' as const,
+  lines: [
+    { text: 'Deye SUN-10K hybrid', category: 'inverter' as const, brand: 'Deye', model: 'SUN-10K-SG06LP1-EU-CM3', price: 58500, unit: 'pc', vat: 'not_stated' as const, min_qty: 0 },
+    { text: 'PV wire 4 mm2', category: 'cable' as const, brand: 'Leader', model: '4 mm2  PV wire', price: 4200.5, unit: 'roll', vat: 'inclusive' as const, min_qty: 10 },
+    { text: 'Call for price', category: 'other' as const, brand: '', model: 'Mystery', price: 0, unit: '', vat: 'not_stated' as const, min_qty: 0 },
+  ],
+  notes: [],
+};
+
+Deno.test('price list lines keep priced lines with the right VAT', () => {
+  const l = priceLines(list);
+  assert(l.length === 2, 'the unpriced line is dropped');
+  assert(l[0]!.vatIncluded === false && l[0]!.minQty === null, 'the list says without VAT');
+  assert(l[1]!.vatIncluded === true && l[1]!.minQty === 10 && l[1]!.model === '4 mm2 PV wire', 'the line says with VAT; spaces cleaned');
+  assert(priceLines({ ...list, vat: 'not_stated' })[0]!.vatIncluded === null, 'not stated stays unknown');
+  assert(priceListDate(list, '2026-12-04') === '2026-11-28' && priceListDate({ ...list, price_date: '2027-01-01' }, '2026-12-04') === null, 'only past dates');
 });

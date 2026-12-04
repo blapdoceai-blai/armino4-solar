@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import type { DatasheetItemType } from '../../solar-engine/src/datasheet-reading.ts';
-import { IdentifySchema, SCHEMAS, type DatasheetExtraction, type DatasheetIdentity } from './schema.ts';
+import { IdentifySchema, PriceListSchema, SCHEMAS, type DatasheetExtraction, type DatasheetIdentity, type PriceListExtraction } from './schema.ts';
 
 export const DATASHEET_MODEL = 'claude-opus-5-5';
 
@@ -135,6 +135,52 @@ export async function identifyDatasheet(client: Anthropic, files: DatasheetFile[
   if (!response.parsed_output) throw new DatasheetUnreadableError('Could not tell what the datasheet is for.');
   return {
     parsed: response.parsed_output as DatasheetIdentity,
+    model: response.model ?? DATASHEET_MODEL,
+    inputTokens: response.usage?.input_tokens ?? 0,
+    outputTokens: response.usage?.output_tokens ?? 0,
+  };
+}
+
+const PRICE_LIST_SYSTEM = `You read supplier price lists for a Philippine solar installer's design tool. Copy every priced line exactly
+as printed: brand, full model code, unit price in pesos, unit, VAT note and minimum order. Never invent a price, model or
+brand: leave it empty or 0 when it is not printed, and say in notes what is unclear. Prices with a wholesale and a retail
+column: use the price for one unit and note the other.`;
+
+/** A price list file: a PDF or photo, or a spreadsheet already turned into CSV text. */
+export type PriceListFile = DatasheetFile | { text: string };
+
+export interface PriceListRead {
+  parsed: PriceListExtraction;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** Reads every priced line of a supplier price list (one read per upload). */
+export async function readPriceList(client: Anthropic, files: PriceListFile[]): Promise<PriceListRead> {
+  if (files.length === 0) throw new DatasheetUnreadableError('No price list file given');
+  const content: Anthropic.Beta.BetaContentBlockParam[] = files.map((f) =>
+    'text' in f
+      ? { type: 'document', source: { type: 'text', media_type: 'text/plain', data: f.text.slice(0, 400_000) } }
+      : f.mediaType === 'application/pdf'
+        ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.base64 } }
+        : { type: 'image', source: { type: 'base64', media_type: f.mediaType, data: f.base64 } },
+  );
+  content.push({ type: 'text', text: 'Read every priced line of this price list.' });
+  const response = await client.beta.messages.parse({
+    model: DATASHEET_MODEL,
+    max_tokens: 16000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: PRICE_LIST_SYSTEM,
+    output_config: { effort: 'low', format: betaZodOutputFormat(PriceListSchema) },
+    messages: [{ role: 'user', content }],
+  });
+  if (response.stop_reason === 'refusal') throw new DatasheetRefusedError('The price list could not be processed (refused).');
+  if (response.stop_reason === 'max_tokens') throw new DatasheetUnreadableError('The price list is too long to read at once. Upload it in parts (a few pages each).');
+  if (!response.parsed_output) throw new DatasheetUnreadableError('Could not read the price list.');
+  return {
+    parsed: response.parsed_output as PriceListExtraction,
     model: response.model ?? DATASHEET_MODEL,
     inputTokens: response.usage?.input_tokens ?? 0,
     outputTokens: response.usage?.output_tokens ?? 0,
