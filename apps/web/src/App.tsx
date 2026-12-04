@@ -3,10 +3,12 @@ import { ThemeSwitch } from './ThemeSwitch';
 import { HelpBox, INSTALLER_ANSWERS } from './HelpBox';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { compute } from './compute';
-import { clearCloudDraft, loadCloudDraft, loadProject, referenceProject, saveProject, withLoadList, type Override, type ProjectState } from './state';
+import { clearCloudDraft, loadCloudDraft, loadProject, OFFERS, referenceProject, saveProject, withLoadList, type Override, type ProjectState } from './state';
+import { clampOldPriceDays, DEFAULT_OLD_PRICE_DAYS, findOldPrices, oldPriceIds } from './old-prices';
+import { OldPricesCard } from './screens/OldPricesCard';
 import { supabase } from './cloud/supabase';
 import { AuthGate } from './cloud/AuthGate';
-import { draftChoice, inputsKey, loadCompatibility, openClient, saveProject as saveToCloud, setOverride, type Profile } from './cloud/api';
+import { draftChoice, getQuoteRates, inputsKey, loadCompatibility, openClient, saveProject as saveToCloud, setOverride, type Profile } from './cloud/api';
 import { SetupScreen } from './screens/SetupScreen';
 import { equipment } from './equipment';
 import { SizingScreen } from './screens/SizingScreen';
@@ -133,6 +135,36 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
 
   const c = useMemo(() => (p ? compute(p, compat) : null), [p, compat, pricesTick]);
   const v = c && p ? (c.options.find((o) => o.option.label === p.selectedOption) ?? c.options[0]) : undefined;
+
+  // Old supplier prices (Billy 2026-12-04): warn on Sizing, Purchasing list and Quote when a price is
+  // older than the company's limit (Company tab, default 60 days). Owner, engineer and sales only.
+  const [oldPriceDays, setOldPriceDays] = useState(DEFAULT_OLD_PRICE_DAYS);
+  useEffect(() => {
+    if (!cloud || !loadsPrices) return;
+    let live = true;
+    getQuoteRates(cloud.db, cloud.profile.companyId)
+      .then((r) => live && setOldPriceDays(clampOldPriceDays(r.oldPriceDays)))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [cloud?.db, cloud?.profile.companyId, loadsPrices, tab === 'company']);
+  const oldPrices = useMemo(
+    () =>
+      c && p && (loadsPrices || !cloud)
+        ? findOldPrices({
+            options: c.options.map((o) => ({ label: o.option.label, lines: o.bom.lines })),
+            offers: OFFERS,
+            maxDays: oldPriceDays,
+            priceTyped: (option, itemId) => p.bomEdits[`${option}:${itemId}`]?.unitPricePhp !== undefined,
+          })
+        : [],
+    [c, p, oldPriceDays, loadsPrices],
+  );
+  const oldPricesCard = (where: 'sizing' | 'bom' | 'quote') => {
+    const old = where === 'bom' && v ? oldPrices.filter((o) => o.options.includes(v.option.label)) : oldPrices;
+    return <OldPricesCard old={old} maxDays={oldPriceDays} goto={(t) => setTab(t)} where={where} />;
+  };
   const set = (fn: (s: ProjectState) => ProjectState) => setP((s) => (s ? withLoadList(fn(s)) : s));
   const dirty = !!p?.cloud && inputsKey(p) !== p.cloud.savedInputs;
   const canEdit = !cloud || ['owner', 'engineer', 'sales'].includes(cloud.profile.role);
@@ -425,6 +457,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             }}
           />
         )}
+        {p && c && view === 'sizing' && !c.preliminary && oldPricesCard('sizing')}
         {p && c && view === 'sizing' && (
           <SizingScreen
             p={p}
@@ -447,7 +480,9 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               useBattery={canEdit ? (id) => set((s) => ({ ...s, batteryId: id })) : undefined}
             />
           ) : <Empty error={c.error} />)}
-        {p && c && view === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} clientName={p.clientName} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} /> : <Empty error={c.error} />)}
+        {p && c && view === 'bom' && v && oldPricesCard('bom')}
+        {p && c && view === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} clientName={p.clientName} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} oldIds={oldPriceIds(oldPrices, v.option.label)} /> : <Empty error={c.error} />)}
+        {p && c && view === 'quote' && v && oldPricesCard('quote')}
         {p && c && view === 'quote' &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
         {p && c && view === 'drawings' &&

@@ -12,6 +12,8 @@ interface Props {
   clientName: string;
   companyName?: string;
   logoUrl?: string;
+  /** Items whose supplier price is old or past valid-until (old-prices.ts): tagged on their row. */
+  oldIds?: Set<string>;
 }
 
 const SECTIONS: { id: BomSection; name: string }[] = [
@@ -26,7 +28,7 @@ const SECTIONS: { id: BomSection; name: string }[] = [
   { id: 'other', name: 'Other' },
 ];
 
-export function BomScreen({ v, set, goto, clientName, companyName, logoUrl }: Props) {
+export function BomScreen({ v, set, goto, clientName, companyName, logoUrl, oldIds }: Props) {
   const listInput = () => ({ lines: v.bom.lines, clientName, option: v.option.label, companyName, logoUrl, date: new Date().toISOString().slice(0, 10) });
   const label = v.option.label;
   const editKey = (l: BomLine) => `${label}:${l.itemId}`;
@@ -164,6 +166,11 @@ export function BomScreen({ v, set, goto, clientName, companyName, logoUrl }: Pr
                           {l.supplier ?? 'buy elsewhere'}
                           {l.priceDate ? ` · ${l.priceDate}` : ''}
                         </small>
+                        {oldIds?.has(l.itemId) && (
+                          <span className="tag warn" title="This supplier price is older than your company's limit or past its valid-until date. Type today's price in Unit price, or upload the supplier's new list.">
+                            old price
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}

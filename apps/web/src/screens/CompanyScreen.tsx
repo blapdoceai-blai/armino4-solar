@@ -3,6 +3,7 @@ import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../cloud/api';
 import { getPricingDefaults, getQuoteRates, saveQuoteRates } from '../cloud/api';
+import { clampOldPriceDays, DEFAULT_OLD_PRICE_DAYS, MAX_OLD_PRICE_DAYS, MIN_OLD_PRICE_DAYS } from '../old-prices';
 import { PricingDefaultsCard } from './PricingCard';
 import {
   displayName,
@@ -234,6 +235,7 @@ export function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: S
     validity: r.validityDays ?? DEFAULT_TERMS.validityDays,
     workmanship: r.workmanship ?? '',
     notes: r.notes ?? '',
+    oldDays: clampOldPriceDays(r.oldPriceDays),
   });
   const [d, setD] = useState(from(rates));
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -249,6 +251,7 @@ export function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: S
       validityDays: Math.min(365, Math.max(1, Math.round(d.validity))),
       workmanship: d.workmanship.trim(),
       notes: d.notes.trim(),
+      oldPriceDays: clampOldPriceDays(d.oldDays),
       updatedOn: today(),
     };
     try {
@@ -273,6 +276,7 @@ export function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: S
         <Num label="Markup on equipment" value={d.markup} onChange={(v) => setD({ ...d, markup: v })} unit="%" step={0.5} disabled={!isOwner} />
         <Num label="Contingency" value={d.contingency} onChange={(v) => setD({ ...d, contingency: v })} unit="%" step={0.5} disabled={!isOwner} />
         <Num label="Quote valid for" value={d.validity} onChange={(v) => setD({ ...d, validity: v })} unit="days" disabled={!isOwner} />
+        <Num label="Warn when a supplier price is older than" value={d.oldDays} onChange={(v) => setD({ ...d, oldDays: v })} unit="days" disabled={!isOwner} />
       </div>
       <div className="grid2">
         <Field
@@ -297,7 +301,9 @@ export function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: S
       </div>
       <p className="muted small">
         The app default is {Math.round(DEFAULT_TERMS.markupPct * 100)}% markup, {Math.round(DEFAULT_TERMS.contingencyPct * 100)}% contingency and{' '}
-        {DEFAULT_TERMS.validityDays} days. Every quote stays editable; “Use company defaults” on the Quote tab brings these back.
+        {DEFAULT_TERMS.validityDays} days. Every quote stays editable; “Use company defaults” on the Quote tab brings these back. Sizing, the Purchasing list
+        and the Quote tab warn your team (never the client) when an item's supplier price is older than {DEFAULT_OLD_PRICE_DAYS} days unless you set another
+        limit here ({MIN_OLD_PRICE_DAYS} to {MAX_OLD_PRICE_DAYS} days).
       </p>
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
     </section>
