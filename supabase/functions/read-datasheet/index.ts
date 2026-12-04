@@ -1,7 +1,8 @@
 // Supabase Edge Function: read-datasheet
 // POST { item_id: uuid }  (a panel, inverter or battery whose datasheet is in the private "supplier-files" bucket)
 // Reads the datasheet with the Claude API and saves the values as UNVERIFIED specs for the review screen
-// (migration 50). Only the ARMINO4 team and the supplier that added the product may call it.
+// (migration 50). A product named for a whole series is split into one product per model (migration 54).
+// Only the ARMINO4 team and the supplier that added the product may call it.
 // Runs with the caller's JWT, so the database decides who may read which product and file.
 // Secrets: ANTHROPIC_API_KEY (supabase secrets set ANTHROPIC_API_KEY=...). SUPABASE_URL / SUPABASE_ANON_KEY are provided.
 
@@ -15,7 +16,7 @@ import {
   extractDatasheet,
   type DatasheetMediaType,
 } from '../../../packages/datasheet-reader/src/index.ts';
-import { ITEM_TYPES, readOutcome } from './logic.ts';
+import { ITEM_TYPES, readOutcome, seriesModels } from './logic.ts';
 import type { DatasheetItemType } from '../../../packages/solar-engine/src/datasheet-reading.ts';
 
 const cors = {
@@ -115,6 +116,15 @@ Deno.serve(async (req) => {
     p_output_tokens: extraction.outputTokens,
   });
   if (sErr) return json({ error: sErr.message }, 400);
+
+  // A series name ("SUN-7/7.6/8/10/12K-…") on a sheet with a column per model: one product per model (migration 54).
+  // The caller then reads each new product from its own column.
+  const models = seriesModels({ brand: t.brand, model: t.model }, extraction.parsed);
+  if (models) {
+    const { data: split, error: pErr } = await db.rpc('split_series_product', { p_item: itemId, p_models: models });
+    if (pErr) return json({ specs, reading: o.reading, problems: o.problems, extraction: extraction.parsed, series_error: pErr.message });
+    return json({ specs, reading: o.reading, problems: o.problems, extraction: extraction.parsed, series: split });
+  }
 
   return json({ specs, reading: o.reading, problems: o.problems, extraction: extraction.parsed });
 });

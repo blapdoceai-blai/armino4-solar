@@ -25,6 +25,12 @@ const Common = {
     .nullable()
     .describe('When the sheet covers several models or power classes, the column or row used (e.g. "630 W column", "SUN-10K"). Null if only one'),
   model_matches: z.boolean().describe('True if the sheet lists the exact model asked about; false if you had to use the closest one or none'),
+  models_on_sheet: z
+    .array(z.string())
+    .describe('Every model the sheet has its own column or row for, as its full code without line breaks (expand shorthand: "SUN-7/7.6/8K-SG06LP1" -> "SUN-7K-SG06LP1", "SUN-7.6K-SG06LP1", "SUN-8K-SG06LP1"). One entry for a one-model sheet'),
+  asked_is_series: z
+    .boolean()
+    .describe('True only if the model asked about is a series or family name that covers several of models_on_sheet (e.g. "SUN-7/7.6/8/10/12K-SG06LP1-EU-CM3"), not one model'),
   notes: z.array(z.string()).describe('Anything ambiguous, cut off, or that a reviewer should check. Empty if none.'),
 };
 

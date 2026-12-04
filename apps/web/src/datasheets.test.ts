@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deye202612, dynessPowerbrick, inverterFromReading, batteryFromReading, type InverterReading, type BatteryReading } from '@armino4/solar-engine';
-import { productName, readingFromSpecs } from './cloud/datasheets';
+import { productName, readingFromSpecs, seriesSummary, seriesToRead, type SeriesModel } from './cloud/datasheets';
 import { BATTERIES, INVERTERS, addCatalogSpecs } from './state';
 
 describe('datasheet review form', () => {
@@ -37,5 +37,23 @@ describe('productName', () => {
   it('shows the brand once and drops the old unverified tag', () => {
     expect(productName('Deye', 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)')).toBe('Deye SUN-8K-SG02LP1-EU-AM2 8 kW');
     expect(productName('JA Solar', 'JAM66D45-630/LB')).toBe('JA Solar JAM66D45-630/LB');
+  });
+});
+
+describe('series datasheet split', () => {
+  const series: SeriesModel[] = [
+    { id: 'a', model: 'SUN-7K-SG06LP1-EU-CM3', action: 'created' },
+    { id: 'b', model: 'SUN-7.6K-SG06LP1-EU-CM3', action: 'created' },
+    { id: 'c', model: 'SUN-8K-SG06LP1-EU-CM3', action: 'created' },
+    { id: 'd', model: 'Deye SUN-10K-SG06LP1-EU-CM3 10 kW', action: 'kept' },
+    { id: 'e', model: 'Deye SUN-12K-SG06LP1-EU-CM3 12 kW', action: 'read' },
+  ];
+  it('reads the new and unchecked models, not the checked ones', () => {
+    expect(seriesToRead(series).map((m) => m.id)).toEqual(['a', 'b', 'c', 'e']);
+  });
+  it('says what happened to each model', () => {
+    expect(seriesSummary(series)).toBe(
+      'This datasheet covers 5 models, so each is now its own product: 3 added, 1 already in the list, read again, 1 already in the list (checked values kept).',
+    );
   });
 });

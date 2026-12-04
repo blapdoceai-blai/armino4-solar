@@ -41,3 +41,38 @@ export function readOutcome(type: DatasheetItemType, product: { brand: string; m
   problems.push(...built.problems);
   return { reading, spec: x.is_datasheet_for_this_type ? built.spec : null, problems };
 }
+
+/** Same as catalog_model_key() in migration 54: model code without brand, spaces, punctuation, "(specs unverified)" or a trailing "12 kW". */
+export function modelKey(brand: string, model: string): string {
+  const b = brand.toLowerCase().replace(/[^a-z0-9]/g, '');
+  let k = model
+    .toLowerCase()
+    .replace(/\s*\(specs unverified\)\s*$/, '')
+    .replace(/\s+\d+(\.\d+)?\s*k?w$/, '')
+    .replace(/[^a-z0-9]/g, '');
+  if (b && k.startsWith(b) && k.length > b.length) k = k.slice(b.length);
+  return k;
+}
+
+/** At most this many products from one series sheet. */
+export const MAX_SERIES_MODELS = 12;
+
+/**
+ * When the product asked about is a series name ("SUN-7/7.6/8/10/12K-SG06LP1-EU-CM3") and the sheet has a
+ * column per model, the models to add as their own products. Null for a one-model read.
+ */
+export function seriesModels(product: { brand: string; model: string }, x: DatasheetExtraction): string[] | null {
+  if (!x.is_datasheet_for_this_type || !x.asked_is_series) return null;
+  const asked = modelKey(product.brand, product.model);
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const raw of x.models_on_sheet ?? []) {
+    const m = raw.replace(/\s+/g, ' ').trim();
+    const k = modelKey(product.brand, m);
+    if (m.length < 3 || m.length > 120 || k.length < 3 || seen.has(k)) continue;
+    if (k === asked) return null; // the asked model is one of the columns: an ordinary read
+    seen.add(k);
+    out.push(m);
+  }
+  return out.length >= 2 && out.length <= MAX_SERIES_MODELS ? out : null;
+}

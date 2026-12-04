@@ -13,7 +13,7 @@ import {
   type PanelExtraction,
 } from '../src/index.ts';
 
-const common = { is_datasheet_for_this_type: true, model_on_sheet: 'JAM66D45-630/LB', column_used: '630 W column', model_matches: true, notes: [] };
+const common = { is_datasheet_for_this_type: true, model_on_sheet: 'JAM66D45-630/LB', column_used: '630 W column', model_matches: true, models_on_sheet: ['JAM66D45-630/LB'], asked_is_series: false, notes: [] };
 
 const panel: PanelExtraction = {
   ...common,
