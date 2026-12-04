@@ -33,4 +33,9 @@ describe('help answers', () => {
   it('the guide keeps the PEE rule', () => {
     expect(HELP_GUIDE).toMatch(/signed and sealed by a licensed PEE/);
   });
+  it('the guide covers the newer supplier features', () => {
+    for (const s of ['Upload your price list', 'Upload price list', 'Add products from a datasheet', 'Datasheets on hold', 'checked automatically', 'Add your price to it', 'add shipping', 'Help & feedback']) {
+      expect(HELP_GUIDE).toContain(s);
+    }
+  });
 });
