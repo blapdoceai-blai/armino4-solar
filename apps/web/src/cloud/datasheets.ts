@@ -259,6 +259,20 @@ export async function teamAddProduct(
   return data as string;
 }
 
+/** The ARMINO4 team removes a product added by mistake (migration 57): it leaves every list. */
+export async function teamRemoveProduct(db: SupabaseClient, itemId: string): Promise<void> {
+  const { error } = await db.rpc('team_remove_product', { p_item: itemId });
+  if (error) throw new Error(error.message);
+}
+
+/**
+ * The last read found the file is for another kind of product (or not a datasheet). Older reads said so on
+ * the 'model' field.
+ */
+export function wrongFile(problems: SpecProblem[]): SpecProblem | null {
+  return problems.find((p) => p.level === 'error' && (p.field === 'file' || (p.field === 'model' && /doesn't look like/.test(p.message)))) ?? null;
+}
+
 /** The ARMINO4 team sets (or clears) which supplier a product comes from. */
 export async function setProductSupplier(db: SupabaseClient, itemId: string, supplierId: string | null): Promise<void> {
   const { error } = await db.rpc('team_set_product_supplier', { p_item: itemId, p_supplier: supplierId });
