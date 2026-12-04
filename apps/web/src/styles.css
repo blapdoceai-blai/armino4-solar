@@ -76,6 +76,7 @@ dd { margin: 0; }
 .pill.fail, .banner.fail { background: var(--fail-bg); color: var(--fail); }
 .banner { padding: 12px 14px; border-radius: 8px; font-weight: 500; }
 .note { padding: 6px 10px; border-radius: 6px; font-size: 13px; }
+.note-action { margin-top: 6px; }
 .checks { list-style: none; margin: 0; padding: 0; }
 .checks li { display: flex; gap: 10px; padding: 10px 0; border-top: 1px solid var(--line); }
 .checks li:first-child { border-top: 0; }

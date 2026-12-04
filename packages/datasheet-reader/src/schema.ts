@@ -31,11 +31,42 @@ const Common = {
   asked_is_series: z
     .boolean()
     .describe('True only if the model asked about is a series or family name that covers several of models_on_sheet (e.g. "SUN-7/7.6/8/10/12K-SG06LP1-EU-CM3"), not one model'),
-  notes: z.array(z.string()).describe('Anything ambiguous, cut off, or that a reviewer should check. Empty if none.'),
 };
+
+/**
+ * Notes for the reviewer, often a supplier's salesperson: one plain sentence each, and when a note offers
+ * another value for a field, that field and value so the review screen can show a "Use this" button.
+ * Plain fields (no nullable) so the API's union limit is not touched.
+ */
+function notesFor<F extends string>(fields: readonly [F, ...F[]]) {
+  return z
+    .array(
+      z.object({
+        text: z
+          .string()
+          .describe('One short plain sentence (under 30 words) a solar shop salesperson understands: no jargon like C-rate, Isc, NOCT; say what to look at'),
+        field: z.enum([...fields, 'none'] as [F | 'none', ...(F | 'none')[]]).describe('The value this note is about, or none'),
+        suggested_value: z.number().describe('Another value for that field the reviewer may want instead (same unit as the field); 0 if the note offers none'),
+      }),
+    )
+    .describe('Anything ambiguous, cut off, or that a reviewer should check. Empty if none.');
+}
+
+const PANEL_FIELDS = [
+  'watts', 'voc_v', 'vmp_v', 'isc_a', 'imp_a', 'temp_coeff_voc_pct', 'temp_coeff_pmax_pct', 'max_series_fuse_a', 'length_mm', 'width_mm',
+  'max_system_voltage_v', 'product_warranty_years',
+] as const;
+const BATTERY_FIELDS = ['nominal_v', 'ah', 'kwh', 'max_charge_a', 'max_discharge_a', 'cycle_life', 'dod_pct', 'warranty_years'] as const;
+
+export interface ReaderNote {
+  text: string;
+  field: string;
+  suggested_value: number;
+}
 
 export const PanelExtractionSchema = z.object({
   ...Common,
+  notes: notesFor(PANEL_FIELDS),
   values: z.object({
     watts: n('Rated maximum power Pmax at STC for the exact model, W'),
     voc_v: n('Open-circuit voltage Voc at STC, V'),
@@ -75,6 +106,7 @@ const Mppt = z.object({
 
 export const InverterExtractionSchema = z.object({
   ...Common,
+  notes: notesFor(INVERTER_FIELDS),
   values: z.object({
     phase: z.enum(['single', 'three']).describe('AC grid connection: single-phase or three-phase'),
     ac_kw: req('Rated AC output power, kW (convert W to kW)'),
@@ -94,9 +126,11 @@ export const InverterExtractionSchema = z.object({
     mppts: z
       .array(Mppt)
       .describe('One entry per MPPT, MPPT 1 first, only when trackers differ (e.g. "36+18+18 A" or strings "2+1+1"). Empty when all trackers are the same'),
-    max_pv_kw: req('Max PV array input power, kW (DC side, e.g. "Max. PV input power 20000 W" = 20)'),
-    max_ac_output_a: req('Max AC output current, A'),
-    max_ac_input_a: req('Max AC input current from the grid, A'),
+    max_pv_kw: req(
+      'Largest PV array the inverter accepts, kW (DC side): use "Max. PV access power" or "Max. PV array power" when printed, otherwise "Max. PV input power" (e.g. 20000 W = 20)',
+    ),
+    max_ac_output_a: req('Max AC output current, A. When printed as a pair like "40/38.3" (input/output), the second number'),
+    max_ac_input_a: req('Max AC input current from the grid, A. When printed as a pair like "40/38.3" (input/output), the first number'),
     ac_pass_through_a: req('Max grid pass-through / bypass current to loads, A'),
   }),
   not_printed: z.array(z.enum(INVERTER_FIELDS)).describe('Every value above that is not printed on the sheet for this model (its value is 0). Empty if all are printed'),
@@ -105,12 +139,13 @@ export const InverterExtractionSchema = z.object({
 
 export const BatteryExtractionSchema = z.object({
   ...Common,
+  notes: notesFor(BATTERY_FIELDS),
   values: z.object({
     nominal_v: n('Nominal voltage of one battery (module or pack as sold), V'),
     ah: n('Nominal capacity, Ah'),
     kwh: n('Nominal energy of one battery as sold, kWh (convert Wh to kWh)'),
-    max_charge_a: n('Max continuous charge current, A'),
-    max_discharge_a: n('Max continuous discharge current, A'),
+    max_charge_a: n('Recommended (standard) continuous charge current, A: not the peak or max C-rate row. Use the max only if no recommended value is printed'),
+    max_discharge_a: n('Recommended (standard) continuous discharge current, A: not the peak or max C-rate row. Use the max only if no recommended value is printed'),
     ip: z.string().nullable().describe('Ingress protection, e.g. "IP65"'),
     cycle_life: n('Cycle life as printed (e.g. 6000)'),
     dod_pct: n('Depth of discharge the cycle life or usable energy is rated at, % (e.g. 95)'),
