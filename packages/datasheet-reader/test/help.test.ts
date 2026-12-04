@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
-import { answerHelpQuestion, helpPrompt, HelpAnswerError, HELP_GUIDE, HELP_MODEL } from '../src/index.ts';
+import { answerHelpQuestion, historyMessages, helpPrompt, HelpAnswerError, HELP_GUIDE, HELP_MODEL } from '../src/index.ts';
 
 function fakeClient(response: Record<string, unknown>) {
   const parse = vi.fn().mockResolvedValue({ stop_reason: 'end_turn', model: HELP_MODEL, usage: { input_tokens: 100, cache_read_input_tokens: 3000, output_tokens: 80 }, ...response });
@@ -25,6 +25,14 @@ describe('help answers', () => {
     await expect(answerHelpQuestion(fakeClient({ stop_reason: 'refusal' }).client, { question: 'x', page: null, role: null })).rejects.toBeInstanceOf(HelpAnswerError);
     await expect(answerHelpQuestion(fakeClient({ parsed_output: { answer: ' ', covered_by_guide: false } }).client, { question: 'x', page: null, role: null })).rejects.toBeInstanceOf(HelpAnswerError);
   });
+  it('follow-ups send the earlier turns first', async () => {
+    const { client, parse } = fakeClient({ parsed_output: { answer: 'Use the proposal link.', covered_by_guide: true } });
+    await answerHelpQuestion(client, { question: 'And the link?', page: 'Quote', role: 'sales', history: [{ q: 'How do I send a quote?', a: 'Open the Quote tab.' }, { q: 'unanswered', a: null }] });
+    const msgs = parse.mock.calls[0]![0].messages;
+    expect(msgs.map((m: { role: string }) => m.role)).toEqual(['user', 'assistant', 'user']);
+    expect(msgs[1].content).toContain('Open the Quote tab.');
+    expect(historyMessages(Array.from({ length: 9 }, (_, i) => ({ q: `q${i}`, a: `a${i}` })))).toHaveLength(12);
+  });
   it('the question is fenced and capped', () => {
     const p = helpPrompt('a'.repeat(3000), null, null);
     expect(p).toContain('<question>');
@@ -32,5 +40,10 @@ describe('help answers', () => {
   });
   it('the guide keeps the PEE rule', () => {
     expect(HELP_GUIDE).toMatch(/signed and sealed by a licensed PEE/);
+  });
+  it('the guide covers the newer supplier features', () => {
+    for (const s of ['Upload your price list', 'Upload price list', 'Add products from a datasheet', 'Datasheets on hold', 'checked automatically', 'Add your price to it', 'add shipping', 'Ask ARMINO4']) {
+      expect(HELP_GUIDE).toContain(s);
+    }
   });
 });

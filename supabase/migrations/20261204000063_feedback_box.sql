@@ -64,6 +64,9 @@ create policy "feedback files delete" on storage.objects for delete to authentic
   using (bucket_id = 'feedback-files' and (storage.foldername(name))[1] = auth.uid()::text);
 
 -- ---------------------------------------------------------------- send
+-- (Migration 64 replaces send_feedback and help_ai_target with conversation-aware versions: after re-running this
+-- file, re-run migration 64 too.)
+drop function if exists public.send_feedback(text, text, text, text, text, uuid);
 create or replace function public.send_feedback(p_kind text, p_message text, p_page text default null,
   p_app_info text default null, p_screenshot_path text default null)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -139,6 +142,7 @@ end $$;
 -- ---------------------------------------------------------------- instant AI answer (help-answer function)
 -- Called with the sender's JWT before asking the Claude API: only the sender's own question, once, within an hour
 -- of sending, at most 10 a day per person and 300 a day in all. Returns what the model needs.
+drop function if exists public.help_ai_target(uuid);
 create or replace function public.help_ai_target(p_id uuid)
 returns table (message text, page text, role text)
 language plpgsql security definer set search_path = public as $$

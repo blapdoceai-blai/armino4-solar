@@ -11,12 +11,11 @@ export type FeedbackKind = 'question' | 'suggestion' | 'problem' | 'comment';
 export type FeedbackStatus = 'new' | 'answered' | 'done';
 
 export const KINDS: { id: FeedbackKind; name: string; hint: string }[] = [
-  { id: 'question', name: 'Question', hint: 'How do I…? What does this mean?' },
   { id: 'suggestion', name: 'Suggestion', hint: 'An idea or something you want added' },
   { id: 'problem', name: 'Problem', hint: 'Something is wrong or not working' },
   { id: 'comment', name: 'Comment', hint: 'Anything else' },
 ];
-export const kindName = (k: FeedbackKind) => KINDS.find((x) => x.id === k)?.name ?? k;
+export const kindName = (k: FeedbackKind) => (k === 'question' ? 'Question' : (KINDS.find((x) => x.id === k)?.name ?? k));
 export const STATUS_NAME: Record<FeedbackStatus, string> = { new: 'Waiting for reply', answered: 'Answered', done: 'Done' };
 
 export interface FeedbackMessage {
@@ -40,6 +39,8 @@ export interface FeedbackMessage {
   aiAnswer: string | null;
   aiTriedAt: string | null;
   aiError: string | null;
+  /** The first question of its Ask ARMINO4 conversation (follow-ups only). */
+  threadId: string | null;
 }
 
 export const MAX_MESSAGE = 2000;
@@ -79,6 +80,7 @@ const row = (r: Record<string, unknown>): FeedbackMessage => ({
   aiAnswer: (r.ai_answer as string) ?? null,
   aiTriedAt: (r.ai_tried_at as string) ?? null,
   aiError: (r.ai_error as string) ?? null,
+  threadId: (r.thread_id as string) ?? null,
 });
 
 async function currentUserId(db: SupabaseClient): Promise<string> {
@@ -90,7 +92,7 @@ async function currentUserId(db: SupabaseClient): Promise<string> {
 /** Sends a message and returns its id; the screenshot (if any) is turned upright, shrunk and uploaded first. */
 export async function sendFeedback(
   db: SupabaseClient,
-  input: { kind: FeedbackKind; message: string; page: string | null; screenshot: File | null },
+  input: { kind: FeedbackKind; message: string; page: string | null; screenshot: File | null; thread?: string | null },
 ): Promise<string> {
   const message = input.message.trim();
   if (message.length < 3) throw new Error('Type your message first.');
@@ -113,6 +115,8 @@ export async function sendFeedback(
     p_page: input.page,
     p_app_info: appInfo(),
     p_screenshot_path: path,
+    // Follow-up question in an Ask ARMINO4 conversation (migration 64); left out otherwise so migration 63 alone still works.
+    ...(input.thread ? { p_thread: input.thread } : {}),
   });
   if (error) {
     if (path) await db.storage.from(BUCKET).remove([path]);
@@ -125,12 +129,13 @@ export async function sendFeedback(
  * Asks for the instant AI answer to a question just sent (help-answer function). Never throws: when it is not
  * set up or fails, the team simply replies.
  */
-export async function askInstantAnswer(db: SupabaseClient, messageId: string): Promise<boolean> {
+export async function askInstantAnswer(db: SupabaseClient, messageId: string): Promise<string | null> {
   try {
     const { data, error } = await db.functions.invoke('help-answer', { body: { message_id: messageId } });
-    return !error && !!(data as { answer?: string } | null)?.answer;
+    const answer = (data as { answer?: string } | null)?.answer;
+    return !error && answer ? answer : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

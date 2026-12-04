@@ -597,3 +597,15 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .help-reply .help-text { margin-top: 4px; }
 .help-shot { max-width: 100%; border: 1px solid var(--line); border-radius: 6px; }
 @media (max-width: 520px) { .help-panel { border-left: 0; padding: 12px 16px; } }
+/* Ask ARMINO4 (migration 64): a visible header button and a chat. */
+.ask-button { display: inline-flex; align-items: center; gap: 6px; border-color: var(--accent); color: var(--accent); font-weight: 600; }
+.ask-icon { display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); font-size: 12px; font-weight: 700; }
+.chat-chips { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.chat-chips button { text-align: left; white-space: normal; }
+.chat-turn { display: flex; flex-direction: column; gap: 6px; }
+.chat-bubble { max-width: 88%; padding: 8px 12px; border-radius: 12px; overflow-wrap: anywhere; }
+.chat-bubble.me { align-self: flex-end; background: var(--accent); color: var(--accent-ink); white-space: pre-wrap; border-bottom-right-radius: 4px; }
+.chat-bubble.bot { align-self: flex-start; background: var(--card); border: 1px solid var(--line); border-bottom-left-radius: 4px; }
+.chat-bubble.bot.error .danger { color: var(--fail); }
+.chat-input { position: sticky; bottom: -16px; z-index: 1; background: var(--bg); padding: 8px 0 12px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); }
+.chat-input textarea { min-height: 52px; }

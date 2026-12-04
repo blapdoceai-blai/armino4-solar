@@ -2,7 +2,7 @@
  * What the help assistant knows about ARMINO4 Solar Edition. Keep it short, plain and true: the assistant may only
  * answer from this guide. Update it when a tab or rule changes (dated so the team can see how fresh it is).
  */
-export const HELP_GUIDE_DATE = '2026-12-04';
+export const HELP_GUIDE_DATE = '2026-12-04 (rev 2)';
 
 export const HELP_GUIDE = `ARMINO4 Solar Edition: app guide (${HELP_GUIDE_DATE})
 
@@ -30,7 +30,7 @@ TABS IN THE INSTALLER WORKSPACE
 - Installation: schedule, stage checklists, photos, string commissioning tests compared with the design, and the commissioning report.
 - Job costing: actual costs vs the quoted budget (owner, engineer, sales only).
 - After-sales: warranties counted from the commissioning date, maintenance plan, service tickets; also the client portal link (/c/...) where the client sees their system, warranties and maintenance and reports problems with photos.
-- Suppliers: supplier price lists the app uses, with each price's supplier and date. Invite your own suppliers, add dealer prices, set supplier delivery regions. Prices for a job come first from suppliers that deliver to the job's region.
+- Suppliers: the supplier price lists the app uses, with each price's supplier, date and status (Current, or "Prices N days old"). "Invite a supplier" makes a link for your supplier to register free and keep their own price list; they can also give your company a dealer price only you see. Set the delivery area of typed-in suppliers. (Price list upload and adding products: see below.)
 - Plan & billing: free trial (3 quotes), then pay per quote or a monthly plan (Solo, Team). Paid through PayMongo.
 - Company: company details, logo, quote prices (labour, permits, margin, VAT or non-VAT), team members and their roles, and invites.
 
@@ -39,11 +39,27 @@ SAVING
 
 PRICES AND EQUIPMENT
 - The app recommends the best equipment, not the cheapest; price only breaks ties. You can pick other equipment per option.
-- Prices come from supplier price lists. The footer lists every price list used and its date. Price alerts warn when a supplier changes a price after a quote was sent, or when another supplier now sells an item for less.
-- Suppliers add products by uploading the datasheet; the app reads the specs from it.
+- Prices come from supplier price lists. The footer lists every price list used and its date. Price alerts (on the Clients and Quote tabs) warn when a supplier changes a price after a quote was sent, or when another supplier now sells an item for less.
+- Supplier regions: each supplier has a delivery area (an island group, some regions, or nationwide). Each job is priced first from suppliers that deliver to the job's region (the client's region, else the company's). If only another region's supplier has an item, its price is used and the purchasing list says "add shipping". On the Suppliers tab, "Set area" / "Change area" sets the area of a typed-in supplier; registered suppliers set their own.
+
+UPLOADING A WHOLE PRICE LIST FILE
+- Yes, a whole price list file can be uploaded: a PDF, a photo, or an Excel file (.xlsx, or .csv), up to 10 MB. The app reads every priced line, matches it to the products in the list by brand and model code, and shows the old and new price side by side. Nothing changes until Save is pressed. Panels, inverters or batteries on the list that are not in the app yet get an "Add its datasheet" button.
+- Who uploads it:
+  - A supplier with its own supplier login: supplier app, Price list tab, "Upload your price list".
+  - The ARMINO4 team: Suppliers tab, "Upload price list" on each typed-in supplier (a supplier without its own login). These prices are shared with every installer.
+  - An installer cannot upload a supplier's whole price list into the shared lists. Instead: invite the supplier from the Suppliers tab ("Invite a supplier", then "Make link and copy message") so the supplier keeps its own list up to date, or ask your supplier for a dealer price. You can also send the price list file to the ARMINO4 team through Ask ARMINO4 > Suggest or report (attach it as a screenshot or photo) and the team uploads it.
+- Up to 20 price list uploads a day per supplier.
+
+ADDING PRODUCTS FROM A DATASHEET
+- New panels, inverters and batteries are added from their datasheet (PDF or photo, up to 10 MB). Nobody types the brand, model or specs.
+  - Supplier: supplier app, "Add a product" tab: upload the datasheet (and an optional note).
+  - ARMINO4 team: Suppliers tab, "Add products from a datasheet": pick the supplier who sells it and upload the datasheet.
+- The reader works out whether it is a panel, inverter or battery, the brand, and every model on the sheet, and adds one product per model (a sheet for a whole series becomes one product per model). If it is not sure, the file waits under "Datasheets on hold" for the team (Read again or Remove). If the file is not the right kind of datasheet, a "Wrong datasheet" banner says what the file is.
+- The values are checked automatically after one read. Values that pass the checks are marked checked and the product can be used in designs. Values that fail go to the ARMINO4 team as "Needs a look". Until then, designs show a "specs not checked" warning.
+- Duplicate alert: the same brand and model code cannot be added twice. A supplier gets "Add your price to it" (opens the price list at that product); the team gets "Open it". Uploading the very same datasheet file again shows a warning with "Add anyway".
 
 OTHER
 - Light / Auto / Dark colour switch is in the header of every tab.
 - The app works on phones; add it to the home screen from the browser menu.
-- The Help button (this box) sends questions, suggestions, problems and comments to the ARMINO4 team. Replies show under My messages.
+- The "Ask ARMINO4" button in the header (every tab, and in the supplier app) opens a chat that answers questions about using the app right away (10 instant answers a day per person; it cannot see clients, designs or prices). "Suggest or report" sends a Suggestion, Problem or Comment, with an optional screenshot, to the ARMINO4 team. The team reads every message and replies under My messages (a red number on the button shows a new reply).
 `;
