@@ -566,3 +566,4 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .spec-add > summary { cursor: pointer; font-weight: 600; }
 .spec-add[open] > summary { margin-bottom: 8px; }
 .spec-add .supplier-fields { margin-bottom: 10px; }
+.spec-supplier { display: inline-flex; gap: 6px; align-items: center; margin: 4px 0 8px; }

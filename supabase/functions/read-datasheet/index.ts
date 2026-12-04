@@ -33,6 +33,12 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
 const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
+/** The API's error text without the request id noise, short enough for the review screen. */
+function apiReason(e: InstanceType<typeof Anthropic.APIError>): string {
+  const body = e.error as { error?: { message?: string } } | undefined;
+  return (body?.error?.message ?? e.message ?? 'unknown error').replace(/\s+/g, ' ').slice(0, 300);
+}
+
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
   if (req.method !== 'POST') return json({ error: 'Use POST' }, 405);
@@ -86,7 +92,11 @@ Deno.serve(async (req) => {
   } catch (e) {
     if (e instanceof DatasheetRefusedError || e instanceof DatasheetUnreadableError) return fail(`${e.message} Type the values in.`, 422);
     if (e instanceof Anthropic.RateLimitError) return json({ error: 'Busy — try again in a minute' }, 429);
-    if (e instanceof Anthropic.APIError) return fail(`Datasheet reader unavailable (${e.status}). Type the values in or try later.`, 502);
+    if (e instanceof Anthropic.APIError) {
+      // Keep the API's own reason (e.g. low credit balance, invalid key) so the team can fix it.
+      console.error('read-datasheet: Claude API error', e.status, e.message);
+      return fail(`Datasheet reader unavailable (${e.status}: ${apiReason(e)}). Type the values in or try later.`, 502);
+    }
     throw e;
   }
 

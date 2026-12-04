@@ -5,6 +5,8 @@
 
 \ir ../migrations/20261204000051_team_datasheets.sql
 \ir ../migrations/20261204000051_team_datasheets.sql
+\ir ../migrations/20261204000053_product_supplier.sql
+\ir ../migrations/20261204000053_product_supplier.sql
 
 create or replace function public.t_expect_error(q text, label text) returns void language plpgsql as $$
 begin
@@ -98,3 +100,19 @@ select public.t_expect(:'m' = 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified
 select public.save_datasheet_specs((select id from deye), '{}',
   '{"phase":"single","acKw":8,"mpptCount":2,"inputsPerMppt":1,"mpptRangeV":[125,425],"maxDcV":500,"maxInputCurrentPerMpptA":26,"maxIscPerMpptA":34,"maxPvKwp":10.4}', '[]', true) ->> 'model' as m \gset
 select public.t_expect(:'m' = 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW', 'checked specs drop the tag');
+
+-- ---------------------------------------------------------------- migration 53: the product's supplier
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'ad000000-0000-0000-0000-000000000001', false);
+insert into storage.objects (bucket_id, name) values ('supplier-files', 'armino4/3-tcl.pdf');
+create temp table t2 as select public.team_add_product('panel', 'TCL', 'TCL-615', 'armino4/3-tcl.pdf', '5b000000-0000-0000-0000-000000000001') as id;
+select public.t_expect((select supplier_name from public.datasheet_review_queue() q where q.id = (select id from t2)) = 'X Solar Trading', 'the team picks the supplier when adding');
+select public.t_expect_error($q$select public.team_add_product('panel', 'TCL', 'TCL-620', 'armino4/3-tcl.pdf', 'aaaaaaaa-0000-0000-0000-000000000000')$q$, 'an unknown supplier is refused');
+select public.team_set_product_supplier((select id from t), '5b000000-0000-0000-0000-000000000001');
+select public.t_expect((select supplier_name from public.datasheet_review_queue() q where q.id = (select id from t)) = 'X Solar Trading', 'the team sets the supplier later');
+select public.team_set_product_supplier((select id from t), null);
+select public.t_expect((select supplier_name from public.datasheet_review_queue() q where q.id = (select id from t)) is null, 'and can clear it');
+select set_config('request.jwt.claim.sub', '5a000000-0000-0000-0000-000000000001', false);
+select public.t_expect_error($q$select public.team_set_product_supplier((select id from t), '5b000000-0000-0000-0000-000000000001')$q$, 'a supplier cannot set it');
+select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000001', false);
+select public.t_expect_error($q$select public.team_set_product_supplier((select id from t), null)$q$, 'an installer cannot set it');
