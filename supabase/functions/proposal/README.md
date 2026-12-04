@@ -14,6 +14,11 @@ the quoted prices, accepts one, signs on screen and pays the deposit. No sign-in
   months, financing, cost per kWh, the 24-hour day per season, every assumption) and `checks`; the content gets
   `service` (`companies.service_terms`). Settings: `companies.proposal_defaults`, then `settings` in the create body.
   Panels' facing comes from `design_arrays → surfaces`. Version 1 links still show the old way.
+- **Equipment badges** (doc 08 §7, since 4 Dec 2026): each option gets `cards` (engine `equipmentCards`): panels, inverter
+  and battery with quantity, size, warranty and only the badges dated data backs: **Tier 1** (brand on the dated BNEF list
+  in `proposal-badges.ts`, Q4 2026), **Verified compatible** (the design's BATTERY_COMPAT check passed, i.e. on the written
+  compatibility list; an override does not count), **PH warranty confirmed** (`PH_WARRANTY` = yes). Catalog facts come from
+  `quoteInput` (`options[].facts`). Older links have no cards.
 - **Save / Book** (doc 08 §7): `save` and `book` store a `proposal_requests` row (migration 48), log `saved` / `book_visit`,
   and POST to the company's reminders webhook (`reminder_settings.webhook_url`, n8n → Messenger/Telegram) when set.
   At most 10 a day per link. Every opening after the first logs `opened` with the browser (up to 50).

@@ -5601,6 +5601,108 @@ function proposalStory(p2) {
   };
 }
 
+// src/proposal-badges.ts
+var TIER1_LIST = {
+  name: "BloombergNEF Tier 1 PV module makers",
+  edition: "Q4 2026",
+  listDate: "2026-11-18",
+  checkedOn: "2026-12-04",
+  /** Lower-case brand names and the names the list uses for them. */
+  brands: {
+    jinko: "Jinko Solar",
+    jinkosolar: "Jinko Solar",
+    "jinko solar": "Jinko Solar",
+    longi: "LONGi",
+    "trina solar": "Trina Solar",
+    trina: "Trina Solar",
+    trinasolar: "Trina Solar",
+    "ja solar": "JA Solar",
+    astronergy: "Chint / Astronergy",
+    chint: "Chint / Astronergy",
+    "canadian solar": "Canadian Solar",
+    aiko: "AIKO Solar",
+    "aiko solar": "AIKO Solar",
+    "ae solar": "AESolar",
+    aesolar: "AESolar",
+    suntech: "Suntech"
+  }
+};
+function tier1ListName(brand) {
+  return TIER1_LIST.brands[brand.trim().toLowerCase().replace(/\s+/g, " ")] ?? null;
+}
+var MANUF = "Per manufacturer's warranty";
+var yrs = (n2) => `${n2} year${n2 === 1 ? "" : "s"}`;
+var longDate2 = (iso) => (/* @__PURE__ */ new Date(iso + "T00:00:00Z")).toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric", timeZone: "UTC" });
+function warrantyText(datasheet, installer) {
+  if (datasheet) return datasheet;
+  const t = installer?.trim();
+  return t && t !== MANUF ? t : MANUF;
+}
+function phBadge(brand, phWarranty) {
+  return phWarranty(brand) === "yes" ? [{ key: "ph-warranty", label: "PH warranty confirmed", detail: `${brand} warranty claims are handled in the Philippines (local office or distributor), confirmed by our team.` }] : [];
+}
+function equipmentCards(f2, phWarranty = phWarrantyOf) {
+  const installer = (label) => f2.warranties?.find((r) => r.label === label)?.value;
+  const cards = [];
+  if (f2.panel && f2.panels > 0) {
+    const p2 = f2.panel;
+    const badges = [];
+    const listed = tier1ListName(p2.brand);
+    if (listed)
+      badges.push({
+        key: "tier1",
+        label: "Tier 1",
+        detail: `${listed} is on the ${TIER1_LIST.name} list, ${TIER1_LIST.edition} (dated ${longDate2(TIER1_LIST.listDate)}; checked ${longDate2(TIER1_LIST.checkedOn)}).`
+      });
+    badges.push(...phBadge(p2.brand, phWarranty));
+    const ds = [p2.productWarrantyYears && `${yrs(p2.productWarrantyYears)} product`, p2.performanceWarrantyYears && `${yrs(p2.performanceWarrantyYears)} performance`].filter(Boolean).join(" / ");
+    cards.push({
+      item: "panels",
+      title: "Solar panels",
+      name: clientText(p2.model),
+      qty: f2.panels,
+      size: `${p2.watts} W each, ${f2.kWp.toFixed(2)} kWp in total`,
+      warranty: warrantyText(ds || null, installer("Solar panels")),
+      badges
+    });
+  }
+  const compat = f2.checks.find((c) => c.code === "BATTERY_COMPAT");
+  const verified = !!compat && compat.status === "pass" && !compat.override;
+  if (f2.inverter) {
+    const v = f2.inverter;
+    cards.push({
+      item: "inverter",
+      title: "Inverter",
+      name: clientText(v.model),
+      qty: 1,
+      size: v.acKw ? `${v.acKw} kW` : "",
+      warranty: warrantyText(v.warrantyYears ? `${yrs(v.warrantyYears)} product` : null, installer("Inverter")),
+      badges: phBadge(v.brand, phWarranty)
+    });
+  }
+  if (f2.battery && f2.batteryCount > 0) {
+    const b2 = f2.battery;
+    const badges = [];
+    if (verified && f2.inverter)
+      badges.push({
+        key: "compatible",
+        label: "Verified compatible",
+        detail: `Confirmed in writing to work with the ${clientText(f2.inverter.model)}.`
+      });
+    badges.push(...phBadge(b2.brand, phWarranty));
+    cards.push({
+      item: "battery",
+      title: "Battery",
+      name: clientText(b2.model),
+      qty: f2.batteryCount,
+      size: `${f2.batteryKwh.toFixed(1)} kWh in total`,
+      warranty: warrantyText(b2.warrantyYears ? `${yrs(b2.warrantyYears)} product` : null, installer("Battery")),
+      badges
+    });
+  }
+  return cards;
+}
+
 // src/datasheet-spec.ts
 var num3 = (x) => typeof x === "number" && Number.isFinite(x) ? x : null;
 var r28 = (x) => Math.round(x * 100) / 100;
@@ -5892,6 +5994,7 @@ export {
   SHEET_TITLES,
   STANDARD_PANEL_WIDTH_MM,
   StringAllocator,
+  TIER1_LIST,
   acProtection,
   applianceFromPreset,
   applianceKwh,
@@ -5955,6 +6058,7 @@ export {
   egcMm2,
   emptyReading,
   equalSplits,
+  equipmentCards,
   equipmentCostPhp,
   expectedIscAt,
   expectedStrings,
@@ -6057,6 +6161,7 @@ export {
   summariseMppts,
   surplus,
   taxOf,
+  tier1ListName,
   tierEquipment,
   toDesignBundle,
   totalBom,

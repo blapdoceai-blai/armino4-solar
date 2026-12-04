@@ -1,7 +1,7 @@
 // Doc 08 sections 2–11 on the client proposal page, from the option's frozen `story` (engine proposalStory).
 // Every number here was computed on the server when the link was made; the page only lays it out.
 import { useState } from 'react';
-import type { ClientPricing, PublicOption, PublicProposal, Season, ServiceTerms, Story, StoryHour } from './view';
+import type { ClientPricing, EquipmentCard, PublicOption, PublicProposal, Season, ServiceTerms, Story, StoryHour } from './view';
 
 const peso = (x: number) => (x < 0 ? '−₱' : '₱') + Math.abs(Math.round(x)).toLocaleString('en-PH');
 const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
@@ -293,6 +293,47 @@ export function Engineering({ o }: { o: PublicOption }) {
   );
 }
 
+// ---------------------------------------------------------------- 7. Your system
+
+/** Doc 08 §7: one card per main item. Badges only appear when dated data backs them (engine proposal-badges.ts). */
+export function YourSystem({ cards }: { cards: EquipmentCard[] }) {
+  if (!cards.length) return null;
+  return (
+    <section className="card">
+      <h2>Your system</h2>
+      <div className="pp-cards">
+        {cards.map((c) => (
+          <div key={c.item} className="pp-eqcard">
+            <div className="small muted">{c.title}</div>
+            <strong>
+              {c.qty > 1 ? `${c.qty} × ` : ''}
+              {c.name}
+            </strong>
+            {c.size && <div className="small">{c.size}</div>}
+            <div className="small">Warranty: {c.warranty}</div>
+            {c.badges.length > 0 && (
+              <>
+                <div className="pp-badges">
+                  {c.badges.map((b) => (
+                    <span key={b.key} className={`pill pp-badge pp-badge-${b.key}`}>
+                      ✓ {b.label}
+                    </span>
+                  ))}
+                </div>
+                <ul className="small muted pp-badge-notes">
+                  {c.badges.map((b) => (
+                    <li key={b.key}>{b.detail}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </section>
+  );
+}
+
 // ---------------------------------------------------------------- 9. Net metering and permits
 
 export function Timeline({ s }: { s: Story }) {
@@ -476,6 +517,7 @@ export function MoneyStory({ data, o }: { data: PublicProposal; o: PublicOption 
       <BillChart s={s} />
       <Savings s={s} />
       <DayChart s={s} hasBattery={o.headline.battery !== 'None'} />
+      {o.cards && <YourSystem cards={o.cards} />}
       <Engineering o={o} />
       <Timeline s={s} />
       <Service t={data.content.service} o={o} />

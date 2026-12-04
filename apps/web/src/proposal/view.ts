@@ -21,6 +21,18 @@ export interface PublicOption {
   checks?: { status: 'pass' | 'warn' | 'fail' | 'reviewed'; message: string }[];
   /** Doc 07 turnkey pricing for the client (when the quote uses it). */
   pricing?: ClientPricing;
+  /** Doc 08 §7 equipment cards with badges (engine equipmentCards; links made from 4 Dec 2026). */
+  cards?: EquipmentCard[];
+}
+
+export interface EquipmentCard {
+  item: 'panels' | 'inverter' | 'battery';
+  title: string;
+  name: string;
+  qty: number;
+  size: string;
+  warranty: string;
+  badges: { key: 'tier1' | 'compatible' | 'ph-warranty'; label: string; detail: string }[];
 }
 
 export type Season = 'dry' | 'average' | 'rainy';

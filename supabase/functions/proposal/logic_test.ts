@@ -28,6 +28,8 @@ import {
 
 // deno-lint-ignore no-explicit-any
 const E = engineJs as any;
+// deno-lint-ignore no-explicit-any
+type J = any;
 const ID = '11111111-2222-3333-4444-555555555555';
 const body = { design_id: ID, markup_pct: 0.2, labor_php: 60000, permits_php: 15000, contingency_pct: 0.05, validity_days: 15 };
 
@@ -308,4 +310,34 @@ Deno.test('doc 08 §7: Save proposal and Book site visit requests', () => {
   assertEquals(hook.type, 'proposal_book_visit');
   assertEquals(hook.link, 'https://armino4-solar.pages.dev/p/x');
   assertMatch(hook.text, /site visit on 2026-12-10 \(morning\)/);
+});
+
+Deno.test('doc 08 §7: equipment cards carry only the badges dated data backs', () => {
+  const { input, total } = overridden();
+  const q = { quoteNo: 'Q-261129-TEST', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: total };
+  // deno-lint-ignore no-explicit-any
+  const cards = (f: any) => engine.equipmentCards(f) as any;
+  const settings = engine.parseProposalSettings({});
+  assert(typeof settings !== 'string');
+  const c = buildProposalContent(input, q, build, (a) => engine.proposalStory(a), { cards, settings });
+  assert(typeof c !== 'string', String(c));
+  for (const o of c.options) {
+    const items = (o.cards ?? []).map((x) => x.item);
+    assertEquals(items.slice(0, 2), ['panels', 'inverter']);
+    // TCL is not on the Q4 2026 Tier 1 list; Tianneng's red compatibility check was overridden, not confirmed.
+    assertEquals((o.cards ?? []).flatMap((x: J) => x.badges), []);
+    assertEquals(o.cards![0]!.qty > 0, true);
+  }
+  // A JA Solar panel on the list gets the Tier 1 badge with its list date.
+  const ja = structuredClone(input);
+  // deno-lint-ignore no-explicit-any
+  for (const o of (ja as any).options) o.facts.panel.brand = 'JA Solar';
+  const c2 = buildProposalContent(ja, q, build, (a) => engine.proposalStory(a), { cards, settings });
+  assert(typeof c2 !== 'string');
+  assertEquals(c2.options[0]!.cards![0]!.badges.map((b: J) => b.label), ['Tier 1']);
+  assertMatch(String(c2.options[0]!.cards![0]!.badges[0]!.detail), /Q4 2026/);
+  // Without a story (version 1) or without the cards builder: no cards.
+  const v1 = buildProposalContent(input, q, build, undefined, { cards });
+  assert(typeof v1 !== 'string');
+  assert(!('cards' in v1.options[0]!));
 });
