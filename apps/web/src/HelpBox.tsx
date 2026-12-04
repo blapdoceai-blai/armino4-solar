@@ -17,6 +17,7 @@ import {
   type FeedbackKind,
   type FeedbackMessage,
   type FeedbackStatus,
+  type OpenClientRef,
 } from './cloud/feedback';
 
 export interface QuickAnswer {
@@ -79,15 +80,28 @@ interface Turn {
   a: string | null;
   state: 'waiting' | 'answered' | 'quick' | 'none' | 'error';
   error?: string;
+  /** The answer read this client's saved design. */
+  design?: string;
 }
 
 /**
  * "Ask ARMINO4" button for the header (Billy, 2026-12-04). Opens a panel with a chat that answers questions at once
  * from the app guide (follow-ups remember the conversation), a form to send a suggestion, problem or comment to the
  * ARMINO4 team, the person's own messages with the team's replies, and (for the ARMINO4 team) the team inbox.
- * It never reads clients or designs.
+ * With a client open (installer workspace), questions can use that client's last saved design and safety checks
+ * (2026-12-04): the function reads them with the person's own sign-in, crew without prices.
  */
-export function HelpBox({ db, page, answers }: { db: SupabaseClient; page: string; answers: QuickAnswer[] }) {
+export function HelpBox({
+  db,
+  page,
+  answers,
+  client = null,
+}: {
+  db: SupabaseClient;
+  page: string;
+  answers: QuickAnswer[];
+  client?: OpenClientRef | null;
+}) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>('chat');
   const [counts, setCounts] = useState({ unreadReplies: 0, teamNew: 0 });
@@ -95,6 +109,7 @@ export function HelpBox({ db, page, answers }: { db: SupabaseClient; page: strin
   // The chat stays while the panel is closed and reopened (until "New conversation" or a reload).
   const [turns, setTurns] = useState<Turn[]>([]);
   const [thread, setThread] = useState<string | null>(null);
+  const [useDesign, setUseDesign] = useState(true);
 
   const reloadCounts = useCallback(() => void feedbackCounts(db).then(setCounts), [db]);
   useEffect(() => {
@@ -164,6 +179,9 @@ export function HelpBox({ db, page, answers }: { db: SupabaseClient; page: strin
                 thread={thread}
                 setThread={setThread}
                 sent={reloadCounts}
+                client={client}
+                useDesign={useDesign}
+                setUseDesign={setUseDesign}
               />
             )}
             {view === 'send' && <SendForm db={db} page={page} sent={() => (reloadCounts(), setView('mine'))} />}
@@ -185,6 +203,9 @@ function Chat({
   thread,
   setThread,
   sent,
+  client,
+  useDesign,
+  setUseDesign,
 }: {
   db: SupabaseClient;
   page: string;
@@ -194,7 +215,11 @@ function Chat({
   thread: string | null;
   setThread: (id: string | null) => void;
   sent: () => void;
+  client: OpenClientRef | null;
+  useDesign: boolean;
+  setUseDesign: (v: boolean) => void;
 }) {
+  const withDesign = client && useDesign ? client : null;
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -215,8 +240,8 @@ function Chat({
       const id = await sendFeedback(db, { kind: 'question', message: q, page, screenshot: null, thread });
       if (!thread) setThread(id);
       sent();
-      const a = await askInstantAnswer(db, id);
-      update(key, a ? { a, state: 'answered' } : { state: 'none' });
+      const a = await askInstantAnswer(db, id, withDesign);
+      update(key, a ? { a: a.answer, state: 'answered', design: a.usedDesign && withDesign ? withDesign.name : undefined } : { state: 'none' });
     } catch (e) {
       update(key, { state: 'error', error: (e as Error).message });
     } finally {
@@ -229,8 +254,10 @@ function Chat({
       {turns.length === 0 && (
         <>
           <p className="muted">
-            Ask how to do something in the app, in English or Tagalog. You get an answer right away, and the ARMINO4 team reads every question too. It can't see
-            your clients or designs.
+            Ask how to do something in the app, in English or Tagalog. You get an answer right away, and the ARMINO4 team reads every question too.{' '}
+            {client
+              ? 'With a client open, it can also read that client\'s last saved design and safety checks, e.g. "Why is my string check red?"'
+              : 'Open a client first to ask about its design, e.g. "Why is my string check red?"'}
           </p>
           {answers.length > 0 && (
             <div className="help-answers">
@@ -252,12 +279,22 @@ function Chat({
           <div className={`chat-bubble bot ${t.state}`}>
             {t.state === 'waiting' && <span className="muted">Thinking…</span>}
             {(t.state === 'answered' || t.state === 'quick') && <p className="help-text">{t.a}</p>}
+            {t.design && <small className="muted">Read from {t.design}'s last saved design.</small>}
             {t.state === 'none' && <span>No instant answer this time. The ARMINO4 team will reply under My messages.</span>}
             {t.state === 'error' && <span className="danger">{t.error}</span>}
           </div>
         </div>
       ))}
       <div className="chat-input">
+        {client && (
+          <label className="row" title="Your question is answered with this client's last saved design and safety checks, read with your own sign-in.">
+            <input type="checkbox" checked={useDesign} onChange={(e) => setUseDesign(e.target.checked)} />
+            <span>
+              Use {client.name}'s saved design
+              {client.unsaved && useDesign ? ' (unsaved changes on screen: press Save first for the latest)' : ''}
+            </span>
+          </label>
+        )}
         <textarea
           rows={2}
           value={text}
@@ -288,7 +325,7 @@ function Chat({
             </button>
           )}
         </div>
-        <small>Answers come from the ARMINO4 app guide and can be wrong; the team checks them. 10 instant answers a day per person.</small>
+        <small>Answers come from the ARMINO4 app guide (and the open client's saved design) and can be wrong; the team checks them. 10 instant answers a day per person.</small>
       </div>
       <div ref={endRef} />
     </div>

@@ -344,7 +344,14 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               </button>
             </>
           )}
-          {cloud && <HelpBox db={cloud.db} page={TABS.find((t) => t.id === view)?.name ?? view} answers={INSTALLER_ANSWERS} />}
+          {cloud && (
+            <HelpBox
+              db={cloud.db}
+              page={TABS.find((t) => t.id === view)?.name ?? view}
+              answers={INSTALLER_ANSWERS}
+              client={p?.cloud ? { id: p.cloud.clientId, name: p.clientName || 'this client', unsaved: dirty } : null}
+            />
+          )}
           <ThemeSwitch />
           {cloud ? (
             <button className="ghost small" onClick={cloud.signOut}>
