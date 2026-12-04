@@ -560,3 +560,9 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
   .spec-review-doc { position: static; }
   .spec-review-doc iframe { height: 60vh; }
 }
+
+/* Team: add a product with its datasheet (migration 51) */
+.spec-add { border: 1px solid var(--line, #d0d7de); border-radius: 8px; padding: 10px 12px; margin: 8px 0 14px; }
+.spec-add > summary { cursor: pointer; font-weight: 600; }
+.spec-add[open] > summary { margin-bottom: 8px; }
+.spec-add .supplier-fields { margin-bottom: 10px; }

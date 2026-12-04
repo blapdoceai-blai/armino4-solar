@@ -5,8 +5,8 @@
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { readingCanBeVerified, readingFieldLabel, type DatasheetReading, type MpptReading, type SpecProblem } from '@armino4/solar-engine';
-import { checkReading, readDatasheet, replaceDatasheet, reviewQueue, saveSpecs, type ReviewItem } from '../cloud/datasheets';
+import { readingCanBeVerified, readingFieldLabel, type DatasheetItemType, type DatasheetReading, type MpptReading, type SpecProblem } from '@armino4/solar-engine';
+import { TEAM_FOLDER, checkReading, readDatasheet, replaceDatasheet, reviewQueue, saveSpecs, teamAddProduct, type ReviewItem } from '../cloud/datasheets';
 import { supplierFileUrl } from '../cloud/suppliers';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
@@ -86,7 +86,25 @@ function NumIn({ value, onChange, id }: { value: number | null; onChange: (v: nu
   );
 }
 
-export function DatasheetReviewList({ db, supplierId, title, intro, openId }: { db: SupabaseClient; supplierId?: string; title: string; intro: string; openId?: string | null }) {
+/**
+ * The supplier sees its own products (supplierId); the ARMINO4 team (team) sees every unchecked one and can
+ * add a product with its datasheet and upload a datasheet for any product.
+ */
+export function DatasheetReviewList({
+  db,
+  supplierId,
+  team,
+  title,
+  intro,
+  openId,
+}: {
+  db: SupabaseClient;
+  supplierId?: string;
+  team?: boolean;
+  title: string;
+  intro: string;
+  openId?: string | null;
+}) {
   const [items, setItems] = useState<ReviewItem[] | null>(null);
   const [open, setOpen] = useState<string | null>(openId ?? null);
   const [err, setErr] = useState<string | null>(null);
@@ -108,6 +126,15 @@ export function DatasheetReviewList({ db, supplierId, title, intro, openId }: { 
       <h2>{title}</h2>
       <p className="muted small">{intro}</p>
       {err && <div className="banner fail">{err}</div>}
+      {team && !current && (
+        <TeamAddProduct
+          db={db}
+          onAdded={async (id) => {
+            await load();
+            setOpen(id);
+          }}
+        />
+      )}
       {!items && !err && <p className="muted">Loading…</p>}
       {items && items.length === 0 && <p className="muted small">Nothing to check.</p>}
       {items && !current && (
@@ -157,7 +184,7 @@ export function DatasheetReviewList({ db, supplierId, title, intro, openId }: { 
           key={current.id + (current.lastReadAt ?? '') + current.specsReview}
           db={db}
           item={current}
-          supplierId={supplierId}
+          uploadFolder={supplierId ?? (team ? TEAM_FOLDER : undefined)}
           onBack={() => setOpen(null)}
           reload={load}
         />
@@ -166,7 +193,20 @@ export function DatasheetReviewList({ db, supplierId, title, intro, openId }: { 
   );
 }
 
-function SpecReview({ db, item, supplierId, onBack, reload }: { db: SupabaseClient; item: ReviewItem; supplierId?: string; onBack: () => void; reload: () => Promise<void> }) {
+function SpecReview({
+  db,
+  item,
+  uploadFolder,
+  onBack,
+  reload,
+}: {
+  db: SupabaseClient;
+  item: ReviewItem;
+  /** Where a new datasheet goes: the supplier's folder or the team's; none = no upload. */
+  uploadFolder?: string;
+  onBack: () => void;
+  reload: () => Promise<void>;
+}) {
   const [reading, setReading] = useState<DatasheetReading>(item.reading);
   const [url, setUrl] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -350,9 +390,11 @@ function SpecReview({ db, item, supplierId, onBack, reload }: { db: SupabaseClie
               </button>
             )}
           </div>
-          {supplierId && (
+          {uploadFolder && (
             <label className="small">
-              Wrong file? Upload the right datasheet (PDF or photo, up to 10 MB), then read it again.
+              {item.datasheetPath
+                ? 'Wrong file? Upload the right datasheet (PDF or photo, up to 10 MB). It is read automatically.'
+                : 'No datasheet yet. Upload it (PDF or photo, up to 10 MB) and it is read automatically.'}
               <input
                 type="file"
                 accept="application/pdf,image/png,image/jpeg"
@@ -360,7 +402,7 @@ function SpecReview({ db, item, supplierId, onBack, reload }: { db: SupabaseClie
                 onChange={(e) => {
                   const f = e.target.files?.[0];
                   if (f) void act('upload', async () => {
-                    await replaceDatasheet(db, supplierId, item.id, f);
+                    await replaceDatasheet(db, uploadFolder, item.id, f);
                     return readDatasheet(db, item.id);
                   }, 'New datasheet uploaded and read. Check the values.');
                 }}
@@ -370,5 +412,82 @@ function SpecReview({ db, item, supplierId, onBack, reload }: { db: SupabaseClie
         </div>
       </div>
     </div>
+  );
+}
+
+const TEAM_TYPES: { id: DatasheetItemType; name: string }[] = [
+  { id: 'panel', name: 'Panel' },
+  { id: 'inverter', name: 'Inverter' },
+  { id: 'battery', name: 'Battery' },
+];
+
+/** ARMINO4 team: add a shared panel, inverter or battery straight from its datasheet (no supplier account needed). */
+function TeamAddProduct({ db, onAdded }: { db: SupabaseClient; onAdded: (id: string) => Promise<void> }) {
+  const [type, setType] = useState<DatasheetItemType>('panel');
+  const [brand, setBrand] = useState('');
+  const [model, setModel] = useState('');
+  const [file, setFile] = useState<File | null>(null);
+  const [fileKey, setFileKey] = useState(0);
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  return (
+    <details className="spec-add">
+      <summary>Add a product with its datasheet</summary>
+      <p className="muted small">
+        For a panel, inverter or battery that is not in the list yet. It is added for every installer and the datasheet is read automatically. Designs show the
+        “specs not checked” warning until you check the values here.
+      </p>
+      <div className="supplier-fields">
+        <label>
+          Type
+          <select value={type} onChange={(e) => setType(e.target.value as DatasheetItemType)}>
+            {TEAM_TYPES.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.name}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Brand
+          <input value={brand} maxLength={60} onChange={(e) => setBrand(e.target.value)} placeholder="e.g. JA Solar" />
+        </label>
+        <label>
+          Model (full model code)
+          <input value={model} maxLength={120} onChange={(e) => setModel(e.target.value)} placeholder="e.g. JAM66D45-630/LB" />
+        </label>
+        <label>
+          Datasheet (PDF or photo, up to 10 MB)
+          <input key={fileKey} type="file" accept="application/pdf,image/png,image/jpeg" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        </label>
+      </div>
+      {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
+      <button
+        className="primary"
+        disabled={busy || brand.trim().length < 2 || model.trim().length < 2 || !file}
+        onClick={async () => {
+          if (!file) return;
+          setBusy(true);
+          setMsg(null);
+          try {
+            const id = await teamAddProduct(db, { type, brand, model }, file);
+            setMsg({ ok: true, text: 'Added. Reading the datasheet… (about a minute)' });
+            const readErr = await readDatasheet(db, id);
+            setBrand('');
+            setModel('');
+            setFile(null);
+            setFileKey((k) => k + 1);
+            setMsg(readErr ? { ok: false, text: `Added, but the datasheet could not be read: ${readErr}` } : { ok: true, text: 'Added and read. Check the values.' });
+            await onAdded(id);
+          } catch (e) {
+            setMsg({ ok: false, text: (e as Error).message });
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? 'Adding and reading the datasheet…' : 'Add and read the datasheet'}
+      </button>
+    </details>
   );
 }
