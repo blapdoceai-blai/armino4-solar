@@ -1,0 +1,154 @@
+/**
+ * Supplier price list upload (migration 60, 2026-12-04). The supplier drops in its usual price list: a PDF, a
+ * photo, or an Excel file (turned into CSV text here, so the reader gets plain rows). read-datasheet reads it once
+ * and matches each priced line to a listed product; nothing is saved until the supplier reviews and saves.
+ */
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { SUPPLIER_FILE_MAX_BYTES, SUPPLIER_FILES_BUCKET, type CatalogType } from './suppliers';
+
+export interface PriceListLine {
+  text: string;
+  category: CatalogType;
+  brand: string;
+  model: string;
+  price: number;
+  unit: string;
+  /** true = includes 12% VAT, false = without VAT, null = the list doesn't say. */
+  vatIncluded: boolean | null;
+  minQty: number | null;
+  /** The listed product this line is for, or null when it isn't listed yet. */
+  match: { id: string; type: CatalogType; name: string; status: string } | null;
+}
+
+export interface PriceListResult {
+  supplierName: string;
+  /** The date printed on the list (YYYY-MM-DD), or null. */
+  priceDate: string | null;
+  notes: string[];
+  lines: PriceListLine[];
+}
+
+const EXCEL = /\.(xlsx|xlsm)$/i;
+
+/** What the upload box accepts. */
+export const PRICE_LIST_ACCEPT =
+  'application/pdf,image/png,image/jpeg,.xlsx,.xlsm,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+
+export function priceListFileProblem(f: { name: string; type: string; size: number }): string | null {
+  const ok = ['application/pdf', 'image/png', 'image/jpeg', 'text/csv'].includes(f.type) || EXCEL.test(f.name) || /\.csv$/i.test(f.name);
+  if (/\.xls$/i.test(f.name)) return 'Old .xls files cannot be read: open it in Excel and save as .xlsx, or save as PDF.';
+  if (!ok) return 'Use a PDF, a photo (PNG or JPG) or an Excel file (.xlsx).';
+  if (f.size > SUPPLIER_FILE_MAX_BYTES) return 'The file must be 10 MB or smaller. Upload it in parts.';
+  return null;
+}
+
+// ---------------------------------------------------------------- Excel (.xlsx) to CSV, without a library
+
+async function inflateRaw(data: Uint8Array): Promise<Uint8Array> {
+  const stream = new Blob([data as Uint8Array<ArrayBuffer>]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+  return new Uint8Array(await new Response(stream).arrayBuffer());
+}
+
+/** The files inside a .zip (an .xlsx is one), by name. */
+export async function unzip(buf: ArrayBuffer, want: (name: string) => boolean): Promise<Map<string, string>> {
+  const b = new Uint8Array(buf);
+  const v = new DataView(buf);
+  let end = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65_557); i--)
+    if (v.getUint32(i, true) === 0x06054b50) {
+      end = i;
+      break;
+    }
+  if (end < 0) throw new Error('This Excel file could not be opened. Save it again as .xlsx or as PDF.');
+  const count = v.getUint16(end + 10, true);
+  let p = v.getUint32(end + 16, true);
+  const out = new Map<string, string>();
+  const dec = new TextDecoder();
+  for (let k = 0; k < count; k++) {
+    if (v.getUint32(p, true) !== 0x02014b50) break;
+    const method = v.getUint16(p + 10, true);
+    const size = v.getUint32(p + 20, true);
+    const nameLen = v.getUint16(p + 28, true);
+    const extraLen = v.getUint16(p + 30, true);
+    const commentLen = v.getUint16(p + 32, true);
+    const local = v.getUint32(p + 42, true);
+    const name = dec.decode(b.subarray(p + 46, p + 46 + nameLen));
+    p += 46 + nameLen + extraLen + commentLen;
+    if (!want(name)) continue;
+    const start = local + 30 + v.getUint16(local + 26, true) + v.getUint16(local + 28, true);
+    const raw = b.subarray(start, start + size);
+    out.set(name, dec.decode(method === 8 ? await inflateRaw(raw) : raw));
+  }
+  return out;
+}
+
+const unescapeXml = (s: string) =>
+  s.replace(/&(lt|gt|amp|quot|apos|#\d+|#x[0-9a-f]+);/gi, (_, e: string) =>
+    e === 'lt' ? '<' : e === 'gt' ? '>' : e === 'amp' ? '&' : e === 'quot' ? '"' : e === 'apos' ? "'" : String.fromCodePoint(e[1] === 'x' || e[1] === 'X' ? parseInt(e.slice(2), 16) : parseInt(e.slice(1), 10)),
+  );
+const texts = (xml: string) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/g)].map((m) => unescapeXml(m[1]!)).join('');
+const colIndex = (ref: string) => [...(ref.match(/^[A-Z]+/)?.[0] ?? 'A')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
+const csvCell = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+
+/** Every sheet of an .xlsx as CSV text (sheet name as a heading), empty rows left out. */
+export async function xlsxToCsv(buf: ArrayBuffer): Promise<string> {
+  const files = await unzip(buf, (n) => n === 'xl/sharedStrings.xml' || n === 'xl/workbook.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+  const shared = [...(files.get('xl/sharedStrings.xml') ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1]!));
+  const names = [...(files.get('xl/workbook.xml') ?? '').matchAll(/<sheet\s[^>]*name="([^"]*)"/g)].map((m) => unescapeXml(m[1]!));
+  const sheets = [...files.keys()].filter((n) => n.startsWith('xl/worksheets/')).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
+  const parts: string[] = [];
+  sheets.forEach((n, i) => {
+    const rows: string[] = [];
+    for (const row of files.get(n)!.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+      const cells: string[] = [];
+      for (const c of row[1]!.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+        const attrs = c[1]!;
+        const body = c[2] ?? '';
+        const ref = attrs.match(/\br="([A-Z]+)\d+"/)?.[1] ?? '';
+        const t = attrs.match(/\bt="(\w+)"/)?.[1];
+        const v = body.match(/<v>([\s\S]*?)<\/v>/)?.[1];
+        const value = t === 's' ? shared[Number(v)] ?? '' : t === 'inlineStr' ? texts(body) : unescapeXml(v ?? '');
+        const at = ref ? colIndex(ref) : cells.length;
+        while (cells.length < at) cells.push('');
+        cells[at] = value.trim();
+      }
+      if (cells.some(Boolean)) rows.push(cells.map(csvCell).join(','));
+    }
+    if (rows.length) parts.push(`# Sheet: ${names[i] ?? `Sheet ${i + 1}`}\n${rows.join('\n')}`);
+  });
+  if (!parts.length) throw new Error('This Excel file has no rows.');
+  return parts.join('\n\n');
+}
+
+// ---------------------------------------------------------------- upload and read
+
+/** Uploads the price list (Excel turned into CSV) and reads it: about a minute. Nothing is saved yet. */
+export async function readPriceListFile(db: SupabaseClient, supplierId: string, file: File): Promise<PriceListResult> {
+  const bad = priceListFileProblem(file);
+  if (bad) throw new Error(bad);
+  const base = file.name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(-80);
+  let body: Blob = file;
+  let name = base;
+  let type = /\.csv$/i.test(file.name) ? 'text/csv' : file.type;
+  if (EXCEL.test(file.name)) {
+    body = new Blob([await xlsxToCsv(await file.arrayBuffer())], { type: 'text/csv' });
+    name = base.replace(EXCEL, '.csv');
+    type = 'text/csv';
+  }
+  const path = `${supplierId}/price-lists/${Date.now()}-${name}`;
+  const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, body, { contentType: type, upsert: false });
+  if (up.error) throw new Error(up.error.message);
+  const { data, error } = await db.functions.invoke('read-datasheet', { body: { price_list_path: path } });
+  if (!error && data?.price_list) {
+    const r = data.price_list as { supplier_name?: string; price_date?: string | null; notes?: string[]; lines?: PriceListLine[] };
+    return { supplierName: r.supplier_name ?? '', priceDate: r.price_date ?? null, notes: r.notes ?? [], lines: r.lines ?? [] };
+  }
+  let msg = error?.message ?? 'The reader did not answer';
+  try {
+    const b = await (error as { context?: Response } | null)?.context?.json();
+    if (b?.error) msg = b.error as string;
+  } catch {
+    if (msg.includes('Failed to send') || msg.includes('non-2xx')) msg = 'The reader is not available right now. Try again later.';
+  }
+  throw new Error(msg);
+}

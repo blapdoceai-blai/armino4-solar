@@ -1,0 +1,318 @@
+/**
+ * "Upload your price list" on the supplier's Price list tab (migration 60): one read of the supplier's usual
+ * list (PDF, photo or Excel), each line matched to a listed product, old and new price side by side, then Save.
+ */
+import { useMemo, useState } from 'react';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import {
+  CATALOG_TYPES,
+  manilaToday,
+  priceProblem,
+  saveMyPrice,
+  submitProduct,
+  withVat,
+  type CatalogEntry,
+  type CatalogType,
+  type MyPrice,
+  type MySupplier,
+} from '../cloud/suppliers';
+import { PRICE_LIST_ACCEPT, readPriceListFile, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
+
+const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const MAJOR: CatalogType[] = ['panel', 'inverter', 'battery'];
+
+interface Row {
+  line: PriceListLine;
+  itemId: string;
+  price: string;
+  vat: '' | 'yes' | 'no';
+  save: boolean;
+}
+
+export function PriceListUpload({
+  db,
+  supplier,
+  catalog,
+  prices,
+  reload,
+  onAddDatasheet,
+}: {
+  db: SupabaseClient;
+  supplier: MySupplier;
+  catalog: CatalogEntry[];
+  /** This supplier's public prices by product. */
+  prices: Map<string, MyPrice>;
+  reload: () => Promise<void>;
+  /** Opens "Add a product" for a panel, inverter or battery that isn't listed. */
+  onAddDatasheet: () => void;
+}) {
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [result, setResult] = useState<PriceListResult | null>(null);
+  const [rows, setRows] = useState<Row[]>([]);
+  const [priceDate, setPriceDate] = useState(manilaToday());
+  const [validUntil, setValidUntil] = useState('');
+  const [fileKey, setFileKey] = useState(0);
+
+  const byType = useMemo(() => {
+    const m = new Map<CatalogType, CatalogEntry[]>();
+    for (const c of catalog) if (c.status !== 'rejected') m.set(c.type, [...(m.get(c.type) ?? []), c]);
+    for (const list of m.values()) list.sort((a, b) => `${a.brand} ${a.model}`.localeCompare(`${b.brand} ${b.model}`));
+    return m;
+  }, [catalog]);
+  const name = (id: string) => {
+    const c = catalog.find((x) => x.id === id);
+    return c ? `${c.brand} ${c.model}`.trim() : '';
+  };
+
+  const upload = async (f: File) => {
+    setBusy('read');
+    setMsg({ ok: true, text: 'Reading your price list… (about a minute, longer for many pages)' });
+    setResult(null);
+    try {
+      const r = await readPriceListFile(db, supplier.id, f);
+      setResult(r);
+      if (r.priceDate) setPriceDate(r.priceDate);
+      setRows(
+        r.lines.map((line) => {
+          const old = line.match ? prices.get(line.match.id) : undefined;
+          const changed = !old || old.enteredPrice !== line.price || (line.vatIncluded != null && old.vatIncluded !== line.vatIncluded);
+          return {
+            line,
+            itemId: line.match?.id ?? '',
+            price: String(line.price),
+            vat: line.vatIncluded == null ? '' : line.vatIncluded ? 'yes' : 'no',
+            save: !!line.match && changed,
+          };
+        }),
+      );
+      const matched = r.lines.filter((l) => l.match).length;
+      setMsg({
+        ok: true,
+        text: `Read ${r.lines.length} priced lines: ${matched} matched to products in the list, ${r.lines.length - matched} not in the list yet. Check them below and save.`,
+      });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+      setFileKey((k) => k + 1);
+    }
+  };
+
+  const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
+  const needVat = rows.some((r) => r.save && r.vat === '');
+  const toSave = rows.filter((r) => r.save && r.itemId);
+
+  const addProduct = async (i: number) => {
+    const r = rows[i]!;
+    setBusy(`add${i}`);
+    try {
+      const brand = r.line.brand.length >= 2 ? r.line.brand : 'Unbranded';
+      const model = (r.line.model.length >= 2 ? r.line.model : r.line.text).slice(0, 120);
+      const id = await submitProduct(db, supplier.id, { type: r.line.category, brand, model, note: `From my price list: ${r.line.text}`.slice(0, 300) }, null, true);
+      await reload();
+      set(i, { itemId: id, save: true });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const saveAll = async () => {
+    setBusy('save');
+    setMsg(null);
+    const failed: string[] = [];
+    let saved = 0;
+    for (const r of toSave) {
+      const old = prices.get(r.itemId);
+      const input = {
+        itemId: r.itemId,
+        forCompanyId: null,
+        price: Number(r.price.replace(/,/g, '')),
+        vatIncluded: r.vat === 'yes',
+        minQty: r.line.minQty,
+        stock: old?.stock ?? 'in_stock',
+        priceDate,
+        validUntil: validUntil || null,
+        description: old?.description ?? (r.line.unit ? `per ${r.line.unit}` : ''),
+      } as const;
+      const bad = priceProblem(input);
+      if (bad) {
+        failed.push(`${name(r.itemId)}: ${bad}`);
+        continue;
+      }
+      try {
+        await saveMyPrice(db, input);
+        saved++;
+      } catch (e) {
+        failed.push(`${name(r.itemId)}: ${(e as Error).message}`);
+      }
+    }
+    await reload();
+    setBusy(null);
+    if (!failed.length) {
+      setResult(null);
+      setRows([]);
+    } else setRows((rs) => rs.map((r) => ({ ...r, save: r.save && failed.some((f) => f.startsWith(name(r.itemId))) })));
+    setMsg({ ok: !failed.length, text: `${saved} prices saved.${failed.length ? ` Not saved: ${failed.join('; ')}` : ' Installers see them in their next quotes.'}` });
+  };
+
+  return (
+    <div className="price-upload">
+      <h3>Upload your price list</h3>
+      <p className="muted small">
+        Your usual price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show your old and new
+        prices. Nothing changes until you press Save.
+      </p>
+      <label className="small">
+        Price list (PDF, photo or Excel, up to 10 MB)
+        <input key={fileKey} type="file" accept={PRICE_LIST_ACCEPT} disabled={!!busy} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
+      </label>
+      {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
+      {result && rows.length > 0 && (
+        <>
+          {result.notes.length > 0 && (
+            <div className="banner warn small">
+              Notes from reading your list:
+              <ul>
+                {result.notes.map((n, i) => (
+                  <li key={i}>{n}</li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="row supplier-filters">
+            <label>
+              Price date
+              <input type="date" value={priceDate} max={manilaToday()} onChange={(e) => setPriceDate(e.target.value)} />
+            </label>
+            <label>
+              Valid until (optional)
+              <input type="date" value={validUntil} min={priceDate} onChange={(e) => setValidUntil(e.target.value)} />
+            </label>
+            {needVat && (
+              <label>
+                Your list doesn't say about VAT. These prices:
+                <select defaultValue="" onChange={(e) => setRows((rs) => rs.map((r) => (r.vat === '' ? { ...r, vat: e.target.value as Row['vat'] } : r)))}>
+                  <option value="" disabled>
+                    Choose…
+                  </option>
+                  <option value="yes">Include VAT</option>
+                  <option value="no">Don't include VAT (12% is added)</option>
+                </select>
+              </label>
+            )}
+          </div>
+          <div className="table-wrap">
+            <table className="bom supplier-prices">
+              <thead>
+                <tr>
+                  <th>Save</th>
+                  <th>On your list</th>
+                  <th>Product</th>
+                  <th>Your price now</th>
+                  <th>New price</th>
+                  <th>VAT</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((r, i) => {
+                  const old = r.itemId ? prices.get(r.itemId) : undefined;
+                  const options = byType.get(r.line.category) ?? [];
+                  const major = MAJOR.includes(r.line.category);
+                  return (
+                    <tr key={i}>
+                      <td>
+                        <input type="checkbox" aria-label="Save this price" checked={r.save} disabled={!r.itemId} onChange={(e) => set(i, { save: e.target.checked })} />
+                      </td>
+                      <td className="small">
+                        {r.line.text}
+                        <div className="muted">
+                          {CATALOG_TYPES.find((t) => t.id === r.line.category)?.name}
+                          {r.line.unit ? ` · per ${r.line.unit}` : ''}
+                          {r.line.minQty ? ` · min. ${r.line.minQty}` : ''}
+                        </div>
+                      </td>
+                      <td className="small">
+                        <select value={r.itemId} onChange={(e) => set(i, { itemId: e.target.value, save: !!e.target.value })}>
+                          <option value="">Not in the list yet</option>
+                          {r.itemId && !options.some((c) => c.id === r.itemId) && <option value={r.itemId}>{name(r.itemId)}</option>}
+                          {options.map((c) => (
+                            <option key={c.id} value={c.id}>
+                              {c.brand} {c.model}
+                              {c.status === 'pending' ? ' (waiting for review)' : ''}
+                            </option>
+                          ))}
+                        </select>
+                        {!r.itemId &&
+                          (major ? (
+                            <div>
+                              <button className="link" onClick={onAddDatasheet}>
+                                Add its datasheet
+                              </button>{' '}
+                              <span className="muted">(panels, inverters and batteries need it for the safety checks)</span>
+                            </div>
+                          ) : (
+                            <div>
+                              <button className="link" disabled={!!busy} onClick={() => void addProduct(i)}>
+                                {busy === `add${i}` ? 'Adding…' : 'Add as a new product'}
+                              </button>
+                            </div>
+                          ))}
+                      </td>
+                      <td className="small">{old ? `${peso(old.enteredPrice)} ${old.vatIncluded ? 'incl.' : 'excl.'} VAT` : <span className="muted">none</span>}</td>
+                      <td>
+                        <input
+                          className="num"
+                          inputMode="decimal"
+                          aria-label="New price"
+                          value={r.price}
+                          onChange={(e) => set(i, { price: e.target.value })}
+                        />
+                        {old && r.vat !== '' && Number(r.price) > 0 && (
+                          <div className="small muted">
+                            {(() => {
+                              const now = withVat(old.enteredPrice, old.vatIncluded);
+                              const next = withVat(Number(r.price.replace(/,/g, '')), r.vat === 'yes');
+                              const pct = Math.round(((next - now) / now) * 1000) / 10;
+                              return pct === 0 ? 'same' : `${pct > 0 ? '+' : ''}${pct}%`;
+                            })()}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <select value={r.vat} onChange={(e) => set(i, { vat: e.target.value as Row['vat'] })}>
+                          <option value="">?</option>
+                          <option value="yes">Incl.</option>
+                          <option value="no">Excl.</option>
+                        </select>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+          <div className="row">
+            <button className="primary" disabled={!!busy || !toSave.length || toSave.some((r) => r.vat === '')} onClick={() => void saveAll()}>
+              {busy === 'save' ? 'Saving…' : `Save ${toSave.length} prices`}
+            </button>
+            <button
+              className="ghost"
+              disabled={!!busy}
+              onClick={() => {
+                setResult(null);
+                setRows([]);
+                setMsg(null);
+              }}
+            >
+              Cancel
+            </button>
+            {toSave.some((r) => r.vat === '') && <span className="small danger">Choose VAT for the lines marked “?”.</span>}
+          </div>
+        </>
+      )}
+    </div>
+  );
+}

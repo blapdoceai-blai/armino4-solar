@@ -235,3 +235,31 @@ export const IdentifySchema = z.object({
   notes: z.array(z.string()).describe('Plain sentences on anything unclear (cut off, unreadable, several products). Empty if none'),
 });
 export type DatasheetIdentity = z.infer<typeof IdentifySchema>;
+
+// ---------------------------------------------------------------- supplier price lists (one read per upload)
+const VAT = z.enum(['inclusive', 'exclusive', 'not_stated']);
+
+/** A supplier's price list: every priced line, as printed. No nullable fields (0 / '' = not printed). */
+export const PriceListSchema = z.object({
+  supplier_name: z.string().describe('The supplier company name as printed on the list. Empty if not printed'),
+  price_date: z.string().describe('The date the prices are for, as YYYY-MM-DD. Empty if no date is printed'),
+  vat: VAT.describe('Whether the prices on the list include 12% VAT, as stated on the list (e.g. "VAT inclusive", "VAT ex", "plus VAT"). not_stated if the list does not say'),
+  lines: z
+    .array(
+      z.object({
+        text: z.string().describe('The line as printed, shortened to the product name and model (no price)'),
+        category: z
+          .enum(['panel', 'inverter', 'battery', 'mounting', 'cable', 'protection', 'other'])
+          .describe('panel, inverter or battery for solar systems; mounting (rails, clamps, hooks); cable (PV wire, battery cable, MC4 and other connectors); protection (breakers, fuses, SPD, ATS, enclosures); other'),
+        brand: z.string().describe('The brand as printed, or the brand of the section heading the line is under. Empty if none'),
+        model: z.string().describe('The full model code as printed, without line breaks. For a cable or part without a code, its size or type (e.g. "4 mm² PV wire"). Empty if none'),
+        price: z.number().describe('The unit price in pesos, as printed (e.g. 12,500.00 -> 12500). 0 if no price is printed on this line'),
+        unit: z.string().describe('What the price is per, as printed (pc, pair, meter, roll, set). Empty if not printed'),
+        vat: VAT.describe('This line\'s own VAT note if it differs from the list; otherwise the same as the list'),
+        min_qty: z.number().describe('A minimum order printed for this price (e.g. "min. 10 pcs" -> 10). 0 if none'),
+      }),
+    )
+    .describe('Every line that has a price, in the order printed. When a range is priced the same ("JA 610-630 W"), one line per model'),
+  notes: z.array(z.string()).describe('Plain sentences on anything unclear (cut off, prices that look wrong, a price per pair or per box). Empty if none'),
+});
+export type PriceListExtraction = z.infer<typeof PriceListSchema>;

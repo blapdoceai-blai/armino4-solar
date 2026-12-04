@@ -568,3 +568,6 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .spec-add[open] > summary { margin-bottom: 8px; }
 .spec-add .supplier-fields { margin-bottom: 10px; }
 .spec-supplier { display: inline-flex; gap: 6px; align-items: center; margin: 4px 0 8px; }
+.price-upload { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0 14px; }
+.price-upload h3 { margin: 0 0 4px; }
+.price-upload input.num { width: 7.5em; }

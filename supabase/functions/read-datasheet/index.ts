@@ -1,5 +1,6 @@
 // Supabase Edge Function: read-datasheet
 // POST { item_id: uuid }  (a panel, inverter or battery whose datasheet is in the private "supplier-files" bucket)
+// POST { price_list_path }  (a supplier's price list: PDF, photo or CSV; every priced line, matched to listed products, migration 60)
 // POST { datasheet_path, supplier_id?, note? }  (only the file: the reader works out the kind of product, the brand and
 //   every model, and adds one product per model; an unclear sheet is held for the team, migration 58)
 // Reads the datasheet with the Claude API and saves the values as UNVERIFIED specs for the review screen
@@ -17,9 +18,10 @@ import {
   DatasheetUnreadableError,
   extractDatasheet,
   identifyDatasheet,
+  readPriceList,
   type DatasheetMediaType,
 } from '../../../packages/datasheet-reader/src/index.ts';
-import { ITEM_TYPES, intakeDecision, readOutcome, seriesModels } from './logic.ts';
+import { ITEM_TYPES, intakeDecision, priceLines, priceListDate, readOutcome, seriesModels } from './logic.ts';
 import type { DatasheetItemType } from '../../../packages/solar-engine/src/datasheet-reading.ts';
 
 const cors = {
@@ -56,13 +58,14 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: auth } },
   });
 
-  let body: { item_id?: unknown; datasheet_path?: unknown; supplier_id?: unknown; note?: unknown };
+  let body: { item_id?: unknown; datasheet_path?: unknown; supplier_id?: unknown; note?: unknown; price_list_path?: unknown };
   try {
     body = await req.json();
   } catch {
     return json({ error: 'Body must be JSON' }, 400);
   }
   if (typeof body.datasheet_path === 'string') return intake(db, body);
+  if (typeof body.price_list_path === 'string') return priceList(db, body.price_list_path);
   const itemId = typeof body.item_id === 'string' && UUID.test(body.item_id) ? body.item_id : null;
   if (!itemId) return json({ error: 'item_id is required' }, 400);
 
@@ -198,4 +201,57 @@ async function intake(db: Db, body: { datasheet_path?: unknown; supplier_id?: un
   if (error) return json({ error: error.message }, 400);
   const products = ((data ?? []) as { id: string; model: string; action: string }[]).map((r) => ({ id: r.id, model: r.model, action: r.action }));
   return json({ intake: { status: 'added', type: d.type, brand: d.brand, models: d.models, products } });
+}
+
+const PRICE_MEDIA: Record<string, DatasheetMediaType | 'text'> = { ...MEDIA, csv: 'text', txt: 'text' };
+
+/** A supplier's price list: read once, each priced line matched to a listed product. Nothing is saved yet. */
+async function priceList(db: Db, path: string): Promise<Response> {
+  if (path.length > 400 || path.includes('..')) return json({ error: 'Upload the price list first' }, 400);
+  const { error: cErr } = await db.rpc('price_list_read_check', { p_path: path });
+  if (cErr) return json({ error: cErr.message }, 400);
+  if (!anthropic) return json({ error: 'The reader is not set up yet (no ANTHROPIC_API_KEY secret on this project).' }, 503);
+
+  const { data: blob, error: fErr } = await db.storage.from('supplier-files').download(path);
+  if (fErr || !blob) return json({ error: 'Cannot open the price list file' }, 403);
+  if (blob.size > MAX_BYTES) return json({ error: 'The price list is larger than 10 MB. Upload it in parts.' }, 413);
+  const kind = PRICE_MEDIA[path.split('.').pop()?.toLowerCase() ?? ''];
+  if (!kind) return json({ error: 'Use a PDF, photo (PNG or JPG) or Excel price list' }, 415);
+  const file = kind === 'text' ? { text: await blob.text() } : { base64: encodeBase64(new Uint8Array(await blob.arrayBuffer())), mediaType: kind };
+
+  const record = (status: 'done' | 'failed', lines: number | null, error: string | null, inTok: number | null, outTok: number | null) =>
+    db.rpc('record_price_list_read', { p_path: path, p_status: status, p_line_count: lines, p_error: error, p_input_tokens: inTok, p_output_tokens: outTok });
+
+  let read;
+  try {
+    read = await readPriceList(anthropic, [file]);
+  } catch (e) {
+    let reason: string;
+    if (e instanceof DatasheetRefusedError || e instanceof DatasheetUnreadableError) reason = e.message;
+    else if (e instanceof Anthropic.RateLimitError) return json({ error: 'Busy — try again in a minute' }, 429);
+    else if (e instanceof Anthropic.APIError) {
+      console.error('read-datasheet price list: Claude API error', e.status, e.message);
+      reason = `The reader is unavailable (${e.status}: ${apiReason(e)}). Try again later.`;
+    } else throw e;
+    await record('failed', null, reason, null, null);
+    return json({ error: reason }, 422);
+  }
+
+  const lines = priceLines(read.parsed);
+  await record('done', lines.length, null, read.inputTokens, read.outputTokens);
+  const { data: matches, error: mErr } = await db.rpc('match_price_list', { p_lines: lines.map((l) => ({ brand: l.brand, model: l.model })) });
+  if (mErr) return json({ error: mErr.message }, 400);
+  const byIdx = new Map(((matches ?? []) as { idx: number; id: string; type: string; name: string; status: string }[]).map((m) => [m.idx, m]));
+  const today = new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10);
+  return json({
+    price_list: {
+      supplier_name: read.parsed.supplier_name,
+      price_date: priceListDate(read.parsed, today),
+      notes: read.parsed.notes,
+      lines: lines.map((l, i) => {
+        const m = byIdx.get(i + 1);
+        return { ...l, match: m ? { id: m.id, type: m.type, name: m.name, status: m.status } : null };
+      }),
+    },
+  });
 }

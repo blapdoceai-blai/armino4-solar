@@ -3,7 +3,7 @@
 
 // Generated bundle of packages/solar-engine (npm run bundle:edge -w @armino4/solar-engine).
 import * as engineJs from '../_shared/solar-engine.js';
-import { toReading, toReadingField, type DatasheetExtraction, type DatasheetIdentity, type ReaderNote } from '../../../packages/datasheet-reader/src/schema.ts';
+import { toReading, toReadingField, type DatasheetExtraction, type DatasheetIdentity, type PriceListExtraction, type ReaderNote } from '../../../packages/datasheet-reader/src/schema.ts';
 import type { DatasheetItemType, DatasheetReading, SpecFromReading, SpecIdentity, SpecProblem } from '../../../packages/solar-engine/src/datasheet-reading.ts';
 
 interface EngineApi {
@@ -135,4 +135,44 @@ export function intakeDecision(x: DatasheetIdentity): IntakeDecision {
     ? (x.sheet_product as DatasheetItemType)
     : [...ITEM_TYPES].sort((p, q) => count(q) - count(p))[0]!;
   return { hold: false, type: main, brand, models, types };
+}
+
+/** One priced line of a supplier price list, cleaned for matching and review (migration 60). */
+export interface PriceLine {
+  text: string;
+  category: PriceListExtraction['lines'][number]['category'];
+  brand: string;
+  model: string;
+  price: number;
+  unit: string;
+  /** true = includes 12% VAT, false = without VAT, null = the list doesn't say. */
+  vatIncluded: boolean | null;
+  minQty: number | null;
+}
+
+export const MAX_PRICE_LINES = 400;
+
+/** Lines with a price, VAT from the line or else the list, the list's brand kept per line. */
+export function priceLines(x: PriceListExtraction): PriceLine[] {
+  const vat = (v: string) => (v === 'inclusive' ? true : v === 'exclusive' ? false : null);
+  const clean = (t: string, n: number) => (t ?? '').replace(/\s+/g, ' ').trim().slice(0, n);
+  return (x.lines ?? [])
+    .filter((l) => Number.isFinite(l.price) && l.price > 0 && l.price <= 10_000_000)
+    .slice(0, MAX_PRICE_LINES)
+    .map((l) => ({
+      text: clean(l.text || `${l.brand} ${l.model}`, 200),
+      category: l.category,
+      brand: clean(l.brand, 60),
+      model: clean(l.model, 120),
+      price: Math.round(l.price * 100) / 100,
+      unit: clean(l.unit, 30),
+      vatIncluded: vat(l.vat !== 'not_stated' ? l.vat : x.vat),
+      minQty: Number.isInteger(l.min_qty) && l.min_qty > 1 ? l.min_qty : null,
+    }));
+}
+
+/** The list's date when printed as a real past date (YYYY-MM-DD), else null (the supplier sets it). */
+export function priceListDate(x: PriceListExtraction, today: string): string | null {
+  const d = (x.price_date ?? '').trim();
+  return /^\d{4}-\d{2}-\d{2}$/.test(d) && !Number.isNaN(Date.parse(d)) && d <= today ? d : null;
 }
