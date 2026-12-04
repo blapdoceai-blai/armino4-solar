@@ -303,10 +303,10 @@
         },
         {
           "check_code": "BRAND_PANEL",
-          "status": "pass",
+          "status": "warn",
           "value": "TCL",
           "limit": null,
-          "message": "TCL is BNEF Tier 1."
+          "message": "TCL TCL-MI615-DT210RP-66NS 615 W N-type TOPCon bifacial is not marked BNEF Tier 1 — verify."
         },
         {
           "check_code": "PV_MAX_INPUT",
@@ -965,10 +965,10 @@
         },
         {
           "check_code": "BRAND_PANEL",
-          "status": "pass",
+          "status": "warn",
           "value": "TCL",
           "limit": null,
-          "message": "TCL is BNEF Tier 1."
+          "message": "TCL TCL-MI615-DT210RP-66NS 615 W N-type TOPCon bifacial is not marked BNEF Tier 1 — verify."
         },
         {
           "check_code": "PV_MAX_INPUT",
@@ -1634,10 +1634,10 @@
         },
         {
           "check_code": "BRAND_PANEL",
-          "status": "pass",
+          "status": "warn",
           "value": "TCL",
           "limit": null,
-          "message": "TCL is BNEF Tier 1."
+          "message": "TCL TCL-MI615-DT210RP-66NS 615 W N-type TOPCon bifacial is not marked BNEF Tier 1 — verify."
         },
         {
           "check_code": "PV_MAX_INPUT",
