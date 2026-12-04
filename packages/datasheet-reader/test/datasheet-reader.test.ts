@@ -1,7 +1,9 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { inverterFromReading, panelFromReading, type InverterReading, type PanelReading } from '../../solar-engine/src/index.ts';
+import { z } from 'zod';
 import {
+  SCHEMAS,
   DATASHEET_MODEL,
   DatasheetRefusedError,
   extractDatasheet,
@@ -28,7 +30,7 @@ const inverter: InverterExtraction = {
   column_used: 'SUN-10K',
   values: {
     phase: 'single', ac_kw: 10, battery_type: 'LV', battery_voltage_min_v: 40, battery_voltage_max_v: 60, max_battery_current_a: 220,
-    mppt_count: 3, inputs_per_mppt: null, mppt_min_v: 150, mppt_max_v: 425, max_dc_v: 500, max_input_current_per_mppt_a: null, max_isc_per_mppt_a: null,
+    mppt_count: 3, inputs_per_mppt: 0, mppt_min_v: 150, mppt_max_v: 425, max_dc_v: 500, max_input_current_per_mppt_a: 0, max_isc_per_mppt_a: 0,
     mppts: [
       { inputs: 2, max_input_current_a: 36, max_isc_a: 54 },
       { inputs: 1, max_input_current_a: 18, max_isc_a: 27 },
@@ -36,6 +38,7 @@ const inverter: InverterExtraction = {
     ],
     max_pv_kw: 20, max_ac_output_a: 47.9, max_ac_input_a: 50, ac_pass_through_a: 65,
   },
+  not_printed: ['inputs_per_mppt', 'max_input_current_per_mppt_a', 'max_isc_per_mppt_a'],
   evidence: [],
 };
 
@@ -56,6 +59,27 @@ describe('toReading', () => {
     const s = inverterFromReading(r, { id: 'i', brand: 'Deye', model: 'x' });
     expect(s.spec?.mppts?.[0]?.maxInputCurrentA).toBe(36);
     expect(s.spec?.maxInputCurrentPerMpptA).toBe(18);
+  });
+  it('turns 0 and not-printed inverter values into null', () => {
+    const r = toReading('inverter', { ...inverter, values: { ...inverter.values, ac_pass_through_a: 0, max_ac_input_a: 50 }, not_printed: ['max_ac_input_a'] }) as InverterReading;
+    expect(r.acPassThroughA).toBeNull();
+    expect(r.maxAcInputA).toBeNull();
+    expect(r.inputsPerMppt).toBeNull();
+    expect(r.acKw).toBe(10);
+    expect(toReading('inverter', { ...inverter, values: { ...inverter.values, mppts: [] } }) as InverterReading).toMatchObject({ mppts: null });
+  });
+  it('keeps every schema within the API limit of 16 parameters with union types', () => {
+    const unions = (node: unknown): number => {
+      if (!node || typeof node !== 'object') return 0;
+      const o = node as Record<string, unknown>;
+      const self = Array.isArray(o.type) || Array.isArray(o.anyOf) || Array.isArray(o.oneOf) ? 1 : 0;
+      return self + Object.values(o).reduce<number>((n, v) => n + (Array.isArray(v) ? v.reduce<number>((m, x) => m + unions(x), 0) : unions(v)), 0);
+    };
+    for (const [type, schema] of Object.entries(SCHEMAS)) {
+      const count = unions(z.toJSONSchema(schema));
+      expect(count, type).toBeLessThanOrEqual(16);
+    }
+    expect(unions(z.toJSONSchema(SCHEMAS.inverter))).toBeLessThanOrEqual(4);
   });
   it('maps evidence field names', () => {
     expect(toReadingField('voc_v')).toBe('vocV');

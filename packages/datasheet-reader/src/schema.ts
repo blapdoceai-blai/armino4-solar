@@ -47,40 +47,53 @@ export const PanelExtractionSchema = z.object({
   evidence: Evidence,
 });
 
+/**
+ * Inverters have too many values for nullable fields: the API allows at most 16 parameters with union types
+ * (live 400 on 2026-12-04, "20 parameters with type arrays or anyOf"). So inverter values are plain numbers,
+ * 0 when not printed, and every value not printed is also named in not_printed. toReading() turns both into null.
+ */
+const req = (d: string) => z.number().describe(`${d}. 0 if not printed (and list it in not_printed)`);
+
+const INVERTER_FIELDS = [
+  'ac_kw', 'battery_voltage_min_v', 'battery_voltage_max_v', 'max_battery_current_a', 'mppt_count', 'inputs_per_mppt',
+  'mppt_min_v', 'mppt_max_v', 'max_dc_v', 'max_input_current_per_mppt_a', 'max_isc_per_mppt_a', 'max_pv_kw',
+  'max_ac_output_a', 'max_ac_input_a', 'ac_pass_through_a',
+] as const;
+export type InverterNumberField = (typeof INVERTER_FIELDS)[number];
+
 const Mppt = z.object({
-  inputs: n('String inputs on this MPPT'),
-  max_input_current_a: n('Max input (operating) current of this MPPT, A'),
-  max_isc_a: n('Max short-circuit current of this MPPT, A'),
+  inputs: z.number().describe('String inputs on this MPPT'),
+  max_input_current_a: z.number().describe('Max input (operating) current of this MPPT, A'),
+  max_isc_a: z.number().describe('Max short-circuit current of this MPPT, A'),
 });
 
 export const InverterExtractionSchema = z.object({
   ...Common,
   values: z.object({
-    phase: z.enum(['single', 'three']).nullable().describe('AC grid connection: single-phase or three-phase'),
-    ac_kw: n('Rated AC output power, kW (convert W to kW)'),
+    phase: z.enum(['single', 'three']).describe('AC grid connection: single-phase or three-phase'),
+    ac_kw: req('Rated AC output power, kW (convert W to kW)'),
     battery_type: z
       .enum(['LV', 'HV', 'none'])
-      .nullable()
       .describe('LV = 48 V low-voltage battery (range up to about 60–70 V); HV = high-voltage battery; none = grid-tie inverter with no battery port'),
-    battery_voltage_min_v: n('Battery voltage range minimum, V'),
-    battery_voltage_max_v: n('Battery voltage range maximum, V'),
-    max_battery_current_a: n('Max battery charge/discharge current, A (the lower of the two if they differ)'),
-    mppt_count: n('Number of MPP trackers'),
-    inputs_per_mppt: n('String inputs per MPPT when every tracker has the same number; null if they differ'),
-    mppt_min_v: n('MPPT voltage range minimum, V (not the start-up voltage). If a full-load MPPT range is printed, use it'),
-    mppt_max_v: n('MPPT voltage range maximum, V'),
-    max_dc_v: n('Maximum DC (PV) input voltage, V'),
-    max_input_current_per_mppt_a: n('Max PV input current per MPPT, A, when every tracker is the same; null if they differ'),
-    max_isc_per_mppt_a: n('Max PV short-circuit current per MPPT, A, when every tracker is the same; null if they differ'),
+    battery_voltage_min_v: req('Battery voltage range minimum, V'),
+    battery_voltage_max_v: req('Battery voltage range maximum, V'),
+    max_battery_current_a: req('Max battery charge/discharge current, A (the lower of the two if they differ)'),
+    mppt_count: req('Number of MPP trackers'),
+    inputs_per_mppt: req('String inputs per MPPT when every tracker has the same number; 0 if they differ'),
+    mppt_min_v: req('MPPT voltage range minimum, V (not the start-up voltage). If a full-load MPPT range is printed, use it'),
+    mppt_max_v: req('MPPT voltage range maximum, V'),
+    max_dc_v: req('Maximum DC (PV) input voltage, V'),
+    max_input_current_per_mppt_a: req('Max PV input current per MPPT, A, when every tracker is the same; 0 if they differ'),
+    max_isc_per_mppt_a: req('Max PV short-circuit current per MPPT, A, when every tracker is the same; 0 if they differ'),
     mppts: z
       .array(Mppt)
-      .nullable()
-      .describe('One entry per MPPT, MPPT 1 first, only when trackers differ (e.g. "36+18+18 A" or strings "2+1+1"). Null when all trackers are the same'),
-    max_pv_kw: n('Max PV array input power, kW (DC side, e.g. "Max. PV input power 20000 W" = 20)'),
-    max_ac_output_a: n('Max AC output current, A'),
-    max_ac_input_a: n('Max AC input current from the grid, A'),
-    ac_pass_through_a: n('Max grid pass-through / bypass current to loads, A'),
+      .describe('One entry per MPPT, MPPT 1 first, only when trackers differ (e.g. "36+18+18 A" or strings "2+1+1"). Empty when all trackers are the same'),
+    max_pv_kw: req('Max PV array input power, kW (DC side, e.g. "Max. PV input power 20000 W" = 20)'),
+    max_ac_output_a: req('Max AC output current, A'),
+    max_ac_input_a: req('Max AC input current from the grid, A'),
+    ac_pass_through_a: req('Max grid pass-through / bypass current to loads, A'),
   }),
+  not_printed: z.array(z.enum(INVERTER_FIELDS)).describe('Every value above that is not printed on the sheet for this model (its value is 0). Empty if all are printed'),
   evidence: Evidence,
 });
 
@@ -120,13 +133,25 @@ export function toReading(type: DatasheetItemType, x: DatasheetExtraction): Data
     return r;
   }
   if (type === 'inverter') {
-    const v = (x as InverterExtraction).values;
+    const ex = x as InverterExtraction;
+    const v = ex.values;
+    const missing = new Set<string>(ex.not_printed ?? []);
+    // 0 or listed as not printed = not on the sheet (no inverter value is really 0).
+    const num = (f: InverterNumberField): number | null => {
+      const val = v[f];
+      return missing.has(f) || typeof val !== 'number' || !(val > 0) ? null : val;
+    };
+    const mppts = (v.mppts ?? []).filter((m) => m.max_input_current_a > 0 || m.max_isc_a > 0 || m.inputs > 0);
     const r: InverterReading = {
-      phase: v.phase, acKw: v.ac_kw, batteryType: v.battery_type, batteryVoltageMinV: v.battery_voltage_min_v, batteryVoltageMaxV: v.battery_voltage_max_v,
-      maxBatteryCurrentA: v.max_battery_current_a, mpptCount: v.mppt_count, inputsPerMppt: v.inputs_per_mppt, mpptMinV: v.mppt_min_v, mpptMaxV: v.mppt_max_v,
-      maxDcV: v.max_dc_v, maxInputCurrentPerMpptA: v.max_input_current_per_mppt_a, maxIscPerMpptA: v.max_isc_per_mppt_a,
-      mppts: v.mppts?.length ? v.mppts.map((m) => ({ inputs: m.inputs, maxInputCurrentA: m.max_input_current_a, maxIscA: m.max_isc_a })) : null,
-      maxPvKw: v.max_pv_kw, maxAcOutputA: v.max_ac_output_a, maxAcInputA: v.max_ac_input_a, acPassThroughA: v.ac_pass_through_a,
+      phase: v.phase ?? null, acKw: num('ac_kw'), batteryType: v.battery_type ?? null,
+      batteryVoltageMinV: num('battery_voltage_min_v'), batteryVoltageMaxV: num('battery_voltage_max_v'),
+      maxBatteryCurrentA: num('max_battery_current_a'), mpptCount: num('mppt_count'), inputsPerMppt: num('inputs_per_mppt'),
+      mpptMinV: num('mppt_min_v'), mpptMaxV: num('mppt_max_v'), maxDcV: num('max_dc_v'),
+      maxInputCurrentPerMpptA: num('max_input_current_per_mppt_a'), maxIscPerMpptA: num('max_isc_per_mppt_a'),
+      mppts: mppts.length
+        ? mppts.map((m) => ({ inputs: m.inputs > 0 ? m.inputs : null, maxInputCurrentA: m.max_input_current_a > 0 ? m.max_input_current_a : null, maxIscA: m.max_isc_a > 0 ? m.max_isc_a : null }))
+        : null,
+      maxPvKw: num('max_pv_kw'), maxAcOutputA: num('max_ac_output_a'), maxAcInputA: num('max_ac_input_a'), acPassThroughA: num('ac_pass_through_a'),
     };
     return r;
   }
