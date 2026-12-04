@@ -27,7 +27,8 @@ export const TCL_615: PanelSpec = {
   maxSeriesFuseA: 30,
   lengthMm: 2413, // TCL catalogue; doc 02 §7 / doc 04 use 2,384 — confirm with Prime Tech datasheet
   widthMm: 1134,
-  tier1: true,
+  // Not found on the BNEF Tier 1 list Q4 2026 (dated 18 Nov 2026), checked 4 Dec 2026; Billy chose to drop the flag.
+  tier1: false,
 };
 
 export const GOODWE_ES_UNIQ_12K: InverterSpec = {
