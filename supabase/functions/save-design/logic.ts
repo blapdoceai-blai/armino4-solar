@@ -12,6 +12,7 @@ interface EngineApi {
   cleanBackupLoads(raw: unknown): unknown[] | undefined;
   cleanLoadList(raw: unknown): unknown[] | undefined;
   applyLoadList<T extends { monthlyKwh: number; assumptions: unknown }>(x: T): T;
+  regionalOffers<T>(offers: T[], jobRegion: string | null | undefined): T[];
   pickPrices<T extends { itemId: string; unitPricePhp: number; supplier: string; priceDate: string }>(offers: T[]): T[];
   toDesignBundle(
     result: unknown,
@@ -178,6 +179,8 @@ function cleanExtra(raw: unknown): SaveRequest['bomExtra'] {
 
 export interface DbRows {
   client: { supply_phase: string };
+  /** Region code of the job site (client's region, else the company's); null = every supplier counts. */
+  jobRegion?: string | null;
   surfaces: { id: string; name: string; type: string; direction: string; orientation_factor: number | string; max_panels: number | null; panels_per_row: number }[];
   items: { id: string; company_id: string | null; type: string; brand: string; model?: string; engine_key: string | null; specs: unknown; avoid: boolean }[];
   prices: {
@@ -191,6 +194,10 @@ export interface DbRows {
     description?: string | null;
     /** The price holds only from this quantity (pallet); migration 11. */
     min_qty?: number | null;
+    /** Where the supplier delivers (migration 62). */
+    supplier_island?: string | null;
+    supplier_regions?: string[] | null;
+    supplier_nationwide?: boolean | null;
   }[];
   compatibility: { inverter_id: string; battery_id: string }[];
 }
@@ -236,10 +243,12 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
     const key = keyOfId.get(p.catalog_item_id);
     if (!key || (companyKeys.has(key) && !p.company_id)) return [];
     const description = p.description ?? engine.catalog.PRICES.find((x) => x.itemId === key)?.description ?? byKey.get(key)?.model ?? key;
-    return [{ itemId: key, description, unitPricePhp: Number(p.price_php), supplier: p.supplier_name, priceDate: p.price_date, validUntil: p.valid_until ?? undefined, ...(p.min_qty ? { minQty: Number(p.min_qty) } : {}) }];
+    return [{ itemId: key, description, unitPricePhp: Number(p.price_php), supplier: p.supplier_name, priceDate: p.price_date, validUntil: p.valid_until ?? undefined, ...(p.min_qty ? { minQty: Number(p.min_qty) } : {}), ...areaOf(p) }];
   });
+  // Supplier regions (Billy 2026-12-04): only suppliers serving the job's region; another region's
+  // price only when no local supplier has the item (the BOM line then says "add shipping").
   // All offers go to the engine: each option picks for its own panel count (pallet prices only from a full pallet).
-  const prices = offers;
+  const prices = engine.regionalOffers(offers, rows.jobRegion);
 
   const input = {
     monthlyKwh: req.monthlyKwh,
@@ -287,6 +296,12 @@ export function designBundle(req: SaveRequest, rows: DbRows): DesignBundle | str
   const inputs = { monthly_kwh: req.monthlyKwh, panel_id: req.panelId, battery_id: req.batteryId, inverter_id: req.inverterId, panel_auto: req.auto.panel, battery_auto: req.auto.battery, bom_edits: req.bomEdits, bom_extra: req.bomExtra, option_equipment: optionEquipmentJson(req.optionEquipment) };
   for (const d of bundle.designs) d.results = { ...(d.results as Json), inputs };
   return bundle;
+}
+
+/** The supplier's delivery area from a latest_prices row; nothing before migration 62. */
+export function areaOf(p: DbRows['prices'][number]): { area?: { island: string | null; regions: string[]; nationwide: boolean } } {
+  if (p.supplier_island === undefined && p.supplier_regions === undefined && p.supplier_nationwide === undefined) return {};
+  return { area: { island: p.supplier_island ?? null, regions: p.supplier_regions ?? [], nationwide: p.supplier_nationwide === true } };
 }
 
 /** The tier inputs as stored with each design (snake_case, like the request). */

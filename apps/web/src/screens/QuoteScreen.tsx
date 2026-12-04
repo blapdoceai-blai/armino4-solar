@@ -91,6 +91,8 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const selView = c.options.find((v) => v.option.label === p.selectedOption) ?? c.options[0];
   const missingPrice = selView ? unpricedMainItems(selView.bom.lines, [selView.option.panel.id, selView.option.battery.id, selView.option.inverter.id]) : [];
   const designId = p.cloud?.designIds[p.selectedOption];
+  // Supplier regions (2026-12-04): items priced from a supplier outside the job's region need shipping on top.
+  const shipLines = selView ? selView.bom.lines.filter((l) => l.note?.includes('add shipping')) : [];
   const blockedReason = missingPrice.length
     ? `No price yet for ${missingPrice.join(', ')}. Type it on the BOM screen (or add it to the catalog) so the quote doesn't show it at ₱0.`
     : !cloud
@@ -380,6 +382,12 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
           </button>
         </div>
         {blockedReason && <p className="muted small">{blockedReason}</p>}
+        {shipLines.length > 0 && (
+          <div className="banner warn">
+            No supplier in this job's region has {shipLines.map((l) => l.description).join(', ')}. These are priced from another region: add shipping to the
+            price (BOM screen or an extra line) before you send the quote.
+          </div>
+        )}
         {billing && (
           <p className={`small ${quotesLeft(billing) === 0 ? 'danger' : 'muted'}`}>
             {allowanceText(billing).replace(' under Plan & billing.', '.')}{' '}

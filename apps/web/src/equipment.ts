@@ -16,7 +16,7 @@ import {
   type BatterySpec,
   type PanelSpec,
 } from '@armino4/solar-engine';
-import { BATTERIES, INVERTERS, OFFERS, PANELS, PRICES, type ProjectState } from './state';
+import { BATTERIES, INVERTERS, jobRegion, OFFERS, PANELS, PRICES, useJobRegion, type ProjectState } from './state';
 
 type Compat = { inverterId: string; batteryId: string }[];
 
@@ -47,9 +47,11 @@ export interface Equipment {
 
 /** The panel and battery a design uses: the installer's choice, or the app's recommendation. */
 export function equipment(
-  p: Pick<ProjectState, 'panelId' | 'batteryId' | 'supplyPhase' | 'monthlyKwh' | 'assumptions' | 'surfaces' | 'inverterId' | 'optionPicks'>,
+  p: Pick<ProjectState, 'panelId' | 'batteryId' | 'supplyPhase' | 'monthlyKwh' | 'assumptions' | 'surfaces' | 'inverterId' | 'optionPicks' | 'region' | 'companyRegion'>,
   compat: Compat = [],
 ): Equipment {
+  // Prices from the suppliers serving this job's region (supplier regions, 2026-12-04).
+  useJobRegion(jobRegion(p));
   const inv = withCompatibility(INVERTERS, compat);
   const recBattery = recommendBattery(BATTERIES, inv, p.supplyPhase, PRICES) ?? BATTERIES[0]!;
   const panel = PANELS.find((x) => x.id === p.panelId);

@@ -1,3 +1,4 @@
+import { RegionSelect } from '../RegionSelect';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../cloud/api';
@@ -102,7 +103,7 @@ export function DetailsCard({ db, profile, isOwner, refresh }: { db: SupabaseCli
   const [busy, setBusy] = useState(false);
   useEffect(() => setC(profile.company), [profile.company]);
   const o = profile.company;
-  const changed = c.name !== o.name || c.brandName !== o.brandName || c.address !== o.address || c.contact !== o.contact || c.tin !== o.tin;
+  const changed = c.name !== o.name || c.brandName !== o.brandName || c.address !== o.address || c.contact !== o.contact || c.tin !== o.tin || c.region !== o.region;
   const save = async () => {
     setBusy(true);
     setMsg(null);
@@ -140,6 +141,11 @@ export function DetailsCard({ db, profile, isOwner, refresh }: { db: SupabaseCli
         />
         <Field label="Address" value={c.address} onChange={set('address')} disabled={!isOwner} max={300} placeholder="Street, barangay, city" />
         <Field label="Contact" value={c.contact} onChange={set('contact')} disabled={!isOwner} placeholder="0917 123 4567 · sales@yourcompany.ph" />
+        <label>
+          Region
+          <RegionSelect value={c.region} onChange={(v) => setC({ ...c, region: v })} disabled={!isOwner} blank="Not set" />
+          <small>Where you install. New clients use it unless you set the job site region; prices come from suppliers that deliver there.</small>
+        </label>
         <Field label="TIN" value={c.tin} onChange={set('tin')} disabled={!isOwner} max={30} placeholder="000-000-000-000" hint="Printed on quotes. Blank leaves it off." />
       </div>
       <p className="muted small">

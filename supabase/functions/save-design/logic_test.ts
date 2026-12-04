@@ -169,3 +169,17 @@ Deno.test('each option can have its own panel and battery (Good / Better / Best 
   const unknown = designBundle({ ...req, optionEquipment: { Good: { panelId: 'nope', batteryId: 'tianneng-5kwh', inverterRule: 'top' } } }, rows);
   assert(unknown === 'Unknown panel for Good', 'unknown per-option panel is refused');
 });
+
+Deno.test('a Davao job is priced from suppliers serving its region; Manila only when nobody local has it (2026-12-04)', () => {
+  const ncr = { supplier_island: 'luzon', supplier_regions: ['NCR'], supplier_nationwide: false };
+  const davao = { supplier_island: 'mindanao', supplier_regions: ['XI'], supplier_nationwide: false };
+  const panel = idOf('tcl-615');
+  const base = rows.prices.map((p) => ({ ...p, ...ncr }));
+  const local = { catalog_item_id: panel, price_php: '99999', price_date: '2026-12-01', valid_until: null, supplier_name: 'Davao Solar', company_id: null, ...davao };
+  const b = designBundle(parseRequest(body) as SaveRequest, { ...rows, jobRegion: 'XI', prices: [...base, local] }) as any;
+  const lines = b.designs[1].bom_lines as any[];
+  const panelLine = lines.find((l) => Number(l.unit_price) === 99999);
+  assert(panelLine, 'dearer local panel price not used for a Davao job');
+  const manila = designBundle(parseRequest(body) as SaveRequest, { ...rows, jobRegion: 'NCR', prices: [...base, local] }) as any;
+  assert(!(manila.designs[1].bom_lines as any[]).some((l) => Number(l.unit_price) === 99999), 'Davao price used for a Manila job');
+});

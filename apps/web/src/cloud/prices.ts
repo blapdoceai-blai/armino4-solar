@@ -6,7 +6,7 @@
  * and a company's own price for an item replaces the shared lists for that item.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { PriceEntry } from '@armino4/solar-engine';
+import type { PriceEntry, SupplierArea } from '@armino4/solar-engine';
 import { addCatalogSpecs, setOffers } from '../state';
 
 export interface PriceRow {
@@ -18,6 +18,10 @@ export interface PriceRow {
   company_id: string | null;
   description: string | null;
   min_qty: number | string | null;
+  /** Where the supplier delivers (migration 62); absent before it. */
+  supplier_island?: string | null;
+  supplier_regions?: string[] | null;
+  supplier_nationwide?: boolean | null;
 }
 export interface ItemRow {
   id: string;
@@ -46,6 +50,9 @@ export function offersFromRows(prices: PriceRow[], items: ItemRow[]): PriceEntry
         priceDate: p.price_date,
         ...(p.valid_until ? { validUntil: p.valid_until } : {}),
         ...(p.min_qty ? { minQty: Number(p.min_qty) } : {}),
+        ...(p.supplier_island !== undefined || p.supplier_nationwide !== undefined
+          ? { area: { island: (p.supplier_island as SupplierArea['island']) ?? null, regions: p.supplier_regions ?? [], nationwide: p.supplier_nationwide === true } }
+          : {}),
       },
     ];
   });
@@ -59,6 +66,8 @@ async function all<T>(db: SupabaseClient, table: string, columns: string): Promi
   return (data ?? []) as T[];
 }
 
+const PRICE_COLUMNS = 'catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description, min_qty';
+
 let loading: Promise<number> | null = null;
 
 /**
@@ -69,7 +78,10 @@ export function ensurePrices(db: SupabaseClient): Promise<number> {
   loading ??= (async () => {
     const [items, prices] = await Promise.all([
       all<ItemRow>(db, 'catalog_items', 'id, engine_key, brand, model, type, specs'),
-      all<PriceRow>(db, 'latest_prices', 'catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description, min_qty'),
+      // Supplier areas (migration 62); before it, the prices without them (every supplier counts).
+      all<PriceRow>(db, 'latest_prices', `${PRICE_COLUMNS}, supplier_island, supplier_regions, supplier_nationwide`).catch(() =>
+        all<PriceRow>(db, 'latest_prices', PRICE_COLUMNS),
+      ),
     ]);
     // Supplier products whose datasheets were read (migration 50) join the equipment lists.
     addCatalogSpecs(items.map((i) => ({ type: i.type ?? '', engine_key: i.engine_key, specs: i.specs })));

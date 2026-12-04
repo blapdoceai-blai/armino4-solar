@@ -9,6 +9,7 @@ export * from './backup.js';
 export * from './load-list.js';
 export * from './mounting.js';
 export * from './bom.js';
+export * from './regions.js';
 export * from './savings.js';
 export * from './financing.js';
 export * from './quote.js';

@@ -571,3 +571,9 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .price-upload { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; margin: 8px 0 14px; }
 .price-upload h3 { margin: 0 0 4px; }
 .price-upload input.num { width: 7.5em; }
+
+/* Supplier delivery area (supplier regions, 2026-12-04) */
+.area-editor label.check { flex-direction: row; display: flex; gap: 6px; align-items: center; }
+.area-regions { border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 8px 10px; margin: 0; }
+.area-regions .row { flex-wrap: wrap; gap: 4px 12px; align-items: center; margin: 4px 0; }
+.area-regions label.check { font-weight: normal; }

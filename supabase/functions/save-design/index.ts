@@ -46,19 +46,22 @@ Deno.serve(async (req) => {
   if (!['owner', 'engineer', 'sales'].includes(profile.role)) return json({ error: 'Your role cannot save designs' }, 403);
 
   // Read with the caller's JWT, so RLS limits rows to their company and the shared catalog.
-  const [client, surfaces, items, prices, compatibility] = await Promise.all([
-    db.from('clients').select('supply_phase').eq('id', r.clientId).maybeSingle(),
+  const [client, company, surfaces, items, prices, compatibility] = await Promise.all([
+    db.from('clients').select('supply_phase, region').eq('id', r.clientId).maybeSingle(),
+    db.from('companies').select('region').eq('id', profile.company_id).maybeSingle(),
     db.from('surfaces').select('id, name, type, direction, orientation_factor, max_panels, panels_per_row').eq('site_id', r.siteId),
     db.from('catalog_items').select('id, company_id, type, brand, model, engine_key, specs, avoid'),
-    db.from('latest_prices').select('catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description, min_qty'),
+    db.from('latest_prices').select('catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description, min_qty, supplier_island, supplier_regions, supplier_nationwide'),
     db.from('compatibility').select('inverter_id, battery_id'),
   ]);
-  const loadErr = client.error ?? surfaces.error ?? items.error ?? prices.error ?? compatibility.error;
+  const loadErr = client.error ?? company.error ?? surfaces.error ?? items.error ?? prices.error ?? compatibility.error;
   if (loadErr) return json({ error: loadErr.message }, 500);
   if (!client.data) return json({ error: 'Client not found' }, 404);
 
   const rows: DbRows = {
     client: client.data,
+    // Supplier regions (migration 62): the job's region is the client's, else the installer company's.
+    jobRegion: client.data.region ?? company.data?.region ?? null,
     surfaces: surfaces.data ?? [],
     items: items.data ?? [],
     prices: prices.data ?? [],

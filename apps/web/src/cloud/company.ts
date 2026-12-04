@@ -19,6 +19,8 @@ export interface CompanyInfo {
   /** Phone, email or both, one line. */
   contact: string;
   tin: string;
+  /** Region code where the company works (supplier regions, migration 62); clients default to it. */
+  region: string;
   logoPath: string | null;
   /** Users the plan allows; null = no limit. */
   maxUsers: number | null;
@@ -46,9 +48,16 @@ export async function getCompany(db: SupabaseClient, companyId: string): Promise
     address: s(d.address),
     contact: s(d.contact),
     tin: s(d.tin),
+    region: await companyRegion(db, companyId),
     logoPath: (d.logo_path as string | null) ?? null,
     maxUsers: typeof d.max_users === 'number' ? d.max_users : null,
   };
+}
+
+/** Blank before migration 62. */
+async function companyRegion(db: SupabaseClient, companyId: string): Promise<string> {
+  const r = await db.from('companies').select('region').eq('id', companyId).maybeSingle();
+  return r.error ? '' : s((r.data as Record<string, unknown> | null)?.region);
 }
 
 /** Owners only (RLS). Throws when nothing was saved. */
@@ -67,6 +76,8 @@ export async function saveCompany(db: SupabaseClient, c: CompanyInfo): Promise<v
     .select('id');
   if (error) throw new Error(/tin/.test(error.message) ? 'Run the company setup migration (32) first.' : error.message);
   if (!data?.length) throw new Error('Only the owner can change the company details.');
+  const r = await db.from('companies').update({ region: c.region || null }).eq('id', c.id);
+  if (r.error) throw new Error(/region/.test(r.error.message) ? 'Run the supplier regions migration (62) first.' : r.error.message);
 }
 
 /** Checks a logo file before upload; returns the problem, or null. */

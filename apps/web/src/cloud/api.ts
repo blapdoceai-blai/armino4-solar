@@ -99,7 +99,12 @@ async function invokeError(error: { message: string }): Promise<string> {
 
 /** Opens a client: site, surfaces, the latest saved inputs and any engineer overrides. */
 export async function openClient(db: SupabaseClient, clientId: string, opts: { crew?: boolean } = {}): Promise<ProjectState> {
-  const client = must(await db.from('clients').select('id, name, supply_phase').eq('id', clientId).single());
+  const client = must(await db.from('clients').select('id, company_id, name, supply_phase').eq('id', clientId).single());
+  // Supplier regions (migration 62): the job's region, else the company's. Blank before the migration.
+  const regionRow = await db.from('clients').select('region').eq('id', clientId).maybeSingle();
+  const companyRow = await db.from('companies').select('region').eq('id', client.company_id).maybeSingle();
+  const region = (regionRow.data?.region as string | null) ?? '';
+  const companyRegion = (companyRow.data?.region as string | null) ?? '';
   let site = maybe(await db.from('sites').select('id').eq('client_id', clientId).order('created_at').limit(1).maybeSingle());
   if (!site) site = must(await db.from('sites').insert({ client_id: clientId, name: 'Main site' }).select('id').single());
   const surfaces = must(
@@ -153,6 +158,8 @@ export async function openClient(db: SupabaseClient, clientId: string, opts: { c
     ...ref,
     clientName: client.name,
     supplyPhase: client.supply_phase,
+    region,
+    companyRegion,
     monthlyKwh: typeof inputs?.monthly_kwh === 'number' ? inputs.monthly_kwh : (await billAverageKwh(db, clientId)) ?? 0,
     assumptions: { ...DEFAULT_ASSUMPTIONS, ...((any?.assumptions as object) ?? {}) },
     surfaces: surfaces.map(
@@ -227,7 +234,8 @@ export function inputsKey(p: ProjectState): string {
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([label, x]) => [label, [x!.panelId ?? null, x!.batteryId ?? null, x!.inverterId ?? null]]),
   );
-  return JSON.stringify([p.clientName, p.supplyPhase, p.monthlyKwh, p.assumptions, surfaces, p.panelId, p.batteryId, edits, extra, p.inverterId ?? null, ...(Object.keys(picks).length ? [picks] : [])]);
+  // The job region changes the prices (supplier regions, 2026-12-04); left out when blank so older saves stay saved.
+  return JSON.stringify([p.clientName, p.supplyPhase, p.monthlyKwh, p.assumptions, surfaces, p.panelId, p.batteryId, edits, extra, p.inverterId ?? null, ...(Object.keys(picks).length ? [picks] : []), ...(p.region ? [{ region: p.region }] : [])]);
 }
 
 export interface SaveResult {
@@ -239,6 +247,10 @@ export async function saveProject(db: SupabaseClient, p: ProjectState): Promise<
   const link = p.cloud;
   if (!link) throw new Error('Open or create a client first');
   maybe(await db.from('clients').update({ name: p.clientName, supply_phase: p.supplyPhase }).eq('id', link.clientId));
+  if (p.region !== undefined) {
+    const r = await db.from('clients').update({ region: p.region || null }).eq('id', link.clientId);
+    if (r.error && !/region/.test(r.error.message)) throw new Error(r.error.message);
+  }
 
   const existing = must(await db.from('surfaces').select('id').eq('site_id', link.siteId));
   const keep = new Set(p.surfaces.map((s) => s.id));

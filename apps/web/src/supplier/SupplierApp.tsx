@@ -26,7 +26,11 @@ import {
   type SupplierDetails,
   SameDatasheetError,
   type DuplicateProduct,
+  areaText,
+  supplierAreas,
+  type SupplierAreaInfo,
 } from '../cloud/suppliers';
+import { SupplierAreaEditor } from '../SupplierAreaEditor';
 import { SameFileNotice, SameModelNotice, useSameModel } from '../screens/DuplicateNotice';
 import { SupplierClaims } from './SupplierClaims';
 import { PriceListUpload } from './PriceListUpload';
@@ -139,6 +143,12 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
   const [priceSearch, setPriceSearch] = useState('');
   // New claims waiting for an answer, for the tab label (migration 46; zero when not set up).
   const [newClaims, setNewClaims] = useState(0);
+  // Where the supplier delivers (migration 62); undefined while loading, null when not set.
+  const [area, setArea] = useState<SupplierAreaInfo | null | undefined>(undefined);
+  const loadArea = useCallback(() => supplierAreas(db).then((m) => setArea(m.get(supplier.id) ?? null)), [db, supplier.id]);
+  useEffect(() => {
+    void loadArea();
+  }, [loadArea]);
   useEffect(() => {
     let live = true;
     db.rpc('supplier_claims').then(({ data }) => live && setNewClaims(((data ?? []) as { status: string }[]).filter((c) => c.status === 'filed').length));
@@ -164,6 +174,14 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
         <div className="banner warn">
           Your prices now reach {supplier.linked.map((l) => l.name).join(', ') || 'the installers who invited you'}. They reach every installer on ARMINO4 once our
           team has checked your company details.
+        </div>
+      )}
+      {area !== undefined && !area?.island && !area?.nationwide && (
+        <div className="banner warn">
+          Set where you deliver: installers' quotes use the suppliers that serve each job's region first.{' '}
+          <button className="link" onClick={() => setView('company')}>
+            Set your delivery area
+          </button>
         </div>
       )}
       <nav role="tablist">
@@ -207,7 +225,19 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
             }}
           />
         )}
-        {view === 'company' && <CompanyCard db={db} supplier={supplier} refresh={refresh} />}
+        {view === 'company' && (
+          <>
+            <section className="card">
+              <h2>Where you deliver</h2>
+              <p className="muted small">
+                Installers' quotes take prices from suppliers that serve the job's region. A job outside your area uses your price only when no local
+                supplier has the item. Now: {areaText(area ?? undefined)}.
+              </p>
+              {area !== undefined && <SupplierAreaEditor db={db} supplierId={supplier.id} area={area ?? undefined} onSaved={loadArea} />}
+            </section>
+            <CompanyCard db={db} supplier={supplier} refresh={refresh} />
+          </>
+        )}
       </main>
     </div>
   );

@@ -1,3 +1,4 @@
+import { SupplierAreaEditor } from '../SupplierAreaEditor';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { PriceListUpload } from '../supplier/PriceListUpload';
 import { DatasheetReviewList } from './DatasheetReview';
@@ -8,6 +9,9 @@ import {
   adminReviewProduct,
   adminSetListed,
   adminSuppliers,
+  areaText,
+  supplierAreas,
+  type SupplierAreaInfo,
   CATALOG_TYPES,
   freshness,
   installerSuppliers,
@@ -167,10 +171,15 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
   const [rows, setRows] = useState<InstallerSupplier[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [uploadFor, setUploadFor] = useState<string | null>(null);
+  const [areaFor, setAreaFor] = useState<string | null>(null);
+  const [areas, setAreas] = useState<Map<string, SupplierAreaInfo>>(new Map());
   const load = useCallback(
     () =>
-      installerSuppliers(db)
-        .then(setRows)
+      Promise.all([installerSuppliers(db), supplierAreas(db)])
+        .then(([r, a]) => {
+          setRows(r);
+          setAreas(a);
+        })
         .catch((e: Error) => setErr(e.message)),
     [db],
   );
@@ -182,7 +191,8 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
       <h2>Suppliers</h2>
       <p className="muted small">
         Quotes use the cheapest current price per item from these suppliers (VAT included), with the supplier shown on each line. Out-of-stock prices are left
-        out. Your dealer prices count only for your company.
+        out. Your dealer prices count only for your company. Each job uses the suppliers that deliver to its region; another region's price is used only
+        when no local supplier has the item, and the purchasing list says "add shipping".
       </p>
       {err && <div className="banner fail">{err}</div>}
       {!rows && !err && <p className="muted">Loading…</p>}
@@ -203,6 +213,9 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
               {rows.map((s) => {
                 const f = freshness(s);
                 const canUpload = admin && !s.registered && !s.own;
+                // Registered suppliers set their own area; typed-in ones by their installer or the ARMINO4 team.
+                const canArea = !s.registered && (s.own || admin);
+                const area = areas.get(s.id);
                 return (
                   <Fragment key={s.id}>
                   <tr>
@@ -214,6 +227,14 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
                         {s.registered && !s.listed && <span className="pill warn" title="The ARMINO4 team has not checked this supplier yet. Its prices reach only the installers who invited it.">Only your company</span>}
                       </div>
                       {s.address && <small className="muted">{s.address}</small>}
+                      <div className="small">
+                        <span className={area?.island || area?.nationwide ? 'muted' : 'pill warn'}>{areaText(area)}</span>
+                        {canArea && (
+                          <button className="link small" onClick={() => setAreaFor(areaFor === s.id ? null : s.id)}>
+                            {areaFor === s.id ? 'Close' : area?.island ? 'Change area' : 'Set area'}
+                          </button>
+                        )}
+                      </div>
                     </td>
                     <td className="small">
                       {[s.contact, s.phone, s.email].filter(Boolean).join(' · ') || '—'}
@@ -241,6 +262,13 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
                       )}
                     </td>
                   </tr>
+                  {canArea && areaFor === s.id && (
+                    <tr>
+                      <td colSpan={5}>
+                        <SupplierAreaEditor db={db} supplierId={s.id} area={area} onSaved={load} />
+                      </td>
+                    </tr>
+                  )}
                   {canUpload && uploadFor === s.id && (
                     <tr>
                       <td colSpan={5}>

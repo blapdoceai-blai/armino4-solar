@@ -1,4 +1,4 @@
-import { batteryInputLabel, starterLoadList, batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
+import { regionOf, batteryInputLabel, starterLoadList, batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
 import { applyBillsToSizing, billDrift, type BillSizing } from '../cloud/bills';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
@@ -6,6 +6,7 @@ import { skippedLines } from '../skipped-text';
 import { LoadListCard } from './LoadListCard';
 import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, PRICES, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
 import { NumberField } from '../NumberField';
+import { RegionSelect } from '../RegionSelect';
 import { num, peso, peso2, wiringText } from '../format';
 
 interface Props {
@@ -306,6 +307,17 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
               <option value="three">Three-phase</option>
             </select>
           </label>
+          {p.cloud && (
+            <label>
+              Job site region
+              <RegionSelect
+                value={p.region ?? ''}
+                onChange={(v) => set((s) => ({ ...s, region: v }))}
+                blank={p.companyRegion ? `Same as the company (${regionOf(p.companyRegion)?.name ?? p.companyRegion})` : 'Not set (every supplier counts)'}
+              />
+              <small>Prices come from suppliers that deliver here. Another region's price is used only when no local supplier has the item, and it is marked "add shipping".</small>
+            </label>
+          )}
           <div className="full">
             <span>Monthly use from</span>
             <div className="seg" role="group" aria-label="Monthly use from">
