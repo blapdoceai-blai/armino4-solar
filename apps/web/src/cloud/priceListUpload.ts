@@ -122,8 +122,11 @@ export async function xlsxToCsv(buf: ArrayBuffer): Promise<string> {
 
 // ---------------------------------------------------------------- upload and read
 
+/** Storage folder for a price list: the supplier's own folder, or armino4/<supplier id> when the ARMINO4 team uploads a typed-in supplier's list (migration 61). */
+export const priceListFolder = (supplierId: string, team: boolean) => (team ? `armino4/${supplierId}` : supplierId);
+
 /** Uploads the price list (Excel turned into CSV) and reads it: about a minute. Nothing is saved yet. */
-export async function readPriceListFile(db: SupabaseClient, supplierId: string, file: File): Promise<PriceListResult> {
+export async function readPriceListFile(db: SupabaseClient, folder: string, file: File): Promise<PriceListResult> {
   const bad = priceListFileProblem(file);
   if (bad) throw new Error(bad);
   const base = file.name.replace(/[^A-Za-z0-9._-]+/g, '-').slice(-80);
@@ -135,7 +138,7 @@ export async function readPriceListFile(db: SupabaseClient, supplierId: string, 
     name = base.replace(EXCEL, '.csv');
     type = 'text/csv';
   }
-  const path = `${supplierId}/price-lists/${Date.now()}-${name}`;
+  const path = `${folder}/price-lists/${Date.now()}-${name}`;
   const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, body, { contentType: type, upsert: false });
   if (up.error) throw new Error(up.error.message);
   const { data, error } = await db.functions.invoke('read-datasheet', { body: { price_list_path: path } });
