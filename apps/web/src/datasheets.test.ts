@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deye202612, dynessPowerbrick, inverterFromReading, batteryFromReading, type InverterReading, type BatteryReading } from '@armino4/solar-engine';
-import { productName, readingFromSpecs, seriesSummary, seriesToRead, type SeriesModel } from './cloud/datasheets';
+import { productName, readingFromSpecs, seriesSummary, seriesToRead, wrongFile, type SeriesModel } from './cloud/datasheets';
 import { BATTERIES, INVERTERS, addCatalogSpecs } from './state';
 import { duplicateText } from './cloud/suppliers';
 
@@ -65,5 +65,13 @@ describe('duplicate alert', () => {
     expect(duplicateText({ ...base, status: 'approved', specsReview: 'checked' })).toBe('Deye SUN-10K-SG06LP1-EU-CM3 10 kW (specs checked)');
     expect(duplicateText({ ...base, status: 'pending', specsReview: 'none' })).toBe('Deye SUN-10K-SG06LP1-EU-CM3 10 kW (waiting for the ARMINO4 team)');
     expect(duplicateText({ ...base, status: 'approved', specsReview: 'unverified' })).toBe('Deye SUN-10K-SG06LP1-EU-CM3 10 kW');
+  });
+});
+
+describe('wrong datasheet', () => {
+  it('finds the wrong-file problem, new and old wording', () => {
+    expect(wrongFile([{ field: 'file', level: 'error', message: 'This file is a battery datasheet, not an inverter datasheet.' }])?.field).toBe('file');
+    expect(wrongFile([{ field: 'model', level: 'error', message: "This file doesn't look like a inverter datasheet. Upload the right file." }])).not.toBeNull();
+    expect(wrongFile([{ field: 'model', level: 'check', message: 'Values read from: 630 W column.' }])).toBeNull();
   });
 });

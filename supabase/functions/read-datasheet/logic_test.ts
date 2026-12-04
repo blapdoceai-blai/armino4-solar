@@ -8,6 +8,7 @@ function assert(cond: unknown, msg: string): asserts cond {
 
 const ja: PanelExtraction = {
   is_datasheet_for_this_type: true,
+  sheet_product: 'panel',
   model_on_sheet: 'JAM66D45-630/LB',
   column_used: '630 W column',
   model_matches: true,
@@ -31,9 +32,10 @@ Deno.test('a clean panel read gives an unverified spec and look-twice notes only
 });
 
 Deno.test('the wrong file gives no spec', () => {
-  const o = readOutcome('panel', product, { ...ja, is_datasheet_for_this_type: false });
+  const o = readOutcome('panel', product, { ...ja, is_datasheet_for_this_type: false, sheet_product: 'battery' });
   assert(o.spec === null, 'no spec');
-  assert(o.problems.some((p) => p.level === 'error' && p.field === 'model'), 'error on the file');
+  const p = o.problems.find((x) => x.level === 'error' && x.field === 'file');
+  assert(p?.message.startsWith('This file is a battery datasheet, not a panel datasheet.'), `says what the file is: ${p?.message}`);
 });
 
 Deno.test('a sheet without the exact model is flagged', () => {

@@ -15,7 +15,7 @@ export function useSameModel(db: SupabaseClient, brand: string, model: string): 
     let live = true;
     const t = setTimeout(() => {
       findDuplicates(db, brand, model)
-        .then((rows) => live && setSame(rows.find((r) => r.match === 'model') ?? null))
+        .then((rows) => live && setSame(rows.find((r) => r.match === 'model' || r.match === 'series') ?? null))
         .catch(() => live && setSame(null));
     }, 400);
     return () => {
@@ -31,7 +31,7 @@ export function SameModelNotice({ same, action, onAction }: { same: DuplicatePro
   return (
     <div className="banner warn small">
       Already in the list: <strong>{duplicateText(same)}</strong>. Please don't add it again.
-      {action && onAction && (
+      {action && onAction && same.match === 'model' && (
         <>
           {' '}
           <button className="link" onClick={onAction}>

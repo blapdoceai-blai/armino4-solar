@@ -386,7 +386,8 @@ export interface DuplicateProduct {
   name: string;
   status: 'approved' | 'pending' | 'rejected';
   specsReview: 'none' | 'unverified' | 'checked';
-  match: 'model' | 'file';
+  /** series = a series name already split into one product per model (migration 57). */
+  match: 'model' | 'file' | 'series';
 }
 
 export async function findDuplicates(db: SupabaseClient, brand: string, model: string, datasheetPath: string | null = null): Promise<DuplicateProduct[]> {

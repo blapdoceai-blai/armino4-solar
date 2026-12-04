@@ -20,6 +20,14 @@ export interface ReadOutcome {
   problems: SpecProblem[];
 }
 
+const KIND_NAME: Record<string, string> = { panel: 'a panel', inverter: 'an inverter', battery: 'a battery' };
+
+/** The uploaded file is for another kind of product (e.g. a battery sheet on an inverter): field 'file', level error. */
+export function wrongFileProblem(type: DatasheetItemType, sheet: string | undefined): SpecProblem {
+  const is = sheet && sheet !== type && KIND_NAME[sheet] ? `This file is ${KIND_NAME[sheet]} datasheet, not ${KIND_NAME[type]} datasheet.` : `This file is not ${KIND_NAME[type]} datasheet.`;
+  return { field: 'file', level: 'error', message: `${is} Upload the right file for this product, or remove the product if it was added by mistake.` };
+}
+
 /**
  * Turns Claude's extraction into what the database stores. The spec's id, brand, model and brand
  * flags are placeholders here: the database puts the catalog's own on (catalog_spec, migration 50).
@@ -28,8 +36,7 @@ export function readOutcome(type: DatasheetItemType, product: { brand: string; m
   const reading = toReading(type, x);
   const built = engine.specFromReading(type, reading, { id: 'pending', brand: product.brand, model: product.model });
   const problems: SpecProblem[] = [];
-  if (!x.is_datasheet_for_this_type)
-    problems.push({ field: 'model', level: 'error', message: `This file doesn't look like a ${type} datasheet. Upload the right file.` });
+  if (!x.is_datasheet_for_this_type) problems.push(wrongFileProblem(type, x.sheet_product));
   else if (!x.model_matches)
     problems.push({
       field: 'model',

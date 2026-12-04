@@ -19,6 +19,9 @@ const Evidence = z
 
 const Common = {
   is_datasheet_for_this_type: z.boolean().describe('True only if this is a datasheet (or label) for the kind of product asked about'),
+  sheet_product: z
+    .enum(['panel', 'inverter', 'battery', 'other'])
+    .describe('What the sheet is actually for: panel, inverter, battery, or other (not a datasheet, or another kind of product)'),
   model_on_sheet: z.string().nullable().describe('The model name or code printed on the sheet that matches the product asked about'),
   column_used: z
     .string()

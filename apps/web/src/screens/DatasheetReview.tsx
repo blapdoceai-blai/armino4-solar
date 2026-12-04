@@ -19,6 +19,8 @@ import {
   seriesToRead,
   setProductSupplier,
   teamAddProduct,
+  teamRemoveProduct,
+  wrongFile,
   type ReviewItem,
   type SeriesModel,
 } from '../cloud/datasheets';
@@ -220,6 +222,7 @@ export function DatasheetReviewList({
                     <td>
                       <span className={`pill ${cls}`}>{text}</span>
                       {it.lastReadStatus === 'failed' && <div className="small danger">Last read failed</div>}
+                      {wrongFile(it.problems) && <div className="small danger">Wrong file</div>}
                     </td>
                     <td className="small">{it.status === 'pending' ? 'Waiting for the ARMINO4 team' : 'Approved'}</td>
                     <td>
@@ -291,11 +294,15 @@ function SpecReview({
 
   const built = useMemo(() => checkReading(item, reading), [item, reading]);
   // Notes from the automatic read (which column, the sheet's own caveats) stay; value problems are recomputed live.
-  const readNotes = item.problems.filter((p) => p.field === 'model' || p.field === 'notes');
-  const problems: SpecProblem[] = [...readNotes, ...built.problems];
-  const byField = (k: string) => problems.filter((p) => p.field === k || (k === 'batteryVoltageMinV' && p.field === 'batteryVoltageMaxV'));
-  const canCheck = readingCanBeVerified(built) && !readNotes.some((p) => p.level !== 'check');
+  const wrong = wrongFile(item.problems);
+  const readNotes = item.problems.filter((p) => (p.field === 'model' || p.field === 'notes') && p !== wrong);
   const dirty = JSON.stringify(reading) !== JSON.stringify(item.reading);
+  // A wrong file: say that once, not "not found" under every box (until someone types values in).
+  const fieldProblems = wrong && !dirty ? [] : built.problems;
+  const problems: SpecProblem[] = [...readNotes, ...fieldProblems];
+  const byField = (k: string) => problems.filter((p) => p.field === k || (k === 'batteryVoltageMinV' && p.field === 'batteryVoltageMaxV'));
+  const canCheck = readingCanBeVerified(built) && !readNotes.some((p) => p.level !== 'check') && !(wrong && !dirty);
+  const [confirmRemove, setConfirmRemove] = useState(false);
 
   // The same file is already uploaded for another product: say so and let them upload it anyway.
   const [sameFile, setSameFile] = useState<{ file: File; products: DuplicateProduct[] } | null>(null);
@@ -398,6 +405,29 @@ function SpecReview({
             Compare every value with the datasheet. The safety checks (string voltage in the cold, MPPT range, current per MPPT, battery voltage) run on these
             numbers.
           </p>
+          {wrong && (
+            <div className="banner fail">
+              <strong>Wrong datasheet.</strong> {wrong.message}
+              {team && (
+                <div className="note-action">
+                  {confirmRemove ? (
+                    <>
+                      <button className="danger small" disabled={!!busy} onClick={() => void act('remove', () => teamRemoveProduct(db, item.id).then(onBack), 'Removed.')}>
+                        Yes, remove {productName(item.brand, item.model)}
+                      </button>{' '}
+                      <button className="ghost small" onClick={() => setConfirmRemove(false)}>
+                        Keep it
+                      </button>
+                    </>
+                  ) : (
+                    <button className="ghost small" onClick={() => setConfirmRemove(true)}>
+                      Remove this product
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
           {readNotes.map((p, i) => {
             const s = p.suggest;
             const f = s ? fieldLabel(item.type, s.field) : undefined;
@@ -502,7 +532,7 @@ function SpecReview({
               <small className="muted">Leave empty when every MPPT is the same; then fill the per-MPPT boxes above.</small>
             </div>
           )}
-          {problems.some((p) => p.level === 'missing') && <div className="banner fail small">Fill in the values marked in red. Designs can't use this product until then.</div>}
+          {fieldProblems.some((p) => p.level === 'missing') && <div className="banner fail small">Fill in the values marked in red. Designs can't use this product until then.</div>}
           {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
           <div className="row">
             <button
