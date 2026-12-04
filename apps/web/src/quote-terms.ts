@@ -42,6 +42,8 @@ export interface CompanyRates {
   validityDays?: number | null;
   workmanship?: string;
   notes?: string;
+  /** Warn when a quote uses a supplier price older than this many days (old-prices.ts). Null = app default (60). */
+  oldPriceDays?: number | null;
 }
 
 export const NO_RATES: CompanyRates = { laborPerKwpPhp: 0, laborFixedPhp: 0, laborPct: 0, permitsPhp: 0, permitsPct: 0, updatedOn: null };
@@ -70,6 +72,7 @@ export const ratesFromRow = (j: unknown): CompanyRates => {
     validityDays: opt(o.validity_days, 365),
     workmanship: str(o.workmanship_warranty, 120),
     notes: str(o.quote_notes, 1500),
+    oldPriceDays: typeof o.old_price_days === 'number' && o.old_price_days > 0 ? Math.round(o.old_price_days) : undefined,
     laborPerKwpPhp: n(o.labor_per_kwp_php),
     laborFixedPhp: n(o.labor_fixed_php),
     laborPct: Math.min(1, n(o.labor_pct_of_equipment)),
@@ -91,6 +94,7 @@ export const ratesToRow = (r: CompanyRates) => ({
   ...(r.validityDays != null ? { validity_days: r.validityDays } : {}),
   ...(r.workmanship?.trim() ? { workmanship_warranty: r.workmanship.trim() } : {}),
   ...(r.notes?.trim() ? { quote_notes: r.notes.trim() } : {}),
+  ...(r.oldPriceDays != null ? { old_price_days: r.oldPriceDays } : {}),
 });
 
 /**

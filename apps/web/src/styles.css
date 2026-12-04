@@ -609,3 +609,13 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .chat-bubble.bot.error .danger { color: var(--fail); }
 .chat-input { position: sticky; bottom: -16px; z-index: 1; background: var(--bg); padding: 8px 0 12px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); }
 .chat-input textarea { min-height: 52px; }
+
+/* Old supplier prices warning (Sizing, Purchasing list, Quote; 2026-12-04) */
+.banner.old-prices { margin-bottom: 12px; font-weight: 400; }
+.banner.old-prices p { margin: 4px 0 8px; }
+.old-price-list { margin: 6px 0; padding-left: 18px; }
+.old-price-list li { margin: 4px 0; }
+.old-price-age { font-weight: 600; }
+.old-price-fix ol { margin: 4px 0 0; padding-left: 18px; }
+.old-price-fix li { margin: 3px 0; }
+.banner.old-prices summary { cursor: pointer; font-weight: 600; margin-top: 4px; }
