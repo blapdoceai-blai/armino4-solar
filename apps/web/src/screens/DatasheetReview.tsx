@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { readingCanBeVerified, readingFieldLabel, type DatasheetItemType, type DatasheetReading, type MpptReading, type SpecProblem } from '@armino4/solar-engine';
-import { TEAM_FOLDER, checkReading, readDatasheet, replaceDatasheet, reviewQueue, saveSpecs, teamAddProduct, type ReviewItem } from '../cloud/datasheets';
+import { TEAM_FOLDER, checkReading, productName, readDatasheet, replaceDatasheet, reviewQueue, saveSpecs, teamAddProduct, type ReviewItem } from '../cloud/datasheets';
 import { supplierFileUrl } from '../cloud/suppliers';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
@@ -155,7 +155,7 @@ export function DatasheetReviewList({
                   <tr key={it.id}>
                     <td>
                       <strong>
-                        {it.brand} {it.model}
+                        {productName(it.brand, it.model)}
                       </strong>
                       <div className="muted small">
                         {it.type}
@@ -260,7 +260,7 @@ function SpecReview({
         <span className={`pill ${cls}`}>{text}</span>
       </div>
       <h3>
-        {item.brand} {item.model}
+        {productName(item.brand, item.model)}
       </h3>
       {item.specsSource && <p className="muted small">{item.specsSource}</p>}
       {item.lastReadStatus === 'failed' && item.lastReadError && <div className="banner warn small">Last automatic read: {item.lastReadError}</div>}

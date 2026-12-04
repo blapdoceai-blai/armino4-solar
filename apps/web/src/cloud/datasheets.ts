@@ -45,6 +45,16 @@ export interface ReviewItem {
   evidence: Record<string, Evidence>;
 }
 
+/**
+ * Name for the review list: brand once, without the old "(specs unverified)" tag that some hand-typed
+ * catalog models carry (the Specs column shows that). 'Deye', 'Deye SUN-8K-SG02LP1 (specs unverified)' -> 'Deye SUN-8K-SG02LP1'.
+ */
+export function productName(brand: string, model: string): string {
+  const m = model.replace(/\s*\(specs unverified\)\s*$/i, '').trim();
+  const b = brand.trim();
+  return b && m.toLowerCase().startsWith(b.toLowerCase()) ? m : `${b} ${m}`.trim();
+}
+
 const snakeToCamel = (f: string) => f.replace(/_([a-z])/g, (_, c: string) => c.toUpperCase());
 
 /** A reading rebuilt from saved engine specs (products typed in before this screen existed). */

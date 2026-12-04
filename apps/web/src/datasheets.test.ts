@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { deye202612, dynessPowerbrick, inverterFromReading, batteryFromReading, type InverterReading, type BatteryReading } from '@armino4/solar-engine';
-import { readingFromSpecs } from './cloud/datasheets';
+import { productName, readingFromSpecs } from './cloud/datasheets';
 import { BATTERIES, INVERTERS, addCatalogSpecs } from './state';
 
 describe('datasheet review form', () => {
@@ -30,5 +30,12 @@ describe('supplier products from the catalog table', () => {
     expect(addCatalogSpecs(rows)).toBe(0);
     expect(BATTERIES.length).toBe(before + 1);
     expect(INVERTERS.some((x) => x.id === 'half-read')).toBe(false);
+  });
+});
+
+describe('productName', () => {
+  it('shows the brand once and drops the old unverified tag', () => {
+    expect(productName('Deye', 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)')).toBe('Deye SUN-8K-SG02LP1-EU-AM2 8 kW');
+    expect(productName('JA Solar', 'JAM66D45-630/LB')).toBe('JA Solar JAM66D45-630/LB');
   });
 });
