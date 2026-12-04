@@ -12,6 +12,7 @@ import {
   datasheets202612,
   jinko590,
   pickPrices,
+  regionalOffers,
   applyLoadList,
   DEFAULT_ASSUMPTIONS,
   DEFAULT_TERMS,
@@ -56,6 +57,13 @@ export interface OptionPick {
 export interface ProjectState {
   clientName: string;
   supplyPhase: SupplyPhase;
+  /**
+   * Job site region code (supplier regions, 2026-12-04): prices come from suppliers serving it.
+   * Blank = the installer company's region (companyRegion); both blank = every supplier counts.
+   */
+  region?: string;
+  /** The installer company's region, read with the client (not saved with the client). */
+  companyRegion?: string;
   /** Average monthly consumption, kWh (from bills; up to 12-month average). */
   monthlyKwh: number;
   assumptions: Assumptions;
@@ -121,9 +129,28 @@ export const defaultTerms = (): QuoteTermsInput => ({ ...DEFAULT_TERMS, warranti
 export let OFFERS: PriceEntry[] = [];
 /** One price per item without a job quantity (pallet prices left out where a per-piece price exists). */
 export let PRICES: PriceEntry[] = [];
+/** Every supplier's offers, before the job's region narrows them (OFFERS). */
+let ALL_OFFERS: PriceEntry[] = [];
+let OFFERS_REGION: string | undefined;
 export function setOffers(offers: PriceEntry[]): void {
+  ALL_OFFERS = offers;
+  OFFERS_REGION = undefined;
   OFFERS = offers;
   PRICES = pickPrices(offers);
+}
+
+/** The job's region: the client's, else the installer company's (blank = none). */
+export const jobRegion = (p: Pick<ProjectState, 'region' | 'companyRegion'>): string | undefined => p.region || p.companyRegion || undefined;
+
+/**
+ * Narrows OFFERS and PRICES to the suppliers serving this job's region (Billy 2026-12-04), the same
+ * way save-design does; another region's price only when no local supplier has the item.
+ */
+export function useJobRegion(region: string | undefined): void {
+  if (region === OFFERS_REGION) return;
+  OFFERS_REGION = region;
+  OFFERS = regionalOffers(ALL_OFFERS, region);
+  PRICES = pickPrices(OFFERS);
 }
 
 export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS, ...dah.DAH_PANELS, ...jinko590.JINKO_590_PANELS, ...datasheets202612.DATASHEET_PANELS_2026_12];

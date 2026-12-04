@@ -4,6 +4,7 @@
  * functions that keep suppliers away from installers' data and dealer prices away from other installers.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { ISLAND_GROUPS, type IslandGroup } from '@armino4/solar-engine';
 
 export const SUPPLIER_FILES_BUCKET = 'supplier-files';
 export const SUPPLIER_FILE_MAX_BYTES = 10 * 1024 * 1024;
@@ -550,3 +551,54 @@ export async function adminPendingProducts(db: SupabaseClient): Promise<PendingP
 }
 export const adminReviewProduct = (db: SupabaseClient, id: string, approve: boolean, note: string) =>
   rpc<void>(db, 'admin_review_product', { p_item: id, p_approve: approve, p_note: note.trim() || null });
+
+// ---------------------------------------------------------------- delivery areas (migration 62)
+
+/** Where a supplier delivers (supplier regions, Billy 2026-12-04). */
+export interface SupplierAreaInfo {
+  island: IslandGroup | null;
+  /** Region codes; empty = the whole island group. */
+  regions: string[];
+  /** Free text, e.g. "Cebu City, Mandaue, Lapu-Lapu". Shown only; prices match by region. */
+  cities: string;
+  nationwide: boolean;
+}
+
+/** Areas of the suppliers this account can see, by supplier id. Empty before migration 62. */
+export async function supplierAreas(db: SupabaseClient): Promise<Map<string, SupplierAreaInfo>> {
+  const { data, error } = await db.from('suppliers').select('id, island_group, regions_served, cities_served, delivers_nationwide');
+  if (error) return new Map();
+  return new Map(
+    (data ?? []).map((r) => [
+      r.id as string,
+      {
+        island: (r.island_group as IslandGroup | null) ?? null,
+        regions: (r.regions_served as string[] | null) ?? [],
+        cities: str(r.cities_served),
+        nationwide: r.delivers_nationwide === true,
+      },
+    ]),
+  );
+}
+
+/** A supplier its own area; an installer its own typed-in suppliers; the ARMINO4 team any typed-in supplier. */
+export const setSupplierArea = (db: SupabaseClient, supplierId: string, a: SupplierAreaInfo) =>
+  rpc<void>(db, 'set_supplier_area', {
+    p_supplier: supplierId,
+    p_island: a.island,
+    p_regions: a.regions,
+    p_cities: a.cities.trim() || null,
+    p_nationwide: a.nationwide,
+  });
+
+/** "Luzon: NCR, IV-A · Metro Manila" / "Delivers nationwide" / "Area not set". */
+export function areaText(a: SupplierAreaInfo | undefined): string {
+  if (!a) return 'Area not set';
+  const island = ISLAND_GROUPS.find((g) => g.code === a.island)?.name;
+  const base = a.nationwide
+    ? `Delivers nationwide${island ? ` from ${island}` : ''}`
+    : island
+      ? `${island}: ${a.regions.length ? a.regions.join(', ') : 'whole island group'}`
+      : 'Area not set';
+  return a.cities.trim() ? `${base} · ${a.cities.trim()}` : base;
+}

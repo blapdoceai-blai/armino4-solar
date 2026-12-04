@@ -1256,7 +1256,12 @@ var PRICE_GROUPS = [
   }
 ];
 function minQtyNote(p2, qty) {
-  return p2.minQty && qty < p2.minQty ? { note: `${p2.supplier} gives this price from ${p2.minQty} pcs; this job needs ${qty}. Ask for the per-piece price.` } : {};
+  const notes2 = [
+    p2.minQty && qty < p2.minQty ? `${p2.supplier} gives this price from ${p2.minQty} pcs; this job needs ${qty}. Ask for the per-piece price.` : "",
+    // Supplier regions (2026-12-04): no supplier serving the job's region has it.
+    p2.shipFrom ? `From ${p2.shipFrom}, add shipping: no supplier in this job's region has it.` : ""
+  ].filter(Boolean);
+  return notes2.length ? { note: notes2.join(" ") } : {};
 }
 function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
   const all = /* @__PURE__ */ new Map();
@@ -1279,6 +1284,59 @@ function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
   }
   for (const [id, xs] of byItem) if (!chosen.has(id)) chosen.set(id, best(xs));
   return [...chosen.values()];
+}
+
+// src/regions.ts
+var PH_REGIONS = [
+  { code: "NCR", name: "NCR (Metro Manila)", island: "luzon" },
+  { code: "CAR", name: "CAR (Cordillera)", island: "luzon" },
+  { code: "I", name: "Region I (Ilocos)", island: "luzon" },
+  { code: "II", name: "Region II (Cagayan Valley)", island: "luzon" },
+  { code: "III", name: "Region III (Central Luzon)", island: "luzon" },
+  { code: "IV-A", name: "Region IV-A (CALABARZON)", island: "luzon" },
+  { code: "IV-B", name: "MIMAROPA", island: "luzon" },
+  { code: "V", name: "Region V (Bicol)", island: "luzon" },
+  { code: "VI", name: "Region VI (Western Visayas)", island: "visayas" },
+  { code: "NIR", name: "NIR (Negros Island Region)", island: "visayas" },
+  { code: "VII", name: "Region VII (Central Visayas)", island: "visayas" },
+  { code: "VIII", name: "Region VIII (Eastern Visayas)", island: "visayas" },
+  { code: "IX", name: "Region IX (Zamboanga Peninsula)", island: "mindanao" },
+  { code: "X", name: "Region X (Northern Mindanao)", island: "mindanao" },
+  { code: "XI", name: "Region XI (Davao)", island: "mindanao" },
+  { code: "XII", name: "Region XII (SOCCSKSARGEN)", island: "mindanao" },
+  { code: "XIII", name: "Region XIII (Caraga)", island: "mindanao" },
+  { code: "BARMM", name: "BARMM", island: "mindanao" }
+];
+var ISLAND_GROUPS = [
+  { code: "luzon", name: "Luzon" },
+  { code: "visayas", name: "Visayas" },
+  { code: "mindanao", name: "Mindanao" }
+];
+var regionOf = (code) => PH_REGIONS.find((r) => r.code === code);
+var islandName = (g) => ISLAND_GROUPS.find((x) => x.code === g)?.name;
+function servesRegion(area, jobRegion) {
+  const job = regionOf(jobRegion);
+  if (!job || !area) return true;
+  if (area.nationwide) return true;
+  if (area.regions.length) return area.regions.includes(job.code);
+  return area.island === job.island;
+}
+function areaLabel(area) {
+  const island = islandName(area?.island);
+  if (!island) return "a supplier whose area is not set";
+  return area.regions.length ? `${island} (${area.regions.join(", ")})` : island;
+}
+function regionalOffers(offers, jobRegion) {
+  if (!regionOf(jobRegion)) return offers;
+  const byItem = /* @__PURE__ */ new Map();
+  for (const o of offers) byItem.set(o.itemId, [...byItem.get(o.itemId) ?? [], o]);
+  const out = [];
+  for (const xs of byItem.values()) {
+    const local = xs.filter((o) => servesRegion(o.area, jobRegion));
+    if (local.length) out.push(...local.map(({ shipFrom: _drop, ...o }) => o));
+    else out.push(...xs.map((o) => ({ ...o, shipFrom: areaLabel(o.area) })));
+  }
+  return out;
 }
 
 // src/savings.ts
@@ -5808,6 +5866,7 @@ export {
   FIT_TYPHOON_CLEARANCE_MM,
   IDEAL_ROOF,
   INSTALLATION_LABEL,
+  ISLAND_GROUPS,
   LOAD_PROFILES,
   LOAD_PROFILE_NAMES,
   MATCH_TOLERANCE_V,
@@ -5822,6 +5881,7 @@ export {
   PAGE_H,
   PAGE_W,
   PEE_DISCLAIMER,
+  PH_REGIONS,
   PH_WARRANTY,
   PRICE_GROUPS,
   RECOMMENDED_LABOR,
@@ -5836,6 +5896,7 @@ export {
   applianceFromPreset,
   applianceKwh,
   applyLoadList,
+  areaLabel,
   assessEarthing,
   assessString,
   assessStrings,
@@ -5913,6 +5974,7 @@ export {
   inverterPrices,
   inverterProblems,
   isNetMetering,
+  islandName,
   jinko_590_2026_11_30_exports as jinko590,
   loadDay,
   loadListSummary,
@@ -5965,6 +6027,8 @@ export {
   recommendBattery,
   recommendPanel,
   recommendPanelForJob,
+  regionOf,
+  regionalOffers,
   repeatedOptions,
   rowLengthMm,
   rowsFromArrays,
@@ -5973,6 +6037,7 @@ export {
   sameOrientation,
   savings,
   secondBattery,
+  servesRegion,
   simulateDay,
   sizeOptions,
   skewOf,

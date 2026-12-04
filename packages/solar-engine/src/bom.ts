@@ -1,3 +1,5 @@
+import type { SupplierArea } from './regions.js';
+
 export type BomSection = 'panels' | 'inverter' | 'battery' | 'mounting' | 'dc' | 'protection' | 'ac' | 'earthing' | 'other';
 
 export interface PriceEntry {
@@ -10,6 +12,10 @@ export interface PriceEntry {
   validUntil?: string;
   /** The price holds only from this quantity (e.g. by the pallet of 36). */
   minQty?: number;
+  /** Where the supplier delivers (supplier regions, 2026-12-04); absent = not known (dev prices, tests). */
+  area?: SupplierArea;
+  /** Set by regionalOffers when no supplier in the job's region has the item: where it comes from. */
+  shipFrom?: string;
 }
 
 export interface BomLine {
@@ -91,9 +97,12 @@ export const PRICE_GROUPS: { name: string; basket: Record<string, number> }[] = 
 
 /** Installer note when a price needs more than the job's quantity. */
 export function minQtyNote(p: PriceEntry, qty: number): { note: string } | {} {
-  return p.minQty && qty < p.minQty
-    ? { note: `${p.supplier} gives this price from ${p.minQty} pcs; this job needs ${qty}. Ask for the per-piece price.` }
-    : {};
+  const notes = [
+    p.minQty && qty < p.minQty ? `${p.supplier} gives this price from ${p.minQty} pcs; this job needs ${qty}. Ask for the per-piece price.` : '',
+    // Supplier regions (2026-12-04): no supplier serving the job's region has it.
+    p.shipFrom ? `From ${p.shipFrom}, add shipping: no supplier in this job's region has it.` : '',
+  ].filter(Boolean);
+  return notes.length ? { note: notes.join(' ') } : {};
 }
 
 /**
