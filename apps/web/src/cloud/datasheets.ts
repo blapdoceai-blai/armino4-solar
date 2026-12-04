@@ -5,8 +5,10 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
+  autoCheckBlockers as autoBlockers,
   emptyReading,
   readingCanBeVerified,
+  readingPassesAutoCheck,
   specFromReading,
   type DatasheetItemType,
   type DatasheetReading,
@@ -39,7 +41,8 @@ export interface ReviewItem {
   reading: DatasheetReading;
   problems: SpecProblem[];
   specsSource: string | null;
-  checkedAs: 'armino4' | 'supplier' | null;
+  /** Who checked: the ARMINO4 team, the supplier (waits for the team), or the automatic check (migration 59). */
+  checkedAs: 'armino4' | 'supplier' | 'auto' | null;
   checkedAt: string | null;
   lastReadAt: string | null;
   lastReadStatus: 'done' | 'failed' | null;
@@ -128,6 +131,8 @@ export interface SeriesModel {
 
 export interface ReadResult {
   error: string | null;
+  /** Every value passed the automatic check: ready for designs, nobody needs to mark it (migration 59). */
+  autoChecked: boolean;
   /** Set when the product was a series name and was split into one product per model. */
   series: SeriesModel[] | null;
 }
@@ -138,11 +143,11 @@ export async function readDatasheetFull(db: SupabaseClient, itemId: string): Pro
   if (!error) {
     const series = Array.isArray(data?.series) ? (data.series as SeriesModel[]) : null;
     const err = typeof data?.series_error === 'string' ? `Read, but the models could not be added one by one: ${data.series_error}` : null;
-    return { error: err, series: series && series.length ? series : null };
+    return { error: err, series: series && series.length ? series : null, autoChecked: data?.auto_checked === true };
   }
   try {
     const body = await (error as { context?: Response }).context?.json();
-    if (body?.error) return { error: body.error as string, series: null };
+    if (body?.error) return { error: body.error as string, series: null, autoChecked: false };
   } catch {
     /* keep the generic message */
   }
@@ -152,6 +157,7 @@ export async function readDatasheetFull(db: SupabaseClient, itemId: string): Pro
         ? 'The datasheet reader is not available yet. Type the values in.'
         : error.message,
     series: null,
+    autoChecked: false,
   };
 }
 
@@ -187,28 +193,74 @@ export function seriesSummary(series: SeriesModel[]): string {
 
 /**
  * Reads each model of a split series from its own column, a few at a time (each read is its own request,
- * about a minute). Returns the models whose read failed.
+ * about a minute). Returns the models whose read failed and how many were checked automatically.
  */
 export async function readSeries(
   db: SupabaseClient,
   series: SeriesModel[],
   onProgress?: (done: number, total: number) => void,
-): Promise<{ model: string; error: string }[]> {
+): Promise<{ failed: { model: string; error: string }[]; autoChecked: number; total: number }> {
   const todo = seriesToRead(series);
   const failed: { model: string; error: string }[] = [];
+  let autoChecked = 0;
   let next = 0;
   let done = 0;
   onProgress?.(0, todo.length);
   const worker = async () => {
     while (next < todo.length) {
       const m = todo[next++]!;
-      const err = await readDatasheet(db, m.id).catch((e: Error) => e.message);
-      if (err) failed.push({ model: m.model, error: err });
+      const r = await readDatasheetFull(db, m.id).catch((e: Error) => ({ error: e.message, series: null, autoChecked: false }));
+      if (r.error) failed.push({ model: m.model, error: r.error });
+      if (r.autoChecked) autoChecked++;
       onProgress?.(++done, todo.length);
     }
   };
   await Promise.all(Array.from({ length: Math.min(3, todo.length) }, worker));
-  return failed;
+  return { failed, autoChecked, total: todo.length };
+}
+
+/** "All 5 read: 4 checked automatically and ready, 1 waiting for the ARMINO4 team." */
+export function seriesReadText(r: { failed: { model: string }[]; autoChecked: number; total: number }): string {
+  const waiting = r.total - r.failed.length - r.autoChecked;
+  const parts = [
+    r.autoChecked && `${r.autoChecked} checked automatically and ready for designs`,
+    waiting && `${waiting} waiting for the ARMINO4 team`,
+    r.failed.length && `${r.failed.length} could not be read (${r.failed.map((f) => f.model).join(', ')})`,
+  ].filter(Boolean);
+  return parts.length ? `Read: ${parts.join(', ')}.` : 'Nothing new to read.';
+}
+
+/**
+ * Reader notes that mean a value may be wrong (another model's column, the wrong file). Older reads didn't
+ * carry the hold flag, so these are also found by their wording.
+ */
+function readerHolds(item: Pick<ReviewItem, 'problems'>): SpecProblem[] {
+  return item.problems.filter(
+    (p) =>
+      (p.field === 'model' || p.field === 'notes' || p.field === 'file') &&
+      (p.hold || p.level !== 'check' || /doesn't list|doesn't look like/.test(p.message)),
+  );
+}
+
+/** What keeps a product's values from being checked automatically (empty = they pass every rule). */
+export function autoCheckBlockers(item: Pick<ReviewItem, 'type' | 'brand' | 'model' | 'reading' | 'problems'>, reading: DatasheetReading = item.reading): SpecProblem[] {
+  const built = checkReading(item, reading);
+  const holds = readerHolds(item);
+  if (!built.spec && !built.problems.some((p) => p.level === 'missing')) return [...holds, { field: 'specs', level: 'missing', message: 'No values yet.' }];
+  return autoBlockers(built, holds);
+}
+
+/**
+ * The ARMINO4 team runs the automatic check on a product read earlier. True when it passed and is now
+ * checked automatically; false when something needs a person.
+ */
+export async function autoCheckItem(db: SupabaseClient, item: ReviewItem): Promise<boolean> {
+  const built = checkReading(item, item.reading);
+  const notes = item.problems.filter((p) => p.field === 'model' || p.field === 'notes');
+  if (!readingPassesAutoCheck(built, readerHolds(item))) return false;
+  const { error } = await db.rpc('auto_check_datasheet_specs', { p_item: item.id, p_reading: item.reading, p_specs: built.spec, p_problems: [...notes, ...built.problems] });
+  if (error) throw new Error(error.message);
+  return true;
 }
 
 /** The engine spec and problems for what is in the form now. */

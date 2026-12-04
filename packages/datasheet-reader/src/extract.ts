@@ -102,7 +102,8 @@ const IDENTIFY_SYSTEM = `You sort equipment datasheets for a Philippine solar in
 saying what it is. Say what kind of product the sheet is for, the brand, and every model it covers, exactly as printed.
 Never guess: if the kind, brand or a model code is not clearly printed, set sure to false and say why in notes.
 Only panels, inverters and batteries for solar systems count; anything else (cables, breakers, mounting, brochures
-without a technical table) is "other".`;
+without a technical table) is "other". One sheet may cover several kinds (e.g. an inverter and its matching battery):
+give each model its own kind.`;
 
 export interface DatasheetIdentifyRead {
   parsed: DatasheetIdentity;

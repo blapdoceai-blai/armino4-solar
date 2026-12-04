@@ -106,11 +106,11 @@ export function panelProblems(p: PanelSpec): SpecProblem[] {
   if (p.watts < 100 || p.watts > 1000) out.push({ field: 'watts', level: 'error', message: `${p.watts} W is outside 100–1,000 W for one module.` });
   const pmp = p.vmpV * p.impA;
   if (Math.abs(pmp - p.watts) / p.watts > 0.03)
-    out.push({ field: 'watts', level: 'check', message: `Vmp × Imp = ${Math.round(pmp)} W, not ${p.watts} W. Check that all values come from the ${p.watts} W column (STC, not NOCT).` });
+    out.push({ field: 'watts', level: 'check', hold: true, message: `Vmp × Imp = ${Math.round(pmp)} W, not ${p.watts} W. Check that all values come from the ${p.watts} W column (STC, not NOCT).` });
   if (p.tempCoeffVocPct != null && (p.tempCoeffVocPct < -0.5 || p.tempCoeffVocPct > -0.1))
-    out.push({ field: 'tempCoeffVocPct', level: 'check', message: `Voc temperature coefficient ${p.tempCoeffVocPct} %/°C is unusual (normally -0.20 to -0.35). It may be the Isc coefficient.` });
+    out.push({ field: 'tempCoeffVocPct', level: 'check', hold: true, message: `Voc temperature coefficient ${p.tempCoeffVocPct} %/°C is unusual (normally -0.20 to -0.35). It may be the Isc coefficient.` });
   if (p.tempCoeffPmaxPct != null && (p.tempCoeffPmaxPct < -0.6 || p.tempCoeffPmaxPct > -0.2))
-    out.push({ field: 'tempCoeffPmaxPct', level: 'check', message: `Pmax temperature coefficient ${p.tempCoeffPmaxPct} %/°C is unusual (normally -0.25 to -0.40).` });
+    out.push({ field: 'tempCoeffPmaxPct', level: 'check', hold: true, message: `Pmax temperature coefficient ${p.tempCoeffPmaxPct} %/°C is unusual (normally -0.25 to -0.40).` });
   if (p.lengthMm < 1000 || p.lengthMm > 2600 || p.widthMm < 600 || p.widthMm > 1400 || p.widthMm > p.lengthMm)
     out.push({ field: 'lengthMm', level: 'error', message: `${p.lengthMm} × ${p.widthMm} mm doesn't look like a module size (length first, in mm).` });
   return out;
@@ -172,7 +172,7 @@ export function inverterProblems(s: InverterSpec): SpecProblem[] {
   if (hi > s.maxDcV) out.push({ field: 'mpptMaxV', level: 'error', message: `MPPT maximum ${hi} V is above the max DC input ${s.maxDcV} V.` });
   if (s.maxDcV < 100 || s.maxDcV > 1500) out.push({ field: 'maxDcV', level: 'error', message: `Max DC input ${s.maxDcV} V is outside 100–1,500 V.` });
   if (lo < 50 && s.maxDcV > 200)
-    out.push({ field: 'mpptMinV', level: 'check', message: `MPPT minimum ${lo} V looks like the start-up voltage. Use the "MPPT voltage range" (full-load range if both are printed).` });
+    out.push({ field: 'mpptMinV', level: 'check', hold: true, message: `MPPT minimum ${lo} V looks like the start-up voltage. Use the "MPPT voltage range" (full-load range if both are printed).` });
   if (s.acKw < 0.5 || s.acKw > 150) out.push({ field: 'acKw', level: 'error', message: `${s.acKw} kW is outside 0.5–150 kW. Type kW, not W.` });
   if (!Number.isInteger(s.mpptCount) || s.mpptCount < 1 || s.mpptCount > 12) out.push({ field: 'mpptCount', level: 'error', message: `${s.mpptCount} MPPTs is not a whole number from 1 to 12.` });
   if (s.maxIscPerMpptA < s.maxInputCurrentPerMpptA) out.push({ field: 'maxIscPerMpptA', level: 'error', message: `Max short-circuit current ${s.maxIscPerMpptA} A is below the max input current ${s.maxInputCurrentPerMpptA} A. They may be swapped.` });
@@ -185,7 +185,19 @@ export function inverterProblems(s: InverterSpec): SpecProblem[] {
       out.push({ field: 'batteryVoltageMaxV', level: 'check', message: `Battery range ${bLo}–${bHi} V: this inverter takes a 24 V battery, not 48 V. Designs pair it only with 24 V batteries.` });
     if (s.batteryClass === 'HV' && lv) out.push({ field: 'batteryType', level: 'error', message: `Battery range ${bLo}–${bHi} V is a 48 V (LV) range, but the type says HV.` });
   }
-  if (s.maxPvKwp < s.acKw) out.push({ field: 'maxPvKw', level: 'check', message: `Max PV input ${s.maxPvKwp} kW is below the AC rating ${s.acKw} kW. Check that it is the PV (DC) input power.` });
+  if (s.maxAcOutputA != null) {
+    // Rated AC current should match the kW rating (230 V single-phase, 400 V three-phase), within the usual allowance.
+    const expected = (s.acKw * 1000) / (s.phase === 'three' ? 400 * Math.sqrt(3) : 230);
+    const ratio = s.maxAcOutputA / expected;
+    if (ratio < 0.85 || ratio > 1.6)
+      out.push({
+        field: 'maxAcOutputA',
+        level: 'check',
+        hold: true,
+        message: `Max AC output ${s.maxAcOutputA} A doesn't match ${s.acKw} kW (about ${Math.round(expected * 10) / 10} A at ${s.phase === 'three' ? '400 V three-phase' : '230 V'}). Check the column.`,
+      });
+  }
+  if (s.maxPvKwp < s.acKw) out.push({ field: 'maxPvKw', level: 'check', hold: true, message: `Max PV input ${s.maxPvKwp} kW is below the AC rating ${s.acKw} kW. Check that it is the PV (DC) input power.` });
   return out;
 }
 
@@ -223,13 +235,13 @@ export function batteryProblems(b: BatterySpec): SpecProblem[] {
   const out: SpecProblem[] = [];
   const calc = (b.nominalV * b.ah) / 1000;
   if (Math.abs(calc - b.kwh) / b.kwh > 0.1)
-    out.push({ field: 'kwh', level: 'check', message: `${b.nominalV} V × ${b.ah} Ah = ${r2(calc)} kWh, not ${b.kwh} kWh. Check whether one of them is the usable or the per-module value.` });
+    out.push({ field: 'kwh', level: 'check', hold: true, message: `${b.nominalV} V × ${b.ah} Ah = ${r2(calc)} kWh, not ${b.kwh} kWh. Check whether one of them is the usable or the per-module value.` });
   if (b.nominalV < 20 || (b.nominalV > 30 && b.nominalV < 40) || (b.nominalV > 60 && b.nominalV < 80) || b.nominalV > 1000)
     out.push({ field: 'nominalV', level: 'error', message: `${b.nominalV} V is not a 24 V or 48 V (LV) or a high-voltage battery.` });
   if (b.kwh < 1 || b.kwh > 100) out.push({ field: 'kwh', level: 'error', message: `${b.kwh} kWh is outside 1–100 kWh. Type kWh, not Wh.` });
   if (b.dodPct != null && (b.dodPct < 50 || b.dodPct > 100)) out.push({ field: 'dodPct', level: 'error', message: `Depth of discharge ${b.dodPct}% is outside 50–100%.` });
   if (b.maxChargeA != null && b.maxDischargeA != null && b.maxDischargeA < b.maxChargeA * 0.5)
-    out.push({ field: 'maxDischargeA', level: 'check', message: 'Max discharge current is much lower than max charge current. Check the columns.' });
+    out.push({ field: 'maxDischargeA', level: 'check', hold: true, message: 'Max discharge current is much lower than max charge current. Check the columns.' });
   return out;
 }
 
@@ -243,6 +255,18 @@ export function specFromReading(type: DatasheetItemType, r: DatasheetReading, wh
 
 /** True when a person may mark these specs checked (nothing missing, nothing impossible). */
 export const readingCanBeVerified = (x: SpecFromReading<unknown>) => x.spec != null && !x.problems.some((p) => p.level !== 'check');
+
+/**
+ * The automatic check after one datasheet read (Billy 2026-12-04): nothing missing, nothing impossible and no
+ * note that a value may be wrong (here or in `extra`, the reader's own notes). Passing products are ready for
+ * designs without anyone marking them checked; the rest wait for the ARMINO4 team.
+ */
+export const readingPassesAutoCheck = (x: SpecFromReading<unknown>, extra: SpecProblem[] = []) =>
+  x.spec != null && ![...x.problems, ...extra].some((p) => p.level !== 'check' || p.hold);
+
+/** What keeps a product from being checked automatically, for the "waiting for the team" note. */
+export const autoCheckBlockers = (x: SpecFromReading<unknown>, extra: SpecProblem[] = []) =>
+  [...extra, ...x.problems].filter((p) => p.level !== 'check' || p.hold);
 
 /** An empty reading of a type, for typing specs in by hand. */
 export function emptyReading(type: DatasheetItemType): DatasheetReading {

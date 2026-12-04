@@ -29,6 +29,15 @@ Deno.test('a clean panel read gives an unverified spec and look-twice notes only
   assert(o.problems.every((p) => p.level === 'check'), 'only check-level notes');
   assert(o.problems.some((p) => p.message.includes('630 W column')), 'says which column was used');
   assert(o.problems.some((p) => p.message.includes('Bifacial')), 'passes the notes on');
+  assert(o.autoOk, 'checked automatically');
+});
+
+Deno.test('values that do not add up are not checked automatically', () => {
+  assert(!readOutcome('panel', product, { ...ja, values: { ...ja.values, vmp_v: 49.5 } }).autoOk, 'Vmp above Voc');
+  assert(!readOutcome('panel', product, { ...ja, values: { ...ja.values, imp_a: 14 } }).autoOk, 'Vmp x Imp far from the watts');
+  assert(!readOutcome('panel', product, { ...ja, model_matches: false }).autoOk, 'not the exact model');
+  assert(!readOutcome('panel', product, { ...ja, is_datasheet_for_this_type: false }).autoOk, 'wrong file');
+  assert(!readOutcome('panel', product, { ...ja, values: { ...ja.values, voc_v: null } }).autoOk, 'missing value');
 });
 
 Deno.test('the wrong file gives no spec', () => {
@@ -95,7 +104,7 @@ Deno.test('a note with another value gives a Use this suggestion', () => {
 const deyeId = {
   sheet_product: 'inverter' as const,
   brand: ' Deye ',
-  models: ['SUN-7K-SG06LP1-EU-CM3', 'SUN-7.6K-SG06LP1-EU-CM3', 'SUN-7K-SG06 LP1-EU-CM3'],
+  models: ['SUN-7K-SG06LP1-EU-CM3', 'SUN-7.6K-SG06LP1-EU-CM3', 'SUN-7K-SG06 LP1-EU-CM3'].map((code) => ({ code, product: 'inverter' as const })),
   sure: true,
   notes: [],
 };
@@ -103,6 +112,19 @@ const deyeId = {
 Deno.test('a clear sheet adds each model once', () => {
   const d = intakeDecision(deyeId);
   assert(!d.hold && d.type === 'inverter' && d.brand === 'Deye' && d.models.length === 2, JSON.stringify(d));
+});
+
+Deno.test('a sheet with an inverter and its battery gives each model its own kind', () => {
+  const d = intakeDecision({
+    ...deyeId,
+    sheet_product: 'inverter',
+    models: [
+      { code: 'SUN-6K-SG04LP1-EU', product: 'inverter' },
+      { code: 'SE-G5.1 Pro-B', product: 'battery' },
+      { code: 'BMS cable kit', product: 'other' },
+    ],
+  });
+  assert(!d.hold && d.models.length === 2 && d.types[0] === 'inverter' && d.types[1] === 'battery' && d.type === 'inverter', JSON.stringify(d));
 });
 
 Deno.test('an unclear or wrong sheet is held, never guessed', () => {

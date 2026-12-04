@@ -5618,11 +5618,11 @@ function panelProblems(p2) {
   if (p2.watts < 100 || p2.watts > 1e3) out.push({ field: "watts", level: "error", message: `${p2.watts} W is outside 100\u20131,000 W for one module.` });
   const pmp = p2.vmpV * p2.impA;
   if (Math.abs(pmp - p2.watts) / p2.watts > 0.03)
-    out.push({ field: "watts", level: "check", message: `Vmp \xD7 Imp = ${Math.round(pmp)} W, not ${p2.watts} W. Check that all values come from the ${p2.watts} W column (STC, not NOCT).` });
+    out.push({ field: "watts", level: "check", hold: true, message: `Vmp \xD7 Imp = ${Math.round(pmp)} W, not ${p2.watts} W. Check that all values come from the ${p2.watts} W column (STC, not NOCT).` });
   if (p2.tempCoeffVocPct != null && (p2.tempCoeffVocPct < -0.5 || p2.tempCoeffVocPct > -0.1))
-    out.push({ field: "tempCoeffVocPct", level: "check", message: `Voc temperature coefficient ${p2.tempCoeffVocPct} %/\xB0C is unusual (normally -0.20 to -0.35). It may be the Isc coefficient.` });
+    out.push({ field: "tempCoeffVocPct", level: "check", hold: true, message: `Voc temperature coefficient ${p2.tempCoeffVocPct} %/\xB0C is unusual (normally -0.20 to -0.35). It may be the Isc coefficient.` });
   if (p2.tempCoeffPmaxPct != null && (p2.tempCoeffPmaxPct < -0.6 || p2.tempCoeffPmaxPct > -0.2))
-    out.push({ field: "tempCoeffPmaxPct", level: "check", message: `Pmax temperature coefficient ${p2.tempCoeffPmaxPct} %/\xB0C is unusual (normally -0.25 to -0.40).` });
+    out.push({ field: "tempCoeffPmaxPct", level: "check", hold: true, message: `Pmax temperature coefficient ${p2.tempCoeffPmaxPct} %/\xB0C is unusual (normally -0.25 to -0.40).` });
   if (p2.lengthMm < 1e3 || p2.lengthMm > 2600 || p2.widthMm < 600 || p2.widthMm > 1400 || p2.widthMm > p2.lengthMm)
     out.push({ field: "lengthMm", level: "error", message: `${p2.lengthMm} \xD7 ${p2.widthMm} mm doesn't look like a module size (length first, in mm).` });
   return out;
@@ -5677,7 +5677,7 @@ function inverterProblems(s) {
   if (hi > s.maxDcV) out.push({ field: "mpptMaxV", level: "error", message: `MPPT maximum ${hi} V is above the max DC input ${s.maxDcV} V.` });
   if (s.maxDcV < 100 || s.maxDcV > 1500) out.push({ field: "maxDcV", level: "error", message: `Max DC input ${s.maxDcV} V is outside 100\u20131,500 V.` });
   if (lo < 50 && s.maxDcV > 200)
-    out.push({ field: "mpptMinV", level: "check", message: `MPPT minimum ${lo} V looks like the start-up voltage. Use the "MPPT voltage range" (full-load range if both are printed).` });
+    out.push({ field: "mpptMinV", level: "check", hold: true, message: `MPPT minimum ${lo} V looks like the start-up voltage. Use the "MPPT voltage range" (full-load range if both are printed).` });
   if (s.acKw < 0.5 || s.acKw > 150) out.push({ field: "acKw", level: "error", message: `${s.acKw} kW is outside 0.5\u2013150 kW. Type kW, not W.` });
   if (!Number.isInteger(s.mpptCount) || s.mpptCount < 1 || s.mpptCount > 12) out.push({ field: "mpptCount", level: "error", message: `${s.mpptCount} MPPTs is not a whole number from 1 to 12.` });
   if (s.maxIscPerMpptA < s.maxInputCurrentPerMpptA) out.push({ field: "maxIscPerMpptA", level: "error", message: `Max short-circuit current ${s.maxIscPerMpptA} A is below the max input current ${s.maxInputCurrentPerMpptA} A. They may be swapped.` });
@@ -5690,7 +5690,18 @@ function inverterProblems(s) {
       out.push({ field: "batteryVoltageMaxV", level: "check", message: `Battery range ${bLo}\u2013${bHi} V: this inverter takes a 24 V battery, not 48 V. Designs pair it only with 24 V batteries.` });
     if (s.batteryClass === "HV" && lv) out.push({ field: "batteryType", level: "error", message: `Battery range ${bLo}\u2013${bHi} V is a 48 V (LV) range, but the type says HV.` });
   }
-  if (s.maxPvKwp < s.acKw) out.push({ field: "maxPvKw", level: "check", message: `Max PV input ${s.maxPvKwp} kW is below the AC rating ${s.acKw} kW. Check that it is the PV (DC) input power.` });
+  if (s.maxAcOutputA != null) {
+    const expected = s.acKw * 1e3 / (s.phase === "three" ? 400 * Math.sqrt(3) : 230);
+    const ratio = s.maxAcOutputA / expected;
+    if (ratio < 0.85 || ratio > 1.6)
+      out.push({
+        field: "maxAcOutputA",
+        level: "check",
+        hold: true,
+        message: `Max AC output ${s.maxAcOutputA} A doesn't match ${s.acKw} kW (about ${Math.round(expected * 10) / 10} A at ${s.phase === "three" ? "400 V three-phase" : "230 V"}). Check the column.`
+      });
+  }
+  if (s.maxPvKwp < s.acKw) out.push({ field: "maxPvKw", level: "check", hold: true, message: `Max PV input ${s.maxPvKwp} kW is below the AC rating ${s.acKw} kW. Check that it is the PV (DC) input power.` });
   return out;
 }
 function batteryFromReading(r, who) {
@@ -5724,13 +5735,13 @@ function batteryProblems(b2) {
   const out = [];
   const calc = b2.nominalV * b2.ah / 1e3;
   if (Math.abs(calc - b2.kwh) / b2.kwh > 0.1)
-    out.push({ field: "kwh", level: "check", message: `${b2.nominalV} V \xD7 ${b2.ah} Ah = ${r28(calc)} kWh, not ${b2.kwh} kWh. Check whether one of them is the usable or the per-module value.` });
+    out.push({ field: "kwh", level: "check", hold: true, message: `${b2.nominalV} V \xD7 ${b2.ah} Ah = ${r28(calc)} kWh, not ${b2.kwh} kWh. Check whether one of them is the usable or the per-module value.` });
   if (b2.nominalV < 20 || b2.nominalV > 30 && b2.nominalV < 40 || b2.nominalV > 60 && b2.nominalV < 80 || b2.nominalV > 1e3)
     out.push({ field: "nominalV", level: "error", message: `${b2.nominalV} V is not a 24 V or 48 V (LV) or a high-voltage battery.` });
   if (b2.kwh < 1 || b2.kwh > 100) out.push({ field: "kwh", level: "error", message: `${b2.kwh} kWh is outside 1\u2013100 kWh. Type kWh, not Wh.` });
   if (b2.dodPct != null && (b2.dodPct < 50 || b2.dodPct > 100)) out.push({ field: "dodPct", level: "error", message: `Depth of discharge ${b2.dodPct}% is outside 50\u2013100%.` });
   if (b2.maxChargeA != null && b2.maxDischargeA != null && b2.maxDischargeA < b2.maxChargeA * 0.5)
-    out.push({ field: "maxDischargeA", level: "check", message: "Max discharge current is much lower than max charge current. Check the columns." });
+    out.push({ field: "maxDischargeA", level: "check", hold: true, message: "Max discharge current is much lower than max charge current. Check the columns." });
   return out;
 }
 function specFromReading(type, r, who) {
@@ -5739,6 +5750,8 @@ function specFromReading(type, r, who) {
   return batteryFromReading(r, who);
 }
 var readingCanBeVerified = (x) => x.spec != null && !x.problems.some((p2) => p2.level !== "check");
+var readingPassesAutoCheck = (x, extra = []) => x.spec != null && ![...x.problems, ...extra].some((p2) => p2.level !== "check" || p2.hold);
+var autoCheckBlockers = (x, extra = []) => [...extra, ...x.problems].filter((p2) => p2.level !== "check" || p2.hold);
 function emptyReading(type) {
   if (type === "panel")
     return { watts: null, vocV: null, vmpV: null, iscA: null, impA: null, tempCoeffVocPct: null, tempCoeffPmaxPct: null, maxSeriesFuseA: null, lengthMm: null, widthMm: null };
@@ -5827,6 +5840,7 @@ export {
   assessString,
   assessStrings,
   atLeastHoursText,
+  autoCheckBlockers,
   backupChecks,
   backupDailyKwh,
   backupLoadKwOf,
@@ -5947,6 +5961,7 @@ export {
   rankBatteries,
   readingCanBeVerified,
   readingFieldLabel,
+  readingPassesAutoCheck,
   recommendBattery,
   recommendPanel,
   recommendPanelForJob,
