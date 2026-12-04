@@ -27,7 +27,7 @@ import {
 } from '../cloud/suppliers';
 import { SupplierClaims } from './SupplierClaims';
 import { DatasheetReviewList } from '../screens/DatasheetReview';
-import { readDatasheet } from '../cloud/datasheets';
+import { readDatasheetFull, readSeries, seriesSummary } from '../cloud/datasheets';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blank: SupplierDetails = { name: '', address: '', contact: '', phone: '', email: '', tin: '', website: '', fullName: '' };
@@ -506,7 +506,12 @@ function AddProduct({ db, supplier, onAdded }: { db: SupabaseClient; supplier: M
             if (major && file) {
               setMsg({ ok: true, text: 'Sent. Reading the datasheet… (about a minute)' });
               // A failed read is shown on "My products"; the supplier can type the values in there.
-              await readDatasheet(db, id);
+              const { series } = await readDatasheetFull(db, id);
+              // A series sheet (one column per model) became one product per model: read each one.
+              if (series) {
+                const head = seriesSummary(series);
+                await readSeries(db, series, (d, t) => setMsg({ ok: true, text: `${head} Reading each one: ${d} of ${t} done…` }));
+              }
             }
             onAdded(id, major && !!file);
           } catch (e) {

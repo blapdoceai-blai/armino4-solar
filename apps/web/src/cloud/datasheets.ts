@@ -116,19 +116,89 @@ export async function reviewQueue(db: SupabaseClient): Promise<ReviewItem[]> {
   });
 }
 
-/** Reads the product's datasheet with Claude (about a minute). Returns the error text, or null when done. */
-export async function readDatasheet(db: SupabaseClient, itemId: string): Promise<string | null> {
-  const { error } = await db.functions.invoke('read-datasheet', { body: { item_id: itemId } });
-  if (!error) return null;
+/**
+ * One model from a series datasheet (migration 54). created = new product, read = already listed and not
+ * checked, kept = already listed with checked specs (values kept), other = listed by someone else (left alone).
+ */
+export interface SeriesModel {
+  id: string;
+  model: string;
+  action: 'created' | 'read' | 'kept' | 'other';
+}
+
+export interface ReadResult {
+  error: string | null;
+  /** Set when the product was a series name and was split into one product per model. */
+  series: SeriesModel[] | null;
+}
+
+/** Reads the product's datasheet with Claude (about a minute). */
+export async function readDatasheetFull(db: SupabaseClient, itemId: string): Promise<ReadResult> {
+  const { data, error } = await db.functions.invoke('read-datasheet', { body: { item_id: itemId } });
+  if (!error) {
+    const series = Array.isArray(data?.series) ? (data.series as SeriesModel[]) : null;
+    const err = typeof data?.series_error === 'string' ? `Read, but the models could not be added one by one: ${data.series_error}` : null;
+    return { error: err, series: series && series.length ? series : null };
+  }
   try {
     const body = await (error as { context?: Response }).context?.json();
-    if (body?.error) return body.error as string;
+    if (body?.error) return { error: body.error as string, series: null };
   } catch {
     /* keep the generic message */
   }
-  return error.message.includes('Failed to send') || error.message.includes('non-2xx')
-    ? 'The datasheet reader is not available yet. Type the values in.'
-    : error.message;
+  return {
+    error:
+      error.message.includes('Failed to send') || error.message.includes('non-2xx')
+        ? 'The datasheet reader is not available yet. Type the values in.'
+        : error.message,
+    series: null,
+  };
+}
+
+/** Reads the product's datasheet with Claude (about a minute). Returns the error text, or null when done. */
+export async function readDatasheet(db: SupabaseClient, itemId: string): Promise<string | null> {
+  return (await readDatasheetFull(db, itemId)).error;
+}
+
+/** The models from a series sheet that still need their own read. */
+export const seriesToRead = (series: SeriesModel[]) => series.filter((m) => m.action === 'created' || m.action === 'read');
+
+/** "5 models on this datasheet: 3 added, 2 already in the list (checked values kept)." */
+export function seriesSummary(series: SeriesModel[]): string {
+  const n = (a: SeriesModel['action']) => series.filter((m) => m.action === a).length;
+  const parts = [
+    n('created') && `${n('created')} added`,
+    n('read') && `${n('read')} already in the list, read again`,
+    n('kept') && `${n('kept')} already in the list (checked values kept)`,
+    n('other') && `${n('other')} listed by someone else (left alone)`,
+  ].filter(Boolean);
+  return `This datasheet covers ${series.length} models, so each is now its own product: ${parts.join(', ')}.`;
+}
+
+/**
+ * Reads each model of a split series from its own column, a few at a time (each read is its own request,
+ * about a minute). Returns the models whose read failed.
+ */
+export async function readSeries(
+  db: SupabaseClient,
+  series: SeriesModel[],
+  onProgress?: (done: number, total: number) => void,
+): Promise<{ model: string; error: string }[]> {
+  const todo = seriesToRead(series);
+  const failed: { model: string; error: string }[] = [];
+  let next = 0;
+  let done = 0;
+  onProgress?.(0, todo.length);
+  const worker = async () => {
+    while (next < todo.length) {
+      const m = todo[next++]!;
+      const err = await readDatasheet(db, m.id).catch((e: Error) => e.message);
+      if (err) failed.push({ model: m.model, error: err });
+      onProgress?.(++done, todo.length);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(3, todo.length) }, worker));
+  return failed;
 }
 
 /** The engine spec and problems for what is in the form now. */

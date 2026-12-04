@@ -1,5 +1,5 @@
 // deno test supabase/functions/read-datasheet/logic_test.ts
-import { readOutcome } from './logic.ts';
+import { modelKey, readOutcome, seriesModels } from './logic.ts';
 import type { PanelExtraction } from '../../../packages/datasheet-reader/src/schema.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -11,6 +11,8 @@ const ja: PanelExtraction = {
   model_on_sheet: 'JAM66D45-630/LB',
   column_used: '630 W column',
   model_matches: true,
+  models_on_sheet: ['JAM66D45-630/LB'],
+  asked_is_series: false,
   notes: ['Bifacial gain rows ignored'],
   values: {
     watts: 630, voc_v: 48.9, vmp_v: 40.7, isc_a: 16.18, imp_a: 15.48, temp_coeff_voc_pct: -0.25, temp_coeff_pmax_pct: -0.29,
@@ -44,4 +46,31 @@ Deno.test('a missing Voc keeps the reading but gives no spec', () => {
   assert(o.spec === null, 'no spec');
   assert(o.problems.some((p) => p.field === 'vocV' && p.level === 'missing'), 'Voc missing');
   assert((o.reading as { vmpV: number }).vmpV === 40.7, 'reading kept');
+});
+
+const deyeSeries = {
+  ...ja,
+  model_on_sheet: 'SUN-7/7.6/8/10/12K-SG06LP1-EU-CM3',
+  model_matches: false,
+  asked_is_series: true,
+  models_on_sheet: ['SUN-7K-SG06LP1-EU-CM3', 'SUN-7.6K-SG06LP1-EU-CM3', 'SUN-8K-SG06 LP1-EU-CM3', 'SUN-10K-SG06LP1-EU-CM3', 'SUN-12K-SG06LP1-EU-CM3', 'SUN-12K-SG06LP1-EU-CM3'],
+};
+const deye = { brand: 'Deye', model: 'SUN-7/7.6/8/10/12K-SG06LP1-EU-CM3' };
+
+Deno.test('a series sheet gives one model per column, without repeats', () => {
+  const m = seriesModels(deye, deyeSeries);
+  assert(m && m.length === 5 && m[2] === 'SUN-8K-SG06 LP1-EU-CM3', `five models, got ${JSON.stringify(m)}`);
+});
+
+Deno.test('an exact model on a series sheet is an ordinary read', () => {
+  assert(seriesModels({ brand: 'Deye', model: 'Deye SUN-10K-SG06LP1-EU-CM3 10 kW' }, deyeSeries) === null, 'no split for a listed model');
+  assert(seriesModels(deye, { ...deyeSeries, asked_is_series: false }) === null, 'no split unless the asked model is a series');
+  assert(seriesModels(deye, { ...deyeSeries, models_on_sheet: ['SUN-7K-SG06LP1-EU-CM3'] }) === null, 'one column is not a series');
+});
+
+Deno.test('model keys ignore brand, spacing, the unverified tag and a trailing size', () => {
+  const k = modelKey('Deye', 'SUN-12K-SG06LP1-EU-CM3');
+  assert(k === 'sun12ksg06lp1eucm3', k);
+  assert(modelKey('Deye', 'Deye SUN-12K-SG06LP1-EU-CM3 12 kW (specs unverified)') === k, 'catalog name matches the sheet code');
+  assert(modelKey('Deye', 'SUN-12K-SG06 LP1-EU-CM3') === k, 'line-break space ignored');
 });

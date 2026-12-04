@@ -34,6 +34,9 @@ Rules:
 - Many sheets cover several models or power classes in one table. Use only the column or row for the exact model asked
   about, and say which in column_used. If the exact model is not on the sheet, set model_matches false and use null
   unless one column clearly matches. Never mix values from two columns.
+- Always list every model the sheet has a column or row for in models_on_sheet, with its full code.
+- If the model asked about is a series name covering several columns (e.g. "SUN-7/7.6/8/10/12K-..."), set asked_is_series
+  true and fill only values that are identical in every column; each model is then added and read on its own.
 - Panels: use STC values, not NOCT/NMOT. Use front-side values for bifacial modules, not bifacial-gain rows.
 - Inverters: the MPPT range is the "MPPT voltage range", not the start-up voltage or the full DC range. When trackers differ
   (e.g. "2+1+1" strings, "36/18/18 A"), list them in mppts. Convert W to kW for power ratings.

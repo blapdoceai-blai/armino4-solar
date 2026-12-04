@@ -10,13 +10,17 @@ import {
   TEAM_FOLDER,
   checkReading,
   productName,
-  readDatasheet,
+  readDatasheetFull,
+  readSeries,
   replaceDatasheet,
   reviewQueue,
   saveSpecs,
+  seriesSummary,
+  seriesToRead,
   setProductSupplier,
   teamAddProduct,
   type ReviewItem,
+  type SeriesModel,
 } from '../cloud/datasheets';
 import { adminSuppliers, supplierFileUrl } from '../cloud/suppliers';
 
@@ -136,16 +140,38 @@ export function DatasheetReviewList({
     if (team) void adminSuppliers(db).then((rows) => setSuppliers(rows.map((x) => ({ id: x.id, name: x.name }))), () => setSuppliers([]));
   }, [db, team]);
 
+  // A series datasheet split into one product per model (migration 54): read each from its own column.
+  const [series, setSeries] = useState<{ ok: boolean; text: string } | null>(null);
+  const runSeries = useCallback(
+    async (s: SeriesModel[]) => {
+      setOpen(null);
+      const head = seriesSummary(s);
+      setSeries({ ok: true, text: head });
+      await load();
+      if (!seriesToRead(s).length) return;
+      const failed = await readSeries(db, s, (d, t) => setSeries({ ok: true, text: `${head} Reading each one from its own column: ${d} of ${t} done… (about a minute each)` }));
+      await load();
+      setSeries(
+        failed.length
+          ? { ok: false, text: `${head} ${failed.length} could not be read (${failed.map((f) => f.model).join(', ')}). Open it and read again, or type the values in.` }
+          : { ok: true, text: `${head} All read. Check each one's values.` },
+      );
+    },
+    [db, load],
+  );
+
   const current = items?.find((x) => x.id === open) ?? null;
   return (
     <section className="card">
       <h2>{title}</h2>
       <p className="muted small">{intro}</p>
       {err && <div className="banner fail">{err}</div>}
+      {series && <div className={`banner ${series.ok ? 'pass' : 'fail'} small`}>{series.text}</div>}
       {team && !current && (
         <TeamAddProduct
           db={db}
           suppliers={suppliers}
+          onSeries={runSeries}
           onAdded={async (id) => {
             await load();
             setOpen(id);
@@ -204,6 +230,7 @@ export function DatasheetReviewList({
           suppliers={team ? suppliers : undefined}
           onBack={() => setOpen(null)}
           reload={load}
+          onSeries={runSeries}
         />
       )}
     </section>
@@ -217,6 +244,7 @@ function SpecReview({
   suppliers,
   onBack,
   reload,
+  onSeries,
 }: {
   db: SupabaseClient;
   item: ReviewItem;
@@ -226,6 +254,8 @@ function SpecReview({
   suppliers?: SupplierOption[];
   onBack: () => void;
   reload: () => Promise<void>;
+  /** The product was a series name and is now one product per model. */
+  onSeries: (series: SeriesModel[]) => Promise<void>;
 }) {
   const [reading, setReading] = useState<DatasheetReading>(item.reading);
   const [url, setUrl] = useState<string | null>(null);
@@ -249,6 +279,13 @@ function SpecReview({
   const byField = (k: string) => problems.filter((p) => p.field === k || (k === 'batteryVoltageMinV' && p.field === 'batteryVoltageMaxV'));
   const canCheck = readingCanBeVerified(built) && !readNotes.some((p) => p.level !== 'check');
   const dirty = JSON.stringify(reading) !== JSON.stringify(item.reading);
+
+  /** Reads the datasheet; a series sheet hands over to the list, which reads each model. */
+  const read = async () => {
+    const r = await readDatasheetFull(db, item.id);
+    if (r.series) void onSeries(r.series);
+    return r.error;
+  };
 
   const act = async (label: string, fn: () => Promise<string | null | void>, ok: string) => {
     setBusy(label);
@@ -424,7 +461,7 @@ function SpecReview({
               Save without checking
             </button>
             {item.datasheetPath && (
-              <button className="ghost" disabled={!!busy} onClick={() => act('read', () => readDatasheet(db, item.id), 'Read again. Check the new values.')}>
+              <button className="ghost" disabled={!!busy} onClick={() => act('read', read, 'Read again. Check the new values.')}>
                 {busy === 'read' ? 'Reading the datasheet… (about a minute)' : 'Read the datasheet again'}
               </button>
             )}
@@ -442,7 +479,7 @@ function SpecReview({
                   const f = e.target.files?.[0];
                   if (f) void act('upload', async () => {
                     await replaceDatasheet(db, uploadFolder, item.id, f);
-                    return readDatasheet(db, item.id);
+                    return read();
                   }, 'New datasheet uploaded and read. Check the values.');
                 }}
               />
@@ -466,7 +503,17 @@ const TEAM_TYPES: { id: DatasheetItemType; name: string }[] = [
 ];
 
 /** ARMINO4 team: add a shared panel, inverter or battery straight from its datasheet (no supplier account needed). */
-function TeamAddProduct({ db, suppliers, onAdded }: { db: SupabaseClient; suppliers: SupplierOption[]; onAdded: (id: string) => Promise<void> }) {
+function TeamAddProduct({
+  db,
+  suppliers,
+  onAdded,
+  onSeries,
+}: {
+  db: SupabaseClient;
+  suppliers: SupplierOption[];
+  onAdded: (id: string) => Promise<void>;
+  onSeries: (series: SeriesModel[]) => Promise<void>;
+}) {
   const [type, setType] = useState<DatasheetItemType>('panel');
   const [supplier, setSupplier] = useState('');
   const [brand, setBrand] = useState('');
@@ -528,13 +575,14 @@ function TeamAddProduct({ db, suppliers, onAdded }: { db: SupabaseClient; suppli
           try {
             const id = await teamAddProduct(db, { type, brand, model, supplierId: supplier || null }, file);
             setMsg({ ok: true, text: 'Added. Reading the datasheet… (about a minute)' });
-            const readErr = await readDatasheet(db, id);
+            const { error: readErr, series } = await readDatasheetFull(db, id);
             setBrand('');
             setModel('');
             setFile(null);
             setFileKey((k) => k + 1);
             setMsg(readErr ? { ok: false, text: `Added, but the datasheet could not be read: ${readErr}` } : { ok: true, text: 'Added and read. Check the values.' });
             await onAdded(id);
+            if (series) void onSeries(series);
           } catch (e) {
             setMsg({ ok: false, text: (e as Error).message });
           } finally {
