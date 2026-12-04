@@ -1,5 +1,7 @@
 // Supabase Edge Function: read-datasheet
 // POST { item_id: uuid }  (a panel, inverter or battery whose datasheet is in the private "supplier-files" bucket)
+// POST { datasheet_path, supplier_id?, note? }  (only the file: the reader works out the kind of product, the brand and
+//   every model, and adds one product per model; an unclear sheet is held for the team, migration 58)
 // Reads the datasheet with the Claude API and saves the values as UNVERIFIED specs for the review screen
 // (migration 50). A product named for a whole series is split into one product per model (migration 54).
 // Only the ARMINO4 team and the supplier that added the product may call it.
@@ -14,9 +16,10 @@ import {
   DatasheetRefusedError,
   DatasheetUnreadableError,
   extractDatasheet,
+  identifyDatasheet,
   type DatasheetMediaType,
 } from '../../../packages/datasheet-reader/src/index.ts';
-import { ITEM_TYPES, readOutcome, seriesModels } from './logic.ts';
+import { ITEM_TYPES, intakeDecision, readOutcome, seriesModels } from './logic.ts';
 import type { DatasheetItemType } from '../../../packages/solar-engine/src/datasheet-reading.ts';
 
 const cors = {
@@ -50,12 +53,13 @@ Deno.serve(async (req) => {
     global: { headers: { Authorization: auth } },
   });
 
-  let body: { item_id?: unknown };
+  let body: { item_id?: unknown; datasheet_path?: unknown; supplier_id?: unknown; note?: unknown };
   try {
     body = await req.json();
   } catch {
     return json({ error: 'Body must be JSON' }, 400);
   }
+  if (typeof body.datasheet_path === 'string') return intake(db, body);
   const itemId = typeof body.item_id === 'string' && UUID.test(body.item_id) ? body.item_id : null;
   if (!itemId) return json({ error: 'item_id is required' }, 400);
 
@@ -128,3 +132,59 @@ Deno.serve(async (req) => {
 
   return json({ specs, reading: o.reading, problems: o.problems, extraction: extraction.parsed });
 });
+
+type Db = ReturnType<typeof createClient>;
+
+/** Only the file was sent: work out what it is and add one product per model, or hold it for the team. */
+async function intake(db: Db, body: { datasheet_path?: unknown; supplier_id?: unknown; note?: unknown }): Promise<Response> {
+  const path = String(body.datasheet_path);
+  const supplier = typeof body.supplier_id === 'string' && UUID.test(body.supplier_id) ? body.supplier_id : null;
+  const note = typeof body.note === 'string' ? body.note.slice(0, 300) : null;
+  if (path.length > 400 || path.includes('..')) return json({ error: 'Upload the datasheet first' }, 400);
+
+  // Who may send this file, and the daily cap: decided by the database.
+  const { error: cErr } = await db.rpc('datasheet_intake_check', { p_path: path, p_supplier: supplier });
+  if (cErr) return json({ error: cErr.message }, 400);
+  if (!anthropic) return json({ error: 'The datasheet reader is not set up yet (no ANTHROPIC_API_KEY secret on this project).' }, 503);
+
+  const { data: blob, error: fErr } = await db.storage.from('supplier-files').download(path);
+  if (fErr || !blob) return json({ error: 'Cannot open the datasheet file' }, 403);
+  if (blob.size > MAX_BYTES) return json({ error: 'The datasheet is larger than 10 MB' }, 413);
+  const ext = path.split('.').pop()?.toLowerCase() ?? '';
+  const mediaType = MEDIA[ext] ?? (Object.values(MEDIA).includes(blob.type as DatasheetMediaType) ? (blob.type as DatasheetMediaType) : null);
+  if (!mediaType) return json({ error: 'Use a PDF, PNG or JPG datasheet' }, 415);
+
+  const save = (status: 'added' | 'held' | 'failed', fields: { type?: string; brand?: string; models?: string[]; reason?: string; inTok?: number; outTok?: number }) =>
+    db.rpc('datasheet_intake_save', {
+      p_path: path, p_supplier: supplier, p_status: status, p_type: fields.type ?? null, p_brand: fields.brand ?? null,
+      p_models: fields.models ?? [], p_reason: fields.reason ?? null, p_note: note, p_input_tokens: fields.inTok ?? null, p_output_tokens: fields.outTok ?? null,
+    });
+
+  let read;
+  try {
+    read = await identifyDatasheet(anthropic, [{ base64: encodeBase64(new Uint8Array(await blob.arrayBuffer())), mediaType }]);
+  } catch (e) {
+    let reason: string;
+    if (e instanceof DatasheetRefusedError || e instanceof DatasheetUnreadableError) reason = e.message;
+    else if (e instanceof Anthropic.RateLimitError) return json({ error: 'Busy — try again in a minute' }, 429);
+    else if (e instanceof Anthropic.APIError) {
+      console.error('read-datasheet intake: Claude API error', e.status, e.message);
+      reason = `Datasheet reader unavailable (${e.status}: ${apiReason(e)}). Try again later.`;
+    } else throw e;
+    await save('failed', { reason });
+    return json({ intake: { status: 'failed', reason, products: [] } });
+  }
+
+  const x = read.parsed;
+  const d = intakeDecision(x);
+  const tokens = { inTok: read.inputTokens, outTok: read.outputTokens };
+  if (d.hold) {
+    const { error } = await save('held', { type: x.sheet_product, brand: x.brand, models: x.models.slice(0, 40), reason: d.reason, ...tokens });
+    if (error) return json({ error: error.message }, 400);
+    return json({ intake: { status: 'held', reason: d.reason, type: x.sheet_product, brand: x.brand, models: x.models, products: [] } });
+  }
+  const { data, error } = await save('added', { type: d.type, brand: d.brand, models: d.models, ...tokens });
+  if (error) return json({ error: error.message }, 400);
+  const products = ((data ?? []) as { id: string; model: string; action: string }[]).map((r) => ({ id: r.id, model: r.model, action: r.action }));
+  return json({ intake: { status: 'added', type: d.type, brand: d.brand, models: d.models, products } });
+}

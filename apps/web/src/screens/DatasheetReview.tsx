@@ -18,14 +18,19 @@ import {
   seriesSummary,
   seriesToRead,
   setProductSupplier,
-  teamAddProduct,
   teamRemoveProduct,
   wrongFile,
+  intakeDatasheet,
+  retryIntake,
+  heldIntakes,
+  dismissIntake,
+  type HeldIntake,
+  type IntakeResult,
   type ReviewItem,
   type SeriesModel,
 } from '../cloud/datasheets';
 import { SameDatasheetError, adminSuppliers, supplierFileUrl, type DuplicateProduct } from '../cloud/suppliers';
-import { SameFileNotice, SameModelNotice, useSameModel } from './DuplicateNotice';
+import { SameFileNotice } from './DuplicateNotice';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
 
@@ -174,6 +179,7 @@ export function DatasheetReviewList({
     [db, load],
   );
 
+  const [heldKey, setHeldKey] = useState(0);
   const current = items?.find((x) => x.id === open) ?? null;
   return (
     <section className="card">
@@ -182,17 +188,9 @@ export function DatasheetReviewList({
       {err && <div className="banner fail">{err}</div>}
       {series && <div className={`banner ${series.ok ? 'pass' : 'fail'} small`}>{series.text}</div>}
       {team && !current && (
-        <TeamAddProduct
-          db={db}
-          suppliers={suppliers}
-          onSeries={runSeries}
-          onOpen={(id) => (items?.some((x) => x.id === id) ? setOpen(id) : setErr('That product is already checked, so it is not on this list. Nothing to add.'))}
-          onAdded={async (id) => {
-            await load();
-            setOpen(id);
-          }}
-        />
+        <TeamAddProduct db={db} suppliers={suppliers} onSeries={runSeries} onHeld={() => setHeldKey((k) => k + 1)} />
       )}
+      {(team || supplierId) && !current && <HeldDatasheets db={db} refreshKey={heldKey} onSeries={runSeries} />}
       {!items && !err && <p className="muted">Loading…</p>}
       {items && items.length === 0 && <p className="muted small">Nothing to check.</p>}
       {items && !current && (
@@ -592,36 +590,33 @@ interface SupplierOption {
   name: string;
 }
 
-const TEAM_TYPES: { id: DatasheetItemType; name: string }[] = [
-  { id: 'panel', name: 'Panel' },
-  { id: 'inverter', name: 'Inverter' },
-  { id: 'battery', name: 'Battery' },
-];
+/** What happened to a datasheet sent on its own, in one line. */
+export function intakeText(r: IntakeResult): string {
+  if (r.status === 'added') return seriesSummary(r.products);
+  if (r.status === 'held') return `Held for a person to look at, nothing added: ${r.reason ?? 'the reader was not sure what this sheet is.'}`;
+  return `The datasheet could not be read, nothing added: ${r.reason ?? 'unknown error'}`;
+}
 
-/** ARMINO4 team: add a shared panel, inverter or battery straight from its datasheet (no supplier account needed). */
+/**
+ * ARMINO4 team: add shared panels, inverters or batteries from the datasheet alone (migration 58). Only the
+ * supplier and the file are asked; the reader works out the kind of product, the brand and every model.
+ */
 function TeamAddProduct({
   db,
   suppliers,
-  onAdded,
   onSeries,
-  onOpen,
+  onHeld,
 }: {
   db: SupabaseClient;
   suppliers: SupplierOption[];
-  onAdded: (id: string) => Promise<void>;
   onSeries: (series: SeriesModel[]) => Promise<void>;
-  /** Opens a product on the review list (only those still to check are there). */
-  onOpen?: (id: string) => void;
+  onHeld: () => void;
 }) {
-  const [type, setType] = useState<DatasheetItemType>('panel');
   const [supplier, setSupplier] = useState('');
-  const [brand, setBrand] = useState('');
-  const [model, setModel] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const same = useSameModel(db, brand, model);
   const [sameFile, setSameFile] = useState<DuplicateProduct[] | null>(null);
 
   const add = async (allowSameFile: boolean) => {
@@ -630,19 +625,18 @@ function TeamAddProduct({
     setMsg(null);
     setSameFile(null);
     try {
-      const id = await teamAddProduct(db, { type, brand, model, supplierId: supplier || null }, file, allowSameFile);
-      setMsg({ ok: true, text: 'Added. Reading the datasheet… (about a minute)' });
-      const { error: readErr, series } = await readDatasheetFull(db, id);
-      setBrand('');
-      setModel('');
+      setMsg({ ok: true, text: 'Uploaded. Finding out what the datasheet is for… (under a minute)' });
+      const r = await intakeDatasheet(db, TEAM_FOLDER, file, { supplierId: supplier || null }, allowSameFile);
       setFile(null);
       setFileKey((k) => k + 1);
-      setMsg(readErr ? { ok: false, text: `Added, but the datasheet could not be read: ${readErr}` } : { ok: true, text: 'Added and read. Check the values.' });
-      await onAdded(id);
-      if (series) void onSeries(series);
+      setMsg({ ok: r.status === 'added', text: intakeText(r) });
+      if (r.status === 'added') void onSeries(r.products);
+      else onHeld();
     } catch (e) {
-      if (e instanceof SameDatasheetError) setSameFile(e.products);
-      else setMsg({ ok: false, text: (e as Error).message });
+      if (e instanceof SameDatasheetError) {
+        setMsg(null);
+        setSameFile(e.products);
+      } else setMsg({ ok: false, text: (e as Error).message });
     } finally {
       setBusy(false);
     }
@@ -650,30 +644,13 @@ function TeamAddProduct({
 
   return (
     <details className="spec-add">
-      <summary>Add a product with its datasheet</summary>
+      <summary>Add products from a datasheet</summary>
       <p className="muted small">
-        For a panel, inverter or battery that is not in the list yet. It is added for every installer and the datasheet is read automatically. Designs show the
-        “specs not checked” warning until you check the values here.
+        Pick who sells it and upload the datasheet. The reader works out if it is a panel, inverter or battery, the brand and every model on the sheet, adds
+        one product per model for every installer and reads its values. Models already in the list are not added again. If the reader is not sure, the file
+        is held below for you instead of guessing. Designs show the “specs not checked” warning until you check the values here.
       </p>
       <div className="supplier-fields">
-        <label>
-          Type
-          <select value={type} onChange={(e) => setType(e.target.value as DatasheetItemType)}>
-            {TEAM_TYPES.map((t) => (
-              <option key={t.id} value={t.id}>
-                {t.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Brand
-          <input value={brand} maxLength={60} onChange={(e) => setBrand(e.target.value)} placeholder="e.g. JA Solar" />
-        </label>
-        <label>
-          Model (full model code)
-          <input value={model} maxLength={120} onChange={(e) => setModel(e.target.value)} placeholder="e.g. JAM66D45-630/LB" />
-        </label>
         <label>
           Supplier (who sells it)
           <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
@@ -694,16 +671,124 @@ function TeamAddProduct({
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setSameFile(null);
+              setMsg(null);
             }}
           />
         </label>
       </div>
-      {same && <SameModelNotice same={same} action={onOpen ? 'Open it' : undefined} onAction={onOpen ? () => onOpen(same.id) : undefined} />}
-      {sameFile && <SameFileNotice products={sameFile} busy={busy} onAddAnyway={() => void add(true)} />}
+      {sameFile && <SameFileNotice products={sameFile} busy={busy} label="Read it anyway" onAddAnyway={() => void add(true)} />}
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
-      <button className="primary" disabled={busy || !!same || brand.trim().length < 2 || model.trim().length < 2 || !file} onClick={() => void add(false)}>
-        {busy ? 'Adding and reading the datasheet…' : 'Add and read the datasheet'}
+      <button className="primary" disabled={busy || !file} onClick={() => void add(false)}>
+        {busy ? 'Reading the datasheet…' : 'Upload and read'}
       </button>
     </details>
+  );
+}
+
+const SHEET_NAMES: Record<string, string> = { panel: 'panel', inverter: 'inverter', battery: 'battery', other: 'not a panel, inverter or battery' };
+
+/** Datasheets the reader could not place (held or failed): open the file, read it again, or remove it from the list. */
+export function HeldDatasheets({
+  db,
+  refreshKey,
+  onSeries,
+}: {
+  db: SupabaseClient;
+  refreshKey?: number;
+  onSeries: (series: SeriesModel[]) => Promise<void>;
+}) {
+  const [rows, setRows] = useState<HeldIntake[]>([]);
+  const [busy, setBusy] = useState<string | null>(null);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const load = useCallback(async () => {
+    setRows(await heldIntakes(db).catch(() => []));
+  }, [db]);
+  useEffect(() => {
+    void load();
+  }, [load, refreshKey]);
+  if (!rows.length) return msg ? <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div> : null;
+
+  const open = async (h: HeldIntake) => {
+    try {
+      window.open(await supplierFileUrl(db, h.datasheetPath), '_blank', 'noopener');
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    }
+  };
+  const retry = async (h: HeldIntake) => {
+    setBusy(h.id);
+    setMsg(null);
+    try {
+      const r = await retryIntake(db, h.datasheetPath, h.supplierId);
+      setMsg({ ok: r.status === 'added', text: intakeText(r) });
+      // The new try is its own entry: clear the old one.
+      await dismissIntake(db, h.id).catch(() => undefined);
+      await load();
+      if (r.status === 'added') void onSeries(r.products);
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+  const remove = async (h: HeldIntake) => {
+    setBusy(h.id);
+    try {
+      await dismissIntake(db, h.id);
+      await load();
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  return (
+    <div className="held-sheets">
+      <h3>Datasheets on hold ({rows.length})</h3>
+      <p className="muted small">
+        The reader could not tell what these are for, so nothing was added. Open the file to see why. If it is the wrong file, remove it and upload the right one.
+      </p>
+      {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
+      <div className="table-wrap">
+        <table className="bom">
+          <thead>
+            <tr>
+              <th>File</th>
+              <th>Why it is held</th>
+              <th />
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map((h) => (
+              <tr key={h.id}>
+                <td className="small">
+                  <button className="link" onClick={() => void open(h)}>
+                    {h.datasheetPath.replace(/^[^/]*\/\d+-/, '')}
+                  </button>
+                  {h.supplierName && <div className="muted">{h.supplierName}</div>}
+                  {h.sheetProduct && (
+                    <div className="muted">
+                      Looks like: {SHEET_NAMES[h.sheetProduct] ?? h.sheetProduct}
+                      {h.brand ? `, ${h.brand}` : ''}
+                      {h.models.length ? ` (${h.models.slice(0, 6).join(', ')}${h.models.length > 6 ? '…' : ''})` : ''}
+                    </div>
+                  )}
+                </td>
+                <td className="small">{h.reason}</td>
+                <td className="row">
+                  <button className="small" disabled={!!busy} onClick={() => void retry(h)}>
+                    {busy === h.id ? 'Reading…' : 'Read again'}
+                  </button>
+                  <button className="link danger" disabled={!!busy} onClick={() => void remove(h)}>
+                    Remove
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
   );
 }

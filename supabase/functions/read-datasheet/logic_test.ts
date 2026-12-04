@@ -1,5 +1,5 @@
 // deno test supabase/functions/read-datasheet/logic_test.ts
-import { modelKey, readOutcome, seriesModels } from './logic.ts';
+import { intakeDecision, modelKey, readOutcome, seriesModels } from './logic.ts';
 import type { PanelExtraction } from '../../../packages/datasheet-reader/src/schema.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -90,4 +90,25 @@ Deno.test('a note with another value gives a Use this suggestion', () => {
   assert(notes[0]?.suggest?.field === 'vocV' && notes[0].suggest.value === 49.1, 'Voc suggestion in engine field names');
   assert(notes[1]?.suggest?.value === -0.27, 'negative suggestions kept');
   assert(notes[2] && !notes[2].suggest, 'no suggestion when the value is 0');
+});
+
+const deyeId = {
+  sheet_product: 'inverter' as const,
+  brand: ' Deye ',
+  models: ['SUN-7K-SG06LP1-EU-CM3', 'SUN-7.6K-SG06LP1-EU-CM3', 'SUN-7K-SG06 LP1-EU-CM3'],
+  sure: true,
+  notes: [],
+};
+
+Deno.test('a clear sheet adds each model once', () => {
+  const d = intakeDecision(deyeId);
+  assert(!d.hold && d.type === 'inverter' && d.brand === 'Deye' && d.models.length === 2, JSON.stringify(d));
+});
+
+Deno.test('an unclear or wrong sheet is held, never guessed', () => {
+  assert(intakeDecision({ ...deyeId, sheet_product: 'other' }).hold, 'not a datasheet');
+  assert(intakeDecision({ ...deyeId, brand: '' }).hold, 'no brand');
+  assert(intakeDecision({ ...deyeId, models: [] }).hold, 'no models');
+  const d = intakeDecision({ ...deyeId, sure: false, notes: ['Page 2 is cut off.'] });
+  assert(d.hold && d.reason.includes('Page 2 is cut off.'), 'not sure, with the reason');
 });

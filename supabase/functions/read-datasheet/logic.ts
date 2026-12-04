@@ -3,7 +3,7 @@
 
 // Generated bundle of packages/solar-engine (npm run bundle:edge -w @armino4/solar-engine).
 import * as engineJs from '../_shared/solar-engine.js';
-import { toReading, toReadingField, type DatasheetExtraction, type ReaderNote } from '../../../packages/datasheet-reader/src/schema.ts';
+import { toReading, toReadingField, type DatasheetExtraction, type DatasheetIdentity, type ReaderNote } from '../../../packages/datasheet-reader/src/schema.ts';
 import type { DatasheetItemType, DatasheetReading, SpecFromReading, SpecIdentity, SpecProblem } from '../../../packages/solar-engine/src/datasheet-reading.ts';
 
 interface EngineApi {
@@ -89,4 +89,34 @@ export function seriesModels(product: { brand: string; model: string }, x: Datas
     out.push(m);
   }
   return out.length >= 2 && out.length <= MAX_SERIES_MODELS ? out : null;
+}
+
+/** What to do with a file sent without type, brand or model (datasheet intake, migration 58). */
+export type IntakeDecision =
+  | { hold: false; type: DatasheetItemType; brand: string; models: string[] }
+  | { hold: true; reason: string };
+
+/**
+ * Add the models only when the reader is sure what the sheet is, the brand and the model codes; otherwise hold
+ * the file for the ARMINO4 team instead of guessing.
+ */
+export function intakeDecision(x: DatasheetIdentity): IntakeDecision {
+  const notes = (x.notes ?? []).map((n) => n.trim()).filter(Boolean).join(' ');
+  const why = (r: string) => ({ hold: true as const, reason: (notes ? `${r} ${notes}` : r).slice(0, 500) });
+  if (x.sheet_product === 'other') return why('This is not a panel, inverter or battery datasheet.');
+  const brand = (x.brand ?? '').replace(/\s+/g, ' ').trim();
+  if (brand.length < 2) return why('The brand is not printed clearly on the sheet.');
+  const seen = new Set<string>();
+  const models: string[] = [];
+  for (const raw of x.models ?? []) {
+    const m = raw.replace(/\s+/g, ' ').trim();
+    const k = modelKey(brand, m);
+    if (m.length < 3 || m.length > 120 || k.length < 3 || seen.has(k)) continue;
+    seen.add(k);
+    models.push(m);
+  }
+  if (!models.length) return why('No model code is printed clearly on the sheet.');
+  if (models.length > MAX_SERIES_MODELS) return why(`The sheet lists ${models.length} models; add them a few at a time.`);
+  if (!x.sure) return why('The reader was not sure what this sheet is.');
+  return { hold: false, type: x.sheet_product, brand, models };
 }

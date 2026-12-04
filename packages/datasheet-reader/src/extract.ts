@@ -1,7 +1,7 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import type { DatasheetItemType } from '../../solar-engine/src/datasheet-reading.ts';
-import { SCHEMAS, type DatasheetExtraction } from './schema.ts';
+import { IdentifySchema, SCHEMAS, type DatasheetExtraction, type DatasheetIdentity } from './schema.ts';
 
 export const DATASHEET_MODEL = 'claude-opus-5-5';
 
@@ -92,6 +92,48 @@ export async function extractDatasheet(client: Anthropic, product: DatasheetProd
   if (!response.parsed_output) throw new DatasheetUnreadableError('Could not read structured values from the datasheet.');
   return {
     parsed: response.parsed_output as DatasheetExtraction,
+    model: response.model ?? DATASHEET_MODEL,
+    inputTokens: response.usage?.input_tokens ?? 0,
+    outputTokens: response.usage?.output_tokens ?? 0,
+  };
+}
+
+const IDENTIFY_SYSTEM = `You sort equipment datasheets for a Philippine solar installer's design tool. Someone uploaded a file without
+saying what it is. Say what kind of product the sheet is for, the brand, and every model it covers, exactly as printed.
+Never guess: if the kind, brand or a model code is not clearly printed, set sure to false and say why in notes.
+Only panels, inverters and batteries for solar systems count; anything else (cables, breakers, mounting, brochures
+without a technical table) is "other".`;
+
+export interface DatasheetIdentifyRead {
+  parsed: DatasheetIdentity;
+  model: string;
+  inputTokens: number;
+  outputTokens: number;
+}
+
+/** Works out from the datasheet alone what product it is and which models it covers (no values yet). */
+export async function identifyDatasheet(client: Anthropic, files: DatasheetFile[]): Promise<DatasheetIdentifyRead> {
+  if (files.length === 0) throw new DatasheetUnreadableError('No datasheet file given');
+  const content: Anthropic.Beta.BetaContentBlockParam[] = files.map((f) =>
+    f.mediaType === 'application/pdf'
+      ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.base64 } }
+      : { type: 'image', source: { type: 'base64', media_type: f.mediaType, data: f.base64 } },
+  );
+  content.push({ type: 'text', text: 'What product is this datasheet for, which brand, and which models does it cover?' });
+  const response = await client.beta.messages.parse({
+    model: DATASHEET_MODEL,
+    max_tokens: 8000,
+    betas: ['server-side-fallback-2026-07-01'],
+    fallbacks: 'default',
+    system: IDENTIFY_SYSTEM,
+    output_config: { effort: 'medium', format: betaZodOutputFormat(IdentifySchema) },
+    messages: [{ role: 'user', content }],
+  });
+  if (response.stop_reason === 'refusal') throw new DatasheetRefusedError('The datasheet could not be processed (refused).');
+  if (response.stop_reason === 'max_tokens') throw new DatasheetUnreadableError('The response was cut off.');
+  if (!response.parsed_output) throw new DatasheetUnreadableError('Could not tell what the datasheet is for.');
+  return {
+    parsed: response.parsed_output as DatasheetIdentity,
     model: response.model ?? DATASHEET_MODEL,
     inputTokens: response.usage?.input_tokens ?? 0,
     outputTokens: response.usage?.output_tokens ?? 0,
