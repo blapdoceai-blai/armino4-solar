@@ -94,6 +94,11 @@ export interface SpecProblem {
   message: string;
   /** A reader note's other value for one reading field (camelCase): the review screen's "Use this" button. */
   suggest?: { field: string; value: number };
+  /**
+   * A 'check' note that means a value may be wrong (columns swapped, numbers that don't add up, another
+   * model's column): the product is not checked automatically and waits for the ARMINO4 team.
+   */
+  hold?: boolean;
 }
 
 export interface SpecFromReading<S> {

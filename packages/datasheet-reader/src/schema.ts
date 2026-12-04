@@ -217,12 +217,19 @@ export const toReadingField = (f: string) => f.replace(/_([a-z])/g, (_, c: strin
 export const IdentifySchema = z.object({
   sheet_product: z
     .enum(['panel', 'inverter', 'battery', 'other'])
-    .describe('What the sheet is for: a solar panel, a solar inverter (grid-tie or hybrid), a battery for a solar inverter, or other (not a datasheet, or another kind of product)'),
+    .describe('What the sheet is mainly for: a solar panel, a solar inverter (grid-tie or hybrid), a battery for a solar inverter, or other (not a datasheet, or another kind of product). A sheet with several kinds: the main one; each model says its own kind'),
   brand: z.string().describe('The manufacturer brand as printed (e.g. "Deye", "JA Solar"). Empty if not printed'),
   models: z
-    .array(z.string())
+    .array(
+      z.object({
+        code: z.string().describe('The full model code without line breaks'),
+        product: z
+          .enum(['panel', 'inverter', 'battery', 'other'])
+          .describe('What this model is: on a sheet with inverters and batteries together, each model gets its own kind'),
+      }),
+    )
     .describe(
-      'Every model the sheet has its own column or row for, as its full code without line breaks; expand shorthand ("SUN-7/7.6/8K-SG06LP1" -> "SUN-7K-SG06LP1", "SUN-7.6K-SG06LP1", "SUN-8K-SG06LP1"; "JAM66D45 610-630/LB" in 5 W steps -> each wattage as its own code). Empty if none is printed',
+      'Every model the sheet has its own column or row for; expand shorthand ("SUN-7/7.6/8K-SG06LP1" -> "SUN-7K-SG06LP1", "SUN-7.6K-SG06LP1", "SUN-8K-SG06LP1"; "JAM66D45 610-630/LB" in 5 W steps -> each wattage as its own code). Empty if none is printed',
     ),
   sure: z.boolean().describe('True only if the product kind, the brand and every model code are clearly printed on the sheet'),
   notes: z.array(z.string()).describe('Plain sentences on anything unclear (cut off, unreadable, several products). Empty if none'),

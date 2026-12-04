@@ -30,7 +30,7 @@ import {
 import { SameFileNotice, SameModelNotice, useSameModel } from '../screens/DuplicateNotice';
 import { SupplierClaims } from './SupplierClaims';
 import { DatasheetReviewList, intakeText } from '../screens/DatasheetReview';
-import { intakeDatasheet, readSeries, seriesToRead, type SeriesModel } from '../cloud/datasheets';
+import { intakeDatasheet, readSeries, seriesReadText, seriesToRead, type SeriesModel } from '../cloud/datasheets';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blank: SupplierDetails = { name: '', address: '', contact: '', phone: '', email: '', tin: '', website: '', fullName: '' };
@@ -189,7 +189,7 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
             supplierId={supplier.id}
             openId={openProduct}
             title="My products"
-            intro="Panels, inverters and batteries you added. We read each datasheet automatically; please compare the values with your datasheet and mark them checked. Installers see a product once our team approves it, with a warning until its specs are checked."
+            intro="Panels, inverters and batteries you added. We read each datasheet and check the values automatically: when every value passes, the product is ready for installers at once. Anything that doesn't add up waits for our team. Nothing for you to mark."
           />
         )}
         {view === 'add' && (
@@ -511,9 +511,11 @@ function AddProduct({
       return;
     }
     setMsg({ ok: true, text: `${head} Reading the values… (about a minute)` });
-    await readSeries(db, r.products, (d, t) => setMsg({ ok: true, text: `${head} Reading the values: ${d} of ${t} done…` }));
-    if (!theirs.length) onAdded(mine.length === 1 ? mine[0]!.id : null, true);
-    else setMsg({ ok: true, text: `${head} Check the new ones under My products, and add your price to the others in your Price list.` });
+    const rr = await readSeries(db, r.products, (d, t) => setMsg({ ok: true, text: `${head} Reading the values: ${d} of ${t} done…` }));
+    setMsg({
+      ok: rr.failed.length === 0,
+      text: `${head} ${seriesReadText(rr)}${theirs.length ? ' Add your price to the others in your Price list.' : ' Add your prices in your Price list.'}`,
+    });
   };
 
   const sendOther = async (allowSameFile: boolean) => {

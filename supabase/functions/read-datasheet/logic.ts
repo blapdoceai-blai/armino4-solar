@@ -18,6 +18,11 @@ export interface ReadOutcome {
   /** Null when a required value is missing or the file isn't a datasheet for this product. */
   spec: Record<string, unknown> | null;
   problems: SpecProblem[];
+  /**
+   * The automatic check (Billy 2026-12-04): nothing missing, nothing impossible, no note that a value may be
+   * wrong and the exact model on the sheet. True = ready for designs without anyone marking it checked.
+   */
+  autoOk: boolean;
 }
 
 const KIND_NAME: Record<string, string> = { panel: 'a panel', inverter: 'an inverter', battery: 'a battery' };
@@ -41,6 +46,7 @@ export function readOutcome(type: DatasheetItemType, product: { brand: string; m
     problems.push({
       field: 'model',
       level: 'check',
+      hold: true,
       message: `The sheet doesn't list ${product.model} exactly${x.model_on_sheet ? ` (closest: ${x.model_on_sheet})` : ''}. Check the values are for this model.`,
     });
   if (x.column_used) problems.push({ field: 'model', level: 'check', message: `Values read from: ${x.column_used}.` });
@@ -53,7 +59,8 @@ export function readOutcome(type: DatasheetItemType, product: { brand: string; m
     problems.push(p);
   }
   problems.push(...built.problems);
-  return { reading, spec: x.is_datasheet_for_this_type ? built.spec : null, problems };
+  const spec = x.is_datasheet_for_this_type ? built.spec : null;
+  return { reading, spec, problems, autoOk: spec != null && !problems.some((p) => p.level !== 'check' || p.hold) };
 }
 
 /** Same as catalog_model_key() in migration 54: model code without brand, spaces, punctuation, "(specs unverified)" or a trailing "12 kW". */
@@ -93,30 +100,39 @@ export function seriesModels(product: { brand: string; model: string }, x: Datas
 
 /** What to do with a file sent without type, brand or model (datasheet intake, migration 58). */
 export type IntakeDecision =
-  | { hold: false; type: DatasheetItemType; brand: string; models: string[] }
+  | { hold: false; type: DatasheetItemType; brand: string; models: string[]; types: DatasheetItemType[] }
   | { hold: true; reason: string };
 
 /**
  * Add the models only when the reader is sure what the sheet is, the brand and the model codes; otherwise hold
- * the file for the ARMINO4 team instead of guessing.
+ * the file for the ARMINO4 team instead of guessing. Each model keeps its own kind (an inverter and its battery
+ * on one sheet); models that are neither a panel, inverter nor battery are left out.
  */
 export function intakeDecision(x: DatasheetIdentity): IntakeDecision {
   const notes = (x.notes ?? []).map((n) => n.trim()).filter(Boolean).join(' ');
   const why = (r: string) => ({ hold: true as const, reason: (notes ? `${r} ${notes}` : r).slice(0, 500) });
-  if (x.sheet_product === 'other') return why('This is not a panel, inverter or battery datasheet.');
   const brand = (x.brand ?? '').replace(/\s+/g, ' ').trim();
-  if (brand.length < 2) return why('The brand is not printed clearly on the sheet.');
   const seen = new Set<string>();
   const models: string[] = [];
+  const types: DatasheetItemType[] = [];
   for (const raw of x.models ?? []) {
-    const m = raw.replace(/\s+/g, ' ').trim();
+    const m = (raw.code ?? '').replace(/\s+/g, ' ').trim();
+    const t = ITEM_TYPES.includes(raw.product as DatasheetItemType) ? (raw.product as DatasheetItemType) : null;
     const k = modelKey(brand, m);
-    if (m.length < 3 || m.length > 120 || k.length < 3 || seen.has(k)) continue;
+    if (!t || m.length < 3 || m.length > 120 || k.length < 3 || seen.has(k)) continue;
     seen.add(k);
     models.push(m);
+    types.push(t);
   }
+  if (x.sheet_product === 'other') return why('This is not a panel, inverter or battery datasheet.');
+  if (brand.length < 2) return why('The brand is not printed clearly on the sheet.');
   if (!models.length) return why('No model code is printed clearly on the sheet.');
   if (models.length > MAX_SERIES_MODELS) return why(`The sheet lists ${models.length} models; add them a few at a time.`);
   if (!x.sure) return why('The reader was not sure what this sheet is.');
-  return { hold: false, type: x.sheet_product, brand, models };
+  // The main kind: the sheet's own, else the most common among the models.
+  const count = (t: DatasheetItemType) => types.filter((y) => y === t).length;
+  const main = ITEM_TYPES.includes(x.sheet_product as DatasheetItemType) && count(x.sheet_product as DatasheetItemType) > 0
+    ? (x.sheet_product as DatasheetItemType)
+    : [...ITEM_TYPES].sort((p, q) => count(q) - count(p))[0]!;
+  return { hold: false, type: main, brand, models, types };
 }

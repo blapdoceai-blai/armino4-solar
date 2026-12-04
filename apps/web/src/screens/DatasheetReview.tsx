@@ -12,6 +12,9 @@ import {
   productName,
   readDatasheetFull,
   readSeries,
+  seriesReadText,
+  autoCheckBlockers,
+  autoCheckItem,
   replaceDatasheet,
   reviewQueue,
   saveSpecs,
@@ -89,8 +92,9 @@ const REVIEW_TEXT: Record<ReviewItem['specsReview'], [string, string]> = {
 };
 
 /** Status pill: a supplier's check waits for the ARMINO4 team (migration 55). */
-function reviewText(it: Pick<ReviewItem, 'specsReview' | 'checkedAs'>): [string, string] {
-  if (it.specsReview === 'unverified' && it.checkedAs === 'supplier') return ['Supplier checked: waiting for the ARMINO4 team', 'warn'];
+function reviewText(it: Pick<ReviewItem, 'specsReview' | 'checkedAs'>, team = true): [string, string] {
+  if (it.specsReview === 'checked' && it.checkedAs === 'auto') return ['Checked automatically', 'pass'];
+  if (it.specsReview === 'unverified') return [team ? 'Needs a look' : 'Waiting for the ARMINO4 team', 'warn'];
   return REVIEW_TEXT[it.specsReview];
 }
 
@@ -168,18 +172,32 @@ export function DatasheetReviewList({
       setSeries({ ok: true, text: head });
       await load();
       if (!seriesToRead(s).length) return;
-      const failed = await readSeries(db, s, (d, t) => setSeries({ ok: true, text: `${head} Reading each one from its own column: ${d} of ${t} done… (about a minute each)` }));
+      const r = await readSeries(db, s, (d, t) => setSeries({ ok: true, text: `${head} Reading each one from its own column: ${d} of ${t} done… (about a minute each)` }));
       await load();
-      setSeries(
-        failed.length
-          ? { ok: false, text: `${head} ${failed.length} could not be read (${failed.map((f) => f.model).join(', ')}). Open it and read again, or type the values in.` }
-          : { ok: true, text: `${head} All read. Check each one's values.` },
-      );
+      setSeries({ ok: r.failed.length === 0, text: `${head} ${seriesReadText(r)}` });
     },
     [db, load],
   );
 
   const [heldKey, setHeldKey] = useState(0);
+  // The team runs the automatic check on products read before it existed (no new read, no cost).
+  const [autoBusy, setAutoBusy] = useState(false);
+  const runAutoCheck = async () => {
+    if (!items) return;
+    setAutoBusy(true);
+    setErr(null);
+    let ok = 0;
+    const todo = items.filter((x) => x.specsReview === 'unverified');
+    try {
+      for (const it of todo) if (await autoCheckItem(db, it)) ok++;
+      setSeries({ ok: true, text: `${ok} of ${todo.length} passed every rule and are checked automatically. The rest need a look: open each to see why.` });
+      await load();
+    } catch (e) {
+      setErr((e as Error).message);
+    } finally {
+      setAutoBusy(false);
+    }
+  };
   const current = items?.find((x) => x.id === open) ?? null;
   return (
     <section className="card">
@@ -191,6 +209,14 @@ export function DatasheetReviewList({
         <TeamAddProduct db={db} suppliers={suppliers} onSeries={runSeries} onHeld={() => setHeldKey((k) => k + 1)} />
       )}
       {(team || supplierId) && !current && <HeldDatasheets db={db} refreshKey={heldKey} onSeries={runSeries} />}
+      {team && !current && items && items.some((x) => x.specsReview === 'unverified') && (
+        <div className="row small">
+          <button className="ghost small" disabled={autoBusy} onClick={() => void runAutoCheck()}>
+            {autoBusy ? 'Checking…' : 'Check the values automatically'}
+          </button>
+          <span className="muted">Products read before the automatic check: those whose values pass every rule become ready; the rest stay here for you.</span>
+        </div>
+      )}
       {!items && !err && <p className="muted">Loading…</p>}
       {items && items.length === 0 && <p className="muted small">Nothing to check.</p>}
       {items && !current && (
@@ -207,7 +233,8 @@ export function DatasheetReviewList({
             </thead>
             <tbody>
               {items.map((it) => {
-                const [text, cls] = reviewText(it);
+                const [text, cls] = reviewText(it, !!team);
+                const why = it.specsReview !== 'checked' && it.lastReadStatus !== 'failed' ? autoCheckBlockers(it)[0] : undefined;
                 return (
                   <tr key={it.id}>
                     <td>
@@ -220,7 +247,7 @@ export function DatasheetReviewList({
                     <td>
                       <span className={`pill ${cls}`}>{text}</span>
                       {it.lastReadStatus === 'failed' && <div className="small danger">Last read failed</div>}
-                      {wrongFile(it.problems) && <div className="small danger">Wrong file</div>}
+                      {wrongFile(it.problems) ? <div className="small danger">Wrong file</div> : why && <div className="small muted">{why.message}</div>}
                     </td>
                     <td className="small">{it.status === 'pending' ? 'Waiting for the ARMINO4 team' : 'Approved'}</td>
                     <td>
@@ -321,7 +348,7 @@ function SpecReview({
         }
         return read();
       },
-      'New datasheet uploaded and read. Check the values.',
+      'New datasheet uploaded and read.',
     );
   };
 
@@ -351,7 +378,8 @@ function SpecReview({
 
   const fields = FIELDS[item.type];
   const mppts = (r.mppts as MpptReading[] | null) ?? null;
-  const [text, cls] = reviewText(item);
+  const [text, cls] = reviewText(item, team);
+  const blockers = useMemo(() => (item.specsReview === 'checked' ? [] : autoCheckBlockers(item)), [item]);
 
   return (
     <div className="spec-review">
@@ -399,9 +427,26 @@ function SpecReview({
           )}
         </div>
         <div className="spec-review-form">
+          {item.specsReview === 'checked' && item.checkedAs === 'auto' && (
+            <div className="banner pass small">
+              Checked automatically: every value passed the safety rules (Vmp below Voc, Imp below Isc, MPPT range inside the max DC voltage, battery voltage class,
+              nothing missing, this model's own column). Ready for designs, nothing to do.
+            </div>
+          )}
+          {item.specsReview !== 'checked' && blockers.length > 0 && !wrong && (
+            <div className="banner warn small">
+              {team ? 'Why this needs you:' : 'Waiting for the ARMINO4 team, because:'}
+              <ul>
+                {blockers.slice(0, 5).map((b, i) => (
+                  <li key={i}>{b.message}</li>
+                ))}
+              </ul>
+            </div>
+          )}
           <p className="small">
-            Compare every value with the datasheet. The safety checks (string voltage in the cold, MPPT range, current per MPPT, battery voltage) run on these
-            numbers.
+            {team
+              ? 'Compare these values with the datasheet. The safety checks (string voltage in the cold, MPPT range, current per MPPT, battery voltage) run on these numbers.'
+              : 'The values we read from your datasheet. Nothing to mark: we check them automatically, and our team looks at anything that does not add up. If a value is wrong, correct it and save.'}
           </p>
           {wrong && (
             <div className="banner fail">
@@ -533,6 +578,7 @@ function SpecReview({
           {fieldProblems.some((p) => p.level === 'missing') && <div className="banner fail small">Fill in the values marked in red. Designs can't use this product until then.</div>}
           {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
           <div className="row">
+            {team && (
             <button
               className="primary"
               disabled={!!busy || !canCheck}
@@ -547,17 +593,20 @@ function SpecReview({
                 )
               }
             >
-              {busy === 'check' ? 'Saving…' : team ? 'Values match the datasheet: mark checked' : 'Values match the datasheet: send to the ARMINO4 team'}
+              {busy === 'check' ? 'Saving…' : 'Values match the datasheet: mark checked'}
             </button>
+            )}
             <button
               className="ghost"
               disabled={!!busy || !built.spec || !dirty}
-              onClick={() => act('save', () => saveSpecs(db, item, reading, false), 'Saved, still marked not checked.')}
+              onClick={() =>
+                act('save', () => saveSpecs(db, item, reading, false), team ? 'Saved, still marked not checked.' : 'Saved. Our team checks your corrections.')
+              }
             >
-              Save without checking
+              {team ? 'Save without checking' : 'Save my corrections'}
             </button>
             {item.datasheetPath && (
-              <button className="ghost" disabled={!!busy} onClick={() => act('read', read, 'Read again. Check the new values.')}>
+              <button className="ghost" disabled={!!busy} onClick={() => act('read', read, 'Read again.')}>
                 {busy === 'read' ? 'Reading the datasheet… (about a minute)' : 'Read the datasheet again'}
               </button>
             )}

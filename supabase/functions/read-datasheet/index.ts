@@ -35,6 +35,9 @@ const MAX_BYTES = 10 * 1024 * 1024;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
+// Provided to every Supabase function: used only to mark specs checked automatically.
+const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
+const serviceDb = serviceKey ? createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false } }) : null;
 const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 
 /** The API's error text without the request id noise, short enough for the review screen. */
@@ -130,7 +133,15 @@ Deno.serve(async (req) => {
     return json({ specs, reading: o.reading, problems: o.problems, extraction: extraction.parsed, series: split });
   }
 
-  return json({ specs, reading: o.reading, problems: o.problems, extraction: extraction.parsed });
+  // Every rule passed: checked automatically, ready for designs with no button (migration 59). Uses the service
+  // key, so a signed-in person can't mark their own values checked; anything else waits for the ARMINO4 team.
+  let autoChecked = false;
+  if (o.autoOk && serviceDb) {
+    const { data: checked, error: aErr } = await serviceDb.rpc('auto_check_datasheet_specs', { p_item: itemId });
+    if (aErr) console.error('read-datasheet: automatic check not saved', aErr.message);
+    autoChecked = !aErr && checked != null;
+  }
+  return json({ specs, reading: o.reading, problems: o.problems, extraction: extraction.parsed, auto_checked: autoChecked });
 });
 
 type Db = ReturnType<typeof createClient>;
@@ -154,10 +165,10 @@ async function intake(db: Db, body: { datasheet_path?: unknown; supplier_id?: un
   const mediaType = MEDIA[ext] ?? (Object.values(MEDIA).includes(blob.type as DatasheetMediaType) ? (blob.type as DatasheetMediaType) : null);
   if (!mediaType) return json({ error: 'Use a PDF, PNG or JPG datasheet' }, 415);
 
-  const save = (status: 'added' | 'held' | 'failed', fields: { type?: string; brand?: string; models?: string[]; reason?: string; inTok?: number; outTok?: number }) =>
+  const save = (status: 'added' | 'held' | 'failed', fields: { type?: string; brand?: string; models?: string[]; types?: string[]; reason?: string; inTok?: number; outTok?: number }) =>
     db.rpc('datasheet_intake_save', {
       p_path: path, p_supplier: supplier, p_status: status, p_type: fields.type ?? null, p_brand: fields.brand ?? null,
-      p_models: fields.models ?? [], p_reason: fields.reason ?? null, p_note: note, p_input_tokens: fields.inTok ?? null, p_output_tokens: fields.outTok ?? null,
+      p_models: fields.models ?? [], p_types: fields.types ?? null, p_reason: fields.reason ?? null, p_note: note, p_input_tokens: fields.inTok ?? null, p_output_tokens: fields.outTok ?? null,
     });
 
   let read;
@@ -179,11 +190,11 @@ async function intake(db: Db, body: { datasheet_path?: unknown; supplier_id?: un
   const d = intakeDecision(x);
   const tokens = { inTok: read.inputTokens, outTok: read.outputTokens };
   if (d.hold) {
-    const { error } = await save('held', { type: x.sheet_product, brand: x.brand, models: x.models.slice(0, 40), reason: d.reason, ...tokens });
+    const { error } = await save('held', { type: x.sheet_product, brand: x.brand, models: x.models.slice(0, 40).map((m) => m.code), types: x.models.slice(0, 40).map((m) => m.product), reason: d.reason, ...tokens });
     if (error) return json({ error: error.message }, 400);
-    return json({ intake: { status: 'held', reason: d.reason, type: x.sheet_product, brand: x.brand, models: x.models, products: [] } });
+    return json({ intake: { status: 'held', reason: d.reason, type: x.sheet_product, brand: x.brand, models: x.models.map((m) => m.code), products: [] } });
   }
-  const { data, error } = await save('added', { type: d.type, brand: d.brand, models: d.models, ...tokens });
+  const { data, error } = await save('added', { type: d.type, brand: d.brand, models: d.models, types: d.types, ...tokens });
   if (error) return json({ error: error.message }, 400);
   const products = ((data ?? []) as { id: string; model: string; action: string }[]).map((r) => ({ id: r.id, model: r.model, action: r.action }));
   return json({ intake: { status: 'added', type: d.type, brand: d.brand, models: d.models, products } });
