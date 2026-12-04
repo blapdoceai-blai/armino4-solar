@@ -83,3 +83,18 @@ select public.t_expect_error($q$select public.team_add_product('panel', 'Acme', 
 select public.t_expect_error($q$insert into storage.objects (bucket_id, name) values ('supplier-files', 'armino4/evil.pdf')$q$, 'an installer cannot upload into the team folder');
 select public.t_expect((select count(*) from storage.objects where name like 'armino4/%') = 0, 'an installer cannot see team files');
 select public.t_expect((select (specs ->> 'specsUnverified')::boolean from public.catalog_items where id = (select id from t)), 'installers get the team''s product, flagged unverified');
+
+-- ---------------------------------------------------------------- migration 52: no doubled tags
+reset role;
+\ir ../migrations/20261204000052_clean_product_names.sql
+\ir ../migrations/20261204000052_clean_product_names.sql
+update public.catalog_items set brand = 'Deye', model = 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)' where id = (select id from deye);
+set role authenticated;
+select set_config('request.jwt.claim.sub', 'ad000000-0000-0000-0000-000000000001', false);
+select public.t_expect((select model from public.datasheet_read_target((select id from deye))) = 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW', 'the reader looks for the model without the old tag');
+select public.save_datasheet_specs((select id from deye), '{}',
+  '{"phase":"single","acKw":8,"mpptCount":2,"inputsPerMppt":1,"mpptRangeV":[125,425],"maxDcV":500,"maxInputCurrentPerMpptA":26,"maxIscPerMpptA":34,"maxPvKwp":10.4}', '[]', false) ->> 'model' as m \gset
+select public.t_expect(:'m' = 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW (specs unverified)', 'unchecked specs carry the tag once');
+select public.save_datasheet_specs((select id from deye), '{}',
+  '{"phase":"single","acKw":8,"mpptCount":2,"inputsPerMppt":1,"mpptRangeV":[125,425],"maxDcV":500,"maxInputCurrentPerMpptA":26,"maxIscPerMpptA":34,"maxPvKwp":10.4}', '[]', true) ->> 'model' as m \gset
+select public.t_expect(:'m' = 'Deye SUN-8K-SG02LP1-EU-AM2 8 kW', 'checked specs drop the tag');
