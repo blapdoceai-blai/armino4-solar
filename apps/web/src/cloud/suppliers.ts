@@ -376,20 +376,78 @@ export const safeFileName = (name: string) =>
     .replace(/^-|-$/g, '')
     .slice(-80) || 'datasheet';
 
+/**
+ * A product already in the list (migration 56): the same model code, or a product using the same datasheet
+ * file. Same model = adding is refused; same file = a warning (one series sheet covers several models).
+ */
+export interface DuplicateProduct {
+  id: string;
+  type: CatalogType;
+  name: string;
+  status: 'approved' | 'pending' | 'rejected';
+  specsReview: 'none' | 'unverified' | 'checked';
+  match: 'model' | 'file';
+}
+
+export async function findDuplicates(db: SupabaseClient, brand: string, model: string, datasheetPath: string | null = null): Promise<DuplicateProduct[]> {
+  const rows = await rpc<Record<string, unknown>[]>(db, 'find_duplicate_products', { p_brand: brand.trim(), p_model: model.trim(), p_datasheet_path: datasheetPath });
+  return (rows ?? []).map((r) => ({
+    id: r.id as string,
+    type: r.type as CatalogType,
+    name: String(r.name ?? ''),
+    status: r.status as DuplicateProduct['status'],
+    specsReview: r.specs_review as DuplicateProduct['specsReview'],
+    match: r.match as DuplicateProduct['match'],
+  }));
+}
+
+/** The uploaded datasheet is the same file another product already uses; nothing was added. */
+export class SameDatasheetError extends Error {
+  constructor(public readonly products: DuplicateProduct[]) {
+    super(`This datasheet is already uploaded for ${products.map((p) => p.name).join(', ')}.`);
+  }
+}
+
+/** One line per duplicate for the add forms. */
+export function duplicateText(d: DuplicateProduct): string {
+  const state = d.status === 'pending' ? ' (waiting for the ARMINO4 team)' : d.specsReview === 'checked' ? ' (specs checked)' : '';
+  return `${d.name}${state}`;
+}
+
+/**
+ * Uploads the datasheet and, unless `allowSameFile`, stops with SameDatasheetError (upload removed) when the
+ * same file is already used by another product.
+ */
+export async function uploadCheckedDatasheet(
+  db: SupabaseClient,
+  folder: string,
+  file: File,
+  who: { brand: string; model: string; except?: string },
+  allowSameFile: boolean,
+): Promise<string> {
+  const bad = datasheetProblem(file);
+  if (bad) throw new Error(bad);
+  const path = `${folder}/${Date.now()}-${safeFileName(file.name)}`;
+  const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  if (up.error) throw new Error(up.error.message);
+  if (!allowSameFile) {
+    const same = (await findDuplicates(db, who.brand, who.model, path).catch(() => [])).filter((d) => d.match === 'file' && d.id !== who.except);
+    if (same.length) {
+      await db.storage.from(SUPPLIER_FILES_BUCKET).remove([path]);
+      throw new SameDatasheetError(same);
+    }
+  }
+  return path;
+}
+
 export async function submitProduct(
   db: SupabaseClient,
   supplierId: string,
   p: { type: CatalogType; brand: string; model: string; note: string },
   file: File | null,
+  allowSameFile = false,
 ): Promise<string> {
-  let path: string | null = null;
-  if (file) {
-    const bad = datasheetProblem(file);
-    if (bad) throw new Error(bad);
-    path = `${supplierId}/${Date.now()}-${safeFileName(file.name)}`;
-    const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
-    if (up.error) throw new Error(up.error.message);
-  }
+  const path = file ? await uploadCheckedDatasheet(db, supplierId, file, p, allowSameFile) : null;
   try {
     return await rpc<string>(db, 'submit_supplier_product', { p_type: p.type, p_brand: p.brand, p_model: p.model, p_datasheet_path: path, p_note: p.note.trim() || null });
   } catch (e) {
