@@ -395,7 +395,7 @@ async function staffAction(req: Request, url: string, admin: SupabaseClient, act
       (i) => engine.buildQuoteDocument(i) as any,
       // deno-lint-ignore no-explicit-any
       (a) => engine.proposalStory(a as any) as any,
-      { settings, service: serviceTermsFrom(co?.service_terms) },
+      { settings, service: serviceTermsFrom(co?.service_terms), cards: (f) => engine.equipmentCards(f) },
     );
     if (typeof content === 'string') return json({ error: content }, 409);
 

@@ -32,6 +32,8 @@ export interface ProposalOption {
   checks?: { status: string; message: string }[];
   /** Doc 07 client price breakdown, payment milestones and maintenance plan (engine clientPricing). */
   pricing?: J;
+  /** Doc 08 §7: panels / inverter / battery cards with warranty and badges (engine equipmentCards), since 2026-12-04. */
+  cards?: J[];
 }
 
 /** Doc 08 §10: the installer's service promise, frozen with the proposal. */
@@ -95,7 +97,7 @@ export function buildProposalContent(
   build: (input: J) => QuoteDocument,
   /** Doc 08: the engine's proposalStory for one option (absent: a version 1 proposal). */
   story?: (args: J) => J,
-  extra: { settings?: J; service?: ServiceTerms | null } = {},
+  extra: { settings?: J; service?: ServiceTerms | null; cards?: (facts: J) => J[] } = {},
 ): ProposalContent | string {
   const opts = (Array.isArray(input.options) ? input.options : []) as { label: string; designId: string }[];
   const selected = String(input.selected);
@@ -128,6 +130,20 @@ export function buildProposalContent(
         ...(financing && financing.length ? { financing } : {}),
         warranties: d.warranties,
         assumptions: d.assumptions,
+        // Doc 08 §7: equipment cards with badges, only from the catalog facts saved with the option.
+        ...(story && extra.cards && isObj(opt.facts)
+          ? {
+              cards: extra.cards({
+                ...(opt.facts as J),
+                panels: Number(opt.panels ?? 0),
+                kWp: Number(opt.kWp ?? 0),
+                batteryCount: Number(opt.batteryCount ?? 0),
+                batteryKwh: Number(opt.batteryKwh ?? 0),
+                checks: Array.isArray(opt.checks) ? opt.checks : [],
+                warranties: d.warranties,
+              }),
+            }
+          : {}),
         // Doc 07 turnkey pricing (client categories, milestones, maintenance) once the quote uses it.
         ...((d as J).clientPricing ? { pricing: (d as J).clientPricing } : {}),
         ...(story

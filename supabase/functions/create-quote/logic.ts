@@ -48,6 +48,7 @@ interface EngineApi {
   /** Doc 08 (proposal function). */
   parseProposalSettings(x: unknown, base?: unknown): Json | string;
   proposalStory(input: unknown): Json;
+  equipmentCards(facts: unknown): Json[];
   parsePricingTerms(x: unknown): unknown;
 }
 export const engine = engineJs as unknown as EngineApi;
@@ -175,6 +176,16 @@ export function imageKind(b: Uint8Array): 'png' | 'jpg' | null {
   return null;
 }
 
+/** Whole positive warranty years from catalog specs, only the keys that have one. */
+function years(specs: Json | null | undefined, ...keys: string[]): Record<string, number> {
+  const out: Record<string, number> = {};
+  for (const k of keys) {
+    const v = Number(specs?.[k]);
+    if (Number.isFinite(v) && v > 0 && v <= 40) out[k] = v;
+  }
+  return out;
+}
+
 export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, quoteNo: string): Json | string {
   const sel = rows.designs.find((d) => d.id === selectedId);
   if (!sel) return 'Design not found';
@@ -241,6 +252,12 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
           supplier: l.supplier_name,
           priceDate: l.price_date,
         })),
+      // Doc 08 §7 equipment cards (proposal badges): brand, model and datasheet warranty years.
+      facts: {
+        panel: panel ? { brand: String(panel.brand), model: String(panel.model ?? ''), watts, ...years(panel.specs, 'productWarrantyYears', 'performanceWarrantyYears') } : null,
+        inverter: inv ? { brand: String(inv.brand), model: String(inv.model ?? ''), acKw: n(inv.specs?.acKw), ...years(inv.specs, 'warrantyYears') } : null,
+        battery: bat ? { brand: String(bat.brand), model: String(bat.model ?? ''), ...years(bat.specs, 'warrantyYears') } : null,
+      },
       checks: rows.checks
         .filter((c) => c.design_id === d.id)
         .map((c) => ({

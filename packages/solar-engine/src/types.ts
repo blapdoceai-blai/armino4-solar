@@ -110,6 +110,9 @@ export interface PanelSpec {
   lengthMm: number;
   widthMm: number;
   tier1: boolean;
+  /** Datasheet product and performance (power output) warranty, years (proposal cards). */
+  productWarrantyYears?: number;
+  performanceWarrantyYears?: number;
   /** True while the values are an automatic datasheet reading nobody has checked yet (2026-12-04). */
   specsUnverified?: boolean;
 }
@@ -157,6 +160,8 @@ export interface InverterSpec {
   /** True while the values are a best reading, not checked against the datasheet or box label. */
   specsUnverified?: boolean;
   tier1OrKnownBrand: boolean;
+  /** Datasheet standard product warranty, years (proposal cards). */
+  warrantyYears?: number;
 }
 
 export interface BatterySpec {
