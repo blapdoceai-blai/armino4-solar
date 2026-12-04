@@ -5,6 +5,7 @@
  * same code so stored checks cannot be edited from the browser.
  */
 import { buildBom } from './bom-builder.js';
+import { batteryVoltageFits } from './checks.js';
 import { pickPrices, PRICE_GROUPS, totalBom, type Bom, type BomLine, type PriceEntry } from './bom.js';
 import { consumptionFromMonthlyKwh, type Consumption } from './consumption.js';
 import { rowsFromArrays } from './mounting.js';
@@ -144,7 +145,7 @@ export function chosenInverters(inverters: InverterSpec[], inverterId?: string):
 /** Inverters that suit the supply phase and the battery's voltage class (what Auto picks from). */
 export function suitableInverters(inverters: InverterSpec[], supplyPhase: SupplyPhase, battery: BatterySpec): InverterSpec[] {
   const cls = battery.nominalV <= 60 ? 'LV' : 'HV';
-  return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls);
+  return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls && batteryVoltageFits(x, battery));
 }
 
 export function computeProject(input: ProjectInput): ProjectResult {

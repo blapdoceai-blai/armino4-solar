@@ -1,4 +1,4 @@
-import { starterLoadList, batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
+import { batteryInputLabel, starterLoadList, batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
 import { applyBillsToSizing, billDrift, type BillSizing } from '../cloud/bills';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
@@ -426,8 +426,8 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
         )}
         {p.inverterId && chosenInv && !suitable.includes(chosenInv) ? (
           <div className="banner fail">
-            {chosenInv.model} is {chosenInv.phase}-phase with a {chosenInv.batteryClass ?? 'no'} battery input; this client has a {p.supplyPhase}-phase supply and a{' '}
-            {eq.battery.nominalV <= 60 ? 'low-voltage (48 V)' : 'high-voltage'} battery. The safety checks will fail until you change it.
+            {chosenInv.model} is {chosenInv.phase}-phase with {chosenInv.batteryClass ? `a ${batteryInputLabel(chosenInv)}` : 'no'} battery input; this client has a{' '}
+            {p.supplyPhase}-phase supply and a {eq.battery.nominalV} V battery. The safety checks will fail until you change it.
           </div>
         ) : null}
         <small>

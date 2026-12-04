@@ -34,6 +34,20 @@ const DEFAULT_BACKUP_LOAD_KW = 3;
  * Essential-loads backup (Billy 2026-11-30: a separate backup panel; the 100 A main stays on the grid).
  * The inverter's backup output and the batteries' discharge current must both carry the backup load.
  */
+/** The battery's nominal voltage is inside the inverter's battery range (e.g. a 24 V inverter takes 20–30 V only). */
+export function batteryVoltageFits(inv: InverterSpec, b: BatterySpec): boolean {
+  if (!inv.batteryVoltageRangeV) return true;
+  const [lo, hi] = inv.batteryVoltageRangeV;
+  return b.nominalV >= lo && b.nominalV <= hi;
+}
+
+/** "24 V" for a 20–30 V inverter input, "48 V" for 40–60 V, else the range. */
+export function batteryInputLabel(inv: InverterSpec): string {
+  if (!inv.batteryVoltageRangeV) return inv.batteryClass === 'HV' ? 'high-voltage' : '48 V';
+  const [lo, hi] = inv.batteryVoltageRangeV;
+  return hi <= 32 && lo >= 18 ? '24 V' : hi <= 70 && lo >= 36 ? '48 V' : `${lo}–${hi} V`;
+}
+
 export function backupChecks(inv: InverterSpec, a: Assumptions, battery?: BatterySpec, batteryCount = 0): CheckResult[] {
   const load = backupLoadKwOf({ backupLoadKw: a.backupLoadKw ?? DEFAULT_BACKUP_LOAD_KW, backupLoads: a.backupLoads });
   const out: CheckResult[] = [];
@@ -92,6 +106,14 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
         limit: inv.batteryClass,
         message: `${inv.model} needs a ${inv.batteryClass} battery; ${b.model} is ${bClass} ${b.nominalV} V.`,
       });
+    } else if (!batteryVoltageFits(inv, b)) {
+      push({
+        code: 'BATTERY_CLASS',
+        status: 'fail',
+        value: `${b.nominalV} V`,
+        limit: batteryInputLabel(inv),
+        message: `${inv.model} needs a ${batteryInputLabel(inv)} battery; ${b.model} is ${b.nominalV} V.`,
+      });
     } else {
       push({ code: 'BATTERY_CLASS', status: 'pass', value: `${bClass} (${b.nominalV} V)`, limit: inv.batteryClass, message: `Battery voltage class matches (${bClass}).` });
     }
@@ -103,7 +125,9 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
         status: ok ? 'pass' : 'fail',
         value: b.nominalV,
         limit: `${lo}–${hi} V`,
-        message: ok ? `Battery ${b.nominalV} V is inside the inverter's battery range.` : `Battery ${b.nominalV} V is outside ${lo}–${hi} V.`,
+        message: ok
+          ? `Battery ${b.nominalV} V is inside the inverter's battery range.`
+          : `${inv.model} takes a ${batteryInputLabel(inv)} battery (${lo}–${hi} V); ${b.model} is ${b.nominalV} V. Pick a ${batteryInputLabel(inv)} battery or another inverter.`,
       });
     }
     const listed = inv.compatibleBatteryIds.includes(b.id);

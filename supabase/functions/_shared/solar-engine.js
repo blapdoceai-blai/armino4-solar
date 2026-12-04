@@ -884,6 +884,16 @@ function proposeStrings(arrays, surfaces, panel, inv, a) {
 // src/checks.ts
 var r1 = (x) => Math.round(x * 10) / 10;
 var DEFAULT_BACKUP_LOAD_KW = 3;
+function batteryVoltageFits(inv, b2) {
+  if (!inv.batteryVoltageRangeV) return true;
+  const [lo, hi] = inv.batteryVoltageRangeV;
+  return b2.nominalV >= lo && b2.nominalV <= hi;
+}
+function batteryInputLabel(inv) {
+  if (!inv.batteryVoltageRangeV) return inv.batteryClass === "HV" ? "high-voltage" : "48 V";
+  const [lo, hi] = inv.batteryVoltageRangeV;
+  return hi <= 32 && lo >= 18 ? "24 V" : hi <= 70 && lo >= 36 ? "48 V" : `${lo}\u2013${hi} V`;
+}
 function backupChecks(inv, a, battery, batteryCount = 0) {
   const load = backupLoadKwOf({ backupLoadKw: a.backupLoadKw ?? DEFAULT_BACKUP_LOAD_KW, backupLoads: a.backupLoads });
   const out = [];
@@ -929,6 +939,14 @@ function runSafetyChecks(c) {
         limit: inv.batteryClass,
         message: `${inv.model} needs a ${inv.batteryClass} battery; ${b2.model} is ${bClass} ${b2.nominalV} V.`
       });
+    } else if (!batteryVoltageFits(inv, b2)) {
+      push({
+        code: "BATTERY_CLASS",
+        status: "fail",
+        value: `${b2.nominalV} V`,
+        limit: batteryInputLabel(inv),
+        message: `${inv.model} needs a ${batteryInputLabel(inv)} battery; ${b2.model} is ${b2.nominalV} V.`
+      });
     } else {
       push({ code: "BATTERY_CLASS", status: "pass", value: `${bClass} (${b2.nominalV} V)`, limit: inv.batteryClass, message: `Battery voltage class matches (${bClass}).` });
     }
@@ -940,7 +958,7 @@ function runSafetyChecks(c) {
         status: ok ? "pass" : "fail",
         value: b2.nominalV,
         limit: `${lo}\u2013${hi} V`,
-        message: ok ? `Battery ${b2.nominalV} V is inside the inverter's battery range.` : `Battery ${b2.nominalV} V is outside ${lo}\u2013${hi} V.`
+        message: ok ? `Battery ${b2.nominalV} V is inside the inverter's battery range.` : `${inv.model} takes a ${batteryInputLabel(inv)} battery (${lo}\u2013${hi} V); ${b2.model} is ${b2.nominalV} V. Pick a ${batteryInputLabel(inv)} battery or another inverter.`
       });
     }
     const listed = inv.compatibleBatteryIds.includes(b2.id);
@@ -2097,7 +2115,7 @@ function rankedInverters(input) {
   const b2 = input.battery;
   const fit = (i) => inverterBatteryFit(i, b2);
   const price = (i) => input.inverterPrices?.[i.id] ?? Infinity;
-  const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b2.nominalV <= 60 ? "LV" : "HV"));
+  const all = input.inverters.filter((i) => i.phase === input.supplyPhase && i.batteryClass != null).filter((i) => i.batteryClass === (b2.nominalV <= 60 ? "LV" : "HV") && batteryVoltageFits(i, b2));
   const unpriced = (i) => input.inverterPrices && input.inverterPrices[i.id] == null ? 1 : 0;
   const quality = (i) => {
     const t = INVERTER_CURRENTS[i.id];
@@ -3333,7 +3351,7 @@ function chosenInverters(inverters, inverterId) {
 }
 function suitableInverters(inverters, supplyPhase, battery) {
   const cls = battery.nominalV <= 60 ? "LV" : "HV";
-  return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls);
+  return inverters.filter((x) => x.phase === supplyPhase && x.batteryClass === cls && batteryVoltageFits(x, battery));
 }
 function computeProject(input) {
   const preliminary = !!input.planWithoutSurfaces && !input.surfaces.some((s) => s.maxPanels > 0);
@@ -5668,6 +5686,8 @@ function inverterProblems(s) {
     if (bLo >= bHi) out.push({ field: "batteryVoltageMinV", level: "error", message: `Battery voltage range ${bLo}\u2013${bHi} V: the minimum must be below the maximum.` });
     const lv = bHi <= 70;
     if (s.batteryClass === "LV" && !lv) out.push({ field: "batteryType", level: "error", message: `Battery range up to ${bHi} V is high-voltage, but the type says LV (48 V).` });
+    if (s.batteryClass === "LV" && bHi <= 32)
+      out.push({ field: "batteryVoltageMaxV", level: "check", message: `Battery range ${bLo}\u2013${bHi} V: this inverter takes a 24 V battery, not 48 V. Designs pair it only with 24 V batteries.` });
     if (s.batteryClass === "HV" && lv) out.push({ field: "batteryType", level: "error", message: `Battery range ${bLo}\u2013${bHi} V is a 48 V (LV) range, but the type says HV.` });
   }
   if (s.maxPvKwp < s.acKw) out.push({ field: "maxPvKw", level: "check", message: `Max PV input ${s.maxPvKwp} kW is below the AC rating ${s.acKw} kW. Check that it is the PV (DC) input power.` });
@@ -5705,8 +5725,8 @@ function batteryProblems(b2) {
   const calc = b2.nominalV * b2.ah / 1e3;
   if (Math.abs(calc - b2.kwh) / b2.kwh > 0.1)
     out.push({ field: "kwh", level: "check", message: `${b2.nominalV} V \xD7 ${b2.ah} Ah = ${r28(calc)} kWh, not ${b2.kwh} kWh. Check whether one of them is the usable or the per-module value.` });
-  if (b2.nominalV < 40 || b2.nominalV > 60 && b2.nominalV < 80 || b2.nominalV > 1e3)
-    out.push({ field: "nominalV", level: "error", message: `${b2.nominalV} V is neither a 48 V (LV) nor a high-voltage battery.` });
+  if (b2.nominalV < 20 || b2.nominalV > 30 && b2.nominalV < 40 || b2.nominalV > 60 && b2.nominalV < 80 || b2.nominalV > 1e3)
+    out.push({ field: "nominalV", level: "error", message: `${b2.nominalV} V is not a 24 V or 48 V (LV) or a high-voltage battery.` });
   if (b2.kwh < 1 || b2.kwh > 100) out.push({ field: "kwh", level: "error", message: `${b2.kwh} kWh is outside 1\u2013100 kWh. Type kWh, not Wh.` });
   if (b2.dodPct != null && (b2.dodPct < 50 || b2.dodPct > 100)) out.push({ field: "dodPct", level: "error", message: `Depth of discharge ${b2.dodPct}% is outside 50\u2013100%.` });
   if (b2.maxChargeA != null && b2.maxDischargeA != null && b2.maxDischargeA < b2.maxChargeA * 0.5)
@@ -5819,11 +5839,13 @@ export {
   batteryFill,
   batteryFit,
   batteryFromReading,
+  batteryInputLabel,
   batteryKwhForTarget,
   batteryLifetimeCycles,
   batteryOutdoorRated,
   batteryProblems,
   batteryProtection,
+  batteryVoltageFits,
   billProjection,
   billRecommendation,
   blockingFailures,

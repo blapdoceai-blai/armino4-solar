@@ -2,7 +2,7 @@ import { INVERTER_CURRENTS } from './catalog/inverter-currents-2026-11-30.js';
 import { specificYield } from './assumptions.js';
 import { brownoutBackup, type BrownoutBackup } from './backup.js';
 import { batteryCapBySurplus, batteryKwhForTarget, nightCoverage, type NightCoverage } from './battery.js';
-import { runSafetyChecks } from './checks.js';
+import { batteryVoltageFits, runSafetyChecks } from './checks.js';
 import type { Consumption } from './consumption.js';
 import { offset, production, surplus, type Production } from './production.js';
 import { proposeStrings, StringAllocator, stringVmpHot } from './strings.js';
@@ -190,7 +190,7 @@ function rankedInverters(input: SizingInput): InverterSpec[] {
   const price = (i: InverterSpec) => input.inverterPrices?.[i.id] ?? Infinity;
   const all = input.inverters
     .filter((i) => i.phase === input.supplyPhase && i.batteryClass != null)
-    .filter((i) => i.batteryClass === (b.nominalV <= 60 ? 'LV' : 'HV'));
+    .filter((i) => i.batteryClass === (b.nominalV <= 60 ? 'LV' : 'HV') && batteryVoltageFits(i, b));
   // With prices given, a priced inverter always comes before an unpriced one (Billy 2026-11-30:
   // the quote can't go out with a ₱0 inverter), then the smallest that takes the panels. Between two
   // of the same size the better one wins, not the cheaper (Billy 2026-12-01): datasheet-checked specs,
