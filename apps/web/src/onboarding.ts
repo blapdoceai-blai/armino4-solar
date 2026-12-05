@@ -9,9 +9,11 @@ export type StepId = 'details' | 'logo' | 'prices' | 'suppliers' | 'team' | 'cli
 export interface SetupFacts {
   address: string;
   contact: string;
+  /** Region code where the company installs (supplier regions); '' when not set. */
+  region: string;
   logoPath: string | null;
-  /** Quote defaults or standard labour/permit prices saved at least once (quote_rates.updated_on). */
-  pricesSavedOn: string | null;
+  /** The quote pricing build-up (costs, overhead, margin, VAT or non-VAT) saved at least once (companies.pricing_defaults). */
+  pricingSet: boolean;
   /** Suppliers this company invited or typed in itself (not the shared list everyone sees). */
   ownSuppliers: number;
   /** Open supplier links. */
@@ -51,8 +53,8 @@ export function setupSteps(f: SetupFacts, ch: LocalChoices = NO_CHOICES): Step[]
     {
       id: 'details',
       title: 'Company details',
-      why: 'Your name, address, contact and TIN print on every quote, proposal, drawing and the client portal.',
-      done: filled(f.address) && filled(f.contact),
+      why: 'Your name, address, contact and TIN print on every quote, proposal, drawing and the client portal. Your region decides which suppliers price your jobs.',
+      done: filled(f.address) && filled(f.contact) && filled(f.region),
       optional: false,
     },
     {
@@ -64,15 +66,15 @@ export function setupSteps(f: SetupFacts, ch: LocalChoices = NO_CHOICES): Step[]
     },
     {
       id: 'prices',
-      title: 'Quote prices',
-      why: 'Your markup, labour, permit fees, validity and warranty, so every new quote starts with your numbers.',
-      done: !!f.pricesSavedOn,
+      title: 'Prices and tax',
+      why: 'Your labour, permits, overhead, margin and VAT or non-VAT, plus quote validity and warranty, so every new quote starts with your numbers.',
+      done: f.pricingSet,
       optional: false,
     },
     {
       id: 'suppliers',
       title: 'Suppliers',
-      why: 'Quotes use the cheapest current price per item from your suppliers. Invite yours so their prices are the ones you pay.',
+      why: 'Quotes use the cheapest current price per item from suppliers that deliver to the job\'s region. Invite yours so their prices are the ones you pay.',
       done: f.ownSuppliers > 0 || f.supplierInvites > 0,
       optional: true,
     },
