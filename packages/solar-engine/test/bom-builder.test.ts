@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acProtection, batteryCableMm2, batteryProtection, buildBom, catalog, deye12, dyness, offers, pickPrices, proposeStrings, rowsFromArrays, stringFuseA } from '../src/index.js';
+import { acProtection, batteryCableMm2, batteryProtection, buildBom, catalog, deye12, dyness, egcMm2, offers, pickPrices, proposeStrings, rowsFromArrays, stringFuseA } from '../src/index.js';
 import { A, ARRAYS_28, PANEL, INVERTER, ROWS_28, SURFACES } from './fixtures.js';
 
 const { PRICES, TIANNENG_16 } = catalog;
@@ -87,5 +87,37 @@ describe('One Solar prices (2026-11-03)', () => {
     const { strings } = proposeStrings(arrays, SURFACES, PANEL, INVERTER, A);
     const bom = buildBom({ panel: PANEL, inverter: deye12.DEYE_16K, battery: dyness.DYNESS_POWERBRICK_MAX20, batteryCount: 2, totalPanels: 24, strings, rows: rowsFromArrays(arrays), prices: pickPrices([...PRICES, ...offers.OFFERS]), assumptions: A });
     expect(bom.lines.find((l) => l.itemId === 'battery-cable')?.unitPricePhp).toBeNull();
+  });
+});
+
+describe('equipment grounding conductors match drawings E-3 / E-4 (PEC Table 2.50.6.13)', () => {
+  const arrays = ARRAYS_28.filter((a) => a.surfaceId !== 'westwall');
+  const { strings } = proposeStrings(arrays, SURFACES, PANEL, INVERTER, A);
+  const prices = pickPrices([...PRICES, ...offers.OFFERS]);
+  const bom = (battery: typeof TIANNENG_16 | undefined, inverter = INVERTER) =>
+    buildBom({ panel: PANEL, inverter, battery, batteryCount: battery ? 1 : 0, totalPanels: 24, strings, rows: rowsFromArrays(arrays), prices, assumptions: A });
+
+  it('Rev B (GoodWe ES Uniq 12K + Tianneng 16 kWh): 8.0 mm² for the 100 A AC side, 22 mm² for the 300 A battery MCCB', () => {
+    const b = bom(TIANNENG_16);
+    expect(b.lines.find((l) => l.itemId === 'thhn-8-green')?.description).toContain('100 A');
+    const egc = b.lines.find((l) => l.itemId === 'battery-egc')!;
+    expect(egc.description).toContain('22 mm²');
+    expect(egc.description).toContain('300 A battery MCCB');
+    expect(egc.section).toBe('earthing');
+    expect(egc.qty).toBe(10);
+    expect(egcMm2(batteryProtection(INVERTER, TIANNENG_16, 1).mccbA)).toBe(22);
+    // priced from the per-metre THHN 22 mm² offer (any colour; green to confirm with the supplier)
+    expect(egc.unitPricePhp).toBe(offers.OFFERS.filter((o) => o.itemId === 'thhn-22').reduce((m, o) => Math.min(m, o.unitPricePhp), Infinity));
+  });
+  it('no battery: no battery earth line', () => {
+    expect(bom(undefined).lines.find((l) => l.itemId === 'battery-egc')).toBeUndefined();
+  });
+  it('an AC breaker above 100 A raises the AC/PV earth wire to 14 mm²', () => {
+    const big = { ...INVERTER, id: 'big-ac', acKw: 24 };
+    const ac = acProtection(big);
+    expect(ac.breakerA).toBeGreaterThan(100);
+    const line = bom(TIANNENG_16, big).lines.find((l) => l.section === 'earthing' && l.itemId.startsWith('thhn-') && l.itemId.endsWith('-green'))!;
+    expect(line.itemId).toBe(`thhn-${egcMm2(ac.breakerA)}-green`);
+    expect(egcMm2(ac.breakerA)).toBeGreaterThanOrEqual(14);
   });
 });

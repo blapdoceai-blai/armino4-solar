@@ -2371,6 +2371,21 @@ function currents(inv) {
     maxBatteryCurrentA: inv.maxBatteryCurrentA ?? t?.maxBatteryCurrentA
   };
 }
+var EGC_TABLE = [
+  [15, 2],
+  [20, 3.5],
+  [60, 5.5],
+  [100, 8],
+  [200, 14],
+  [300, 22],
+  [400, 30],
+  [500, 38],
+  [600, 50],
+  [800, 60]
+];
+function egcMm2(ocpdA) {
+  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1])[1];
+}
 function batteryProtection(inv, battery, batteryCount) {
   const invA = currents(inv).maxBatteryCurrentA ?? inv.acKw * 1e3 / 48;
   const perBatteryA = battery?.maxDischargeA ?? invA / Math.max(1, batteryCount);
@@ -2445,7 +2460,15 @@ function buildBom(i) {
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : "";
   add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, "ac"));
   add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C), in metres`, 20, "ac"));
-  add(elsewhere("thhn-8-green", "THHN 8.0 mm\xB2 green (equipment ground), in metres", 20, "earthing"));
+  const egcAc = Math.max(8, egcMm2(ac.breakerA));
+  add(
+    egcAc === 8 ? elsewhere("thhn-8-green", `THHN 8.0 mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, "earthing") : elsewhere(`thhn-${egcAc}-green`, `THHN ${egcAc} mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, "earthing", [`thhn-${egcAc}-green`, `thhn-${egcAc}`])
+  );
+  if (i.battery && i.batteryCount > 0) {
+    const bp = batteryProtection(i.inverter, i.battery, i.batteryCount);
+    const egcBat = egcMm2(bp.mccbA);
+    add(elsewhere("battery-egc", `THHN ${egcBat} mm\xB2 green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the ${bp.mccbA} A battery MCCB), in metres`, 10, "earthing", [`thhn-${egcBat}-green`, `thhn-${egcBat}`]));
+  }
   add(elsewhere("ground-rod", "Grounding rod 16 mm \xD7 2.4 m", 3, "earthing"));
   add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods \u2265 2.4 m apart), in metres", 10, "earthing"));
   return totalBom(lines);
@@ -3840,21 +3863,6 @@ var SHEET_TITLES = [
   { number: "E-6", title: "Earthing diagram" },
   { number: "E-7", title: "Load schedule, wire sizing and voltage drop" }
 ];
-var EGC_TABLE = [
-  [15, 2],
-  [20, 3.5],
-  [60, 5.5],
-  [100, 8],
-  [200, 14],
-  [300, 22],
-  [400, 30],
-  [500, 38],
-  [600, 50],
-  [800, 60]
-];
-function egcMm2(ocpdA) {
-  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1])[1];
-}
 var BATTERY_CABLE = [
   [16, 91],
   [25, 123],

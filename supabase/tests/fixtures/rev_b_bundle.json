@@ -613,7 +613,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 8.0 mm² green (equipment ground), in metres",
+          "description": "THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a 100 A breaker), in metres",
           "section": "earthing",
           "qty": 20,
           "unit_price": null,
@@ -624,6 +624,17 @@
         },
         {
           "item_key": null,
+          "description": "THHN 22 mm² green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the 300 A battery MCCB), in metres",
+          "section": "earthing",
+          "qty": 10,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
+        },
+        {
+          "item_key": null,
           "description": "Grounding rod 16 mm × 2.4 m",
           "section": "earthing",
           "qty": 3,
@@ -631,7 +642,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 22
+          "sort_order": 23
         },
         {
           "item_key": null,
@@ -642,7 +653,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 23
+          "sort_order": 24
         }
       ]
     },
@@ -1282,7 +1293,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 8.0 mm² green (equipment ground), in metres",
+          "description": "THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a 100 A breaker), in metres",
           "section": "earthing",
           "qty": 20,
           "unit_price": null,
@@ -1293,6 +1304,17 @@
         },
         {
           "item_key": null,
+          "description": "THHN 22 mm² green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the 300 A battery MCCB), in metres",
+          "section": "earthing",
+          "qty": 10,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
+        },
+        {
+          "item_key": null,
           "description": "Grounding rod 16 mm × 2.4 m",
           "section": "earthing",
           "qty": 3,
@@ -1300,7 +1322,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 22
+          "sort_order": 23
         },
         {
           "item_key": null,
@@ -1311,7 +1333,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 23
+          "sort_order": 24
         }
       ]
     },
@@ -1962,7 +1984,7 @@
         },
         {
           "item_key": null,
-          "description": "THHN 8.0 mm² green (equipment ground), in metres",
+          "description": "THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a 100 A breaker), in metres",
           "section": "earthing",
           "qty": 20,
           "unit_price": null,
@@ -1973,6 +1995,17 @@
         },
         {
           "item_key": null,
+          "description": "THHN 22 mm² green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the 300 A battery MCCB), in metres",
+          "section": "earthing",
+          "qty": 10,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 23
+        },
+        {
+          "item_key": null,
           "description": "Grounding rod 16 mm × 2.4 m",
           "section": "earthing",
           "qty": 3,
@@ -1980,7 +2013,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 23
+          "sort_order": 24
         },
         {
           "item_key": null,
@@ -1991,7 +2024,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 24
+          "sort_order": 25
         }
       ]
     }
