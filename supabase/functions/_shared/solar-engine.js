@@ -1111,11 +1111,16 @@ function nightCoverage(p2) {
   };
 }
 function secondBattery(p2) {
+  return nthBattery({ ...p2, count: 2 });
+}
+function nthBattery(p2) {
   const a = p2.assumptions;
+  const n2 = Math.max(1, Math.round(p2.count));
   const into = p2.surplusKwh * a.chargeEfficiency;
   const one = p2.unitKwh * a.batteryDoD;
+  const before = (n2 - 1) * one;
   const cap = p2.capAtNightNeed ? p2.nightNeedKwh : Infinity;
-  const extra = Math.max(0, Math.min(into, 2 * one, cap) - Math.min(into, one, cap));
+  const extra = Math.max(0, Math.min(into, n2 * one, cap) - Math.min(into, before, cap));
   const perKwh = a.exportMode === "net-metering" ? Math.max(0, a.ratePhpPerKwh - Math.max(0, a.exportCreditPhpPerKwh) / a.chargeEfficiency) : a.ratePhpPerKwh;
   const monthlySavingPhp = extra * perKwh * a.daysPerMonth;
   const paybackYears2 = monthlySavingPhp > 0 ? p2.unitPricePhp / (monthlySavingPhp * 12) : Infinity;
@@ -1125,8 +1130,8 @@ function secondBattery(p2) {
     monthlySavingPhp,
     paybackYears: paybackYears2,
     verdict,
-    firstFills: into > one,
-    firstRunsOut: p2.nightNeedKwh > one
+    firstFills: into > before,
+    firstRunsOut: p2.nightNeedKwh > before
   };
 }
 function batteryFill(p2) {
@@ -3388,6 +3393,27 @@ var phWarrantyOf = (brand) => PH_WARRANTY[brand.toLowerCase()]?.status ?? "unkno
 
 // src/project.ts
 var ENGINE_VERSION = "0.2.0";
+function extraBatteryPayback(option, nightNeedKwh, lines) {
+  if (option.batteryCount < 2) return void 0;
+  const line = lines.find((l) => l.section === "battery" && l.itemId === option.battery.id);
+  const unitPricePhp = line?.unitPricePhp ?? null;
+  const r = nthBattery({
+    surplusKwh: option.surplusKwh,
+    unitKwh: option.battery.kwh,
+    unitPricePhp: unitPricePhp ?? 0,
+    nightNeedKwh,
+    count: option.batteryCount,
+    assumptions: option.assumptions
+  });
+  return {
+    count: option.batteryCount,
+    unitPricePhp,
+    extraShiftedKwhPerDay: r.extraShiftedKwhPerDay,
+    monthlySavingPhp: r.monthlySavingPhp,
+    paybackYears: unitPricePhp == null ? null : r.paybackYears,
+    verdict: unitPricePhp == null ? null : r.verdict
+  };
+}
 var IDEAL_ROOF = ["A", "B"].map((x) => ({
   id: `ideal-roof-${x.toLowerCase()}`,
   name: `Ideal roof ${x} (bill only)`,
@@ -3489,7 +3515,8 @@ function computeProject(input) {
       installedCostPhp: bom.totalPhp,
       assumptions: a
     });
-    return { option, bom, savings: sv };
+    const extraBattery = extraBatteryPayback(option, consumption.nightKwh, bom.lines);
+    return { option, bom, savings: sv, ...extraBattery ? { extraBattery } : {} };
   });
   return { consumption, options: result, engineVersion: ENGINE_VERSION, ...preliminary ? { preliminary } : {} };
 }
@@ -6072,6 +6099,7 @@ export {
   expectedIscAt,
   expectedStrings,
   expectedVocAt,
+  extraBatteryPayback,
   fillSurfaces,
   financingLine,
   financingRows,
@@ -6106,6 +6134,7 @@ export {
   netMeteringSystem,
   netMeteringWarnings,
   nightCoverage,
+  nthBattery,
   offers_2026_11_30_exports as offers,
   offset,
   optionLaborPhp,

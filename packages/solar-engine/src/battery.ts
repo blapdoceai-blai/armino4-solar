@@ -58,9 +58,9 @@ export interface SecondBatteryResult {
   monthlySavingPhp: number;
   paybackYears: number;
   verdict: Verdict;
-  /** On most days the first battery fills (surplus × eff > cap × DoD). */
+  /** On most days the batteries before this one fill (surplus × eff > (n − 1) × cap × DoD). */
   firstFills: boolean;
-  /** The first battery still runs out before morning (night need > cap × DoD). */
+  /** The batteries before this one still run out before morning (night need > (n − 1) × cap × DoD). */
   firstRunsOut: boolean;
 }
 
@@ -80,12 +80,32 @@ export function secondBattery(p: {
   assumptions: Assumptions;
   capAtNightNeed?: boolean;
 }): SecondBatteryResult {
+  return nthBattery({ ...p, count: 2 });
+}
+
+/**
+ * The same doc 02 §6 rule for the last of `count` batteries (count 2 = the 2nd battery):
+ * extra = min(surplus × eff, n × cap × DoD) − min(surplus × eff, (n − 1) × cap × DoD).
+ * Best keeps its extra battery for the full night and brownouts even when this says "not worth it"
+ * (Billy, Dec 5, 2026), and shows this payback next to it.
+ */
+export function nthBattery(p: {
+  surplusKwh: number;
+  unitKwh: number;
+  unitPricePhp: number;
+  nightNeedKwh: number;
+  count: number;
+  assumptions: Assumptions;
+  capAtNightNeed?: boolean;
+}): SecondBatteryResult {
   const a = p.assumptions;
+  const n = Math.max(1, Math.round(p.count));
   const into = p.surplusKwh * a.chargeEfficiency;
   const one = p.unitKwh * a.batteryDoD;
+  const before = (n - 1) * one;
   const cap = p.capAtNightNeed ? p.nightNeedKwh : Infinity;
-  const extra = Math.max(0, Math.min(into, 2 * one, cap) - Math.min(into, one, cap));
-  // Net metering (2026-12-01): each kWh the 2nd battery shifts would otherwise have been exported and
+  const extra = Math.max(0, Math.min(into, n * one, cap) - Math.min(into, before, cap));
+  // Net metering (2026-12-01): each kWh the extra battery shifts would otherwise have been exported and
   // credited, so it is worth only the rate minus the credit lost on the extra/eff kWh that charged it.
   const perKwh =
     a.exportMode === 'net-metering' ? Math.max(0, a.ratePhpPerKwh - Math.max(0, a.exportCreditPhpPerKwh) / a.chargeEfficiency) : a.ratePhpPerKwh;
@@ -97,8 +117,8 @@ export function secondBattery(p: {
     monthlySavingPhp,
     paybackYears,
     verdict,
-    firstFills: into > one,
-    firstRunsOut: p.nightNeedKwh > one,
+    firstFills: into > before,
+    firstRunsOut: p.nightNeedKwh > before,
   };
 }
 
