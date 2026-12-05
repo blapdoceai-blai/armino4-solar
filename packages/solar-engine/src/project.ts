@@ -4,6 +4,7 @@
  * The web app runs it for the live preview; the save-design server function runs the
  * same code so stored checks cannot be edited from the browser.
  */
+import { nthBattery, type Verdict } from './battery.js';
 import { buildBom } from './bom-builder.js';
 import { batteryVoltageFits } from './checks.js';
 import { pickPrices, PRICE_GROUPS, totalBom, type Bom, type BomLine, type PriceEntry } from './bom.js';
@@ -63,6 +64,51 @@ export interface ProjectOption {
   option: DesignOption;
   bom: Bom;
   savings: Savings;
+  /**
+   * Doc 02 §6 payback of this option's last battery (the 2nd of 2), when it has more than one.
+   * Best keeps it for the full night and brownouts even when it is "not worth it" (Billy, Dec 5, 2026).
+   */
+  extraBattery?: ExtraBatteryPayback;
+}
+
+export interface ExtraBatteryPayback {
+  /** Which battery this is (2 = the 2nd battery). */
+  count: number;
+  /** The battery's unit price from the purchasing list; null when it has no price yet. */
+  unitPricePhp: number | null;
+  /** kWh a day it moves from daytime surplus to the night, on top of the batteries before it. */
+  extraShiftedKwhPerDay: number;
+  monthlySavingPhp: number;
+  /** null without a price; Infinity when it shifts nothing. */
+  paybackYears: number | null;
+  verdict: Verdict | null;
+}
+
+/** The last battery's own payback (doc 02 §6), priced from the option's purchasing list. */
+export function extraBatteryPayback(
+  option: Pick<DesignOption, 'batteryCount' | 'battery' | 'surplusKwh' | 'assumptions'>,
+  nightNeedKwh: number,
+  lines: BomLine[],
+): ExtraBatteryPayback | undefined {
+  if (option.batteryCount < 2) return undefined;
+  const line = lines.find((l) => l.section === 'battery' && l.itemId === option.battery.id);
+  const unitPricePhp = line?.unitPricePhp ?? null;
+  const r = nthBattery({
+    surplusKwh: option.surplusKwh,
+    unitKwh: option.battery.kwh,
+    unitPricePhp: unitPricePhp ?? 0,
+    nightNeedKwh,
+    count: option.batteryCount,
+    assumptions: option.assumptions,
+  });
+  return {
+    count: option.batteryCount,
+    unitPricePhp,
+    extraShiftedKwhPerDay: r.extraShiftedKwhPerDay,
+    monthlySavingPhp: r.monthlySavingPhp,
+    paybackYears: unitPricePhp == null ? null : r.paybackYears,
+    verdict: unitPricePhp == null ? null : r.verdict,
+  };
 }
 
 export interface ProjectResult {
@@ -203,7 +249,8 @@ export function computeProject(input: ProjectInput): ProjectResult {
       installedCostPhp: bom.totalPhp,
       assumptions: a,
     });
-    return { option, bom, savings: sv };
+    const extraBattery = extraBatteryPayback(option, consumption.nightKwh, bom.lines);
+    return { option, bom, savings: sv, ...(extraBattery ? { extraBattery } : {}) };
   });
   return { consumption, options: result, engineVersion: ENGINE_VERSION, ...(preliminary ? { preliminary } : {}) };
 }

@@ -1,4 +1,4 @@
-import { atLeastHoursText, panelLabel, repeatedOptions } from '@armino4/solar-engine';
+import { atLeastHoursText, panelLabel, repeatedOptions, type ExtraBatteryPayback } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
@@ -192,6 +192,12 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                     note={`for ${o.label} only`}
                   />
                 </dd>
+                {v.extraBattery && (
+                  <>
+                    <dt>{ordinal(v.extraBattery.count)} battery</dt>
+                    <dd>{extraBatteryText(v.extraBattery, o.label)}</dd>
+                  </>
+                )}
                 <dt>Night</dt>
                 <dd>
                   Covers {pct(o.night.nightShareCovered)} · {o.night.lastsNight ? 'lasts the night' : `runs out ≈ ${clock12(o.night.runsOutAt)}`}
@@ -325,3 +331,17 @@ function RunnerUps({ items, use, note }: { items: { id: string; text: string; pr
 
 const monthYear = (ym: string) =>
   new Date(`${ym.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-PH', { month: 'short', year: 'numeric', timeZone: 'UTC' });
+
+const ordinal = (n: number) => (n === 2 ? '2nd' : n === 3 ? '3rd' : `${n}th`);
+
+/**
+ * Doc 02 §6 payback of the option's last battery. Best keeps it for the full night and brownouts
+ * even when it is "not worth it" on savings alone (Billy, Dec 5, 2026), so say so next to it.
+ */
+export function extraBatteryText(x: ExtraBatteryPayback, label: string): string {
+  const shifts = `shifts ${num(x.extraShiftedKwhPerDay, 1)} kWh/day more to the night`;
+  if (x.paybackYears == null) return `${shifts} · needs a battery price for its payback`;
+  if (!Number.isFinite(x.paybackYears)) return `${shifts}: no saving of its own (the surplus is already used)${label === 'Best' ? ', kept for brownout backup' : ''}`;
+  const pays = `${shifts} (${peso(x.monthlySavingPhp)}/month) · pays back in ${num(x.paybackYears, 1)} years`;
+  return `${pays}, ${x.verdict}${label === 'Best' && x.verdict !== 'worth it' ? ' on savings alone: kept for the full night and brownout backup' : ''}`;
+}

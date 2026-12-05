@@ -5,6 +5,7 @@ import {
   computeProject,
   consumptionFromMonthlyKwh,
   type Bom,
+  type ExtraBatteryPayback,
   type ProjectInput,
   type ProjectResult,
   type CheckResult,
@@ -26,6 +27,8 @@ export interface OptionView {
   option: DesignOption;
   bom: Bom;
   savings: Savings;
+  /** Doc 02 §6 payback of the last battery when the option has more than one (Best's 2nd battery). */
+  extraBattery?: ExtraBatteryPayback;
   checks: EffectiveCheck[];
   blocked: boolean;
 }
@@ -84,12 +87,12 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
   } catch (e) {
     return { eq, rec, preliminary: false, consumption: consumptionFromMonthlyKwh(p.monthlyKwh, p.assumptions), options: [], error: e instanceof Error ? e.message : String(e) };
   }
-  const views = r.options.map(({ option, bom, savings }): OptionView => {
+  const views = r.options.map(({ option, bom, savings, extraBattery }): OptionView => {
     const checks = option.checks.map((c): EffectiveCheck => {
       const override = c.status === 'fail' ? p.overrides[`${option.label}:${c.code}`] : undefined;
       return { ...c, override, blocking: c.status === 'fail' && !override };
     });
-    return { option, bom, savings, checks, blocked: checks.some((c) => c.blocking) };
+    return { option, bom, savings, extraBattery, checks, blocked: checks.some((c) => c.blocking) };
   });
   return { eq, rec, preliminary: !!r.preliminary, consumption: r.consumption, options: views };
 }
