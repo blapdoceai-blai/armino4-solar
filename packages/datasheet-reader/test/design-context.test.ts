@@ -99,13 +99,22 @@ describe('open client design summary', () => {
 });
 
 /** A tiny stand-in for the Supabase query builder: records filters, returns the table rows that match. */
-function fakeDb(tables: Record<string, Record<string, unknown>[]>) {
+function fakeDb(tables: Record<string, Record<string, unknown>[]>, opts: { rpc?: boolean } = { rpc: true }) {
   const calls: { table: string; filters: [string, string, unknown][] }[] = [];
   const db: ContextDb = {
+    ...(opts.rpc
+      ? {
+          // client_designs(p_client_id): this company's designs of that client (crew: pesos already taken out).
+          rpc(fn: string, args: Record<string, unknown>) {
+            const q = db.from(`rpc:${fn}`);
+            return q.eq('client_id', args.p_client_id);
+          },
+        }
+      : {}),
     from(table: string) {
       const call = { table, filters: [] as [string, string, unknown][] };
       calls.push(call);
-      let rows = [...(tables[table] ?? [])];
+      let rows = [...(tables[table.startsWith('rpc:client_designs') ? 'designs' : table] ?? [])];
       const q = {
         select: () => q,
         eq: (k: string, v: unknown) => ((rows = rows.filter((r) => r[k] === v)), call.filters.push(['eq', k, v]), q),
@@ -163,6 +172,18 @@ describe('loading the open client design', () => {
     // Never reads price tables.
     expect(calls.map((c) => c.table)).not.toEqual(expect.arrayContaining(['bom_lines']));
     for (const t of ['bom_lines', 'quotes', 'supplier_prices', 'latest_prices', 'proposals']) expect(calls.some((c) => c.table === t)).toBe(false);
+  });
+  it('reads designs through client_designs, never the designs table', async () => {
+    const { db, calls } = fakeDb(tables);
+    await loadDesignContext(db, 'c1', { showMoney: false, unsaved: false });
+    expect(calls.some((c) => c.table === 'rpc:client_designs')).toBe(true);
+    expect(calls.some((c) => c.table === 'designs')).toBe(false);
+  });
+  it('falls back to the designs table before migration 66', async () => {
+    const { db, calls } = fakeDb(tables, { rpc: false });
+    const ctx = (await loadDesignContext(db, 'c1', { showMoney: true, unsaved: false }))!;
+    expect(ctx.options.map((o) => o.label)).toEqual(['Good', 'Better']);
+    expect(calls.some((c) => c.table === 'designs')).toBe(true);
   });
   it('a client with nothing saved yet', async () => {
     const { db } = fakeDb({ ...tables, designs: [] });

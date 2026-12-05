@@ -97,6 +97,38 @@ async function invokeError(error: { message: string }): Promise<string> {
   return error.message;
 }
 
+type SavedDesignRow = { id: string; option_label: string; assumptions: unknown; results: unknown; created_at: string };
+
+/**
+ * The client's saved designs, newest first, without archived ones. Read through client_designs (migration 66): crew
+ * get results with every peso amount taken out; owner/engineer/sales get them as saved. Before migration 66 is on
+ * the database the function is missing, and the old direct read is used.
+ */
+export async function savedDesigns(db: SupabaseClient, clientId: string, siteId: string): Promise<SavedDesignRow[]> {
+  const viaRpc = await db
+    .rpc('client_designs', { p_client_id: clientId })
+    .select('id, option_label, assumptions, results, created_at')
+    .eq('site_id', siteId)
+    .neq('status', 'archived')
+    .order('created_at', { ascending: false });
+  if (!viaRpc.error) return (viaRpc.data ?? []) as SavedDesignRow[];
+  if (!isMissingFunction(viaRpc.error)) throw new Error(viaRpc.error.message);
+  return must(
+    await db
+      .from('designs')
+      .select('id, option_label, assumptions, results, created_at')
+      .eq('client_id', clientId)
+      .eq('site_id', siteId)
+      .neq('status', 'archived')
+      .order('created_at', { ascending: false }),
+  ) as SavedDesignRow[];
+}
+
+/** PostgREST "function not found" (PGRST202) or Postgres undefined_function (42883). */
+export function isMissingFunction(e: { code?: string; message?: string } | null | undefined): boolean {
+  return !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message ?? ''));
+}
+
 /** Opens a client: site, surfaces, the latest saved inputs and any engineer overrides. */
 export async function openClient(db: SupabaseClient, clientId: string, opts: { crew?: boolean } = {}): Promise<ProjectState> {
   const client = must(await db.from('clients').select('id, company_id, name, supply_phase').eq('id', clientId).single());
@@ -116,15 +148,7 @@ export async function openClient(db: SupabaseClient, clientId: string, opts: { c
       .order('created_at')
       .order('name'),
   );
-  const designs = must(
-    await db
-      .from('designs')
-      .select('id, option_label, assumptions, results, created_at')
-      .eq('client_id', clientId)
-      .eq('site_id', site.id)
-      .neq('status', 'archived')
-      .order('created_at', { ascending: false }),
-  );
+  const designs = await savedDesigns(db, clientId, site.id);
   const latest = new Map<string, (typeof designs)[number]>();
   for (const d of designs) if (!latest.has(d.option_label)) latest.set(d.option_label, d);
   const designIds = Object.fromEntries([...latest].map(([label, d]) => [label, d.id as string]));

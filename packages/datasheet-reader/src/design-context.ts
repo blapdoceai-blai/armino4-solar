@@ -268,11 +268,19 @@ export function designContextText(x: DesignContextInput): string {
 export interface ContextDb {
   // deno-lint-ignore no-explicit-any
   from(table: string): any;
+  rpc?(fn: string, args: Record<string, unknown>): any;
+}
+
+const missingRpc = { data: null, error: { code: 'PGRST202', message: 'no rpc' } };
+
+/** PostgREST "function not found" (PGRST202) or Postgres undefined_function (42883). */
+export function isMissingFunction(e: { code?: string; message?: string } | null | undefined): boolean {
+  return !!e && (e.code === 'PGRST202' || e.code === '42883' || /could not find the function/i.test(e.message ?? ''));
 }
 
 interface Rows<T> {
   data: T[] | null;
-  error: { message: string } | null;
+  error: { code?: string; message: string } | null;
 }
 
 const LABEL_ORDER = ['Good', 'Better', 'Best'];
@@ -280,8 +288,8 @@ const uniq = <T>(xs: (T | null | undefined)[]) => [...new Set(xs.filter((x): x i
 
 /**
  * Loads the open client's last saved designs with the asker's own database client (their JWT): row level security
- * returns nothing for a client of another company, and then this returns null. Crew read the same design rows as in
- * the app; pesos are dropped by designContextText when showMoney is false.
+ * returns nothing for a client of another company, and then this returns null. Designs come from client_designs, which
+ * gives crew results without pesos; designContextText also drops pesos when showMoney is false.
  */
 export async function loadDesignContext(
   db: ContextDb,
@@ -301,14 +309,12 @@ export async function loadDesignContext(
   };
   if (site.error || !site.data) return base;
 
-  const designs: Rows<Json> = await db
-    .from('designs')
-    .select('id, option_label, assumptions, results, inverter_id, battery_id, battery_count, created_at')
-    .eq('client_id', clientId)
-    .eq('site_id', site.data.id)
-    .neq('status', 'archived')
-    .order('created_at', { ascending: false })
-    .limit(30);
+  // client_designs (migration 66) takes every peso amount out of results for crew. Before that migration the
+  // function is missing and the direct read is used.
+  const cols = 'id, option_label, assumptions, results, inverter_id, battery_id, battery_count, created_at';
+  const query = (q: any) => q.eq('site_id', site.data.id).neq('status', 'archived').order('created_at', { ascending: false }).limit(30);
+  let designs: Rows<Json> = db.rpc ? await query(db.rpc('client_designs', { p_client_id: clientId }).select(cols)) : missingRpc;
+  if (designs.error && isMissingFunction(designs.error)) designs = await query(db.from('designs').select(cols).eq('client_id', clientId));
   if (designs.error || !designs.data?.length) return base;
   const latest = new Map<string, Json>();
   for (const d of designs.data) if (!latest.has(String(d.option_label))) latest.set(String(d.option_label), d);
