@@ -98,7 +98,8 @@ export function BillChart({ s }: { s: Story }) {
         <span><i className="sw paid" /> Already paid in earlier years</span>
       </div>
       <p className="small muted">
-        Your bill today: {peso(s.billTodayPhp)}/month ({s.monthlyUseKwh.toLocaleString('en-PH')} kWh at ₱{s.ratePhpPerKwh.toFixed(2)}/kWh). Assumption: the rate rises{' '}
+        Your bill today: {peso(s.billTodayPhp)}/month ({s.monthlyUseKwh.toLocaleString('en-PH')} kWh at ₱{s.ratePhpPerKwh.toFixed(2)}/kWh
+        {s.energyBillPhp != null && s.energyBillPhp !== s.billTodayPhp ? ` = ${peso(s.energyBillPhp)}, plus ${peso(s.savings.fixedChargesPhp)} fixed charges` : ''}). Assumption: the rate rises{' '}
         {pct(s.settings.escalation)} a year.
       </p>
     </section>

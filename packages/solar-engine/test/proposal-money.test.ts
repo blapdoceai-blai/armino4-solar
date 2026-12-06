@@ -269,13 +269,22 @@ describe('proposal matches the quote (6 Dec 2026)', () => {
     expect(s.savings.matchesQuote).toBe(true);
     expect(s.savings.savingAfterPhp).toBe(quoteSave);
     expect(s.savings.savingBeforePhp).toBe(quoteSave - credit);
-    expect(s.savings.newBillAfterPhp).toBe(Math.round(BILL - quoteSave));
+    // Bill today = the quote's energy bill + fixed charges; the new bill = what is left.
+    expect(s.energyBillPhp).toBe(Math.round(BILL));
+    expect(s.billTodayPhp).toBe(Math.round(BILL + DEFAULT_PROPOSAL_SETTINGS.fixedChargesPhp));
+    expect(s.savings.newBillAfterPhp).toBe(Math.round(BILL + DEFAULT_PROPOSAL_SETTINGS.fixedChargesPhp - quoteSave));
     expect(s.savings.lowMonthPhp!).toBeLessThanOrEqual(quoteSave);
     expect(s.savings.highMonthPhp!).toBeGreaterThanOrEqual(quoteSave);
     expect(s.savings.lowMonthPhp!).toBeLessThan(s.savings.highMonthPhp!);
     // Financing and year 1 use the same figure.
     const wait = DEFAULT_PROPOSAL_SETTINGS.netMeteringWaitMonths;
     expect(s.year1SavingPhp).toBe(Math.round(wait * (quoteSave - credit) + (12 - wait) * quoteSave));
+  });
+
+  it('a quote saving of the whole energy bill fits: new bill = the fixed charges', () => {
+    const s = proposalStory({ ...base, quoteSavings: { monthlySavingPhp: BILL } });
+    expect(s.savings.savingAfterPhp).toBe(Math.round(BILL));
+    expect(s.savings.newBillAfterPhp).toBe(Math.round(DEFAULT_PROPOSAL_SETTINGS.fixedChargesPhp));
   });
 
   it('never more than the bill minus fixed charges; without the quote figure the model stands alone', () => {
