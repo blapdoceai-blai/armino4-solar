@@ -19,3 +19,16 @@ describe('wiringText PV input numbers', () => {
     expect(wiringText([{ surfaceId: 's1', series: 8, mppt: 2, input: 1 }], surfaces, 2)).toEqual(['Roof 1: 1 group of 8 panels in series → MPPT 2 (PV3)']);
   });
 });
+
+describe('wiringText with different lengths per MPPT (2026-12-06)', () => {
+  it('says which string length goes on which MPPT', () => {
+    const strings = [
+      { surfaceId: 's1', series: 8, mppt: 1, input: 1 },
+      { surfaceId: 's1', series: 8, mppt: 1, input: 2 },
+      { surfaceId: 's1', series: 7, mppt: 3, input: 1 },
+    ];
+    expect(wiringText(strings, [{ id: 's1', name: 'Surface 1' }], [2, 1, 1])).toEqual([
+      'Surface 1: 2 groups of 8 → MPPT 1 (PV1, PV2); 1 group of 7 → MPPT 3 (PV4) (panels in series)',
+    ]);
+  });
+});

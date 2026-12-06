@@ -853,7 +853,37 @@ var StringAllocator = class {
       const clippedParts = parts.filter((x) => clipped(this.slots[x.mppt - 1], x.k)).length;
       if (left === 0 && parts.length > 1 && (!fallback || clippedParts === 0)) return { len, parts };
     }
-    return fallback;
+    return this.mixedFit(surface, n2, clipped) ?? fallback;
+  }
+  /** n panels as strings of different lengths on different MPPTs (one length per MPPT); fewest strings first. */
+  mixedFit(surface, n2, clipped) {
+    const usable = this.slots.filter((s) => s.used === 0 || s.used < mpptLimits(this.inv, s.mppt).inputs && s.surfaces.every((x) => sameOrientation(x, surface)));
+    let best = null;
+    const better = (a, b2) => {
+      for (let i = 0; i < a.length; i++) if (a[i] !== b2[i]) return a[i] < b2[i];
+      return false;
+    };
+    const walk = (i, left, parts) => {
+      if (left === 0) {
+        if (parts.length < 2 || new Set(parts.map((p2) => p2.len)).size < 2) return;
+        const strings = parts.reduce((t, p2) => t + p2.k, 0);
+        const clips = parts.filter((p2) => clipped(this.slots[p2.mppt - 1], p2.k)).length;
+        const lens2 = parts.map((p2) => p2.len);
+        const score = [clips, strings, parts.length, Math.max(...lens2) - Math.min(...lens2), -Math.min(...lens2)];
+        if (!best || better(score, best.score)) best = { parts: [...parts], score };
+        return;
+      }
+      if (i >= usable.length) return;
+      walk(i + 1, left, parts);
+      const s = usable[i];
+      const room = mpptLimits(this.inv, s.mppt).inputs - s.used;
+      const lens = s.used > 0 && s.len != null ? [s.len] : Array.from({ length: this.nMax - this.nMin + 1 }, (_, j) => this.nMin + j);
+      for (const len of lens)
+        for (let k = 1; k <= room && k * len <= left; k++) walk(i + 1, left - k * len, [...parts, { mppt: s.mppt, k, len }]);
+    };
+    if (this.nMin <= this.nMax) walk(0, n2, []);
+    const found = best;
+    return found ? { len: Math.max(...found.parts.map((p2) => p2.len)), parts: found.parts } : null;
   }
   /** An MPPT is free, or one already holds only panels facing the same way and has an input left. */
   hasRoomFor(surface) {
@@ -864,11 +894,12 @@ var StringAllocator = class {
     if (!f2) return false;
     for (const part of f2.parts) {
       const slot = this.slots[part.mppt - 1];
+      const len = part.len ?? f2.len;
       for (let i = 0; i < part.k; i++) {
         slot.used += 1;
-        this.strings.push({ surfaceId: surface.id, series: f2.len, mppt: part.mppt, input: slot.used });
+        this.strings.push({ surfaceId: surface.id, series: len, mppt: part.mppt, input: slot.used });
       }
-      slot.len = f2.len;
+      slot.len = len;
       slot.surfaces.push(surface);
     }
     return true;
