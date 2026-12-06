@@ -107,13 +107,28 @@ export interface TwoStageSavings {
   months: MonthBill[];
   /** True when the new bill is down to the fixed charges in at least one month. */
   reachesFixedCharges: boolean;
+  /** Lowest and highest monthly saving across the year (the stage that lasts: after approval with net metering). */
+  rangePhp: { lowPhp: number; highPhp: number };
+  /** Set when the averages were matched to the quote's figures; holds the seasonal model's own average saving. */
+  matchedToQuote?: { modelSavingPhp: number };
+}
+
+/**
+ * The quote's monthly savings (engine savings(), the same as Sizing). With these, the seasonal model only
+ * gives the shape across the year: its averages are scaled to these so the client sees one number.
+ */
+export interface SavingsTarget {
+  /** Before net metering approval (self-use only): quote saving − export credit. */
+  beforePhp: number;
+  /** After approval: the quote's monthly saving. Omit when the quote assumed zero export. */
+  afterPhp?: number;
 }
 
 /**
  * Doc 08 §3.2. `billTodayPhp` is the client's average bill (B_0); `months` comes from the hourly model.
  * Savings = B_0 − new bill, and the new bill is never below the fixed charges.
  */
-export function twoStageSavings(billTodayPhp: number, months: MonthEnergy[], a: MoneyAssumptions): TwoStageSavings {
+export function twoStageSavings(billTodayPhp: number, months: MonthEnergy[], a: MoneyAssumptions, target?: SavingsTarget | null): TwoStageSavings {
   const fixed = Math.max(0, Math.min(a.fixedChargesPhp, billTodayPhp));
   let carry = 0;
   const rows: MonthBill[] = [];
@@ -133,12 +148,33 @@ export function twoStageSavings(billTodayPhp: number, months: MonthEnergy[], a: 
   }
   const avg = (f: (r: MonthBill) => number) => rows.reduce((s, r) => s + f(r), 0) / Math.max(1, rows.length);
   const cap = (bill: number) => Math.max(fixed, Math.min(billTodayPhp, bill));
-  const nbBefore = cap(avg((r) => r.newBillBeforePhp));
-  const nbAfter = a.netMetering ? cap(avg((r) => r.newBillAfterPhp)) : nbBefore;
+  let nbBefore = cap(avg((r) => r.newBillBeforePhp));
+  let nbAfter = a.netMetering ? cap(avg((r) => r.newBillAfterPhp)) : nbBefore;
+  const maxSave = billTodayPhp - fixed;
+  const modelSteady = billTodayPhp - (a.netMetering ? nbAfter : nbBefore);
+
+  let matched: TwoStageSavings['matchedToQuote'];
+  if (target && Number.isFinite(target.beforePhp) && target.beforePhp > 0 && maxSave > 0) {
+    // Match the quote: scale each month's saving so the yearly averages equal the quote's figures.
+    const tB = Math.min(maxSave, target.beforePhp);
+    const tA = a.netMetering ? Math.min(maxSave, target.afterPhp != null && target.afterPhp > 0 ? target.afterPhp : tB) : tB;
+    const mB = billTodayPhp - nbBefore;
+    const mA = billTodayPhp - nbAfter;
+    const kB = mB > 0 ? tB / mB : 0;
+    const kA = mA > 0 ? tA / mA : kB;
+    for (const r of rows) {
+      r.newBillBeforePhp = r2(cap(mB > 0 ? billTodayPhp - kB * (billTodayPhp - r.newBillBeforePhp) : billTodayPhp - tB));
+      r.newBillAfterPhp = r2(cap(mA > 0 ? billTodayPhp - kA * (billTodayPhp - r.newBillAfterPhp) : billTodayPhp - tA));
+    }
+    nbBefore = billTodayPhp - tB;
+    nbAfter = a.netMetering ? billTodayPhp - tA : nbBefore;
+    matched = { modelSavingPhp: r2(modelSteady) };
+  }
+  const steady = rows.map((r) => billTodayPhp - (a.netMetering ? r.newBillAfterPhp : r.newBillBeforePhp));
   return {
     billTodayPhp: r2(billTodayPhp),
     fixedChargesPhp: r2(fixed),
-    maxSavingPhp: r2(billTodayPhp - fixed),
+    maxSavingPhp: r2(maxSave),
     newBillBeforePhp: r2(nbBefore),
     newBillAfterPhp: r2(nbAfter),
     savingBeforePhp: r2(billTodayPhp - nbBefore),
@@ -146,6 +182,8 @@ export function twoStageSavings(billTodayPhp: number, months: MonthEnergy[], a: 
     creditCarriedYearEndPhp: a.netMetering ? r2(rows[rows.length - 1]?.creditCarriedPhp ?? 0) : 0,
     months: rows,
     reachesFixedCharges: rows.some((r) => (a.netMetering ? r.newBillAfterPhp : r.newBillBeforePhp) <= fixed + 0.5),
+    rangePhp: { lowPhp: r0(steady.length ? Math.min(...steady) : 0), highPhp: r0(steady.length ? Math.max(...steady) : 0) },
+    ...(matched ? { matchedToQuote: matched } : {}),
   };
 }
 
@@ -214,6 +252,8 @@ export interface MoneyStoryInput {
   batteryReplacement?: BatteryReplacement | null;
   /** Maintenance plan fee per year after year 1, ₱ (0 when the client does not take one). */
   omPhpPerYear?: number;
+  /** The quote's monthly savings: the averages are matched to these (one number for the client). */
+  savingsTarget?: SavingsTarget | null;
 }
 
 export interface MoneyStory {
@@ -264,7 +304,7 @@ export function moneyStory(p: MoneyStoryInput): MoneyStory {
   const a = p.assumptions;
   const startYear = Number(p.startDate.slice(0, 4));
   const bills = billProjection(p.billTodayPhp, a.escalation, a.years, startYear);
-  const s = twoStageSavings(p.billTodayPhp, p.months, a);
+  const s = twoStageSavings(p.billTodayPhp, p.months, a, p.savingsTarget);
   const wait = a.netMetering ? Math.min(12, Math.max(0, a.netMeteringWaitMonths)) : 12;
   const year1 = wait * s.savingBeforePhp + (12 - wait) * s.savingAfterPhp;
   const yearlyBase = 12 * s.savingAfterPhp;

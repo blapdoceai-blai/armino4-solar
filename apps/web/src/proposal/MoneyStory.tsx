@@ -132,7 +132,11 @@ export function Savings({ s }: { s: Story }) {
         )}
       </div>
       <p className="small">
-        Averages over a year (sunny months save more, rainy months less). Fixed charges of {peso(v.fixedChargesPhp)}/month stay on the bill
+        {v.matchesQuote ? 'The same monthly saving as your quotation, as a yearly average' : 'Averages over a year'} (sunny months save more, rainy months less
+        {v.lowMonthPhp != null && v.highMonthPhp != null && v.highMonthPhp - v.lowMonthPhp >= 1
+          ? `: about ${peso(v.lowMonthPhp)} to ${peso(v.highMonthPhp)} a month${nm ? ' after approval' : ''}`
+          : ''}
+        ). Fixed charges of {peso(v.fixedChargesPhp)}/month stay on the bill
         {v.reachesFixedCharges ? '; in some months the bill comes down to just these' : ''}.
         {nm && ` Before approval, solar sent to the grid earns nothing. After, each exported kWh earns a credit of ₱${s.exportCreditPhpPerKwh.toFixed(2)}, not the full ₱${s.ratePhpPerKwh.toFixed(2)} rate.`}
         {nm && v.creditCarriedYearEndPhp > 0 && ` Credits you don't use carry over to the next bill (about ${peso(v.creditCarriedYearEndPhp)} at year end); they are not paid in cash.`}

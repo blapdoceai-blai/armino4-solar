@@ -9,6 +9,7 @@ import {
   DEFAULT_PROPOSAL_FINANCING,
   moneyAssumptionLines,
   moneyStory,
+  type SavingsTarget,
   type FinancingTerms,
   type MoneyAssumptions,
   type Payback,
@@ -130,6 +131,11 @@ export interface ProposalStoryInput {
     exportCreditDate?: string;
   };
   settings: ProposalSettings;
+  /**
+   * The quote's own savings for this option (engine savings(), same as Sizing). When given, the page's
+   * averages equal these and the seasonal model only shows how months vary around them.
+   */
+  quoteSavings?: { monthlySavingPhp: number; exportCreditMonthlyPhp?: number } | null;
 }
 
 /** One hour of the 24-hour chart, kWh, rounded to 0.01. */
@@ -180,6 +186,11 @@ export interface ProposalStory {
     savingAfterPhp: number;
     creditCarriedYearEndPhp: number;
     reachesFixedCharges: boolean;
+    /** Lowest and highest month of the lasting stage; the averages above sit inside it. */
+    lowMonthPhp?: number;
+    highMonthPhp?: number;
+    /** True when the averages are the quote's own figures (same as Sizing). */
+    matchesQuote?: boolean;
   };
   year1SavingPhp: number;
   lifetimeSavingPhp: number;
@@ -195,6 +206,14 @@ export interface ProposalStory {
 }
 
 const r2 = (x: number) => Math.round(x * 100) / 100;
+
+/** Quote saving → the two stages: before approval only the self-use part counts, after it the full saving. */
+export function quoteTarget(q: ProposalStoryInput['quoteSavings']): SavingsTarget | null {
+  const save = Number(q?.monthlySavingPhp);
+  if (!q || !Number.isFinite(save) || save <= 0) return null;
+  const credit = Math.max(0, Number(q.exportCreditMonthlyPhp) || 0);
+  return credit > 0 ? { beforePhp: Math.max(0, save - credit), afterPhp: save } : { beforePhp: save };
+}
 
 export function proposalStory(p: ProposalStoryInput): ProposalStory {
   const a = p.assumptions;
@@ -235,6 +254,7 @@ export function proposalStory(p: ProposalStoryInput): ProposalStory {
     startDate: p.startDate,
     batteryReplacement: p.batteryKwh > 0 && replYear > 0 && (p.batteryPricePhp ?? 0) > 0 ? { year: replYear, costPhp: Math.round(p.batteryPricePhp!) } : null,
     omPhpPerYear: s.omPhpPerYear,
+    savingsTarget: quoteTarget(p.quoteSavings),
   });
 
   const storyDays = Object.fromEntries(
@@ -295,6 +315,9 @@ export function proposalStory(p: ProposalStoryInput): ProposalStory {
       savingAfterPhp: Math.round(m.savings.savingAfterPhp),
       creditCarriedYearEndPhp: Math.round(m.savings.creditCarriedYearEndPhp),
       reachesFixedCharges: m.savings.reachesFixedCharges,
+      lowMonthPhp: m.savings.rangePhp.lowPhp,
+      highMonthPhp: m.savings.rangePhp.highPhp,
+      matchesQuote: !!m.savings.matchedToQuote,
     },
     year1SavingPhp: m.year1SavingPhp,
     lifetimeSavingPhp: m.lifetimeSavingPhp,

@@ -260,6 +260,10 @@ export function storyArgs(input: J, opt: J, totalPhp: number, startDate: string,
     startDate,
     assumptions: input.assumptions ?? {},
     settings,
+    // The quote's saving (same as Sizing): the page's averages are matched to it, so the client sees one number.
+    ...(Number(opt.monthlySavingPhp) > 0
+      ? { quoteSavings: { monthlySavingPhp: Number(opt.monthlySavingPhp), exportCreditMonthlyPhp: Number(opt.exportCreditMonthlyPhp ?? 0) } }
+      : {}),
   };
 }
 

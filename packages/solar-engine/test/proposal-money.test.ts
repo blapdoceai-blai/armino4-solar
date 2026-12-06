@@ -218,7 +218,7 @@ describe('§8 acceptance: reference project money story', () => {
   });
 });
 
-import { DEFAULT_PROPOSAL_SETTINGS, parseProposalSettings, proposalStory } from '../src/index.js';
+import { DEFAULT_PROPOSAL_SETTINGS, parseProposalSettings, proposalStory, quoteTarget } from '../src/index.js';
 
 describe('proposal story (stored on the page)', () => {
   const story = proposalStory({
@@ -256,5 +256,38 @@ describe('proposal story (stored on the page)', () => {
   it('no battery price: no replacement counted, and the list says so', () => {
     const s2 = proposalStory({ ...{ arrays: ARRAYS, kWp: 17.22, dailyKwh: 57.6, batteryKwh: 32, monthlyUseKwh: KWH, monthlyBillPhp: BILL, pricePhp: 1_540_053, startDate: '2026-12-03', assumptions: { ...A, ratePhpPerKwh: RATE }, settings: DEFAULT_PROPOSAL_SETTINGS } });
     expect(s2.assumptions.join('\n')).toMatch(/No battery replacement/);
+  });
+});
+
+describe('proposal matches the quote (6 Dec 2026)', () => {
+  const base = { arrays: ARRAYS, kWp: 17.22, dailyKwh: 57.6, batteryKwh: 32, monthlyUseKwh: KWH, monthlyBillPhp: BILL, pricePhp: 1_540_053, startDate: '2026-12-03', assumptions: { ...A, ratePhpPerKwh: RATE }, settings: DEFAULT_PROPOSAL_SETTINGS };
+
+  it('averages equal the quote saving; months shown as a range around it', () => {
+    const quoteSave = 9000;
+    const credit = 1200;
+    const s = proposalStory({ ...base, quoteSavings: { monthlySavingPhp: quoteSave, exportCreditMonthlyPhp: credit } });
+    expect(s.savings.matchesQuote).toBe(true);
+    expect(s.savings.savingAfterPhp).toBe(quoteSave);
+    expect(s.savings.savingBeforePhp).toBe(quoteSave - credit);
+    expect(s.savings.newBillAfterPhp).toBe(Math.round(BILL - quoteSave));
+    expect(s.savings.lowMonthPhp!).toBeLessThanOrEqual(quoteSave);
+    expect(s.savings.highMonthPhp!).toBeGreaterThanOrEqual(quoteSave);
+    expect(s.savings.lowMonthPhp!).toBeLessThan(s.savings.highMonthPhp!);
+    // Financing and year 1 use the same figure.
+    const wait = DEFAULT_PROPOSAL_SETTINGS.netMeteringWaitMonths;
+    expect(s.year1SavingPhp).toBe(Math.round(wait * (quoteSave - credit) + (12 - wait) * quoteSave));
+  });
+
+  it('never more than the bill minus fixed charges; without the quote figure the model stands alone', () => {
+    const s = proposalStory({ ...base, quoteSavings: { monthlySavingPhp: BILL * 2 } });
+    expect(s.savings.savingAfterPhp).toBe(Math.round(s.savings.maxSavingPhp));
+    const plain = proposalStory(base);
+    expect(plain.savings.matchesQuote).toBe(false);
+  });
+
+  it('zero export quote: both stages carry the quote saving', () => {
+    expect(quoteTarget({ monthlySavingPhp: 5000 })).toEqual({ beforePhp: 5000 });
+    expect(quoteTarget({ monthlySavingPhp: 0 })).toBeNull();
+    expect(quoteTarget(null)).toBeNull();
   });
 });

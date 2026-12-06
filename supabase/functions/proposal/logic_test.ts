@@ -295,6 +295,10 @@ Deno.test('doc 08: each option carries its money story and 24-hour day; honesty 
     assert(s.savings.savingAfterPhp >= s.savings.savingBeforePhp);
     assert(s.savings.savingAfterPhp <= s.billTodayPhp - 50);
     assert(s.savings.newBillAfterPhp >= 50);
+    // 6 Dec 2026: the page's monthly saving is the quote's (same as Sizing), unless capped at bill − fixed charges.
+    const q = (input as { options: { label: string; monthlySavingPhp: number }[] }).options.find((x) => x.label === o.label)!;
+    assert(s.savings.matchesQuote);
+    assertEquals(s.savings.savingAfterPhp, Math.round(Math.min(q.monthlySavingPhp, s.savings.maxSavingPhp)));
     assertEquals(s.days.average.hours.length, 24);
     // Arrays come from the surfaces: Rev B has roofs and a carport only.
     assert(s.assumptions.some((l: string) => /6 months/.test(l)));
