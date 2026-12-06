@@ -36,6 +36,12 @@ export function wiringText(
     for (const s of ss) byMppt.set(s.mppt, [...(byMppt.get(s.mppt) ?? []), before(s.mppt) + s.input]);
     const where = [...byMppt.entries()].map(([m, pv]) => `MPPT ${m} (${pv.map((x) => `PV${x}`).join(', ')})`).join(', ');
     const n = ss.length;
-    return `${name}: ${n} group${n > 1 ? 's' : ''} of ${lens.join('/')} panels in series → ${where}`;
+    if (lens.length === 1) return `${name}: ${n} group${n > 1 ? 's' : ''} of ${lens[0]} panels in series → ${where}`;
+    // Different lengths on different MPPTs (2026-12-06): say which length goes where.
+    const parts = [...byMppt.entries()].map(([m, pv]) => {
+      const len = ss.find((x) => x.mppt === m)!.series;
+      return `${pv.length} group${pv.length > 1 ? 's' : ''} of ${len} → MPPT ${m} (${pv.map((x) => `PV${x}`).join(', ')})`;
+    });
+    return `${name}: ${parts.join('; ')} (panels in series)`;
   });
 }

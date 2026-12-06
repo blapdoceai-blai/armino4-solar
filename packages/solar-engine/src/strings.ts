@@ -100,8 +100,10 @@ interface MpptSlot {
 
 /**
  * Allocates strings to MPPT inputs following doc 02 §4:
- * equal-length strings, one string per input (no combiner paralleling),
+ * equal-length strings on each MPPT, one string per input (no combiner paralleling),
  * a surface shares an MPPT only with a same-orientation surface and the same string length.
+ * Equal lengths across the whole surface are tried first; different MPPTs may take different
+ * lengths when that places more panels (2026-12-06).
  */
 export class StringAllocator {
   readonly nMin: number;
@@ -124,7 +126,7 @@ export class StringAllocator {
    * One MPPT if possible; otherwise a large surface spreads its equal strings over several MPPTs
    * (each string still on its own input, each MPPT holding one string length and one orientation).
    */
-  fit(surface: Surface, n: number): { len: number; parts: { mppt: number; k: number }[] } | null {
+  fit(surface: Surface, n: number): { len: number; parts: { mppt: number; k: number; len?: number }[] } | null {
     // Per-tracker limits: most inverters have identical MPPTs; Deye SG06LP1-CM3 has one 36 A / 2-input
     // tracker and 18 A / 1-input ones (datasheet 2026-07-06).
     const cap = (s: MpptSlot) => mpptLimits(this.inv, s.mppt).inputs;
@@ -135,7 +137,7 @@ export class StringAllocator {
     // Strings that together exceed one MPPT's operating current would be clipped there; spread them
     // over free MPPTs instead when the inverter has them (Deye SG01LP1: 3 × 26 A, 2026-11-30).
     const clipped = (s: MpptSlot, k: number) => (s.used + k) * this.panel.impA > maxA(s);
-    let fallback: { len: number; parts: { mppt: number; k: number }[] } | null = null;
+    let fallback: { len: number; parts: { mppt: number; k: number; len?: number }[] } | null = null;
     for (const { k, len } of splits) {
       // prefer an empty MPPT (the smallest one that carries the strings unclipped), then a compatible partly-used one
       const empties = this.slots.filter((s) => s.used === 0 && k <= cap(s));
@@ -172,7 +174,47 @@ export class StringAllocator {
       const clippedParts = parts.filter((x) => clipped(this.slots[x.mppt - 1]!, x.k)).length;
       if (left === 0 && parts.length > 1 && (!fallback || clippedParts === 0)) return { len, parts };
     }
-    return fallback;
+    // Doc 02 §4 asks for identical lengths only for strings in parallel on ONE MPPT: each MPPT tracks
+    // on its own, so different MPPTs may take different lengths (Billy 2026-12-06: 22 JinKo 650 = 2 × 8
+    // on MPPT 1 + 1 × 6 on MPPT 2, where equal strings stopped at 21).
+    return this.mixedFit(surface, n, clipped) ?? fallback;
+  }
+
+  /** n panels as strings of different lengths on different MPPTs (one length per MPPT); fewest strings first. */
+  private mixedFit(
+    surface: Surface,
+    n: number,
+    clipped: (s: MpptSlot, k: number) => boolean,
+  ): { len: number; parts: { mppt: number; k: number; len: number }[] } | null {
+    const usable = this.slots.filter((s) => s.used === 0 || (s.used < mpptLimits(this.inv, s.mppt).inputs && s.surfaces.every((x) => sameOrientation(x, surface))));
+    type Part = { mppt: number; k: number; len: number };
+    let best: { parts: Part[]; score: number[] } | null = null;
+    const better = (a: number[], b: number[]) => {
+      for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return a[i]! < b[i]!;
+      return false;
+    };
+    const walk = (i: number, left: number, parts: Part[]) => {
+      if (left === 0) {
+        if (parts.length < 2 || new Set(parts.map((p) => p.len)).size < 2) return;
+        const strings = parts.reduce((t, p) => t + p.k, 0);
+        const clips = parts.filter((p) => clipped(this.slots[p.mppt - 1]!, p.k)).length;
+        // Unclipped first, then fewest strings, fewest MPPTs, then the most even lengths (smallest spread, longest shortest string).
+        const lens = parts.map((p) => p.len);
+        const score = [clips, strings, parts.length, Math.max(...lens) - Math.min(...lens), -Math.min(...lens)];
+        if (!best || better(score, best.score)) best = { parts: [...parts], score };
+        return;
+      }
+      if (i >= usable.length) return;
+      walk(i + 1, left, parts);
+      const s = usable[i]!;
+      const room = mpptLimits(this.inv, s.mppt).inputs - s.used;
+      const lens = s.used > 0 && s.len != null ? [s.len] : Array.from({ length: this.nMax - this.nMin + 1 }, (_, j) => this.nMin + j);
+      for (const len of lens)
+        for (let k = 1; k <= room && k * len <= left; k++) walk(i + 1, left - k * len, [...parts, { mppt: s.mppt, k, len }]);
+    };
+    if (this.nMin <= this.nMax) walk(0, n, []);
+    const found = best as { parts: Part[] } | null;
+    return found ? { len: Math.max(...found.parts.map((p) => p.len)), parts: found.parts } : null;
   }
 
   /** An MPPT is free, or one already holds only panels facing the same way and has an input left. */
@@ -185,11 +227,12 @@ export class StringAllocator {
     if (!f) return false;
     for (const part of f.parts) {
       const slot = this.slots[part.mppt - 1]!;
+      const len = part.len ?? f.len;
       for (let i = 0; i < part.k; i++) {
         slot.used += 1;
-        this.strings.push({ surfaceId: surface.id, series: f.len, mppt: part.mppt, input: slot.used });
+        this.strings.push({ surfaceId: surface.id, series: len, mppt: part.mppt, input: slot.used });
       }
-      slot.len = f.len;
+      slot.len = len;
       slot.surfaces.push(surface);
     }
     return true;
