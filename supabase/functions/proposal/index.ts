@@ -65,6 +65,8 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const PROPOSAL_COLS =
   'id, company_id, quote_id, client_id, token, content, status, deposit_pct, expires_on, accepted_option, accepted_total_php, deposit_php, signer_name, signer_email, signed_at, checkout_id, paid_at, paid_amount_php, paid_method, first_viewed_at, view_count';
 const PAYMONGO = 'https://api.paymongo.com/v2/checkout_sessions';
+// Reading a session back is a v1 path only (GET /v1/checkout_sessions/{id}); it also returns v2-created sessions.
+const PAYMONGO_GET = 'https://api.paymongo.com/v1/checkout_sessions';
 const WEBHOOKS = 'https://api.paymongo.com/v1/webhooks';
 
 type Full = ProposalRow & { company_id: string; quote_id: string; client_id: string; signer_email: string | null; first_viewed_at: string | null; view_count: number };
@@ -275,7 +277,7 @@ async function openCheckout(req: Request, admin: SupabaseClient, p: Full, key: s
 /** Reads the checkout back from PayMongo; marks the proposal paid when PayMongo says so. */
 async function confirmPaid(admin: SupabaseClient, p: Full, key: string, meta: ReturnType<typeof clientMeta>, actor: string | null): Promise<Full | null> {
   if (!p.checkout_id || !/^cs_[A-Za-z0-9]+$/.test(p.checkout_id)) return null;
-  const res = await fetch(`${PAYMONGO}/${p.checkout_id}`, { headers: authHeader(key) });
+  const res = await fetch(`${PAYMONGO_GET}/${p.checkout_id}`, { headers: authHeader(key) });
   if (!res.ok) {
     console.warn('PayMongo retrieve failed', res.status);
     return null;

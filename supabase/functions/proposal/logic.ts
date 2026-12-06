@@ -402,9 +402,13 @@ export function depositCheckoutBody(p: {
   return { data: { attributes } };
 }
 
-/** A retrieved checkout session (GET /v2/checkout_sessions/{id}): the paid payment, if any. */
+/** A retrieved checkout session (GET /v1/checkout_sessions/{id}): the paid payment, if any. */
 export function readPaidSession(body: J): { amountPhp: number; method: string | null; paidAt: string } | null {
-  const payments: J[] = Array.isArray(body?.data?.attributes?.payments) ? body.data.attributes.payments : [];
+  const a = body?.data?.attributes;
+  const payments: J[] = [
+    ...(Array.isArray(a?.payments) ? a.payments : []),
+    ...(Array.isArray(a?.payment_intent?.attributes?.payments) ? a.payment_intent.attributes.payments : []),
+  ];
   const p = payments.find((x) => x?.attributes?.status === 'paid');
   if (!p) return null;
   const paidAt = Number(p.attributes.paid_at);
