@@ -2,7 +2,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Stage = 'lead' | 'quoted' | 'signed' | 'permits' | 'installing' | 'commissioned' | 'lost';
-export type OptionLabel = 'Good' | 'Better' | 'Best';
+export type OptionLabel = 'Good' | 'Better' | 'Best' | 'Near-zero';
 
 export interface SalesMonth {
   month: string; // YYYY-MM (Asia/Manila)

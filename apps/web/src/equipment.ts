@@ -137,6 +137,7 @@ export function equipment(
     Good: { ...t.Good, ...tierRunnerUps(t.Good) },
     Better: { ...t.Better, ...tierRunnerUps(t.Better) },
     Best: { ...t.Best, ...tierRunnerUps(t.Best) },
+    'Near-zero': { ...t['Near-zero'], ...tierRunnerUps(t['Near-zero']) },
   };
   return {
     tiers,

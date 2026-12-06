@@ -5,7 +5,7 @@ import { referenceProject } from '../src/state';
 describe('web compute (reference project, Rev B)', () => {
   it('sizes Good / Better / Best with BOMs and savings', () => {
     const c = compute(referenceProject());
-    expect(c.options.map((o) => o.option.label)).toEqual(['Good', 'Better', 'Best']);
+    expect(c.options.map((o) => o.option.label)).toEqual(['Good', 'Better', 'Best', 'Near-zero']);
     const better = c.options[1]!;
     expect(better.option.production.panels).toBe(24);
     expect(better.bom.totalPhp).toBeGreaterThan(0);

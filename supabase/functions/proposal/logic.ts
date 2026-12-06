@@ -4,7 +4,7 @@
 // deno-lint-ignore no-explicit-any
 type J = Record<string, any>;
 const isObj = (x: unknown): x is J => typeof x === 'object' && x !== null && !Array.isArray(x);
-export const LABELS = ['Good', 'Better', 'Best'] as const;
+export const LABELS = ['Good', 'Better', 'Best', 'Near-zero'] as const;
 export type Label = (typeof LABELS)[number];
 type Row = { label: string; value: string };
 
@@ -13,7 +13,7 @@ export interface ProposalOption {
   label: Label;
   designId: string;
   available: boolean;
-  headline: { system: string; battery: string; offset: number; monthlySavingPhp: number; paybackYears: number | null };
+  headline: { system: string; battery: string; offset: number; monthlySavingPhp: number; paybackYears: number | null; billAfter?: string };
   totalPhp: number;
   system: Row[];
   equipment: { section: string; items: { description: string; qty: number }[] }[];
@@ -70,7 +70,7 @@ interface QuoteDocument {
   company: { name: string; address?: string | null; contact?: string | null };
   client: { name: string; address?: string | null };
   sameAs?: { label: string; sameAs: string }[];
-  summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null }[];
+  summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null; billAfter?: string }[];
   system: Row[];
   equipment: ProposalOption['equipment'];
   price: { label: string; amountPhp: number }[];
@@ -112,6 +112,8 @@ export function buildProposalContent(
   const options: ProposalOption[] = opts
     .filter((o) => (LABELS as readonly string[]).includes(o.label))
     .filter((o) => !(main.sameAs ?? []).some((r) => r.label === o.label))
+    // A Near-zero option the roof can't reach is not in the quote's summary: the client doesn't see it.
+    .filter((o) => main.summary.some((x) => x.label === o.label))
     .map((o) => {
       const d = docs.get(o.label)!;
       const s = d.summary.find((x) => x.label === o.label)!;
@@ -121,7 +123,7 @@ export function buildProposalContent(
         label: o.label as Label,
         designId: o.designId,
         available: !d.draft,
-        headline: { system: s.system, battery: s.battery, offset: s.offset, monthlySavingPhp: s.monthlySavingPhp, paybackYears: s.paybackYears },
+        headline: { system: s.system, battery: s.battery, offset: s.offset, monthlySavingPhp: s.monthlySavingPhp, paybackYears: s.paybackYears, ...(s.billAfter ? { billAfter: s.billAfter } : {}) },
         totalPhp: d.totals.totalPhp,
         system: d.system,
         equipment: d.equipment,

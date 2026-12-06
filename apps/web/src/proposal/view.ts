@@ -1,13 +1,13 @@
 // What the public proposal page receives from the `proposal` function (see supabase/functions/proposal/logic.ts),
 // and small pure helpers for the page and the installer's list.
 
-export type Label = 'Good' | 'Better' | 'Best';
+export type Label = 'Good' | 'Better' | 'Best' | 'Near-zero';
 export type Row = { label: string; value: string };
 
 export interface PublicOption {
   label: Label;
   available: boolean;
-  headline: { system: string; battery: string; offset: number; monthlySavingPhp: number; paybackYears: number | null };
+  headline: { system: string; battery: string; offset: number; monthlySavingPhp: number; paybackYears: number | null; billAfter?: string };
   totalPhp: number;
   system: Row[];
   equipment: { section: string; items: { description: string; qty: number }[] }[];

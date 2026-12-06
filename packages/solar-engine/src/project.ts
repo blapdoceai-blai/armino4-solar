@@ -11,7 +11,7 @@ import { pickPrices, PRICE_GROUPS, totalBom, type Bom, type BomLine, type PriceE
 import { consumptionFromMonthlyKwh, type Consumption } from './consumption.js';
 import { rowsFromArrays } from './mounting.js';
 import { savings, type Savings } from './savings.js';
-import { runnerUps, sizeOptions, type DesignOption, type InverterRule, type OptionEquipment, type OptionLabel } from './sizing.js';
+import { OPTION_LABELS, runnerUps, sizeOptions, type DesignOption, type InverterRule, type OptionEquipment, type OptionLabel } from './sizing.js';
 import type { Assumptions, BatterySpec, InverterSpec, PanelSpec, Surface, SupplyPhase } from './types.js';
 import { panelLabel } from './production.js';
 
@@ -56,7 +56,7 @@ export interface ProjectInput {
    * uses `panel` and `battery` above, as before.
    */
   perOption?: Partial<Record<OptionLabel, OptionEquipment>>;
-  /** Only these options (default all three). */
+  /** Only these options (default all four). */
   labels?: OptionLabel[];
 }
 
@@ -506,7 +506,8 @@ export interface TierChoices {
   panelRecommendation?: PanelRecommendation;
 }
 
-const TIER_OF: Record<OptionLabel, TierKind> = { Good: 'cheapest', Better: 'second', Best: 'top' };
+// Near-zero bill uses the best equipment, like Best (2026-12-06).
+const TIER_OF: Record<OptionLabel, TierKind> = { Good: 'cheapest', Better: 'second', Best: 'top', 'Near-zero': 'top' };
 const HEADLINE: Record<TierKind, string> = { cheapest: 'Cheapest compatible', second: '2nd pick', top: 'Top pick' };
 
 /**
@@ -596,11 +597,11 @@ export function tierEquipment(
       notes,
     };
   };
-  return { Good: pick('Good'), Better: pick('Better'), Best: pick('Best') };
+  return Object.fromEntries(OPTION_LABELS.map((l) => [l, pick(l)])) as Record<OptionLabel, TierPick>;
 }
 
 /** The per-option equipment for computeProject from tierEquipment's picks. */
 export function perOptionOf(t: Record<OptionLabel, TierPick>): Record<OptionLabel, OptionEquipment> {
   const one = (x: TierPick): OptionEquipment => ({ panel: x.panel, battery: x.battery, inverterRule: x.inverterRule, ...(x.inverterId ? { inverterId: x.inverterId } : {}) });
-  return { Good: one(t.Good), Better: one(t.Better), Best: one(t.Best) };
+  return Object.fromEntries(OPTION_LABELS.filter((l) => t[l]).map((l) => [l, one(t[l])])) as Record<OptionLabel, OptionEquipment>;
 }

@@ -36,15 +36,15 @@ Deno.test('manilaToday and quote numbers', () => {
 });
 
 // Saved rows shaped like the database, from the Rev B engine run.
-function revBRows(): { rows: QuoteRows; ids: Record<string, string> } {
+function revBRows(roofScale = 1): { rows: QuoteRows; ids: Record<string, string> } {
   const input = {
     monthlyKwh: 1566,
     supplyPhase: 'single',
     assumptions: { ...E.DEFAULT_ASSUMPTIONS },
     surfaces: [
-      { id: 's1', name: 'Roof 1', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 16, panelsPerRow: 7 },
-      { id: 's2', name: 'Roof 2', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 4, panelsPerRow: 4 },
-      { id: 's3', name: 'Carport', type: 'carport', direction: 'unknown', orientationFactor: 1, maxPanels: 4, panelsPerRow: 4 },
+      { id: 's1', name: 'Roof 1', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 16 * roofScale, panelsPerRow: 7 },
+      { id: 's2', name: 'Roof 2', type: 'roof', direction: 'unknown', orientationFactor: 1, maxPanels: 4 * roofScale, panelsPerRow: 4 },
+      { id: 's3', name: 'Carport', type: 'carport', direction: 'unknown', orientationFactor: 1, maxPanels: 4 * roofScale, panelsPerRow: 4 },
     ],
     panel: E.catalog.TCL_615,
     battery: E.catalog.TIANNENG_16,
@@ -106,6 +106,26 @@ Deno.test('saved rows become a quote: Better priced, all three options compared,
   assertEquals(doc.validUntil, '2026-12-14');
   const equipment = rows.lines.filter((l) => l.design_id === ids.Better).reduce((s, l) => s + Number(l.unit_price ?? 0) * Number(l.qty), 0);
   assert(Math.abs(doc.totals.totalPhp - ((equipment * 1.2 + 75000) * 1.05)) < 0.02);
+});
+
+Deno.test('Near-zero bill (6 Dec 2026): left out when the roof is too small, shown with the fixed charges when it fits; PDF prints it', async () => {
+  const small = revBRows();
+  const a = quoteInput(small.ids.Better!, small.rows, terms(), 'Q-261206-SMALL');
+  assert(typeof a !== 'string');
+  assertEquals(engine.buildQuoteDocument(a).summary.map((s) => s.label), ['Good', 'Better', 'Best']);
+
+  const big = revBRows(3);
+  const b = quoteInput(big.ids['Near-zero']!, big.rows, terms(), 'Q-261206-NZ');
+  assert(typeof b !== 'string');
+  const doc = engine.buildQuoteDocument(b);
+  assertEquals(doc.summary.map((s) => s.label), ['Good', 'Better', 'Best', 'Near-zero']);
+  // deno-lint-ignore no-explicit-any
+  const nz = doc.summary.find((s) => s.label === 'Near-zero') as any;
+  assertMatch(nz.billAfter, /^Only Meralco fixed charges remain: about ₱26\/month \(Meralco 2026-11\)\. Not a ₱0 bill\.$/);
+  const bytes = await renderQuotePdf(doc);
+  assertMatch(new TextDecoder().decode(bytes.slice(0, 5)), /%PDF-/);
+  const out = Deno.env.get('NEAR_ZERO_PDF_OUT');
+  if (out) await Deno.writeFile(out, bytes);
 });
 
 Deno.test('an engineer override clears the draft and is printed with the name', () => {

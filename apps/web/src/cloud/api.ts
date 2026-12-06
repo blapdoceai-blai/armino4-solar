@@ -3,7 +3,7 @@
  * user's company). Designs and checks are saved only through the save-design function, which
  * re-runs the engine on the server; the browser writes clients, sites, surfaces and overrides.
  */
-import { DEFAULT_ASSUMPTIONS, DEFAULT_FINANCING_PLANS, type BomLine } from '@armino4/solar-engine';
+import { DEFAULT_ASSUMPTIONS, DEFAULT_FINANCING_PLANS, OPTION_LABELS, type BomLine, type OptionLabel } from '@armino4/solar-engine';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { pricingFromRow, pricingToRow, ratesFromRow, ratesToRow, type CompanyRates } from '../quote-terms';
 import type { PricingTerms } from '@armino4/solar-engine';
@@ -223,7 +223,7 @@ export async function openClient(db: SupabaseClient, clientId: string, opts: { c
     const tiers = storedTiers(inputs?.option_equipment);
     const changes = tiers
       ? // Each option has its own equipment (2026-12-02): compare option by option.
-        (['Good', 'Better', 'Best'] as const).flatMap((label) => {
+        OPTION_LABELS.flatMap((label) => {
           const was = tiers[label];
           const now = eq.tiers[label];
           if (!was) return [];
@@ -313,7 +313,7 @@ export async function saveProject(db: SupabaseClient, p: ProjectState): Promise<
       inverter_id: p.inverterId ?? null,
       // Good / Better / Best each with their own equipment tier (2026-12-02); the server sizes with these.
       option_equipment: Object.fromEntries(
-        (['Good', 'Better', 'Best'] as const).map((label) => {
+        OPTION_LABELS.map((label) => {
           const t = eq.tiers[label];
           const own = p.optionPicks?.[label];
           return [
@@ -469,10 +469,10 @@ export function draftChoice(draft: ProjectState | null, dbSavedInputs: string): 
 }
 
 /** The per-option equipment a design was saved with (inputs.option_equipment), by option. */
-function storedTiers(raw: unknown): Partial<Record<'Good' | 'Better' | 'Best', { panel: string; battery: string }>> | null {
+function storedTiers(raw: unknown): Partial<Record<OptionLabel, { panel: string; battery: string }>> | null {
   if (!raw || typeof raw !== 'object') return null;
-  const out: Partial<Record<'Good' | 'Better' | 'Best', { panel: string; battery: string }>> = {};
-  for (const label of ['Good', 'Better', 'Best'] as const) {
+  const out: Partial<Record<OptionLabel, { panel: string; battery: string }>> = {};
+  for (const label of OPTION_LABELS) {
     const e = (raw as Record<string, unknown>)[label] as Record<string, unknown> | undefined;
     if (e && typeof e.panel_id === 'string' && typeof e.battery_id === 'string') out[label] = { panel: e.panel_id, battery: e.battery_id };
   }
@@ -483,7 +483,7 @@ function storedTiers(raw: unknown): Partial<Record<'Good' | 'Better' | 'Best', {
 function savedEquipment(raw: unknown): ProjectState['optionPicks'] {
   if (!raw || typeof raw !== 'object') return undefined;
   const out: NonNullable<ProjectState['optionPicks']> = {};
-  for (const label of ['Good', 'Better', 'Best'] as const) {
+  for (const label of OPTION_LABELS) {
     const e = (raw as Record<string, unknown>)[label] as Record<string, unknown> | undefined;
     if (!e || typeof e.panel_id !== 'string' || typeof e.battery_id !== 'string') continue;
     out[label] = { panelId: e.panel_id, batteryId: e.battery_id, ...(typeof e.inverter_id === 'string' ? { inverterId: e.inverter_id } : {}) };
@@ -495,7 +495,7 @@ function savedEquipment(raw: unknown): ProjectState['optionPicks'] {
 function storedPicks(raw: unknown): ProjectState['optionPicks'] {
   if (!raw || typeof raw !== 'object') return undefined;
   const out: NonNullable<ProjectState['optionPicks']> = {};
-  for (const label of ['Good', 'Better', 'Best'] as const) {
+  for (const label of OPTION_LABELS) {
     const e = (raw as Record<string, unknown>)[label] as Record<string, unknown> | undefined;
     const picked = (e?.picked ?? {}) as Record<string, unknown>;
     if (!e) continue;

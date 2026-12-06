@@ -185,8 +185,8 @@ describe('Good / Better / Best on the reference site', () => {
     assumptions: A,
     avoidBrands: AVOID_BRANDS,
   });
-  it('returns three options, picks the single-phase LV inverter, never the ET', () => {
-    expect(opts.map((o) => o.label)).toEqual(['Good', 'Better', 'Best']);
+  it('returns four options (Near-zero bill 4th), picks the single-phase LV inverter, never the ET', () => {
+    expect(opts.map((o) => o.label)).toEqual(['Good', 'Better', 'Best', 'Near-zero']);
     for (const o of opts) expect(o.inverter.id).toBe(GOODWE_ES_UNIQ_12K.id);
   });
   it('Good lands on the Rev B design: 24 panels, ≈ 53.1 kWh/day, ≈ 95% offset', () => {

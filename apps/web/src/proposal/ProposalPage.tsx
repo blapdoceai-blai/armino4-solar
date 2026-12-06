@@ -125,6 +125,7 @@ export function ProposalPage({ token }: { token: string }) {
               <span className="small">{clientText(o.headline.system)}</span>
               <span className="small">Battery: {clientText(o.headline.battery)}</span>
               <span className="small">Covers {pct(o.headline.offset)} of your use</span>
+              {o.headline.billAfter && <span className="small"><strong>{o.headline.billAfter}</strong></span>}
               {!o.available && <span className="small pp-warn">Waiting for the engineer's review</span>}
             </button>
           ))}

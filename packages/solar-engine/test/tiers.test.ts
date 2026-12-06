@@ -88,7 +88,7 @@ describe('Good / Better / Best equipment tiers (Billy 2026-12-02)', () => {
   it('a model the installer picks for every option wins over the tiers', () => {
     const tcl = PANELS.find((x) => x.id === 'tcl-615')!;
     const { t, r } = designed(job(1566), { panel: tcl });
-    expect(r.options.map((o) => o.option.panel.id)).toEqual(['tcl-615', 'tcl-615', 'tcl-615']);
+    expect(r.options.map((o) => o.option.panel.id)).toEqual(['tcl-615', 'tcl-615', 'tcl-615', 'tcl-615']);
     expect(t.Good.notes).toContain('panel is your pick');
     // The batteries still follow the tiers.
     expect(new Set(r.options.map((o) => o.option.battery.id)).size).toBeGreaterThan(1);
@@ -107,7 +107,7 @@ describe('Good / Better / Best equipment tiers (Billy 2026-12-02)', () => {
   it('without per-option equipment every option shares one panel and battery, as before', () => {
     const input = job(1566);
     const r = E.computeProject({ ...input, panel: E.catalog.TCL_615, battery: E.catalog.TIANNENG_16 });
-    expect(r.options.map((o) => o.option.panel.id)).toEqual(['tcl-615', 'tcl-615', 'tcl-615']);
-    expect(r.options.map((o) => o.option.battery.id)).toEqual(['tianneng-16kwh', 'tianneng-16kwh', 'tianneng-16kwh']);
+    expect(r.options.map((o) => o.option.panel.id)).toEqual(['tcl-615', 'tcl-615', 'tcl-615', 'tcl-615']);
+    expect(r.options.map((o) => o.option.battery.id)).toEqual(['tianneng-16kwh', 'tianneng-16kwh', 'tianneng-16kwh', 'tianneng-16kwh']);
   });
 });

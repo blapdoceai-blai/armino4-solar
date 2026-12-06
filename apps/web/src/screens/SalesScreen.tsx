@@ -193,7 +193,7 @@ export function SalesScreen({ db, open }: { db: SupabaseClient; open: (clientId:
 
       {d && (
         <section className="card">
-          <h2>Good, Better, Best</h2>
+          <h2>Good, Better, Best, Near-zero</h2>
           <p className="muted">Which option clients were quoted and which one they signed, in the period.</p>
           <div className="table-wrap">
             <table className="sales-table">
