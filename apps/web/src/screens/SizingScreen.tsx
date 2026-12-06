@@ -4,6 +4,8 @@ import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
 import { type OptionPick, type ProjectState } from '../state';
 import { BrownoutCard } from './BrownoutCard';
+import type { SupabaseClient } from '@supabase/supabase-js';
+import { clientQuoteTerms, optionQuoteRows, useCompanyQuoteRates, type OptionQuoteRow } from '../option-prices';
 import { applyBillsToSizing, billDrift, monthsAgo, OLD_BILL_MONTHS, type BillSizing } from '../cloud/bills';
 
 interface Props {
@@ -17,10 +19,17 @@ interface Props {
   /** The client's saved Meralco bills (cloud only), so Sizing can show when it no longer matches them. */
   bills?: BillSizing | null;
   canEdit?: boolean;
+  /** Signed-in owner/engineer/sales: show each option's quote price beside its name (crew never get here). */
+  cloud?: { db: SupabaseClient; companyId: string };
+  /** Local preview: show prices from the app's default rates. */
+  showPrices?: boolean;
 }
 
-export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit = true }: Props) {
+export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit = true, cloud, showPrices = !!cloud }: Props) {
   const a = p.assumptions;
+  // The full quote price per option, worked out the same way as the Quote tab and PDF (Billy 2026-12-06).
+  const qr = useCompanyQuoteRates(cloud);
+  const quoteRows = showPrices && qr.loaded ? optionQuoteRows(p, c, clientQuoteTerms(p, qr.rates, qr.companyPricing).terms) : [];
   const drift = billDrift(p, bills ?? null);
   // When Sizing uses the bills, show what the client actually pays (the bill amount), not kWh × the assumed rate.
   const billPhp = bills && a.usageSource !== 'appliances' && !drift.kwh ? bills.avg.php : null;
@@ -147,7 +156,10 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
           return (
             <section key={o.label} className={`card option${selected ? ' selected' : ''}`}>
               <div className="row-between">
-                <h2>{o.label === 'Near-zero' ? 'Near-zero bill' : o.label}</h2>
+                <h2>
+                  {o.label === 'Near-zero' ? 'Near-zero bill' : o.label}
+                  <QuotePrice row={quoteRows.find((r) => r.label === o.label)} />
+                </h2>
                 <span className={`pill ${fails ? 'fail' : warns ? 'warn' : 'pass'}`}>
                   {fails ? `${fails} red` : warns ? `${warns} to review` : 'All checks pass'}
                 </span>
@@ -320,6 +332,33 @@ function Fact({ label, value, sub }: { label: string; value: string; sub?: strin
       <strong>{value}</strong>
       {sub && <small>{sub}</small>}
     </div>
+  );
+}
+
+/**
+ * "· ₱412,500 incl. VAT" beside the option name: the full quote price with 12% VAT always in (Billy 2026-12-06),
+ * or "price incomplete" when the panels, inverter or battery have no price.
+ */
+function QuotePrice({ row }: { row?: OptionQuoteRow }) {
+  if (!row) return null;
+  if (row.unpricedMain.length)
+    return (
+      <span className="option-price incomplete" title={`No price yet for ${row.unpricedMain.join(', ')}`}>
+        {' '}
+        · price incomplete
+      </span>
+    );
+  const differs = Math.round(row.totalWithVatPhp) !== Math.round(row.totalPhp);
+  const title =
+    `Full price: equipment, labour, permits, margin` +
+    (row.vatPhp > 0 ? ` and VAT (${peso(row.vatPhp)})` : '') +
+    (differs ? `. The quote PDF shows ${peso(row.totalPhp)} because the company is set to Non-VAT on the Company tab.` : ', as on the quote.');
+  return (
+    <span className="option-price" title={title}>
+      {' '}
+      · {peso(row.totalWithVatPhp)}
+      {row.vatPhp > 0 && <small className="option-price-vat"> incl. VAT</small>}
+    </span>
   );
 }
 

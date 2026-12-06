@@ -494,6 +494,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             busy={saveState.kind === 'saving'}
             bills={cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
             canEdit={canEdit}
+            cloud={cloud && !isCrew ? { db: cloud.db, companyId: cloud.profile.companyId } : undefined}
+            showPrices={!isCrew}
           />
         )}
         {p && c && view === 'checks' && (v ? (
