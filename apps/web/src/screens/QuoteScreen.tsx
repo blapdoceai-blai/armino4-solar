@@ -1,20 +1,20 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { catalog, optionTotals, paybackYears, quoteOptionFromProject, unresolvedReds } from '@armino4/solar-engine';
+import { paybackYears } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
 import type { ProjectState, QuoteTermsInput } from '../state';
 import { PriceAlertsCard } from './PriceAlertsCard';
-import { createQuote, getPricingDefaults, getQuoteRates, listQuotes, quotePdfUrl, recentPricePerKwp, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
-import { DEFAULT_PRICING, type PricingTerms } from '@armino4/solar-engine';
+import { createQuote, listQuotes, quotePdfUrl, recentPricePerKwp, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
 import { PricingFields, TurnkeyPanel } from './PricingCard';
 import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
 import { ReviseCard } from './ReviseCard';
 import { FinancingCard } from './FinancingCard';
 import { NumberField } from '../NumberField';
-import { companyTerms, effectiveTerms, hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
+import { clientQuoteTerms, manilaToday, optionQuoteRows, useCompanyQuoteRates } from '../option-prices';
+import { hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
 
 interface Props {
   p: ProjectState;
@@ -25,7 +25,7 @@ interface Props {
   cloud?: { db: SupabaseClient; canEdit: boolean; dirty: boolean; companyId: string; isOwner: boolean };
 }
 
-const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
+const today = manilaToday;
 
 function Num({ label, value, onChange, unit, step = 1 }: { label: string; value: number; onChange: (v: number) => void; unit: string; step?: number }) {
   return (
@@ -40,30 +40,19 @@ function Num({ label, value, onChange, unit, step = 1 }: { label: string; value:
 }
 
 export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
-  const [rates, setRates] = useState<CompanyRates | null>(null);
-  const [companyPricing, setCompanyPricing] = useState<PricingTerms>(DEFAULT_PRICING);
+  // Same terms and totals as the price beside each option name on Sizing (option-prices.ts).
+  const { rates, setRates, companyPricing, error: ratesErr } = useCompanyQuoteRates(cloud);
   const [recent, setRecent] = useState<number[]>([]);
   // Until this client's terms are changed, they follow the company's quote defaults (Company tab).
-  const base = companyTerms(rates);
-  const t: QuoteTermsInput = p.quoteTerms ?? base;
+  const { base, t, eff, terms } = clientQuoteTerms(p, rates, companyPricing);
   const upd = (patch: Partial<QuoteTermsInput>) => set((s) => ({ ...s, quoteTerms: { ...(s.quoteTerms ?? base), ...patch } }));
   const updW = (k: keyof QuoteTermsInput['warranties'], v: string) => upd({ warranties: { ...t.warranties, [k]: v } });
 
   // Net metering follows the design's export mode, so the price and the savings tell the same story.
   const nmOn = p.assumptions.exportMode === 'net-metering';
-  const eff0 = effectiveTerms(t, rates, companyPricing);
-  const eff = eff0.pricing ? { ...eff0, pricing: { ...eff0.pricing, netMetering: nmOn } } : eff0;
   const turnkey = !!eff.pricing;
   const src = priceSources(t, rates);
-  const terms = { ...eff, issuedOn: today() };
-  const rows = c.options.map((v) => {
-    const q = quoteOptionFromProject(
-      { option: v.option, bom: v.bom, savings: v.savings },
-      { designId: '', panel: v.option.panel, batteryName: v.option.battery.model, overrides: p.overrides },
-    );
-    const totals = optionTotals(q, terms);
-    return { label: v.option.label, kWp: q.kWp, totals, saving: v.savings.monthlySavingPhp, blocked: unresolvedReds(q).length > 0, totalPhp: totals.totalPhp, turnkey: totals.turnkey };
-  });
+  const rows = optionQuoteRows(p, c, terms);
   const sel = rows.find((r) => r.label === p.selectedOption) ?? rows[0];
 
   const [quotes, setQuotes] = useState<QuoteRow[]>([]);
@@ -76,10 +65,11 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   }, [cloud?.db, cloud?.companyId]);
   useEffect(loadBilling, [loadBilling]);
   const clientId = p.cloud?.clientId;
+  useEffect(() => {
+    if (ratesErr) setErr(ratesErr);
+  }, [ratesErr]);
 
   useEffect(() => {
-    if (cloud) getQuoteRates(cloud.db, cloud.companyId).then(setRates).catch((e: Error) => setErr(e.message));
-    if (cloud) getPricingDefaults(cloud.db, cloud.companyId).then((d) => setCompanyPricing(d.pricing)).catch(() => undefined);
     if (cloud) recentPricePerKwp(cloud.db, cloud.companyId).then(setRecent).catch(() => setRecent([]));
   }, [cloud?.db, cloud?.companyId]);
 
