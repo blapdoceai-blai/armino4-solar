@@ -32,6 +32,7 @@ import {
   consentText,
   depositCheckoutBody,
   depositPhp,
+  optionDeposit,
   depositWebhookUrl,
   findWebhook,
   KEY,
@@ -177,7 +178,7 @@ async function publicAction(req: Request, admin: SupabaseClient, action: string,
     const opt = p.content.options.find((o) => o.label === a.option);
     if (!opt) return json({ error: 'That option is not in this proposal' }, 400);
     if (!opt.available) return json({ error: `${opt.label} still needs the engineer's review and cannot be accepted yet` }, 409);
-    const dep = depositPhp(opt.totalPhp, Number(p.deposit_pct));
+    const dep = optionDeposit(opt, Number(p.deposit_pct)).depositPhp;
     const consent = consentText({ company: p.content.company.name, option: opt.label, totalPhp: opt.totalPhp, quoteNo: p.content.quoteNo, depositPhp: dep });
     if (body.consent_text !== undefined && body.consent_text !== consent) return json({ error: 'The terms changed. Reload the page and sign again.' }, 409);
 
@@ -255,7 +256,11 @@ async function openCheckout(req: Request, admin: SupabaseClient, p: Full, key: s
     option: String(p.accepted_option),
     quoteNo: p.content.quoteNo,
     depositPhp: dep,
-    depositPct: Number(p.deposit_pct),
+    // 0 = the deposit is payment 1 of the quote's schedule, not a percentage of the total.
+    depositPct: (() => {
+      const o = p.content.options.find((x) => x.label === p.accepted_option);
+      return o && optionDeposit(o, Number(p.deposit_pct)).fromSchedule ? 0 : Number(p.deposit_pct);
+    })(),
     email: p.signer_email,
     name: String(p.signer_name),
     methods: paymentMethods(Deno.env.get('PAYMONGO_METHODS')),

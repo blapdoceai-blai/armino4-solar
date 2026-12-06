@@ -347,7 +347,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
             </small>
             {bills && drift.kwh && (
               <small className="warn-text bill-typed">
-                Typed by hand: the bills average {num(bills.kwh, 1)} kWh{bills.avg.php != null ? ` (${peso(bills.avg.php)})` : ''}.{' '}
+                {p.monthlyKwh > 0 ? 'Typed by hand' : 'Not set yet'}: the bills average {num(bills.kwh, 1)} kWh{bills.avg.php != null ? ` (${peso(bills.avg.php)})` : ''}.{' '}
                 <button type="button" className="link" onClick={() => set((s) => applyBillsToSizing(s, bills))}>
                   Use the bills
                 </button>

@@ -149,6 +149,11 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
           </button>
         </div>
       )}
+      {canEdit && (
+        <p className="muted small">
+          A quote with a payment schedule (turnkey pricing) asks the client for its payment 1 (deposit at signing), the same amount the quote shows; the % is used only for quotes without one.
+        </p>
+      )}
       {canEdit && <ProposalPageSettingsForm db={db} companyId={companyId} isOwner={isOwner} value={page} onChange={setPage} />}
       {made && (
         <div className="banner pass">

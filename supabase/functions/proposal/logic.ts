@@ -304,6 +304,24 @@ export const TOKEN = /^[A-Za-z0-9_-]{32,64}$/;
 /** Deposit in whole pesos. */
 export const depositPhp = (totalPhp: number, pct: number) => Math.round(totalPhp * pct);
 
+/** Payment 1 ("Deposit at signing") of the option's doc 07 payment schedule, when the quote has one. */
+export function scheduleDeposit(opt: { pricing?: J }): number | null {
+  const ms = isObj(opt.pricing) && Array.isArray(opt.pricing.milestones) ? (opt.pricing.milestones as J[]) : [];
+  const m = ms.find((x) => isObj(x) && x.key === 'signing');
+  const amt = m ? Number(m.amountPhp) : NaN;
+  return Number.isFinite(amt) && amt >= 0 ? Math.round(amt * 100) / 100 : null;
+}
+
+/**
+ * The deposit the client signs for: the quote's own payment 1 when it has a payment schedule (so the page
+ * asks for the same deposit the quote and its "Price and terms of payment" show; 6 Dec 2026 run-through
+ * found ₱30,000 on the schedule but ₱157,757 = 30% at signing), else the link's deposit %.
+ */
+export function optionDeposit(opt: { totalPhp: number; pricing?: J }, pct: number): { depositPhp: number; fromSchedule: boolean } {
+  const s = scheduleDeposit(opt);
+  return s != null ? { depositPhp: s, fromSchedule: true } : { depositPhp: depositPhp(opt.totalPhp, pct), fromSchedule: false };
+}
+
 export const peso = (x: number) => '₱' + x.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
 export function consentText(p: { company: string; option: string; totalPhp: number; quoteNo: string; depositPhp: number }): string {
@@ -398,8 +416,8 @@ export function publicView(
     // The exact words the client agrees to per option; the page shows them and sends them back.
     terms: Object.fromEntries(
       r.content.options.map((o) => {
-        const dep = depositPhp(o.totalPhp, Number(r.deposit_pct));
-        return [o.label, { depositPhp: dep, consent: consentText({ company: r.content.company.name, option: o.label, totalPhp: o.totalPhp, quoteNo: r.content.quoteNo, depositPhp: dep }) }];
+        const { depositPhp: dep, fromSchedule } = optionDeposit(o, Number(r.deposit_pct));
+        return [o.label, { depositPhp: dep, fromSchedule, consent: consentText({ company: r.content.company.name, option: o.label, totalPhp: o.totalPhp, quoteNo: r.content.quoteNo, depositPhp: dep }) }];
       }),
     ),
   };
@@ -444,7 +462,7 @@ export function depositCheckoutBody(p: {
     line_items: [
       {
         name: `Deposit: ${p.option} solar system`,
-        description: `${Math.round(p.depositPct * 100)}% deposit on quotation ${p.quoteNo}`,
+        description: p.depositPct > 0 ? `${Math.round(p.depositPct * 100)}% deposit on quotation ${p.quoteNo}` : `Deposit on quotation ${p.quoteNo}`,
         amount: centavos(p.depositPhp),
         currency: 'PHP',
         quantity: 1,

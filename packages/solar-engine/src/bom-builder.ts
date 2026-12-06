@@ -161,7 +161,7 @@ export function buildBom(i: BomBuilderInput): Bom {
   const elsewhere = (itemId: string, description: string, qty: number, section: BomLine['section'], priceIds: string[] = [itemId]): BomLine => {
     const pr = priceIds.map((id) => p.find((x) => x.itemId === id)).find(Boolean);
     return pr
-      ? { itemId, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: 'engine', priceDate: pr.priceDate, ...minQtyNote(pr, qty) }
+      ? { itemId, ...(pr.itemId !== itemId ? { pricedItemId: pr.itemId } : {}), description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: 'engine', priceDate: pr.priceDate, ...minQtyNote(pr, qty) }
       : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: 'engine' };
   };
 

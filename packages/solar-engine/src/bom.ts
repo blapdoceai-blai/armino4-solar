@@ -29,6 +29,12 @@ export interface BomLine {
   priceDate?: string;
   /** For the installer, not the client: e.g. a pallet price used below the pallet quantity. */
   note?: string;
+  /**
+   * The catalog item whose supplier price this line uses, when it differs from `itemId` (a sized part such
+   * as 'battery-mccb-225' priced for the 'battery-mccb' line). Saved as the line's catalog item so price
+   * alerts follow the item the supplier actually sells (6 Dec 2026: new quotes were flagged "no longer listed").
+   */
+  pricedItemId?: string;
 }
 
 export interface Bom {

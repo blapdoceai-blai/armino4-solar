@@ -84,7 +84,9 @@ export function toDesignBundle(
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
       bom_lines: bom.lines.map((l, i) => ({
-        item_key: ctx.knownItemIds(l.itemId) ? l.itemId : null,
+        // The item whose price the line uses (e.g. 'battery-mccb-225' for the 'battery-mccb' line), so price
+        // alerts and the cheaper-supplier check look up the supplier's own row for it.
+        item_key: l.pricedItemId && ctx.knownItemIds(l.pricedItemId) ? l.pricedItemId : ctx.knownItemIds(l.itemId) ? l.itemId : null,
         description: l.description,
         section: l.section,
         qty: l.qty,

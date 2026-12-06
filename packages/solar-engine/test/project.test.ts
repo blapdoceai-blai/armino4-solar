@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { batteryAlternatives, billRecommendation, catalog, computeProject, dyness, recommendBattery, recommendPanel, toDesignBundle, suitableInverters, withCompatibility } from '../src/index.js';
+import { sofar, batteryAlternatives, billRecommendation, catalog, computeProject, dyness, recommendBattery, recommendPanel, toDesignBundle, suitableInverters, withCompatibility } from '../src/index.js';
 import { REV_B_INPUT } from './rev-b.js';
 
 
@@ -124,5 +124,31 @@ describe('fixed inverter choice', () => {
       expect(codes).toContain('BATTERY_CLASS');
     }
     expect(computeProject({ ...REV_B_INPUT, inverterId: 'no-such-id' }).options[0]!.option.inverter.id).toBe('goodwe-gw12k-es-c10');
+  });
+});
+
+describe('saved BOM lines point at the item whose price they use (6 Dec 2026 run-through)', () => {
+  it('a sized DC MCCB priced from One Solar is saved as battery-mccb-225, not the generic battery-mccb', () => {
+    const prices = [...catalog.PRICES.filter((p) => !p.itemId.startsWith('battery-mccb')), { itemId: 'battery-mccb-225', description: 'Suntree DC-2P-MCCB-96V-225A', unitPricePhp: 3500, supplier: 'One Solar (Main Quezon City)', priceDate: '2026-11-03' }, ...['125', '160', '180', '200', '250', '300'].map((a) => ({ itemId: `battery-mccb-${a}`, description: `MCCB ${a} A`, unitPricePhp: 9000, supplier: 'X', priceDate: '2026-11-03' }))];
+    const known = new Set([...catalog.PRICES.map((p) => p.itemId), ...prices.map((p) => p.itemId), 'battery-mccb']);
+    const result = computeProject({ ...REV_B_INPUT, prices });
+    const bundle = toDesignBundle(result, { clientId: 'c', siteId: 's', panel: catalog.TCL_615, batteryId: catalog.TIANNENG_16.id, knownItemIds: (id) => known.has(id) });
+    for (const [i, o] of result.options.entries()) {
+      const line = o.bom.lines.find((l) => l.itemId === 'battery-mccb')!;
+      const saved = bundle.designs[i]!.bom_lines.find((l) => l.description === line.description)!;
+      expect(line.unitPricePhp).not.toBeNull();
+      expect(saved.item_key).toBe(line.pricedItemId ?? 'battery-mccb');
+      expect(saved.item_key).toMatch(/^battery-mccb-\d+$/);
+    }
+  });
+});
+
+describe('BATTERY_COMPAT wording', () => {
+  it('a same-brand pair not yet on the maker\'s list says both are that brand (not "SOFAR\'s datasheet lists SOFAR")', () => {
+    const r = computeProject({ ...REV_B_INPUT, battery: sofar.SOFAR_16KWH, inverters: sofar.SOFAR_INVERTERS });
+    const c = r.options[0]!.option.checks.find((x) => x.code === 'BATTERY_COMPAT')!;
+    expect(c.status).toBe('warn');
+    expect(c.message).toContain('are both SOFAR');
+    expect(c.message).not.toContain("SOFAR's datasheet lists SOFAR");
   });
 });

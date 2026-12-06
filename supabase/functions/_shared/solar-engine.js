@@ -1003,7 +1003,7 @@ function runSafetyChecks(c) {
       status: listed ? "pass" : claimed ? "warn" : "fail",
       value: b2.model,
       limit: "inverter compatibility list",
-      message: listed ? `${b2.model} is on the ${inv.model} compatibility list.` : claimed ? `${b2.brand}'s datasheet lists ${inv.brand} as compatible, but ${b2.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b2.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
+      message: listed ? `${b2.model} is on the ${inv.model} compatibility list.` : claimed ? b2.brand.toLowerCase() === inv.brand.toLowerCase() ? `${b2.model} and the ${inv.model} are both ${inv.brand}, but this battery is not yet confirmed on ${inv.brand}'s compatibility list for this inverter \u2014 confirm in writing before installing.` : `${b2.brand}'s datasheet lists ${inv.brand} as compatible, but ${b2.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b2.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
     });
     if (!b2.knownBrand) push({ code: "BRAND_BATTERY", status: "warn", value: b2.brand, message: `Battery brand ${b2.brand} is unknown \u2014 verify PH warranty support.` });
   }
@@ -1698,7 +1698,7 @@ function buildBom(i) {
   };
   const elsewhere = (itemId, description, qty, section, priceIds = [itemId]) => {
     const pr = priceIds.map((id) => p2.find((x) => x.itemId === id)).find(Boolean);
-    return pr ? { itemId, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate, ...minQtyNote(pr, qty) } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
+    return pr ? { itemId, ...pr.itemId !== itemId ? { pricedItemId: pr.itemId } : {}, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate, ...minQtyNote(pr, qty) } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
   };
   add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${panelLabel(i.panel)} panel` });
   add({ ...priceLine(i.inverter.id, 1, "inverter", p2), description: i.inverter.model });
@@ -2650,7 +2650,7 @@ html, body { margin: 0; padding: 0; background: #fff; }
 }
 
 // src/net-metering-pack.ts
-var MERALCO_NM_CHECKED = "2026-12-02";
+var MERALCO_NM_CHECKED = "2026-12-06";
 var MERALCO_PAGE = "https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/re-net-metering-application";
 var MERALCO_NM_FORMS = [
   {
@@ -2681,11 +2681,7 @@ var MERALCO_HOSTING_1PH = [
   { kva: 100, kw: 38 }
 ];
 var NET_METERING_CAP_KW = 100;
-var DOC05_CONFLICTS = [
-  "Doc 05 lists an as-built single-line diagram signed and sealed by a PEE and the engineer\u2019s Certificate of Compliance for net metering. Meralco\u2019s June 2026 checklist does not list either (only the CFEI, the Net Metering Agreement and the ERC fee). The pack includes both to be safe.",
-  "Doc 05 says the 100 kW net-metering cap was raised per DOE 2026. Meralco\u2019s page (read 2026-12-02) gives no cap, only transformer hosting limits. The app still flags systems over 100 kW.",
-  "Doc 05 puts the export credit at about \u20B15\u20136/kWh. Meralco credits the monthly blended generation cost; the app\u2019s savings use \u20B110.63/kWh (Meralco generation charge, Nov 2026) as a proxy."
-];
+var EXPORT_CREDIT_NOTE = "Exports are credited at Meralco\u2019s monthly blended generation cost (about \u20B110.63/kWh, Nov 2026 generation charge), not the retail rate. Credits roll over month to month (ERC Res. 15 s. 2025).";
 var APPLICANT_LABEL = {
   owner: "Residential \u2013 Individual (Owner)",
   lessee: "Residential \u2013 Individual (Lessee)",
@@ -2824,7 +2820,7 @@ ${body}
       null
     ],
     ["Difference in meter cost, if the old meter is replaced", "At most \u20B13,000 for residential customers.", null],
-    ["Doc 05 also lists: as-built single-line diagram signed and sealed by the PEE, and the engineer\u2019s Certificate of Compliance", `Sheet E-5 of drawing set Rev ${i.drawings.revision} (${i.drawings.date}). Not on Meralco\u2019s June 2026 list.`, null]
+    ["Keep on file (not filed with Meralco): as-built single-line diagram signed and sealed by the PEE, and the engineer\u2019s Certificate of Compliance", `Sheet E-5 of drawing set Rev ${i.drawings.revision} (${i.drawings.date}). The LGU\u2019s CFEI inspection uses them.`, null]
   ];
   const nm1 = page(
     0,
@@ -2842,8 +2838,7 @@ ${warnings.length ? `<h2>Check before filing</h2><ul class="warn">${warnings.map
 <table class="grid"><tr><th style="width:8mm"></th><th>Document</th><th>Notes</th></tr>
 ${steps.map(([d, note, done]) => `<tr><td class="c">${box(!!done)}</td><td>${esc2(d)}</td><td>${esc2(note)}</td></tr>`).join("")}
 </table>
-<h2>Where doc 05 and Meralco differ</h2>
-<ul class="small">${DOC05_CONFLICTS.map((c) => `<li>${esc2(c)}</li>`).join("")}</ul>
+<p class="small">${esc2(EXPORT_CREDIT_NOTE)} Net metering is open to systems up to ${NET_METERING_CAP_KW} kW; Meralco\u2019s transformer limit is usually lower.</p>
 <p class="small muted">Requirements read on ${MERALCO_NM_CHECKED} from ${esc2(MERALCO_PAGE)} and its June 2026 forms. Rules change: check Meralco\u2019s page before each filing. Stages: application, evaluation (Distribution Impact Study), inspection, completion (agreement), energization and commissioning; Meralco then files with the ERC.</p>`
   );
   const row = (label, value) => `<tr><th>${esc2(label)}</th><td>${value}</td></tr>`;
@@ -5343,7 +5338,9 @@ function toDesignBundle(r, ctx) {
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
       bom_lines: bom.lines.map((l, i) => ({
-        item_key: ctx.knownItemIds(l.itemId) ? l.itemId : null,
+        // The item whose price the line uses (e.g. 'battery-mccb-225' for the 'battery-mccb' line), so price
+        // alerts and the cheaper-supplier check look up the supplier's own row for it.
+        item_key: l.pricedItemId && ctx.knownItemIds(l.pricedItemId) ? l.pricedItemId : ctx.knownItemIds(l.itemId) ? l.itemId : null,
         description: l.description,
         section: l.section,
         qty: l.qty,
@@ -5543,9 +5540,10 @@ function slopeLength(planMm, tiltDeg) {
 var DEFAULT_MONEY_ASSUMPTIONS = {
   escalation: 0.05,
   netMeteringWaitMonths: 6,
-  // Meralco's per-customer charges that do not depend on kWh (supply ₱16.38 + metering ₱5.00 a month, plus VAT),
-  // from Meralco's published residential rate schedule. Check the client's bill and edit.
-  fixedChargesPhp: 24,
+  // Meralco's per-customer charges that do not depend on kWh: Nov 2026 metering ₱6.00 + supply ₱17.00 a month,
+  // plus VAT = ₱25.76, the same figure as the design assumptions and the Near-zero option (near-zero.ts,
+  // MERALCO_FIXED_CHARGES_PHP; was ₱24 here until 6 Dec 2026). Check the client's bill and edit.
+  fixedChargesPhp: 25.76,
   degradation: 4e-3,
   years: 25,
   netMetering: true
@@ -6218,9 +6216,9 @@ export {
   DEFAULT_RUNS,
   DEFAULT_TC_VOC_PCT,
   DEFAULT_TERMS,
-  DOC05_CONFLICTS,
   EARTH_TARGET_OHM,
   ENGINE_VERSION,
+  EXPORT_CREDIT_NOTE,
   FINANCING_AS_OF,
   FIT_CLEARANCE_MM,
   FIT_GAP_MM,

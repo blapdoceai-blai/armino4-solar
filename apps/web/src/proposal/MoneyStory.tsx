@@ -32,7 +32,10 @@ export function RentVsOwn({ s }: { s: Story }) {
           <div className="pp-big">{peso(s.pricePhp)}</div>
           <div className="small muted">{f ? `or ${peso(f.downPaymentPhp)} down, then ${peso(f.monthlyPaymentPhp)} × ${f.months} months` : 'one-time price'}</div>
           <div className="pp-mid">{s.payback.calendarYear ? `Pays for itself in ${s.payback.calendarYear}` : 'Payback beyond 25 years'}</div>
-          <div className="small muted">{yearsText(s.payback.years)}, counting the wait for net metering</div>
+          <div className="small muted">
+            {yearsText(s.payback.years)}
+            {s.settings.netMetering ? ', counting the wait for net metering' : ''}
+          </div>
           <p className="small">
             Net savings over 25 years: <strong>{peso(s.netSavingsPhp)}</strong>
           </p>

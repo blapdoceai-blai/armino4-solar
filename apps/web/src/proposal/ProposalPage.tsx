@@ -362,7 +362,7 @@ function AcceptForm({ token, data, o, onDone }: { token: string; data: PublicPro
       <h2>Accept the {o.label} option</h2>
       <p>
         Total {peso2(o.totalPhp)}
-        {t.depositPhp > 0 ? `. Deposit to start: ${peso2(t.depositPhp)} (${pct(data.depositPct)}).` : '.'}
+        {t.depositPhp > 0 ? `. Deposit to start: ${peso2(t.depositPhp)}${t.fromSchedule ? ' (payment 1 of the terms above)' : ` (${pct(data.depositPct)})`}.` : '.'}
       </p>
       <label>
         Your full name
