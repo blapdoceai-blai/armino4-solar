@@ -1,5 +1,5 @@
 import { assertEquals } from 'jsr:@std/assert@1';
-import { centavos, checkoutBody, DEFAULT_METHODS, parseRequest, paymentMethods, returnBase, seatsProblem } from './logic.ts';
+import { centavos, checkoutBody, DEFAULT_METHODS, parseRequest, paymentMethods, readPaidSession, returnBase, seatsProblem } from './logic.ts';
 
 Deno.test('amounts are centavos', () => {
   assertEquals(centavos('1990.00'), 199000);
@@ -54,4 +54,15 @@ Deno.test('a plan must fit the team', () => {
   assertEquals(seatsProblem('Team, 1 month (3 users)', 3, 3), null);
   assertEquals(seatsProblem('Enterprise', null, 40), null);
   assertEquals(seatsProblem('Solo, 1 month', 1, 3), 'Solo, 1 month is for 1 user, and your team has 3. Choose a plan for more users, or remove people under Company first.');
+});
+
+Deno.test('check request and reading a paid session back', () => {
+  assertEquals(parseRequest({ check: true }), { check: true });
+  assertEquals(readPaidSession({ data: { attributes: { livemode: false, payments: [] } } }), null);
+  assertEquals(
+    readPaidSession({
+      data: { attributes: { livemode: false, payments: [{ id: 'pay_abc', attributes: { status: 'paid', amount: 25000, source: { type: 'card' } } }] } },
+    }),
+    { paymentId: 'pay_abc', amountPhp: 250, method: 'card', livemode: false },
+  );
 });

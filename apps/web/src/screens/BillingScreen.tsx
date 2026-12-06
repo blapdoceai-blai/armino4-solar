@@ -12,6 +12,7 @@ import {
   planActive,
   planName,
   startCheckout,
+  checkPendingPayments,
   type BillingStatus,
   type Payment,
   type Product,
@@ -34,6 +35,27 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
       .catch((e: Error) => setErr(e.message));
   }, [db, companyId, isOwner]);
   useEffect(refresh, [refresh]);
+
+  // Backup for PayMongo's webhook: ask PayMongo directly about payments still pending (last 7 days),
+  // now and twice more a few seconds apart; reload when one gets credited.
+  const hasPending = payments.some((p) => p.status === 'pending' && Date.now() - new Date(p.createdAt).getTime() < 7 * 86_400_000);
+  useEffect(() => {
+    if (!isOwner || !hasPending) return;
+    let tries = 0;
+    let stopped = false;
+    const run = () => {
+      tries++;
+      checkPendingPayments(db).then((n) => {
+        if (!stopped && n > 0) refresh();
+      });
+    };
+    run();
+    const t = window.setInterval(() => (tries < 3 ? run() : window.clearInterval(t)), 6000);
+    return () => {
+      stopped = true;
+      window.clearInterval(t);
+    };
+  }, [db, isOwner, hasPending, refresh]);
 
   // PayMongo confirms the payment to the server a few seconds after the buyer comes back; check again.
   const pending = payments.some((p) => p.status === 'pending' && Date.now() - new Date(p.createdAt).getTime() < 30 * 60_000);
