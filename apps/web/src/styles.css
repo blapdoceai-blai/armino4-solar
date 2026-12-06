@@ -171,6 +171,9 @@ td small.note { display: block; }
 .option-price { white-space: nowrap; }
 .option-price-vat { font-size: 0.6em; font-weight: 500; color: var(--muted); }
 .option-price.incomplete { color: var(--warn); font-size: 0.75em; font-weight: 500; }
+tr.needs-price td { background: var(--warn-bg); }
+tr.needs-price input[data-price-item] { outline: 2px solid var(--warn); }
+.add-price { margin: 4px 0; }
 /* 2nd and 3rd recommendation under a line on the option cards */
 .tier-line {
   margin: 0 0 4px;

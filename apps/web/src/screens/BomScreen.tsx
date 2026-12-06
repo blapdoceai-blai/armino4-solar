@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { takeBomFocus } from '../bom-focus';
 import type { BomLine, BomSection } from '@armino4/solar-engine';
 import type { OptionView } from '../compute';
 import { peso, peso2 } from '../format';
@@ -44,6 +45,20 @@ export function BomScreen({ v, set, goto, clientName, companyName, logoUrl, oldI
     set((s) => ({ ...s, bomEdits: { ...s.bomEdits, [editKey(l)]: { ...s.bomEdits[editKey(l)], ...patch } } }));
   };
 
+  // Opened from "Add your price" on a Sizing card: put the cursor in that item's Unit price box.
+  const [focused, setFocused] = useState<string | null>(null);
+  useEffect(() => {
+    const id = takeBomFocus();
+    if (!id) return;
+    setFocused(id);
+    requestAnimationFrame(() => {
+      const el = document.querySelector<HTMLInputElement>(`input[data-price-item="${CSS.escape(id)}"]`);
+      el?.scrollIntoView({ block: 'center' });
+      el?.focus();
+    });
+  }, []);
+  const focusedLine = focused ? v.bom.lines.find((l) => l.itemId === focused) : undefined;
+
   const reset = () =>
     set((s) => {
       const bomEdits = Object.fromEntries(Object.entries(s.bomEdits).filter(([k]) => !k.startsWith(`${label}:`)));
@@ -54,6 +69,12 @@ export function BomScreen({ v, set, goto, clientName, companyName, logoUrl, oldI
 
   return (
     <div className="stack">
+      {focusedLine && focusedLine.unitPricePhp == null && (
+        <div className="banner warn">
+          Type your price for <strong>{focusedLine.description}</strong> in its Unit price box below (₱ each, from your own supplier), then Save. {label}'s quote total
+          then shows on Sizing and the Quote tab. The price is for this client only.
+        </div>
+      )}
       {v.blocked && (
         <div className="banner fail">
           This design has red safety checks. You can price it, but the quote stays blocked.{' '}
@@ -126,7 +147,7 @@ export function BomScreen({ v, set, goto, clientName, companyName, logoUrl, oldI
                 </thead>
                 <tbody>
                   {lines.map((l) => (
-                    <tr key={l.itemId} className={l.source === 'manual' ? 'edited' : ''}>
+                    <tr key={l.itemId} className={[l.source === 'manual' ? 'edited' : '', l.itemId === focused && l.unitPricePhp == null ? 'needs-price' : ''].join(' ').trim()}>
                       <td>
                         {l.description}
                         {l.source === 'manual' && <span className="tag">edited</span>}
@@ -151,6 +172,7 @@ export function BomScreen({ v, set, goto, clientName, companyName, logoUrl, oldI
                           step={1}
                           placeholder="—"
                           aria-label={`Unit price of ${l.description}`}
+                          data-price-item={l.itemId}
                           value={l.unitPricePhp ?? ''}
                           onChange={(e) => {
                             const raw = e.target.value.trim();
