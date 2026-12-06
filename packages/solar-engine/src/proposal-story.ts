@@ -169,6 +169,8 @@ export interface ProposalStory {
   ratePhpPerKwh: number;
   exportCreditPhpPerKwh: number;
   billTodayPhp: number;
+  /** Energy part of the bill (kWh × rate), as on the quote; billTodayPhp adds the fixed charges when matched to the quote. */
+  energyBillPhp?: number;
   monthlyUseKwh: number;
   pricePhp: number;
   startYear: number;
@@ -244,9 +246,14 @@ export function proposalStory(p: ProposalStoryInput): ProposalStory {
     years: 25,
     netMetering: s.netMetering,
   };
+  // The quote's bill is energy only (kWh × rate) and its saving can be all of it; Meralco's fixed charges sit
+  // on top. When matching the quote, bill today = energy + fixed charges, so the quote's saving fits whole
+  // and the new bill never drops below the fixed charges.
+  const target = quoteTarget(p.quoteSavings);
+  const billToday = p.monthlyBillPhp + (target ? Math.max(0, s.fixedChargesPhp) : 0);
   const replYear = Math.round(s.batteryReplacementYear);
   const m = moneyStory({
-    billTodayPhp: p.monthlyBillPhp,
+    billTodayPhp: billToday,
     months: h.months,
     systemPricePhp: p.pricePhp,
     financing: s.financing,
@@ -254,7 +261,7 @@ export function proposalStory(p: ProposalStoryInput): ProposalStory {
     startDate: p.startDate,
     batteryReplacement: p.batteryKwh > 0 && replYear > 0 && (p.batteryPricePhp ?? 0) > 0 ? { year: replYear, costPhp: Math.round(p.batteryPricePhp!) } : null,
     omPhpPerYear: s.omPhpPerYear,
-    savingsTarget: quoteTarget(p.quoteSavings),
+    savingsTarget: target,
   });
 
   const storyDays = Object.fromEntries(
@@ -283,7 +290,7 @@ export function proposalStory(p: ProposalStoryInput): ProposalStory {
   ) as Record<Season, StoryDay>;
 
   const assumptions = [
-    `Your use: ${Math.round(p.monthlyUseKwh).toLocaleString('en-PH')} kWh a month (bill ₱${Math.round(p.monthlyBillPhp).toLocaleString('en-PH')}), ${Math.round(a.nightShare * 100)}% of it from 6 pm to 6 am, shaped like: ${LOAD_PROFILE_NAMES[s.loadProfile].toLowerCase()}`,
+    `Your use: ${Math.round(p.monthlyUseKwh).toLocaleString('en-PH')} kWh a month (bill ₱${Math.round(billToday).toLocaleString('en-PH')}${target ? `: energy ₱${Math.round(p.monthlyBillPhp).toLocaleString('en-PH')} + fixed charges` : ''}), ${Math.round(a.nightShare * 100)}% of it from 6 pm to 6 am, shaped like: ${LOAD_PROFILE_NAMES[s.loadProfile].toLowerCase()}`,
     `Sun: ${a.peakSunHours} peak sun hours a day on average (×1.05 in the dry season November–April, ×0.8 in the rainy season May–October), system losses ${Math.round((1 - a.derating) * 100)}%`,
     p.batteryKwh > 0
       ? `Battery: ${Math.round((hourlyA.batteryDoD) * 100)}% of its capacity is usable, ${Math.round(hourlyA.chargeEfficiency * 100)}% charging efficiency`
@@ -299,7 +306,8 @@ export function proposalStory(p: ProposalStoryInput): ProposalStory {
     settings: s,
     ratePhpPerKwh: r2(a.ratePhpPerKwh),
     exportCreditPhpPerKwh: r2(exportCredit),
-    billTodayPhp: Math.round(p.monthlyBillPhp),
+    billTodayPhp: Math.round(billToday),
+    energyBillPhp: Math.round(p.monthlyBillPhp),
     monthlyUseKwh: Math.round(p.monthlyUseKwh),
     pricePhp: Math.round(p.pricePhp),
     startYear: m.startYear,

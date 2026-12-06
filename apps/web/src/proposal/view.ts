@@ -49,6 +49,7 @@ export interface Story {
   ratePhpPerKwh: number;
   exportCreditPhpPerKwh: number;
   billTodayPhp: number;
+  energyBillPhp?: number;
   monthlyUseKwh: number;
   pricePhp: number;
   startYear: number;

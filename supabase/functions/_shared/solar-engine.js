@@ -5829,9 +5829,11 @@ function proposalStory(p2) {
     years: 25,
     netMetering: s.netMetering
   };
+  const target = quoteTarget(p2.quoteSavings);
+  const billToday = p2.monthlyBillPhp + (target ? Math.max(0, s.fixedChargesPhp) : 0);
   const replYear = Math.round(s.batteryReplacementYear);
   const m = moneyStory({
-    billTodayPhp: p2.monthlyBillPhp,
+    billTodayPhp: billToday,
     months: h.months,
     systemPricePhp: p2.pricePhp,
     financing: s.financing,
@@ -5839,7 +5841,7 @@ function proposalStory(p2) {
     startDate: p2.startDate,
     batteryReplacement: p2.batteryKwh > 0 && replYear > 0 && (p2.batteryPricePhp ?? 0) > 0 ? { year: replYear, costPhp: Math.round(p2.batteryPricePhp) } : null,
     omPhpPerYear: s.omPhpPerYear,
-    savingsTarget: quoteTarget(p2.quoteSavings)
+    savingsTarget: target
   });
   const storyDays = Object.fromEntries(
     SEASONS.map((season) => {
@@ -5866,7 +5868,7 @@ function proposalStory(p2) {
     })
   );
   const assumptions = [
-    `Your use: ${Math.round(p2.monthlyUseKwh).toLocaleString("en-PH")} kWh a month (bill \u20B1${Math.round(p2.monthlyBillPhp).toLocaleString("en-PH")}), ${Math.round(a.nightShare * 100)}% of it from 6 pm to 6 am, shaped like: ${LOAD_PROFILE_NAMES[s.loadProfile].toLowerCase()}`,
+    `Your use: ${Math.round(p2.monthlyUseKwh).toLocaleString("en-PH")} kWh a month (bill \u20B1${Math.round(billToday).toLocaleString("en-PH")}${target ? `: energy \u20B1${Math.round(p2.monthlyBillPhp).toLocaleString("en-PH")} + fixed charges` : ""}), ${Math.round(a.nightShare * 100)}% of it from 6 pm to 6 am, shaped like: ${LOAD_PROFILE_NAMES[s.loadProfile].toLowerCase()}`,
     `Sun: ${a.peakSunHours} peak sun hours a day on average (\xD71.05 in the dry season November\u2013April, \xD70.8 in the rainy season May\u2013October), system losses ${Math.round((1 - a.derating) * 100)}%`,
     p2.batteryKwh > 0 ? `Battery: ${Math.round(hourlyA.batteryDoD * 100)}% of its capacity is usable, ${Math.round(hourlyA.chargeEfficiency * 100)}% charging efficiency` : "",
     ...moneyAssumptionLines(m, { rateDate: a.rateDate, exportCreditDate: a.exportCreditDate }),
@@ -5877,7 +5879,8 @@ function proposalStory(p2) {
     settings: s,
     ratePhpPerKwh: r27(a.ratePhpPerKwh),
     exportCreditPhpPerKwh: r27(exportCredit),
-    billTodayPhp: Math.round(p2.monthlyBillPhp),
+    billTodayPhp: Math.round(billToday),
+    energyBillPhp: Math.round(p2.monthlyBillPhp),
     monthlyUseKwh: Math.round(p2.monthlyUseKwh),
     pricePhp: Math.round(p2.pricePhp),
     startYear: m.startYear,
