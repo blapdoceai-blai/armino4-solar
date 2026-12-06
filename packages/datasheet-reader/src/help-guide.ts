@@ -31,7 +31,7 @@ TABS IN THE INSTALLER WORKSPACE
 - Job costing: actual costs vs the quoted budget (owner, engineer, sales only).
 - After-sales: warranties counted from the commissioning date, maintenance plan, service tickets; also the client portal link (/c/...) where the client sees their system, warranties and maintenance and reports problems with photos.
 - Suppliers: the supplier price lists the app uses, with each price's supplier, date and status (Current, or "Prices N days old"). "Invite a supplier" makes a link for your supplier to register free and keep their own price list; they can also give your company a dealer price only you see. Set the delivery area of typed-in suppliers. (Price list upload and adding products: see below.)
-- Plan & billing: free trial (3 quotes), then pay per quote or a monthly plan (Solo, Team). Paid through PayMongo.
+- Plan & billing: free trial (30 days from sign-up, 3 client quotes, 1 user; free quotes stop after 30 days even if unused; Team needed to invite colleagues), then pay per quote or a monthly plan (Solo, Team). Paid through PayMongo.
 - Company: company details, logo, quote prices (labour, permits, margin, VAT or non-VAT), team members and their roles, and invites.
 
 SAVING

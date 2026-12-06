@@ -13,6 +13,10 @@ export interface BillingStatus {
   credits: number;
   trialUsed: number;
   trialQuotes: number;
+  /** When the free trial quotes stop counting (migration 67); null before that migration. */
+  trialUntil: string | null;
+  /** Trial length for new sign-ups (billing_config.trial_days). */
+  trialDays: number;
   reissueFreeDays: number;
 }
 
@@ -50,11 +54,22 @@ export function planActive(s: BillingStatus, now = new Date()): boolean {
   return new Date(s.planUntil) > now;
 }
 
-export const trialLeft = (s: BillingStatus) => Math.max(0, s.trialQuotes - s.trialUsed);
+/** Has the 30-day trial run out? */
+export const trialEnded = (s: BillingStatus, now = new Date()) => s.trialUntil != null && new Date(s.trialUntil) <= now;
+
+/** Whole days left in the trial (today counts while any time is left), or null when there is no end date. */
+export function trialDaysLeft(s: BillingStatus, now = new Date()): number | null {
+  if (!s.trialUntil) return null;
+  const ms = new Date(s.trialUntil).getTime() - now.getTime();
+  return ms <= 0 ? 0 : Math.ceil(ms / 86_400_000);
+}
+
+/** Free trial quotes still usable: none once the trial has ended. */
+export const trialLeft = (s: BillingStatus, now = new Date()) => (trialEnded(s, now) ? 0 : Math.max(0, s.trialQuotes - s.trialUsed));
 
 /** Quotes the company can still issue to new clients, or null for unlimited. */
 export function quotesLeft(s: BillingStatus, now = new Date()): number | null {
-  return planActive(s, now) ? null : trialLeft(s) + s.credits;
+  return planActive(s, now) ? null : trialLeft(s, now) + s.credits;
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
@@ -65,12 +80,26 @@ export function allowanceText(s: BillingStatus, now = new Date()): string {
     return s.planUntil ? `${planName(s.plan)} plan, unlimited quotes until ${day(s.planUntil)}.` : `${planName(s.plan)} plan, unlimited quotes.`;
   }
   const parts: string[] = [];
-  const t = trialLeft(s);
+  const t = trialLeft(s, now);
   if (t > 0) parts.push(`${t} free trial quote${t === 1 ? '' : 's'}`);
   if (s.credits > 0) parts.push(`${s.credits} prepaid quote${s.credits === 1 ? '' : 's'}`);
-  const ended = s.plan !== 'trial' && s.planUntil ? `Your ${planName(s.plan)} plan ended ${day(s.planUntil)}. ` : '';
+  let ended = s.plan !== 'trial' && s.planUntil ? `Your ${planName(s.plan)} plan ended ${day(s.planUntil)}. ` : '';
+  if (s.plan === 'trial' && s.trialUntil && trialEnded(s, now)) ended = `Your free trial ended ${day(s.trialUntil)}. `;
   if (!parts.length) return `${ended}No quotes left. Choose a plan or buy quotes under Plan & billing.`;
-  return `${ended}${parts.join(' and ')} left.`;
+  const days = t > 0 ? trialDaysLeft(s, now) : null;
+  const clock = days != null && s.trialUntil ? ` Free trial: ${days} day${days === 1 ? '' : 's'} left (ends ${day(s.trialUntil)}).` : '';
+  return `${ended}${parts.join(' and ')} left.${clock}`;
+}
+
+/**
+ * Short header chip while the company is on the free trial, e.g. "Free trial · 12 days left";
+ * urgent in the last 7 days and once it has ended. Null on a paid plan or before migration 67.
+ */
+export function trialBadge(s: BillingStatus, now = new Date()): { text: string; urgent: boolean } | null {
+  if (s.plan !== 'trial' || !s.trialUntil) return null;
+  const days = trialDaysLeft(s, now) ?? 0;
+  if (days === 0) return { text: 'Free trial ended', urgent: true };
+  return { text: `Free trial · ${days} day${days === 1 ? '' : 's'} left`, urgent: days <= 7 };
 }
 
 /** Monthly equivalent, e.g. ₱19,900 for 12 months → ₱1,658/month. */
@@ -78,20 +107,32 @@ export const perMonth = (p: Product) => (p.kind === 'plan' && p.months ? Math.ro
 /** Price per quote of a pack. */
 export const perQuote = (p: Product) => (p.kind === 'quotes' && p.quotes ? Math.round(p.pricePhp / p.quotes) : null);
 
+/** Before migration 67 trial_until and trial_days are missing: read the old columns only. */
 export async function getBilling(db: SupabaseClient, companyId: string): Promise<BillingStatus> {
-  const [b, cfg] = await Promise.all([
-    db.from('company_billing').select('plan, plan_until, quote_credits, trial_used').eq('company_id', companyId).maybeSingle(),
-    db.from('billing_config').select('trial_quotes, reissue_free_days').maybeSingle(),
-  ]);
+  const read = (withTrialEnd: boolean) =>
+    Promise.all([
+      db
+        .from('company_billing')
+        .select(withTrialEnd ? 'plan, plan_until, quote_credits, trial_used, trial_until' : 'plan, plan_until, quote_credits, trial_used')
+        .eq('company_id', companyId)
+        .maybeSingle(),
+      db.from('billing_config').select(withTrialEnd ? 'trial_quotes, reissue_free_days, trial_days' : 'trial_quotes, reissue_free_days').maybeSingle(),
+    ]);
+  let [b, cfg] = await read(true);
+  if (/trial_until|trial_days/.test(`${b.error?.message ?? ''} ${cfg.error?.message ?? ''}`)) [b, cfg] = await read(false);
   if (b.error) throw new Error(b.error.message);
   if (cfg.error) throw new Error(cfg.error.message);
+  const bd = (b.data ?? null) as Record<string, unknown> | null;
+  const cd = (cfg.data ?? null) as Record<string, unknown> | null;
   return {
-    plan: (b.data?.plan ?? 'trial') as PlanCode,
-    planUntil: b.data?.plan_until ?? null,
-    credits: b.data?.quote_credits ?? 0,
-    trialUsed: b.data?.trial_used ?? 0,
-    trialQuotes: cfg.data?.trial_quotes ?? 3,
-    reissueFreeDays: cfg.data?.reissue_free_days ?? 90,
+    plan: ((bd?.plan as string) ?? 'trial') as PlanCode,
+    planUntil: (bd?.plan_until as string | null) ?? null,
+    credits: (bd?.quote_credits as number) ?? 0,
+    trialUsed: (bd?.trial_used as number) ?? 0,
+    trialQuotes: (cd?.trial_quotes as number) ?? 3,
+    trialUntil: (bd?.trial_until as string | null) ?? null,
+    trialDays: (cd?.trial_days as number) ?? 30,
+    reissueFreeDays: (cd?.reissue_free_days as number) ?? 90,
   };
 }
 

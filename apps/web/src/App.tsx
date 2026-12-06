@@ -29,7 +29,7 @@ import { BillingScreen } from './screens/BillingScreen';
 import { SuppliersScreen } from './screens/SuppliersScreen';
 import { SalesScreen } from './screens/SalesScreen';
 import { JobCostScreen } from './screens/JobCostScreen';
-import { takeReturnFlag } from './cloud/billing';
+import { getBilling, takeReturnFlag, trialBadge, type BillingStatus } from './cloud/billing';
 import { ensurePrices, resetPrices } from './cloud/prices';
 import { priceSourcesText } from './price-sources';
 import { SetupGuide } from './screens/SetupGuide';
@@ -80,6 +80,16 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   // Coming back from PayMongo (?billing=paid|cancelled) opens Plan & billing.
   const [billingReturn] = useState(() => (cloud ? takeReturnFlag() : null));
   const [tab, setTab] = useState<Tab>(cloud ? (billingReturn ? 'billing' : 'clients') : 'sizing');
+  // Free trial days left, shown in the header (re-read when Plan & billing or Quote is opened).
+  const [billing, setBilling] = useState<BillingStatus | null>(null);
+  const billingTab = tab === 'billing' || tab === 'quote';
+  const billingDb = cloud?.db;
+  const billingCompany = cloud?.profile.companyId;
+  useEffect(() => {
+    if (!billingDb || !billingCompany) return;
+    getBilling(billingDb, billingCompany).then(setBilling).catch(() => setBilling(null));
+  }, [billingDb, billingCompany, billingTab]);
+  const badge = billing ? trialBadge(billing) : null;
   const [compat, setCompat] = useState<{ inverterId: string; batteryId: string }[]>([]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });
   const [opening, setOpening] = useState<string | null>(null);
@@ -343,6 +353,15 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
                 Reload
               </button>
             </>
+          )}
+          {badge && (
+            <button
+              className={`ghost small trial-chip${badge.urgent ? ' urgent' : ''}`}
+              title="30-day free trial: 3 client quotes, 1 user. Open Plan & billing to choose a plan."
+              onClick={() => setTab('billing')}
+            >
+              {badge.text}
+            </button>
           )}
           {cloud && (
             <HelpBox

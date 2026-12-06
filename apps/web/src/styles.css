@@ -624,3 +624,6 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .old-price-fix ol { margin: 4px 0 0; padding-left: 18px; }
 .old-price-fix li { margin: 3px 0; }
 .banner.old-prices summary { cursor: pointer; font-weight: 600; margin-top: 4px; }
+/* Free trial days left (header chip, migration 67). */
+.trial-chip { white-space: nowrap; }
+.trial-chip.urgent { color: var(--fail); border-color: var(--fail); }

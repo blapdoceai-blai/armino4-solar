@@ -3,7 +3,8 @@
 `run.sh` starts a throwaway Postgres 16 and loads small stand-ins for Supabase's `auth` and `storage` schemas (`supabase_stubs.sql`). It applies `../migrations` once into a template database. Then it runs each `*_test.sql` file in its own fresh copy:
 
 - `rls_test.sql`: row-level security as different users (owner, sales, engineer, crew, client portal, another company).
-- `plan_seats_test.sql`: migration 33 applies twice; the plan sets the user limit (trial 3, Solo 1, Team 3 + extra, Enterprise none); Team is on sale; owners cannot change their plan or limit.
+- `plan_seats_test.sql`: migration 33 applies twice; the plan sets the user limit (trial 1 since migration 67, Solo 1, Team 3 + extra, Enterprise none); Team is on sale; owners cannot change their plan or limit.
+- `trial_30_days_test.sql`: migration 67 applies twice without moving anyone's trial end; the free trial ends 30 days after sign-up (companies already on the app get 30 days from the migration), free quotes stop then even if unused while drafts, re-issues and prepaid quotes still work; trial companies drop to 1 user without losing anyone but cannot invite more; Enterprise stays unlimited.
 - `billing_test.sql`: free trial, re-issue, prepaid credits, Solo months, idempotent payments, and that browsers can only read their own billing.
 - `permits_test.sql`: permit steps and files (migration 27) stay inside the company, files sit under `<company>/<client>/`, crew read only, portal clients see nothing.
 - `installation_test.sql`: installation jobs, stages, readings and photos (migration 28) apply twice without errors, stay inside the company, crew record work and photos but cannot delete a job or another person's photo, portal clients see nothing.

@@ -38,8 +38,8 @@ export const PLANS: Plan[] = [
   {
     name: 'Free trial',
     price: '₱0',
-    alt: '3 quotes to try everything',
-    points: ['Every feature', '3 client quotes', 'No card needed'],
+    alt: '30 days to try everything',
+    points: ['Every feature for 30 days', '3 client quotes, 1 user', 'No card needed'],
     cta: 'Start free',
   },
   {
@@ -81,6 +81,10 @@ export const FAQ = [
   {
     q: 'How do I pay?',
     a: 'GCash, Maya, QR Ph from any banking app, or card, through PayMongo. Plans are prepaid and do not renew by themselves.',
+  },
+  {
+    q: 'What do I get on the free trial?',
+    a: 'Every feature for 30 days, with 3 client quotes and 1 user. No card needed. After 30 days, unused free quotes stop, but your clients and designs stay: choose a plan or buy quotes to carry on. To add colleagues, choose Team.',
   },
   {
     q: 'What counts as a quote?',

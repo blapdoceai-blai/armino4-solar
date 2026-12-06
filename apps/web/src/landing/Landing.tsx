@@ -45,7 +45,7 @@ export function Landing() {
               </p>
               <div className="lp-cta-row">
                 <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup">
-                  Start free: 3 quotes on us
+                  Start free: 30 days, 3 quotes on us
                 </a>
                 <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#how">
                   See how it works
@@ -189,7 +189,7 @@ export function Landing() {
         <section className="lp-section lp-final">
           <div className="lp-wrap lp-narrow lp-center">
             <h2>Send your next quote from ARMINO4</h2>
-            <p className="lp-sub">Create an account, name your company, and your first 3 quotes are free.</p>
+            <p className="lp-sub">Create an account, name your company, and try everything free for 30 days, including 3 client quotes.</p>
             <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup">
               Start free trial
             </a>

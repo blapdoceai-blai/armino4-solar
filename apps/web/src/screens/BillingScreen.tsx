@@ -82,6 +82,12 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
             <p>
               <strong>{active ? planName(status.plan) : status.plan === 'trial' ? 'Free trial' : 'No active plan'}</strong> · {allowanceText(status)}
             </p>
+            {status.plan === 'trial' && !active && (
+              <p className="muted small">
+                The free trial is {status.trialDays} days from sign-up, with {status.trialQuotes} client quotes and 1 user. When it ends, unused free quotes stop;
+                your clients, designs and DRAFT PDFs stay, and prepaid quotes still work. To invite colleagues, choose Team.
+              </p>
+            )}
             <p className="muted small">
               A quote counts when its client PDF is made. DRAFT PDFs (red safety checks) are free, and making the quote again for the same client within{' '}
               {status.reissueFreeDays} days (for example after a price change) is free. Designs and safety checks are always free.
