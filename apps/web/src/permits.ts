@@ -15,7 +15,7 @@
  * Verify with the LGU and Meralco at the time of each job (doc 05).
  */
 
-export const PERMIT_RULES_CHECKED = '2026-12-02';
+export const PERMIT_RULES_CHECKED = '2026-12-06';
 
 export type PermitStatus = 'not_started' | 'preparing' | 'submitted' | 'approved' | 'rejected' | 'not_needed';
 
@@ -207,8 +207,8 @@ export const PERMIT_STEPS: StepDef[] = [
       },
       {
         code: 'sealed_plans',
-        label: 'As-built single-line diagram signed and sealed by the PEE, and the engineer’s CoC',
-        hint: 'Doc 05 lists these; Meralco’s June 2026 checklist does not. Bring them anyway until Billy confirms which is current.',
+        label: 'Keep on file: as-built single-line diagram signed and sealed by the PEE, and the engineer’s CoC',
+        hint: 'Not filed with Meralco (June 2026 checklist). Keep them for the CFEI inspection and the client’s records.',
       },
       { code: 'system_quote', label: 'System details (panel, inverter, battery)', auto: 'quote' },
       { code: 'cfei', label: 'CFEI (or, if deemed approved: Acknowledgment Receipt and Official Receipt, JMC No. 001 s. 2026 §6.4.3)' },

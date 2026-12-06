@@ -8,8 +8,9 @@
  * Documentary Requirements Checklist). Meralco's own form must still be used: the pack is the
  * filled-in data to copy onto it, plus the authorization letter, a technical summary and a checklist.
  *
- * Where doc 05 and Meralco's June 2026 checklist differ, the pack lists both and says so
- * (DOC05_CONFLICTS); it does not pick one.
+ * Doc 05 was brought in line with Meralco and the ERC on 2026-12-06 (Billy's decision): Meralco's June
+ * 2026 checklist is what gets filed; the as-built single-line diagram and the engineer's CoC are kept on
+ * file, not filed with Meralco.
  */
 import { namedStrings, type DrawingSurface } from './drawings/index.js';
 import { panelCode } from './production.js';
@@ -17,7 +18,7 @@ import { PEE_DISCLAIMER } from './quote.js';
 import type { DesignOption } from './sizing.js';
 import type { SupplyPhase } from './types.js';
 
-export const MERALCO_NM_CHECKED = '2026-12-02';
+export const MERALCO_NM_CHECKED = '2026-12-06';
 
 const MERALCO_PAGE = 'https://www.meralco.com.ph/residential/energy-solutions/solar-and-renewables/re-net-metering-application';
 
@@ -58,15 +59,16 @@ export const MERALCO_HOSTING_1PH: { kva: number; kw: number }[] = [
   { kva: 100, kw: 38 },
 ];
 
-/** Net-metering ceiling per qualified end-user (RA 9513 / ERC rules). Doc 05 says DOE 2026 raised it: see DOC05_CONFLICTS. */
+/**
+ * Net-metering ceiling per qualified end-user: 100 kW (RA 9513, ERC Res. 15 s. 2025, DOE advisory 1 Apr 2026;
+ * checked 2026-12-06). An Aug 2026 ERC draft amendment is consultation only. Meralco's transformer hosting
+ * limits (MERALCO_HOSTING_1PH) are usually the tighter limit for homes.
+ */
 export const NET_METERING_CAP_KW = 100;
 
-/** Where doc 05 and Meralco's June 2026 papers differ. Shown on the pack; Billy to decide which is current. */
-export const DOC05_CONFLICTS: string[] = [
-  'Doc 05 lists an as-built single-line diagram signed and sealed by a PEE and the engineer’s Certificate of Compliance for net metering. Meralco’s June 2026 checklist does not list either (only the CFEI, the Net Metering Agreement and the ERC fee). The pack includes both to be safe.',
-  'Doc 05 says the 100 kW net-metering cap was raised per DOE 2026. Meralco’s page (read 2026-12-02) gives no cap, only transformer hosting limits. The app still flags systems over 100 kW.',
-  'Doc 05 puts the export credit at about ₱5–6/kWh. Meralco credits the monthly blended generation cost; the app’s savings use ₱10.63/kWh (Meralco generation charge, Nov 2026) as a proxy.',
-];
+/** Export credit basis (doc 05, checked 2026-12-06): Meralco's monthly blended generation cost, not the retail rate. */
+export const EXPORT_CREDIT_NOTE =
+  'Exports are credited at Meralco’s monthly blended generation cost (about ₱10.63/kWh, Nov 2026 generation charge), not the retail rate. Credits roll over month to month (ERC Res. 15 s. 2025).';
 
 export type ApplicantType = 'owner' | 'lessee' | 'non_residential';
 export type InstallationType = 'rooftop' | 'ground' | 'floating';
@@ -309,7 +311,7 @@ ${body}
       null,
     ],
     ['Difference in meter cost, if the old meter is replaced', 'At most ₱3,000 for residential customers.', null],
-    ['Doc 05 also lists: as-built single-line diagram signed and sealed by the PEE, and the engineer’s Certificate of Compliance', `Sheet E-5 of drawing set Rev ${i.drawings.revision} (${i.drawings.date}). Not on Meralco’s June 2026 list.`, null],
+    ['Keep on file (not filed with Meralco): as-built single-line diagram signed and sealed by the PEE, and the engineer’s Certificate of Compliance', `Sheet E-5 of drawing set Rev ${i.drawings.revision} (${i.drawings.date}). The LGU’s CFEI inspection uses them.`, null],
   ];
   const nm1 = page(
     0,
@@ -331,8 +333,7 @@ ${
 <table class="grid"><tr><th style="width:8mm"></th><th>Document</th><th>Notes</th></tr>
 ${steps.map(([d, note, done]) => `<tr><td class="c">${box(!!done)}</td><td>${esc(d)}</td><td>${esc(note)}</td></tr>`).join('')}
 </table>
-<h2>Where doc 05 and Meralco differ</h2>
-<ul class="small">${DOC05_CONFLICTS.map((c) => `<li>${esc(c)}</li>`).join('')}</ul>
+<p class="small">${esc(EXPORT_CREDIT_NOTE)} Net metering is open to systems up to ${NET_METERING_CAP_KW} kW; Meralco’s transformer limit is usually lower.</p>
 <p class="small muted">Requirements read on ${MERALCO_NM_CHECKED} from ${esc(MERALCO_PAGE)} and its June 2026 forms. Rules change: check Meralco’s page before each filing. Stages: application, evaluation (Distribution Impact Study), inspection, completion (agreement), energization and commissioning; Meralco then files with the ERC.</p>`,
   );
 
