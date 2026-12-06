@@ -487,7 +487,7 @@ export function TeamCard({ db, profile, isOwner, onChange }: { db: SupabaseClien
               Invite
             </button>
           </div>
-          {max != null && used >= max && <p className="small danger">Your plan allows {max} {max === 1 ? 'user' : 'users'}. Remove someone or cancel an invite first, or change plan.</p>}
+          {max != null && used >= max && <p className="small danger">Your plan allows {max} {max === 1 ? 'user' : 'users'}. {max === 1 ? 'To invite colleagues, choose Team (3 users) under Plan & billing.' : 'Remove someone or cancel an invite first, or change plan.'}</p>}
           <ul className="small muted roles">
             {TEAM_ROLES.map((r) => (
               <li key={r.id}>

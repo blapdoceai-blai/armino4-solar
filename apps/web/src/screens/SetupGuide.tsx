@@ -54,7 +54,7 @@ export function SetupGuide({ db, profile, steps, choices, setChoices, refresh, r
           <div>
             <h2>Set up {profile.companyName}</h2>
             <p className="muted small">
-              About 10 minutes. Each step saves on its own, so you can stop and come back. {allowance ?? 'Your first 3 quotes are free.'}
+              About 10 minutes. Each step saves on its own, so you can stop and come back. {allowance ?? 'The free trial is 30 days, with 3 client quotes.'}
             </p>
           </div>
           <span className={`pill ${allSettled(steps) ? 'pass' : ''}`}>

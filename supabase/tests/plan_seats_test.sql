@@ -10,8 +10,8 @@ do $$
 declare co uuid;
 begin
   co := public.start_company('E Solar', 'Owner E');
-  if (select max_users from public.companies where id = co) <> 3 then raise exception 'FAIL new company gets the trial limit of 3'; end if;
-  raise notice 'ok   migration 33 applies twice; a new company (signed-up user) starts with 3 users';
+  if (select max_users from public.companies where id = co) <> 1 then raise exception 'FAIL new company gets the trial limit of 1 (migration 67)'; end if;
+  raise notice 'ok   migration 33 applies twice; a new company (signed-up user) starts with 1 user (trial, migration 67)';
   if (select count(*) from public.billing_products where active and plan = 'team') <> 2 then raise exception 'FAIL Team on sale'; end if;
   raise notice 'ok   Team month and year are on sale';
   begin
