@@ -60,7 +60,7 @@ Deno.serve(async (req) => {
     let credited = 0;
     for (const row of pend ?? []) {
       if (!/^cs_[A-Za-z0-9]+$/.test(row.checkout_id)) continue;
-      const res = await fetch(`https://api.paymongo.com/v2/checkout_sessions/${row.checkout_id}`, {
+      const res = await fetch(`https://api.paymongo.com/v1/checkout_sessions/${row.checkout_id}`, {
         headers: { Authorization: `Basic ${btoa(`${secret}:`)}`, Accept: 'application/json' },
       });
       if (!res.ok) {

@@ -88,13 +88,16 @@ export function seatsProblem(planName: string, limit: number | null, members: nu
 type J = Record<string, any>;
 
 /**
- * A retrieved checkout session (GET /v2/checkout_sessions/{id}): its paid payment, if any. Used when
+ * A retrieved checkout session (GET /v1/checkout_sessions/{id}; there is no v2 GET): its paid payment, if any. Used when
  * the owner comes back from PayMongo, so a payment is credited even if PayMongo's webhook never
  * arrives (webhook missing, wrong secret, Verify JWT on). apply_payment() credits each checkout once.
  */
 export function readPaidSession(body: J): { paymentId: string; amountPhp: number; method: string | null; livemode: boolean } | null {
   const attrs = body?.data?.attributes;
-  const payments: J[] = Array.isArray(attrs?.payments) ? attrs.payments : [];
+  const payments: J[] = [
+    ...(Array.isArray(attrs?.payments) ? attrs.payments : []),
+    ...(Array.isArray(attrs?.payment_intent?.attributes?.payments) ? attrs.payment_intent.attributes.payments : []),
+  ];
   const p = payments.find((x) => x?.attributes?.status === 'paid');
   if (!p || typeof p.id !== 'string') return null;
   return {
