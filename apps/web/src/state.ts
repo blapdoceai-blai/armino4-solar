@@ -158,9 +158,11 @@ export const INVERTERS = [...goodwe6k.GOODWE_6K_INVERTERS, ...datasheets.DATASHE
 export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES, ...dynessPowerbrick.DYNESS_POWERBRICKS, ...sofar.SOFAR_BATTERIES];
 
 /**
- * Products added after this build (supplier products read from their datasheets, migration 50, 2026-12-04):
- * their specs come from the catalog table after sign-in, like save-design reads them. Products already
- * built in are left as they are. Returns how many were added.
+ * Specs from the catalog table after sign-in, the same rows save-design designs with (migration 50, 2026-12-04).
+ * Products added after this build join the lists. A built-in product takes the table's values too, so a
+ * datasheet read and checked there (no "(specs unverified)" tag) shows on Sizing as it will be saved;
+ * fields the table lacks (compatible batteries, brand flags) keep the built-in values.
+ * Returns how many products were added or changed.
  */
 const REQUIRED: Record<'panel' | 'inverter' | 'battery', string[]> = {
   panel: ['watts', 'vocV', 'vmpV', 'iscA', 'impA', 'lengthMm', 'widthMm'],
@@ -173,10 +175,23 @@ export function addCatalogSpecs(rows: { type: string; engine_key: string | null;
     const t = r.type as 'panel' | 'inverter' | 'battery';
     const s = r.specs as Record<string, unknown> | null;
     if (!REQUIRED[t] || !r.engine_key || !s || s.id !== r.engine_key || !REQUIRED[t].every((k) => typeof s[k] === 'number')) continue;
-    const list = (t === 'panel' ? PANELS : t === 'inverter' ? INVERTERS : BATTERIES) as { id: string }[];
-    if (list.some((x) => x.id === r.engine_key)) continue;
+    const list = (t === 'panel' ? PANELS : t === 'inverter' ? INVERTERS : BATTERIES) as unknown as Record<string, unknown>[];
+    const at = list.findIndex((x) => x.id === r.engine_key);
+    if (at >= 0) {
+      const old = list[at]!;
+      const merged: Record<string, unknown> = { ...old, ...s };
+      // Checked in the table = no flag there; the built-in flag must not survive the merge.
+      if (s.specsUnverified === true) merged.specsUnverified = true;
+      else delete merged.specsUnverified;
+      if (Array.isArray(old.compatibleBatteryIds) || Array.isArray(s.compatibleBatteryIds))
+        merged.compatibleBatteryIds = [...new Set([...((old.compatibleBatteryIds as string[]) ?? []), ...((s.compatibleBatteryIds as string[]) ?? [])])];
+      if (JSON.stringify(merged) === JSON.stringify(old)) continue;
+      list[at] = merged;
+      added++;
+      continue;
+    }
     if (t === 'inverter' && !Array.isArray(s.compatibleBatteryIds)) s.compatibleBatteryIds = [];
-    list.push(s as unknown as { id: string });
+    list.push(s);
     added++;
   }
   return added;

@@ -18,7 +18,27 @@ describe('datasheet review form', () => {
 });
 
 describe('supplier products from the catalog table', () => {
-  it('adds a new read product once, skips built-in ids and incomplete specs', () => {
+  it('built-in products take the checked values from the table (no "specs unverified" tag)', () => {
+    const builtIn = INVERTERS.find((x) => x.id === 'deye-sun-6k-sg06lp1')!;
+    expect(builtIn.specsUnverified).toBe(true);
+    const { specsUnverified: _drop, compatibleBatteryIds: _c, ...rest } = builtIn as unknown as Record<string, unknown>;
+    const checked = { ...rest, model: 'Deye SUN-6K-SG06LP1-EU 6 kW', maxPvKwp: 7.8 };
+    const rows = [{ type: 'inverter', engine_key: 'deye-sun-6k-sg06lp1', specs: checked }];
+    expect(addCatalogSpecs(rows)).toBe(1);
+    expect(addCatalogSpecs(rows)).toBe(0);
+    const now = INVERTERS.find((x) => x.id === 'deye-sun-6k-sg06lp1')!;
+    expect(now.model).toBe('Deye SUN-6K-SG06LP1-EU 6 kW');
+    expect(now.specsUnverified).toBeUndefined();
+    expect(now.maxPvKwp).toBe(7.8);
+    expect(now.compatibleBatteryIds).toEqual(builtIn.compatibleBatteryIds);
+    expect(now.tier1OrKnownBrand).toBe(builtIn.tier1OrKnownBrand);
+  });
+  it('keeps the flag when the table still has it unchecked', () => {
+    const cur = INVERTERS.find((x) => x.id === 'deye-sun-8k-sg02lp1')!;
+    addCatalogSpecs([{ type: 'inverter', engine_key: cur.id, specs: { ...cur, specsUnverified: true } }]);
+    expect(INVERTERS.find((x) => x.id === cur.id)!.specsUnverified).toBe(true);
+  });
+  it('adds a new read product once, skips incomplete specs', () => {
     const before = BATTERIES.length;
     const spec = { ...dynessPowerbrick.DYNESS_POWERBRICK_PLUS, id: 'acme-ac-16-abc123', model: 'Acme AC-16 (specs unverified)', specsUnverified: true };
     const rows = [
