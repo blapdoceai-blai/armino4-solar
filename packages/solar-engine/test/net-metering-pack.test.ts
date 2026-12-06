@@ -74,10 +74,12 @@ describe('Meralco net-metering pack for the Rev B design', () => {
     expect(t).toContain('June 2026');
   });
 
-  it('flags where doc 05 and Meralco differ instead of picking one', () => {
+  it('follows Meralco’s checklist and keeps the as-built set on file only', () => {
     const t = text(netMeteringPackHtml(input()));
-    expect(t).toContain('Where doc 05 and Meralco differ');
-    expect(t).toContain('as-built single-line diagram');
+    expect(t).not.toContain('Where doc 05 and Meralco differ');
+    expect(t).toContain('Keep on file (not filed with Meralco): as-built single-line diagram');
+    expect(t).toContain('ERC Certificate of Compliance fee, ₱1,500');
+    expect(t).toContain('blended generation cost');
   });
 
   it('escapes typed text', () => {
