@@ -23,6 +23,10 @@ export interface PublicOption {
   pricing?: ClientPricing;
   /** Doc 08 §7 equipment cards with badges (engine equipmentCards; links made from 4 Dec 2026). */
   cards?: EquipmentCard[];
+  /** Total only (6 Dec 2026): `price` is empty and this describes everything the total includes. */
+  scope?: { title: string; detail: string }[];
+  /** "Total price, VAT 12% included." or null. */
+  taxLine?: string | null;
 }
 
 export interface EquipmentCard {

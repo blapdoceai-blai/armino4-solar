@@ -6,7 +6,7 @@ import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
 import type { ProjectState, QuoteTermsInput } from '../state';
 import { PriceAlertsCard } from './PriceAlertsCard';
-import { createQuote, listQuotes, quotePdfUrl, recentPricePerKwp, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
+import { clientPdfPath, createQuote, listQuotes, quotePdfUrl, recentPricePerKwp, saveQuoteRates, setQuoteStatus, type QuoteRow } from '../cloud/api';
 import { PricingFields, TurnkeyPanel } from './PricingCard';
 import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
@@ -58,7 +58,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const [quotes, setQuotes] = useState<QuoteRow[]>([]);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-  const [made, setMade] = useState<{ no: string; url: string | null; draft: boolean; rev: number } | null>(null);
+  const [made, setMade] = useState<{ no: string; url: string | null; clientUrl: string | null; draft: boolean; rev: number } | null>(null);
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const loadBilling = useCallback(() => {
     if (cloud) getBilling(cloud.db, cloud.companyId).then(setBilling).catch(() => setBilling(null));
@@ -102,8 +102,9 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
     setMade(null);
     try {
       const q = await createQuote(cloud.db, designId, eff);
-      const url = await quotePdfUrl(cloud.db, q.pdf_path, `${q.quote_no}.pdf`).catch(() => null);
-      setMade({ no: q.quote_no, url, draft: q.draft, rev: q.revision ?? quotes.length + 1 });
+      const url = await quotePdfUrl(cloud.db, q.pdf_path, `${q.quote_no}-detailed.pdf`).catch(() => null);
+      const clientUrl = q.client_pdf_path ? await quotePdfUrl(cloud.db, q.client_pdf_path, `${q.quote_no}.pdf`).catch(() => null) : null;
+      setMade({ no: q.quote_no, url, clientUrl, draft: q.draft, rev: q.revision ?? quotes.length + 1 });
       refresh();
     } catch (e) {
       setErr((e as Error).message);
@@ -113,12 +114,16 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
     }
   };
 
-  const open = async (q: QuoteRow) => {
+  /** `client`: the copy for the client (total only); else the detailed copy for the office and permits. */
+  const open = async (q: QuoteRow, client: boolean) => {
     if (!cloud || !q.pdfPath) return;
+    setErr(null);
     try {
-      window.open(await quotePdfUrl(cloud.db, q.pdfPath, `${q.quoteNo ?? 'quote'}.pdf`), '_blank', 'noopener');
+      const path = client ? clientPdfPath(q.pdfPath) : q.pdfPath;
+      window.open(await quotePdfUrl(cloud.db, path, `${q.quoteNo ?? 'quote'}${client ? '' : '-detailed'}.pdf`), '_blank', 'noopener');
     } catch (e) {
-      setErr((e as Error).message);
+      const m = (e as Error).message;
+      setErr(client && /not.?found/i.test(m) ? `Quote ${q.quoteNo} was made before the client copy existed. Make the quote again to get a copy with the total only.` : m);
     }
   };
 
@@ -391,14 +396,23 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
         {made && (
           <div className={`banner ${made.draft ? 'warn' : 'pass'}`}>
             Quote {made.no}{made.rev > 1 ? ` Rev ${made.rev}` : ''} is ready{made.draft ? ' as a DRAFT' : ''}.{made.rev > 1 ? ' Send a new proposal link below: it replaces the old one.' : ''}{' '}
+            {made.clientUrl && (
+              <a href={made.clientUrl} target="_blank" rel="noopener">
+                Client copy (total only)
+              </a>
+            )}
+            {made.clientUrl && made.url && ' · '}
             {made.url && (
               <a href={made.url} target="_blank" rel="noopener">
-                Download the PDF
+                {made.clientUrl ? 'Detailed copy (with line prices)' : 'Download the PDF'}
               </a>
             )}
           </div>
         )}
         <p className="muted small">The server prices the saved design from its purchasing list, so the PDF matches what was saved, with the prices kept as of today.</p>
+        <p className="muted small">
+          Each quote comes in two copies. <b>Client copy</b>: send this one; it describes everything included (equipment, wiring, labour, permits, net metering) with the total price only, so no single line can be shopped around. <b>Detailed copy</b>: the amount of each line, for your office and the permit papers.
+        </p>
 
         {quotes.length > 0 && (
           <div className="table-wrap">
@@ -430,9 +444,14 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
                     <td>
                       <div className="row">
                         {q.pdfPath && (
-                          <button className="ghost small" onClick={() => open(q)}>
-                            PDF
-                          </button>
+                          <>
+                            <button className="ghost small" onClick={() => open(q, true)} title="For the client: every part of the work described, the total only">
+                              Client PDF
+                            </button>
+                            <button className="ghost small" onClick={() => open(q, false)} title="For your office and permits: the amount of each price line">
+                              Detailed PDF
+                            </button>
+                          </>
                         )}
                         {cloud?.canEdit && q.status === 'draft' && !q.draft && (
                           <button className="ghost small" onClick={() => move(q, 'sent')}>

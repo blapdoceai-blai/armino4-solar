@@ -3458,6 +3458,83 @@ function parsePricingTerms(x, base5 = DEFAULT_PRICING) {
   return out;
 }
 
+// src/client-scope.ts
+var val = (rows, re) => rows.find((r) => re.test(r.label))?.value ?? null;
+function scopeOfWork(i) {
+  const panels = val(i.system, /^solar panels$/i);
+  const inverter = val(i.system, /^inverter$/i);
+  const battery = val(i.system, /^battery$/i);
+  const hasBattery = !!battery && !/^(none|no battery)/i.test(battery);
+  const sections = new Set((i.equipment ?? []).map((s) => s.section.toLowerCase()));
+  const labels = i.price.map((p2) => p2.label);
+  const has2 = (re) => labels.some((l) => re.test(l));
+  const out = [];
+  out.push({
+    title: "Solar panels",
+    detail: `${panels ? panels + ", " : ""}supplied and installed on the roof with aluminium rails, clamps and roof hooks, sealed against leaks.`
+  });
+  if (inverter)
+    out.push({
+      title: "Inverter",
+      detail: `${inverter}, supplied, wall-mounted and connected to the panels${hasBattery ? ", the battery" : ""} and your house panel board.`
+    });
+  if (hasBattery)
+    out.push({
+      title: "Battery",
+      detail: `${battery}, supplied, installed and connected to the inverter with its DC cables, breaker and communication cable.`
+    });
+  out.push({
+    title: "Wiring and protection",
+    detail: [
+      "PV cables and MC4 connectors",
+      "DC and AC breakers, surge protection (SPD) and fuses as the design requires",
+      "conduits, junction boxes and enclosures",
+      sections.has("earthing") || !sections.size ? "grounding (earthing) rod and cables" : "",
+      "tie-in to your main panel board with a transfer/bypass switch"
+    ].filter(Boolean).join("; ") + "."
+  });
+  out.push({
+    title: "Design and engineering",
+    detail: "Site survey, system sizing, string and safety checks (voltage, current, inverter and battery match), single-line diagram and roof layout."
+  });
+  out.push({
+    title: "Installation labour",
+    detail: "Licensed electrician and installation crew: roof mounting, panel installation, DC and AC wiring, inverter and battery setup, panel board tie-in, earthing, clean-up and hauling of debris."
+  });
+  out.push({
+    title: "Testing and commissioning",
+    detail: "String voltage and polarity tests, insulation and earthing checks, start-up, settings for your use, online monitoring app setup, handover and orientation on how to use the system."
+  });
+  if (has2(/net metering/i) || has2(/permit/i) && i.netMetering === true)
+    out.push({
+      title: "Net metering service",
+      detail: "Electrical plans signed and sealed by a licensed PEE, LGU electrical permit and CFEI, Meralco net-metering application, and follow-up until the bidirectional meter is installed."
+    });
+  else if (has2(/permit/i))
+    out.push({
+      title: "Permits and PEE plans",
+      detail: "Electrical plans signed and sealed by a licensed PEE, LGU electrical permit and certificate of final electrical inspection (CFEI)."
+    });
+  if (has2(/mobili[sz]ation/i))
+    out.push({ title: "Mobilization", detail: "Delivery of all equipment and materials, tools and crew transport to your site." });
+  for (const l of i.included ?? []) {
+    if (/design|transfer switch|bypass|monitoring/i.test(l.label)) continue;
+    out.push({ title: l.label, detail: l.value });
+  }
+  const disc = i.price.find((p2) => /discount/i.test(p2.label) && p2.amountPhp !== 0);
+  if (disc) out.push({ title: "Special discount", detail: "Already deducted from the total price." });
+  return out;
+}
+function totalTaxLine(price, taxNote) {
+  const vat = price.find((p2) => /^VAT/i.test(p2.label));
+  if (vat && vat.amountPhp > 0) {
+    const m = /VAT\s*([\d.]+%)/i.exec(vat.label);
+    return `Total price, VAT${m ? ` ${m[1]}` : ""} included.`;
+  }
+  if (taxNote && /non-vat|not vat-registered/i.test(taxNote)) return "Total price. No VAT: we are not VAT-registered.";
+  return null;
+}
+
 // src/quote-doc.ts
 var RECOMMENDED_LABOR = { perKwpPhp: 0, fixedPhp: 0, pctOfEquipment: 0.1 };
 var RECOMMENDED_PERMITS = { fixedPhp: 0, pctOfEquipment: 0.04 };
@@ -3624,7 +3701,7 @@ function buildQuoteDocument(i) {
   const nearZeroOf = (o) => o.nearZero ?? options.find((x) => x.nearZero?.reached && repeats.some((r) => r.label === x.label && r.sameAs === o.label))?.nearZero ?? null;
   const selNearZero = nearZeroOf(sel);
   const shownNearZero = options.map(nearZeroOf).find((n2) => n2?.reached);
-  return {
+  const doc = {
     quoteNo: i.quoteNo,
     issuedOn: t.issuedOn,
     validUntil: totals.validUntil ?? t.issuedOn,
@@ -3717,6 +3794,11 @@ function buildQuoteDocument(i) {
       "Prices are valid until the date shown at the top of this quotation and may change after that."
     ],
     snapshot: { designId: sel.designId, terms: t, totals, lines: sel.lines }
+  };
+  return {
+    ...doc,
+    scope: scopeOfWork({ price: doc.price, system: doc.system, equipment: doc.equipment, netMetering, included: cp?.included }),
+    taxLine: totalTaxLine(doc.price, cp?.taxNote ?? null)
   };
 }
 function quoteOptionFromProject(po, ctx) {
@@ -6326,6 +6408,7 @@ export {
   runnerUps,
   sameOrientation,
   savings,
+  scopeOfWork,
   secondBattery,
   servesRegion,
   simulateDay,
@@ -6352,6 +6435,7 @@ export {
   toDesignBundle,
   totalBom,
   totalInputs,
+  totalTaxLine,
   turnkeyPricing,
   twoStageSavings,
   unresolvedReds,

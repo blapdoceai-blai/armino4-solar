@@ -1,6 +1,6 @@
 import { assert, assertEquals, assertMatch } from 'jsr:@std/assert@1';
 import * as engineJs from '../_shared/solar-engine.js';
-import { engine, manilaToday, parseRequest, quoteInput, quoteNumber, pricingColumns, type QuoteRows } from './logic.ts';
+import { clientPdfPath, engine, manilaToday, parseRequest, quoteInput, quoteNumber, pricingColumns, type QuoteRows } from './logic.ts';
 import { renderQuotePdf } from './render.ts';
 
 // deno-lint-ignore no-explicit-any
@@ -223,4 +223,25 @@ Deno.test('revised quote (3 Dec 2026): zero export, non-VAT, discount; PDF says 
   assertMatch(new TextDecoder().decode(bytes.slice(0, 5)), /%PDF-/);
   const out = Deno.env.get('QUOTE_PDF_OUT_REV2');
   if (out) await Deno.writeFile(out, bytes);
+});
+
+Deno.test('client copy (6 Dec 2026): total only, every part of the work described, no line amounts', async () => {
+  const r = parseRequest({ ...body, pricing: { marginPct: 0.2, mobilizationTier: 'T1' } }, '2026-12-06');
+  assert(typeof r !== 'string');
+  const { rows, ids } = revBRows();
+  const input = quoteInput(ids.Better!, rows, { ...r.terms, warranties: { workmanship: '2 years on installation' } }, 'Q-261206-TEST');
+  assert(typeof input !== 'string');
+  const doc = engine.buildQuoteDocument(input);
+  assert((doc.scope ?? []).length >= 8);
+  const full = await renderQuotePdf(doc);
+  const client = await renderQuotePdf(doc, undefined, { totalOnly: true });
+  assertMatch(new TextDecoder().decode(client.slice(0, 5)), /%PDF-/);
+  assertEquals(clientPdfPath('co/q.pdf'), 'co/q-client.pdf');
+  assert(client.length !== full.length);
+  // Text check of the sample (pdftotext): QUOTE_PDF_OUT_CLIENT=/tmp/c.pdf, then no 'Battery ₱…' line.
+  const out = Deno.env.get('QUOTE_PDF_OUT_CLIENT');
+  if (out) {
+    await Deno.writeFile(out, client);
+    await Deno.writeFile(out.replace(/\.pdf$/, '-detailed.pdf'), full);
+  }
 });

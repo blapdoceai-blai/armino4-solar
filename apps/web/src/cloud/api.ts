@@ -381,6 +381,8 @@ export interface CreatedQuote {
   draft: boolean;
   draft_reasons: string[];
   pdf_path: string;
+  /** Client copy, total only (since 6 Dec 2026). */
+  client_pdf_path?: string;
   /** Since 3 Dec 2026 (revised quotes). */
   revision?: number;
   replaces?: string | null;
@@ -443,6 +445,9 @@ export async function listQuotes(db: SupabaseClient, clientId: string): Promise<
     draft: (r.price_snapshot as { draft?: boolean } | null)?.draft === true,
   }));
 }
+
+/** The client copy (total only, 6 Dec 2026) stored next to the detailed PDF: <quote_id>-client.pdf. */
+export const clientPdfPath = (pdfPath: string) => pdfPath.replace(/\.pdf$/i, '') + '-client.pdf';
 
 /** A one-hour download link for a stored quote PDF. */
 export async function quotePdfUrl(db: SupabaseClient, path: string, fileName: string): Promise<string> {

@@ -42,6 +42,7 @@ import {
   parseClientRequest,
   paymongoError,
   requestWebhookBody,
+  priceBreakdownFor,
   publicView,
   readPaidSession,
   readWebhook,
@@ -397,7 +398,13 @@ async function staffAction(req: Request, url: string, admin: SupabaseClient, act
       (i) => engine.buildQuoteDocument(i) as any,
       // deno-lint-ignore no-explicit-any
       (a) => engine.proposalStory(a as any) as any,
-      { settings, service: serviceTermsFrom(co?.service_terms), cards: (f) => engine.equipmentCards(f) },
+      {
+        settings,
+        service: serviceTermsFrom(co?.service_terms),
+        cards: (f) => engine.equipmentCards(f),
+        // 6 Dec 2026: total only unless the company (Proposal page settings) or this link asks for the breakdown.
+        priceBreakdown: priceBreakdownFor(body.settings, co?.proposal_defaults),
+      },
     );
     if (typeof content === 'string') return json({ error: content }, 409);
 

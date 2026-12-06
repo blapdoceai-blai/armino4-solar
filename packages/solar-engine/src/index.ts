@@ -42,4 +42,5 @@ export * from './hourly.js';
 export * from './proposal-money.js';
 export * from './proposal-story.js';
 export * from './proposal-badges.js';
+export * from './client-scope.js';
 export * from './datasheet-spec.js';

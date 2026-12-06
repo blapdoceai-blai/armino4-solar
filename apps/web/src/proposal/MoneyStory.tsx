@@ -403,30 +403,47 @@ export function Service({ t, o }: { t: ServiceTerms | null | undefined; o: Publi
 export function PriceTerms({ p }: { p: ClientPricing }) {
   return (
     <section className="card">
-      <h2>Full price breakdown</h2>
-      <table className="pp-price">
-        <tbody>
-          {p.categories.map((c) => (
-            <tr key={c.key}>
-              <td>{c.label}</td>
-              <td className="num">{peso(c.amountPhp)}</td>
-            </tr>
-          ))}
-          {p.included.map((c) => (
-            <tr key={c.label} className="muted">
-              <td>{c.label}</td>
-              <td className="num">{c.value}</td>
-            </tr>
-          ))}
-          <tr className="pp-sum">
-            <td>Total</td>
-            <td className="num">{peso(p.sellingPricePhp)}</td>
-          </tr>
-        </tbody>
-      </table>
+      {p.categories.length > 0 ? (
+        <>
+          <h2>Full price breakdown</h2>
+          <table className="pp-price">
+            <tbody>
+              {p.categories.map((c) => (
+                <tr key={c.key}>
+                  <td>{c.label}</td>
+                  <td className="num">{peso(c.amountPhp)}</td>
+                </tr>
+              ))}
+              {p.included.map((c) => (
+                <tr key={c.label} className="muted">
+                  <td>{c.label}</td>
+                  <td className="num">{c.value}</td>
+                </tr>
+              ))}
+              <tr className="pp-sum">
+                <td>Total</td>
+                <td className="num">{peso(p.sellingPricePhp)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      ) : (
+        // Total only (6 Dec 2026): what the total includes is described in "your system" above.
+        <>
+          <h2>Price and terms of payment</h2>
+          <table className="pp-price">
+            <tbody>
+              <tr className="pp-sum">
+                <td>Total price</td>
+                <td className="num">{peso(p.sellingPricePhp)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
       {p.milestones.length > 0 && (
         <>
-          <h3>Terms of payment</h3>
+          {p.categories.length > 0 && <h3>Terms of payment</h3>}
           <table className="pp-price">
             <tbody>
               {p.milestones.map((m) => (
