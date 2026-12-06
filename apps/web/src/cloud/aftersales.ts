@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { TaskRecord, TicketPriority, TicketRecord, TicketStatus, VisitRecord, WarrantyRecord } from '../aftersales';
 import { safeFileName } from '../permits';
 import { MAX_PHOTO_BYTES, shrinkPhoto, type InstallPhoto } from './installation';
+import { uploadFile } from './storageUpload';
 
 export interface ServicePhoto extends InstallPhoto {
   ticketId: string;
@@ -181,7 +182,7 @@ export async function uploadServicePhoto(db: SupabaseClient, ids: { companyId: s
   const name = blob !== file ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name;
   const path = `${ids.companyId}/${ids.clientId}/service/${ticketId}/${randomId()}-${safeFileName(name)}`;
   const mime = blob.type || 'application/octet-stream';
-  const up = await db.storage.from('install-photos').upload(path, blob, { contentType: mime, upsert: false });
+  const up = await uploadFile(db, 'install-photos', path, blob, mime);
   if (up.error) throw new Error(/bucket/i.test(up.error.message) ? 'The photo store is not set up yet: run migration 28 (installation) first.' : up.error.message);
   const { error } = await db.from('service_photos').insert({
     client_id: ids.clientId,

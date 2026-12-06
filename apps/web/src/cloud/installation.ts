@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { StringReading } from '@armino4/solar-engine';
 import type { JobRecord, JobStatus, StageRecord, StageStatus } from '../installation';
 import { safeFileName } from '../permits';
+import { uploadFile } from './storageUpload';
 
 export interface InstallPhoto {
   id: string;
@@ -161,7 +162,7 @@ export async function uploadPhoto(db: SupabaseClient, ids: { companyId: string; 
   const name = shrunk ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name;
   const path = `${ids.companyId}/${ids.clientId}/${stageCode}/${randomId()}-${safeFileName(name)}`;
   const mime = blob.type || 'application/octet-stream';
-  const up = await db.storage.from('install-photos').upload(path, blob, { contentType: mime, upsert: false });
+  const up = await uploadFile(db, 'install-photos', path, blob, mime);
   if (up.error) throw new Error(/bucket/i.test(up.error.message) ? NOT_SET_UP : up.error.message);
   const { error } = await db.from('install_photos').insert({
     client_id: ids.clientId,

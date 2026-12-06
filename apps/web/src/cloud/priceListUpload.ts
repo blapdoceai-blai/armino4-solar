@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SUPPLIER_FILE_MAX_BYTES, SUPPLIER_FILES_BUCKET, type CatalogType } from './suppliers';
+import { uploadFile } from './storageUpload';
 
 export interface PriceListLine {
   text: string;
@@ -139,7 +140,7 @@ export async function readPriceListFile(db: SupabaseClient, folder: string, file
     type = 'text/csv';
   }
   const path = `${folder}/price-lists/${Date.now()}-${name}`;
-  const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, body, { contentType: type, upsert: false });
+  const up = await uploadFile(db, SUPPLIER_FILES_BUCKET, path, body, type);
   if (up.error) throw new Error(up.error.message);
   const { data, error } = await db.functions.invoke('read-datasheet', { body: { price_list_path: path } });
   if (!error && data?.price_list) {

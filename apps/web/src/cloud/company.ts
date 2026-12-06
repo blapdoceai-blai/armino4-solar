@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Role } from './api';
+import { uploadFile } from './storageUpload';
 
 export const LOGO_BUCKET = 'company-logos';
 export const LOGO_MAX_BYTES = 1024 * 1024;
@@ -92,7 +93,7 @@ export async function uploadLogo(db: SupabaseClient, c: CompanyInfo, file: File)
   const bad = logoProblem(file);
   if (bad) throw new Error(bad);
   const path = `${c.id}/logo-${Date.now()}.${file.type === 'image/png' ? 'png' : 'jpg'}`;
-  const up = await db.storage.from(LOGO_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  const up = await uploadFile(db, LOGO_BUCKET, path, file, file.type);
   if (up.error) throw new Error(up.error.message);
   const { data, error } = await db.from('companies').update({ logo_path: path }).eq('id', c.id).select('id');
   if (error || !data?.length) {

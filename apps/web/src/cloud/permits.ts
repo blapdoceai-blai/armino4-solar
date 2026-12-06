@@ -1,6 +1,7 @@
 /** Permit tracker storage: step rows and filed documents (RLS: own company), files in the private permit-docs bucket. */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { safeFileName, type FiledDoc, type PermitStatus, type StepRecord } from '../permits';
+import { uploadFile } from './storageUpload';
 
 export interface PermitDoc extends FiledDoc {
   bucket: 'permit-docs' | 'quote-pdfs';
@@ -90,7 +91,7 @@ export async function uploadPermitFile(
   if (file.size > MAX_FILE_BYTES) throw new Error(`${name} is larger than 25 MB.`);
   const path = `${ids.companyId}/${ids.clientId}/${randomId()}-${safeFileName(name)}`;
   const mime = file.type || 'application/octet-stream';
-  const up = await db.storage.from('permit-docs').upload(path, file, { contentType: mime, upsert: false });
+  const up = await uploadFile(db, 'permit-docs', path, file, mime);
   if (up.error) throw new Error(/bucket/i.test(up.error.message) ? NOT_SET_UP : up.error.message);
   const { error } = await db.from('permit_documents').insert({
     client_id: ids.clientId,

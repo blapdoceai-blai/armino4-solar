@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { preparePhoto } from '../bill-photo';
 import { safeFileName } from '../permits';
 import { emptySurvey, type PhotoSection, type SurveyRecord, type SurveySurface } from '../survey';
+import { uploadFile } from './storageUpload';
 
 export interface SurveyPhoto {
   id: string;
@@ -198,7 +199,7 @@ export async function uploadSurveyPhoto(
   if (f.size > MAX_PHOTO_BYTES) throw new Error(`${file.name} is larger than 15 MB.`);
   const path = `${ids.companyId}/${ids.clientId}/${section}/${randomId()}-${safeFileName(f.name)}`;
   const mime = f.type || 'application/octet-stream';
-  const up = await db.storage.from('survey-photos').upload(path, f, { contentType: mime, upsert: false });
+  const up = await uploadFile(db, 'survey-photos', path, f, mime);
   if (up.error) throw new Error(/bucket/i.test(up.error.message) ? NOT_SET_UP : up.error.message);
   const { error } = await db.from('site_survey_photos').insert({
     client_id: ids.clientId,

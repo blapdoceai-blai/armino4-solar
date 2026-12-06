@@ -4,6 +4,7 @@ import type { ClaimEvent, ClaimFile, ClaimInput, ClaimOutcome, ClaimRecord, Clai
 import { safeFileName } from '../permits';
 import { MAX_PHOTO_BYTES, shrinkPhoto } from './installation';
 import { SUPPLIER_FILES_BUCKET, SUPPLIER_FILE_MAX_BYTES } from './suppliers';
+import { uploadFile } from './storageUpload';
 
 export const CLAIMS_NOT_SET_UP = 'Warranty claims are not set up yet: run migration 46 (warranty claims) in the Supabase SQL Editor.';
 const missing = (msg: string) => /warranty_claim|supplier_claims|supplier_update_claim|supplier_add_claim_file/.test(msg) && /does not exist|schema cache|Could not find/i.test(msg);
@@ -151,7 +152,7 @@ export async function uploadClaimFile(db: SupabaseClient, ids: { companyId: stri
   const name = blob !== file ? file.name.replace(/\.[^.]+$/, '') + '.jpg' : file.name;
   const path = `${ids.companyId}/${ids.clientId}/claims/${claimId}/${randomId()}-${safeFileName(name)}`;
   const mime = blob.type || file.type || 'application/octet-stream';
-  const up = await db.storage.from('install-photos').upload(path, blob, { contentType: mime, upsert: false });
+  const up = await uploadFile(db, 'install-photos', path, blob, mime);
   if (up.error) throw new Error(/bucket/i.test(up.error.message) ? 'The photo store is not set up yet: run migration 28 (installation) first.' : up.error.message);
   const { error } = await db
     .from('warranty_claim_files')
@@ -285,7 +286,7 @@ export async function supplierUploadClaimFile(db: SupabaseClient, supplierId: st
   if (!['application/pdf', 'image/png', 'image/jpeg'].includes(file.type)) throw new Error('Use a PDF, PNG or JPG file.');
   if (file.size > SUPPLIER_FILE_MAX_BYTES) throw new Error('The file must be 10 MB or smaller.');
   const path = `${supplierId}/claims/${claimId}/${Date.now()}-${safeFileName(file.name)}`;
-  const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  const up = await uploadFile(db, SUPPLIER_FILES_BUCKET, path, file, file.type);
   if (up.error) throw new Error(up.error.message);
   const { error } = await db.rpc('supplier_add_claim_file', {
     p_claim: claimId,

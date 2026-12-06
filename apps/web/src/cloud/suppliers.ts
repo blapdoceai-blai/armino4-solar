@@ -5,6 +5,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ISLAND_GROUPS, type IslandGroup } from '@armino4/solar-engine';
+import { uploadFile } from './storageUpload';
 
 export const SUPPLIER_FILES_BUCKET = 'supplier-files';
 export const SUPPLIER_FILE_MAX_BYTES = 10 * 1024 * 1024;
@@ -451,7 +452,7 @@ export async function uploadCheckedDatasheet(
   const bad = datasheetProblem(file);
   if (bad) throw new Error(bad);
   const path = `${folder}/${Date.now()}-${safeFileName(file.name)}`;
-  const up = await db.storage.from(SUPPLIER_FILES_BUCKET).upload(path, file, { contentType: file.type, upsert: false });
+  const up = await uploadFile(db, SUPPLIER_FILES_BUCKET, path, file, file.type);
   if (up.error) throw new Error(up.error.message);
   if (!allowSameFile) {
     const same = (await findDuplicates(db, who.brand, who.model, path).catch(() => [])).filter((d) => d.match === 'file' && d.id !== who.except);
