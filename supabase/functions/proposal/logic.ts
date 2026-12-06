@@ -34,6 +34,10 @@ export interface ProposalOption {
   pricing?: J;
   /** Doc 08 §7: panels / inverter / battery cards with warranty and badges (engine equipmentCards), since 2026-12-04. */
   cards?: J[];
+  /** What the total price covers, described without amounts (engine scopeOfWork), since 2026-12-06. */
+  scope?: { title: string; detail: string }[];
+  /** "Total price, VAT 12% included." or null. */
+  taxLine?: string | null;
 }
 
 /** Doc 08 §10: the installer's service promise, frozen with the proposal. */
@@ -60,6 +64,11 @@ export interface ProposalContent {
   notes: string | null;
   disclaimers: string[];
   service?: ServiceTerms | null;
+  /**
+   * 6 Dec 2026 (Billy): true = the client sees the amount of each price line; false or absent = total
+   * only (each option's total, payments and a description of everything included).
+   */
+  priceBreakdown?: boolean;
 }
 
 /** The parts of the engine's QuoteDocument read here. */
@@ -81,6 +90,8 @@ interface QuoteDocument {
   assumptions: string[];
   notes: string | null;
   disclaimers: string[];
+  scope?: { title: string; detail: string }[];
+  taxLine?: string | null;
 }
 
 const rows = (x: unknown): Row[] | undefined =>
@@ -97,7 +108,7 @@ export function buildProposalContent(
   build: (input: J) => QuoteDocument,
   /** Doc 08: the engine's proposalStory for one option (absent: a version 1 proposal). */
   story?: (args: J) => J,
-  extra: { settings?: J; service?: ServiceTerms | null; cards?: (facts: J) => J[] } = {},
+  extra: { settings?: J; service?: ServiceTerms | null; cards?: (facts: J) => J[]; priceBreakdown?: boolean } = {},
 ): ProposalContent | string {
   const opts = (Array.isArray(input.options) ? input.options : []) as { label: string; designId: string }[];
   const selected = String(input.selected);
@@ -128,6 +139,7 @@ export function buildProposalContent(
         system: d.system,
         equipment: d.equipment,
         price: d.price,
+        ...(d.scope ? { scope: d.scope, taxLine: d.taxLine ?? null } : {}),
         savings: d.savings,
         ...(financing && financing.length ? { financing } : {}),
         warranties: d.warranties,
@@ -174,6 +186,56 @@ export function buildProposalContent(
     notes: main.notes,
     disclaimers: main.disclaimers,
     ...(story ? { service: extra.service ?? null } : {}),
+    priceBreakdown: extra.priceBreakdown === true,
+  };
+}
+
+/** Per link (settings.showPriceBreakdown), else the company default; total only when neither says true. */
+export function priceBreakdownFor(linkSettings: unknown, companyDefaults: unknown): boolean {
+  const pick = (x: unknown) => (isObj(x) && typeof x.showPriceBreakdown === 'boolean' ? (x.showPriceBreakdown as boolean) : null);
+  return pick(linkSettings) ?? pick(companyDefaults) ?? false;
+}
+
+/** Peso amounts in the assumptions that would give a line price away (battery replacement "at about ₱316,250"). */
+const LINE_PRICE_IN_TEXT = /,? at about ₱[\d,.]+/g;
+
+/**
+ * What the client may see of the prices (6 Dec 2026, Billy). Total only (the default, and every link
+ * made before the setting existed): no amount per price line, no VAT amount, no battery price in the
+ * assumptions; each option keeps its total, payments and a description of everything included. The
+ * amounts are taken out here, on the server, so they are not in the page's data either.
+ */
+export function clientPrices(c: ProposalContent): ProposalContent {
+  if (c.priceBreakdown === true) return c;
+  return {
+    ...c,
+    options: c.options.map((o) => {
+      const scope = o.scope?.length
+        ? o.scope
+        : // Links made before 6 Dec 2026 carry no scope: name the price lines, without amounts.
+          o.price.filter((p) => !/^VAT|discount/i.test(p.label)).map((p) => ({ title: p.label, detail: 'Included' }));
+      const taxLine =
+        o.taxLine !== undefined
+          ? o.taxLine
+          : o.price.some((p) => /^VAT/i.test(p.label) && p.amountPhp > 0)
+            ? 'Total price, VAT included.'
+            : null;
+      const pricing = isObj(o.pricing)
+        ? (({ categories: _c, vatPhp: _v, taxNote: _t, ...rest }) => ({ ...rest, categories: [] }))(o.pricing as J)
+        : undefined;
+      const story = isObj(o.story) && Array.isArray(o.story.assumptions)
+        ? { ...o.story, assumptions: (o.story.assumptions as string[]).map((a) => a.replace(LINE_PRICE_IN_TEXT, ' (its cost is counted)')) }
+        : o.story;
+      return {
+        ...o,
+        price: [],
+        scope,
+        taxLine,
+        ...(pricing ? { pricing } : {}),
+        ...(story !== undefined ? { story } : {}),
+        assumptions: o.assumptions.map((a) => a.replace(LINE_PRICE_IN_TEXT, ' (its cost is counted)')),
+      };
+    }),
   };
 }
 
@@ -318,7 +380,7 @@ export function publicView(
   const expired = r.status === 'open' && today > r.expires_on;
   return {
     replacedBy: r.status === 'withdrawn' ? replacedBy : null,
-    content: { ...r.content, options: r.content.options.map(({ designId: _d, ...o }) => o) },
+    content: (({ priceBreakdown: _b, ...c }) => ({ ...c, options: c.options.map(({ designId: _d, ...o }) => o) }))(clientPrices(r.content)),
     status: expired ? 'expired' : r.status,
     depositPct: Number(r.deposit_pct),
     accepted: r.signed_at

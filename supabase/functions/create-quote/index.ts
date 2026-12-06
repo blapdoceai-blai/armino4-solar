@@ -1,7 +1,8 @@
 // Supabase Edge Function: create-quote
 // POST { design_id, markup_pct, labor_php, labor_rates?: { per_kwp_php, fixed_php, pct_of_equipment? }, permit_rates?: { fixed_php, pct_of_equipment? }, permits_php, contingency_pct, validity_days, warranties?, notes?, financing?, pricing? }  (pricing: engine PricingTerms, doc 07 turnkey build-up; when set it prices the quote)
 // Prices the saved design from its stored purchasing list (never from numbers sent by the browser),
-// renders the client PDF, stores it in quote-pdfs/<company_id>/<quote_id>.pdf and records the quote
+// renders the detailed PDF (quote-pdfs/<company_id>/<quote_id>.pdf, for the office and permits) and the
+// client copy with the total only (<quote_id>-client.pdf, 6 Dec 2026), and records the quote
 // with a snapshot of the prices used. Each issued quote is counted against the company's plan,
 // free trial or prepaid quotes (claim_quote, migration 31); DRAFT PDFs and re-issues to the same client are free.
 // A design with an un-overridden red check gets a DRAFT PDF;
@@ -9,7 +10,7 @@
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
 
 import { createClient } from '@supabase/supabase-js';
-import { engine, imageKind, manilaToday, parseRequest, quoteInput, quoteNumber, pricingColumns, type QuoteRows } from './logic.ts';
+import { clientPdfPath, engine, imageKind, manilaToday, parseRequest, quoteInput, quoteNumber, pricingColumns, type QuoteRows } from './logic.ts';
 import { renderQuotePdf } from './render.ts';
 
 const cors = {
@@ -128,11 +129,20 @@ Deno.serve(async (req) => {
   if (pre.error) return json({ error: `Could not check your plan: ${pre.error.message}` }, 500);
   if (!pre.data?.allowed) return json({ error: pre.data?.reason ?? 'No quotes left', billing: pre.data }, 402);
 
-  const pdf = await renderQuotePdf({ ...doc, revision }, await loadLogo(admin, logoPath));
+  const logo = await loadLogo(admin, logoPath);
+  const pdf = await renderQuotePdf({ ...doc, revision }, logo);
+  // Client copy (6 Dec 2026): same quote, total only, every part of the work described without amounts.
+  const clientPdf = await renderQuotePdf({ ...doc, revision }, logo, { totalOnly: true });
 
   const path = `${profile.company_id}/${quoteId}.pdf`;
+  const clientPath = clientPdfPath(path);
   const up = await admin.storage.from('quote-pdfs').upload(path, pdf, { contentType: 'application/pdf', upsert: false });
   if (up.error) return json({ error: `Could not store the PDF: ${up.error.message}` }, 500);
+  const upClient = await admin.storage.from('quote-pdfs').upload(clientPath, clientPdf, { contentType: 'application/pdf', upsert: false });
+  if (upClient.error) {
+    await admin.storage.from('quote-pdfs').remove([path]);
+    return json({ error: `Could not store the client copy: ${upClient.error.message}` }, 500);
+  }
 
   const ins = await admin.from('quotes').insert({
     id: quoteId,
@@ -154,7 +164,7 @@ Deno.serve(async (req) => {
     ...(hasRevisions ? { revision: revision.no, replaces_quote_id: prev?.id ?? null } : {}),
   });
   if (ins.error) {
-    await admin.storage.from('quote-pdfs').remove([path]);
+    await admin.storage.from('quote-pdfs').remove([path, clientPath]);
     return json({ error: ins.error.message }, 400);
   }
 
@@ -162,7 +172,7 @@ Deno.serve(async (req) => {
   const used = await claim(false);
   if (used.error || !used.data?.allowed) {
     await admin.from('quotes').delete().eq('id', quoteId);
-    await admin.storage.from('quote-pdfs').remove([path]);
+    await admin.storage.from('quote-pdfs').remove([path, clientPath]);
     if (used.error) return json({ error: `Could not check your plan: ${used.error.message}` }, 500);
     return json({ error: used.data?.reason ?? 'No quotes left', billing: used.data }, 402);
   }
@@ -176,6 +186,7 @@ Deno.serve(async (req) => {
     draft: doc.draft,
     draft_reasons: doc.draftReasons,
     pdf_path: path,
+    client_pdf_path: clientPath, // total only, for the client
     revision: revision.no,
     replaces: revision.replaces,
     billing: used.data, // { counted_as: draft | reissue | plan | trial | credit, trial_left, credits, plan, plan_until }

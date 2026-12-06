@@ -162,6 +162,8 @@ export interface ProposalPageSettings {
   financing: { downPct: number; months: number; annualRate: number } | null;
   batteryReplacementYear: number;
   omPhpPerYear: number;
+  /** 6 Dec 2026: true = the client sees the amount of each price line; false/absent = total only. */
+  showPriceBreakdown?: boolean;
 }
 
 export interface ServiceTermsRow {

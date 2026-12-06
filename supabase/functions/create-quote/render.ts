@@ -37,6 +37,10 @@ export interface QuoteDoc {
     netMetering?: boolean;
     taxNote?: string | null;
   } | null;
+  /** Client copy (6 Dec 2026): everything the total covers, described without amounts. */
+  scope?: { title: string; detail: string }[];
+  /** "Total price, VAT 12% included." or null. */
+  taxLine?: string | null;
   /** Revised quote (3 Dec 2026): Rev 2 replaces the client's earlier quote. */
   revision?: { no: number; replaces: string | null } | null;
 }
@@ -137,8 +141,17 @@ class Writer {
   }
 }
 
+export interface RenderOptions {
+  /**
+   * Client copy (6 Dec 2026, Billy): no amount per price line, only each option's total and the grand
+   * total; the price section becomes "What your total price includes", a description of every part of
+   * the work. Payments, savings, ways to pay and the equipment list (quantities, no prices) stay.
+   */
+  totalOnly?: boolean;
+}
+
 /** `logo`: the company's PNG or JPEG (optional); printed top left, at most 150 × 48 pt. */
-export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<Uint8Array> {
+export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array, opts: RenderOptions = {}): Promise<Uint8Array> {
   const pdf = await PDFDocument.create();
   pdf.registerFontkit(fontkit);
   const f = await pdf.embedFont(b64(LIBERATION_SANS_REGULAR), { subset: false });
@@ -248,26 +261,43 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<
   w.heading(`${doc.selected} option: your system`);
   w.pairs(doc.system);
 
-  w.heading('Price');
-  for (const p of doc.price) {
-    w.need(15);
-    w.page.drawText(p.label, { x: M, y: w.y - 10, size: 10, font: f, color: INK });
-    w.right(peso(p.amountPhp), R, w.y, 10);
-    w.y -= 15;
+  if (opts.totalOnly && doc.scope?.length) {
+    w.heading('What your total price includes');
+    const tw = 150;
+    for (const sc of doc.scope) {
+      const lines = w.wrap(sc.detail, 9, R - M - tw);
+      w.need(lines.length * 12 + 4);
+      w.page.drawText(sc.title, { x: M, y: w.y - 9, size: 9, font: fb, color: INK });
+      lines.forEach((l, i) => w.page.drawText(l, { x: M + tw, y: w.y - 9 - i * 12, size: 9, font: f, color: INK }));
+      w.y -= lines.length * 12 + 4;
+    }
+  } else {
+    w.heading('Price');
+    for (const p of doc.price) {
+      w.need(15);
+      w.page.drawText(p.label, { x: M, y: w.y - 10, size: 10, font: f, color: INK });
+      w.right(peso(p.amountPhp), R, w.y, 10);
+      w.y -= 15;
+    }
   }
   w.y -= 2;
   w.rule(INK);
   w.y -= 6;
-  w.need(20);
+  w.need(34);
   w.page.drawText('Total price', { x: M, y: w.y - 12, size: 12, font: fb, color: INK });
   w.right(peso(doc.totals.totalPhp), R, w.y, 13, fb, INK);
   w.y -= 22;
+  if (opts.totalOnly && doc.taxLine) w.text(doc.taxLine, M, 8.5, { color: MUTED });
+  if (opts.totalOnly) w.y -= 4;
 
   const cp = doc.clientPricing;
   if (cp) {
-    w.need(95); // keep the heading with its lines
-    w.text('Also included in the price', M, 9.5, { font: fb });
-    w.pairs(cp.included, 205, 9);
+    if (!opts.totalOnly) {
+      // The client copy already lists these in "What your total price includes".
+      w.need(95); // keep the heading with its lines
+      w.text('Also included in the price', M, 9.5, { font: fb });
+      w.pairs(cp.included, 205, 9);
+    }
 
     w.heading('Payment schedule');
     for (const m of cp.milestones) {
@@ -282,12 +312,14 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array): Promise<
     w.text(
       cp.netMetering === false
         ? 'The payments add up to the total price. Zero export: no net metering is included in this quote.'
-        : 'The payments add up to the total price. Net metering amounts include VAT.',
+        : opts.totalOnly
+          ? 'The payments add up to the total price.'
+          : 'The payments add up to the total price. Net metering amounts include VAT.',
       M,
       7.5,
       { color: MUTED },
     );
-    if (cp.taxNote) w.text(cp.taxNote, M, 7.5, { color: MUTED });
+    if (cp.taxNote && !opts.totalOnly) w.text(cp.taxNote, M, 7.5, { color: MUTED });
 
     w.heading('Maintenance plan');
     w.text(cp.maintenance.text, M, 9.5);

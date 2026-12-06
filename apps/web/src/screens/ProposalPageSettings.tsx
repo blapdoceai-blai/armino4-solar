@@ -23,6 +23,7 @@ export const DEFAULT_PAGE_SETTINGS: ProposalPageSettings = {
   financing: { downPct: 0.2, months: 36, annualRate: 0 },
   batteryReplacementYear: 15,
   omPhpPerYear: 0,
+  showPriceBreakdown: false,
 };
 
 const n = (s: string) => (s.trim() === '' ? NaN : Number(s));
@@ -102,6 +103,13 @@ export function ProposalPageSettingsForm({
           </select>
         </label>
       </div>
+      <div className="row">
+        <label className="pp-check">
+          <input type="checkbox" checked={value.showPriceBreakdown === true} onChange={(e) => set('showPriceBreakdown', e.target.checked)} />
+          <span>Show the price of each line (Inverter, Battery, Net metering…) to the client</span>
+        </label>
+      </div>
+      <p className="small muted">Off (the default): the client sees each option's total price, the payments and a description of everything included, but no amount per line.</p>
       <div className="row">
         <label className="pp-check">
           <input type="checkbox" checked={!!fin} onChange={(e) => set('financing', e.target.checked ? (DEFAULT_PAGE_SETTINGS.financing ?? null) : null)} />

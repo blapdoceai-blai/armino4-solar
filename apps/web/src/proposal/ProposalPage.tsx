@@ -237,21 +237,40 @@ function OptionDetail({ o }: { o: PublicOption }) {
           .map((r) => (/inverter|panel|battery/i.test(r.label) ? { ...r, value: clientText(r.value) } : r))}
       />
 
-      <h3>Price</h3>
-      <table className="pp-price" hidden={!!o.pricing}>
-        <tbody>
-          {o.price.map((p) => (
-            <tr key={p.label}>
-              <td>{p.label}</td>
-              <td className="num">{peso2(p.amountPhp)}</td>
-            </tr>
-          ))}
-          <tr className="pp-sum">
-            <td>Total</td>
-            <td className="num">{peso2(o.totalPhp)}</td>
-          </tr>
-        </tbody>
-      </table>
+      {o.price.length === 0 && o.scope ? (
+        // Total only (6 Dec 2026): every part of the work described, one total, no amount per line.
+        <>
+          <h3>What your total price includes</h3>
+          <Rows rows={o.scope.map((x) => ({ label: x.title, value: x.detail }))} />
+          <table className="pp-price">
+            <tbody>
+              <tr className="pp-sum">
+                <td>Total price</td>
+                <td className="num">{peso2(o.totalPhp)}</td>
+              </tr>
+            </tbody>
+          </table>
+          {o.taxLine && <p className="small muted">{o.taxLine}</p>}
+        </>
+      ) : (
+        <>
+          <h3 hidden={!!o.pricing}>Price</h3>
+          <table className="pp-price" hidden={!!o.pricing}>
+            <tbody>
+              {o.price.map((p) => (
+                <tr key={p.label}>
+                  <td>{p.label}</td>
+                  <td className="num">{peso2(p.amountPhp)}</td>
+                </tr>
+              ))}
+              <tr className="pp-sum">
+                <td>Total</td>
+                <td className="num">{peso2(o.totalPhp)}</td>
+              </tr>
+            </tbody>
+          </table>
+        </>
+      )}
 
       {!o.story && (
         <>

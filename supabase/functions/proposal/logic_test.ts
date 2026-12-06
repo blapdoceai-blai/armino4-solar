@@ -13,6 +13,8 @@ import {
   parseAccept,
   paymongoError,
   publicView,
+  clientPrices,
+  priceBreakdownFor,
   readPaidSession,
   readWebhook,
   returnBase,
@@ -340,4 +342,60 @@ Deno.test('doc 08 §7: equipment cards carry only the badges dated data backs', 
   const v1 = buildProposalContent(input, q, build, undefined, { cards });
   assert(typeof v1 !== 'string');
   assert(!('cards' in v1.options[0]!));
+});
+
+Deno.test('client sees the total only unless the installer turns the breakdown on (6 Dec 2026)', () => {
+  const { input, total } = overridden();
+  const q = { quoteNo: 'Q', issuedOn: '2026-11-29', validUntil: '2026-12-14', totalPhp: total };
+  const content = buildProposalContent(input, q, build);
+  assert(typeof content !== 'string');
+  assertEquals(content.priceBreakdown, false);
+  const row: ProposalRow = {
+    id: 'x', token: 't', content, status: 'open', deposit_pct: '0.3000', expires_on: '2026-12-14',
+    accepted_option: null, accepted_total_php: null, deposit_php: null, signer_name: null, signed_at: null,
+    checkout_id: null, paid_at: null, paid_amount_php: null, paid_method: null,
+  };
+  const v = publicView(row, '2026-12-01', { online: true, instructions: null });
+  const better = v.content.options.find((o) => o.label === 'Better')!;
+  assertEquals(better.price, []);
+  assertEquals(better.totalPhp, total);
+  assert((better.scope ?? []).some((s) => s.title === 'Installation labour'));
+  // No line amount anywhere in what the page receives (the page's data, not only what it shows).
+  const raw = JSON.stringify(v);
+  for (const p of content.options.find((o) => o.label === 'Better')!.price) assert(!raw.includes(`"amountPhp":${p.amountPhp}`), p.label);
+  assert(!raw.includes('priceBreakdown'));
+
+  // Breakdown on: unchanged.
+  const shown = buildProposalContent(input, q, build, undefined, { priceBreakdown: true });
+  assert(typeof shown !== 'string');
+  const v2 = publicView({ ...row, content: shown }, '2026-12-01', { online: true, instructions: null });
+  assert(v2.content.options.find((o) => o.label === 'Better')!.price.length > 0);
+
+  // A link made before 6 Dec 2026 (no scope, no setting): total only, price lines named without amounts.
+  const old = { ...content, priceBreakdown: undefined, options: content.options.map(({ scope: _s, taxLine: _t, ...o }) => o) };
+  const v3 = publicView({ ...row, content: old }, '2026-12-01', { online: true, instructions: null });
+  const o3 = v3.content.options.find((o) => o.label === 'Better')!;
+  assertEquals(o3.price, []);
+  assert((o3.scope ?? []).every((s) => s.detail === 'Included'));
+});
+
+Deno.test('total only takes the battery price out of the assumptions', () => {
+  const c = {
+    version: 2, quoteNo: 'Q', issuedOn: '', validUntil: '', company: { name: 'X', address: null, contact: null }, client: { name: 'Y', address: null },
+    recommended: 'Best', notes: null, disclaimers: [],
+    options: [{ label: 'Best', designId: 'd', available: true, headline: {}, totalPhp: 1, system: [], equipment: [], price: [{ label: 'Battery', amountPhp: 316250 }], savings: [], warranties: [], assumptions: [],
+      pricing: { sellingPricePhp: 1, vatPhp: 5, taxNote: 'Price includes 12% VAT (₱5).', categories: [{ key: 'battery', label: 'Battery', amountPhp: 316250 }], milestones: [], included: [] },
+      story: { assumptions: ['Battery replaced once, in year 15, at about ₱316,250', 'Rate escalation 5% a year'] } }],
+  } as unknown as Parameters<typeof clientPrices>[0];
+  const out = clientPrices(c).options[0]!;
+  assertEquals((out.story as { assumptions: string[] }).assumptions[0], 'Battery replaced once, in year 15 (its cost is counted)');
+  assertEquals((out.pricing as { categories: unknown[] }).categories, []);
+  assert(!JSON.stringify(out).includes('316'));
+});
+
+Deno.test('breakdown setting: this link first, then the company default, else total only', () => {
+  assertEquals(priceBreakdownFor(undefined, undefined), false);
+  assertEquals(priceBreakdownFor({}, { showPriceBreakdown: true }), true);
+  assertEquals(priceBreakdownFor({ showPriceBreakdown: false }, { showPriceBreakdown: true }), false);
+  assertEquals(priceBreakdownFor({ showPriceBreakdown: true }, null), true);
 });

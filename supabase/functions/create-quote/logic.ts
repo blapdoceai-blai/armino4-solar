@@ -302,3 +302,6 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
 
 /** Q-YYMMDD-XXXX from the issue date and the quote id: unique without a counter. */
 export const quoteNumber = (issuedOn: string, quoteId: string) => `Q-${issuedOn.slice(2).replaceAll('-', '')}-${quoteId.slice(0, 4).toUpperCase()}`;
+
+/** Where the client copy (total only, 6 Dec 2026) sits next to the detailed PDF: <quote_id>-client.pdf. */
+export const clientPdfPath = (pdfPath: string) => pdfPath.replace(/\.pdf$/i, '') + '-client.pdf';

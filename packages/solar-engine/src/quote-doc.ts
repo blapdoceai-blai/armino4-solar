@@ -11,6 +11,7 @@ import { clientPricing, turnkeyPricing, type ClientPricing, type PricingTerms } 
 import { panelLabel } from './production.js';
 import { atLeastHoursText } from './backup.js';
 import { DEFAULT_FINANCING_PLANS, financingRows, FINANCING_AS_OF, type FinancingPlan, type FinancingRow } from './financing.js';
+import { scopeOfWork, totalTaxLine, type ScopeLine } from './client-scope.js';
 
 /**
  * The installer's standard labour price. Labour for an option =
@@ -266,6 +267,10 @@ export interface QuoteDocument {
   assumptions: string[];
   notes: string | null;
   disclaimers: string[];
+  /** Everything the total price covers, as descriptions without amounts (client copy, total only). */
+  scope: ScopeLine[];
+  /** One line under the total about tax ("Total price, VAT 12% included."), or null. */
+  taxLine: string | null;
   /** Installer-only record: prices used, with supplier and date (quotes.price_snapshot). */
   snapshot: {
     designId: string;
@@ -453,7 +458,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   const selNearZero = nearZeroOf(sel);
   const shownNearZero = options.map(nearZeroOf).find((n) => n?.reached);
 
-  return {
+  const doc: Omit<QuoteDocument, 'scope' | 'taxLine'> = {
     quoteNo: i.quoteNo,
     issuedOn: t.issuedOn,
     validUntil: totals.validUntil ?? t.issuedOn,
@@ -563,6 +568,12 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
       'Prices are valid until the date shown at the top of this quotation and may change after that.',
     ],
     snapshot: { designId: sel.designId, terms: t, totals, lines: sel.lines },
+  };
+  // Client copy with the total only (6 Dec 2026): what the total covers, described line by line, no amounts.
+  return {
+    ...doc,
+    scope: scopeOfWork({ price: doc.price, system: doc.system, equipment: doc.equipment, netMetering, included: cp?.included }),
+    taxLine: totalTaxLine(doc.price, cp?.taxNote ?? null),
   };
 }
 
