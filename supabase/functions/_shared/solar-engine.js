@@ -3536,6 +3536,27 @@ var RECOMMENDED_PERMITS = { fixedPhp: 0, pctOfEquipment: 0.04 };
 var up100 = (x) => x > 0 ? Math.ceil(x / 100 - 1e-9) * 100 : 0;
 var standardLaborPhp = (r, kWp, equipmentPhp = 0) => up100(r.perKwpPhp * kWp + r.fixedPhp + (r.pctOfEquipment ?? 0) * equipmentPhp);
 var standardPermitsPhp = (r, equipmentPhp) => up100(r.fixedPhp + (r.pctOfEquipment ?? 0) * equipmentPhp);
+var OLD_PRICE_DAYS = 60;
+var dayNo = (d) => Math.floor(Date.parse(d.slice(0, 10) + "T00:00:00Z") / 864e5);
+function priceDateLine(lines, issuedOn, oldDays = OLD_PRICE_DAYS) {
+  const dated = lines.filter((l) => l.priceDate && /^\d{4}-\d{2}-\d{2}/.test(l.priceDate));
+  if (!dated.length) return `Equipment prices as of ${issuedOn}.`;
+  const dates = [...new Set(dated.map((l) => l.priceDate.slice(0, 10)))].sort();
+  const oldest = dates[0];
+  const newest = dates[dates.length - 1];
+  const head = oldest === newest ? `Equipment prices as of ${oldest}.` : `Equipment prices as of ${oldest} (oldest) to ${newest}.`;
+  const today = dayNo(issuedOn);
+  const old = /* @__PURE__ */ new Map();
+  for (const l of [...dated].sort((a, b2) => a.priceDate.localeCompare(b2.priceDate))) {
+    if (Number.isFinite(today) && today - dayNo(l.priceDate) > oldDays) {
+      const name = clientText(l.description);
+      if (!old.has(name)) old.set(name, l.priceDate.slice(0, 10));
+    }
+  }
+  if (!old.size) return head;
+  const list = [...old].map(([n2, d]) => `${n2} (${d})`).join("; ");
+  return `${head} Prices older than ${oldDays} days, to be confirmed with the supplier before ordering: ${list}.`;
+}
 var DEFAULT_TERMS = {
   markupPct: 0.2,
   laborPhp: 0,
@@ -3780,7 +3801,7 @@ function buildQuoteDocument(i) {
       ...loanPlans.length ? [
         `Monthly payments are estimates from published bank offers (${loanPlans.map((p2) => p2.source ?? p2.name).join("; ")}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`
       ] : [],
-      `Equipment prices as of ${[...new Set(sel.lines.map((l) => l.priceDate).filter(Boolean))].sort().pop() ?? i.terms.issuedOn}.${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ""}`
+      `${priceDateLine(sel.lines, i.terms.issuedOn)}${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ""}`
     ],
     notes: t.notes?.trim() || null,
     disclaimers: [
@@ -5561,7 +5582,7 @@ function billProjection(monthlyBillPhp, escalation, years, startYear) {
   }
   return out;
 }
-function twoStageSavings(billTodayPhp, months, a) {
+function twoStageSavings(billTodayPhp, months, a, target) {
   const fixed = Math.max(0, Math.min(a.fixedChargesPhp, billTodayPhp));
   let carry = 0;
   const rows = [];
@@ -5580,19 +5601,40 @@ function twoStageSavings(billTodayPhp, months, a) {
   }
   const avg = (f2) => rows.reduce((s, r) => s + f2(r), 0) / Math.max(1, rows.length);
   const cap = (bill) => Math.max(fixed, Math.min(billTodayPhp, bill));
-  const nbBefore = cap(avg((r) => r.newBillBeforePhp));
-  const nbAfter = a.netMetering ? cap(avg((r) => r.newBillAfterPhp)) : nbBefore;
+  let nbBefore = cap(avg((r) => r.newBillBeforePhp));
+  let nbAfter = a.netMetering ? cap(avg((r) => r.newBillAfterPhp)) : nbBefore;
+  const maxSave = billTodayPhp - fixed;
+  const modelSteady = billTodayPhp - (a.netMetering ? nbAfter : nbBefore);
+  let matched;
+  if (target && Number.isFinite(target.beforePhp) && target.beforePhp > 0 && maxSave > 0) {
+    const tB = Math.min(maxSave, target.beforePhp);
+    const tA = a.netMetering ? Math.min(maxSave, target.afterPhp != null && target.afterPhp > 0 ? target.afterPhp : tB) : tB;
+    const mB = billTodayPhp - nbBefore;
+    const mA = billTodayPhp - nbAfter;
+    const kB = mB > 0 ? tB / mB : 0;
+    const kA = mA > 0 ? tA / mA : kB;
+    for (const r of rows) {
+      r.newBillBeforePhp = r26(cap(mB > 0 ? billTodayPhp - kB * (billTodayPhp - r.newBillBeforePhp) : billTodayPhp - tB));
+      r.newBillAfterPhp = r26(cap(mA > 0 ? billTodayPhp - kA * (billTodayPhp - r.newBillAfterPhp) : billTodayPhp - tA));
+    }
+    nbBefore = billTodayPhp - tB;
+    nbAfter = a.netMetering ? billTodayPhp - tA : nbBefore;
+    matched = { modelSavingPhp: r26(modelSteady) };
+  }
+  const steady = rows.map((r) => billTodayPhp - (a.netMetering ? r.newBillAfterPhp : r.newBillBeforePhp));
   return {
     billTodayPhp: r26(billTodayPhp),
     fixedChargesPhp: r26(fixed),
-    maxSavingPhp: r26(billTodayPhp - fixed),
+    maxSavingPhp: r26(maxSave),
     newBillBeforePhp: r26(nbBefore),
     newBillAfterPhp: r26(nbAfter),
     savingBeforePhp: r26(billTodayPhp - nbBefore),
     savingAfterPhp: r26(billTodayPhp - nbAfter),
     creditCarriedYearEndPhp: a.netMetering ? r26(rows[rows.length - 1]?.creditCarriedPhp ?? 0) : 0,
     months: rows,
-    reachesFixedCharges: rows.some((r) => (a.netMetering ? r.newBillAfterPhp : r.newBillBeforePhp) <= fixed + 0.5)
+    reachesFixedCharges: rows.some((r) => (a.netMetering ? r.newBillAfterPhp : r.newBillBeforePhp) <= fixed + 0.5),
+    rangePhp: { lowPhp: r0(steady.length ? Math.min(...steady) : 0), highPhp: r0(steady.length ? Math.max(...steady) : 0) },
+    ...matched ? { matchedToQuote: matched } : {}
   };
 }
 function proposalFinancing(pricePhp, f2, monthlySavingPhp) {
@@ -5630,7 +5672,7 @@ function moneyStory(p2) {
   const a = p2.assumptions;
   const startYear = Number(p2.startDate.slice(0, 4));
   const bills = billProjection(p2.billTodayPhp, a.escalation, a.years, startYear);
-  const s = twoStageSavings(p2.billTodayPhp, p2.months, a);
+  const s = twoStageSavings(p2.billTodayPhp, p2.months, a, p2.savingsTarget);
   const wait = a.netMetering ? Math.min(12, Math.max(0, a.netMeteringWaitMonths)) : 12;
   const year1 = wait * s.savingBeforePhp + (12 - wait) * s.savingAfterPhp;
   const yearlyBase = 12 * s.savingAfterPhp;
@@ -5753,6 +5795,12 @@ function parseProposalSettings(x, base5 = DEFAULT_PROPOSAL_SETTINGS) {
   return out;
 }
 var r27 = (x) => Math.round(x * 100) / 100;
+function quoteTarget(q) {
+  const save = Number(q?.monthlySavingPhp);
+  if (!q || !Number.isFinite(save) || save <= 0) return null;
+  const credit = Math.max(0, Number(q.exportCreditMonthlyPhp) || 0);
+  return credit > 0 ? { beforePhp: Math.max(0, save - credit), afterPhp: save } : { beforePhp: save };
+}
 function proposalStory(p2) {
   const a = p2.assumptions;
   const s = p2.settings;
@@ -5790,7 +5838,8 @@ function proposalStory(p2) {
     assumptions: money,
     startDate: p2.startDate,
     batteryReplacement: p2.batteryKwh > 0 && replYear > 0 && (p2.batteryPricePhp ?? 0) > 0 ? { year: replYear, costPhp: Math.round(p2.batteryPricePhp) } : null,
-    omPhpPerYear: s.omPhpPerYear
+    omPhpPerYear: s.omPhpPerYear,
+    savingsTarget: quoteTarget(p2.quoteSavings)
   });
   const storyDays = Object.fromEntries(
     SEASONS.map((season) => {
@@ -5843,7 +5892,10 @@ function proposalStory(p2) {
       savingBeforePhp: Math.round(m.savings.savingBeforePhp),
       savingAfterPhp: Math.round(m.savings.savingAfterPhp),
       creditCarriedYearEndPhp: Math.round(m.savings.creditCarriedYearEndPhp),
-      reachesFixedCharges: m.savings.reachesFixedCharges
+      reachesFixedCharges: m.savings.reachesFixedCharges,
+      lowMonthPhp: m.savings.rangePhp.lowPhp,
+      highMonthPhp: m.savings.rangePhp.highPhp,
+      matchesQuote: !!m.savings.matchedToQuote
     },
     year1SavingPhp: m.year1SavingPhp,
     lifetimeSavingPhp: m.lifetimeSavingPhp,
@@ -6238,6 +6290,7 @@ export {
   MOBILIZATION_TIERS,
   MONTH_SEASON,
   NET_METERING_CAP_KW,
+  OLD_PRICE_DAYS,
   OPTION_LABELS,
   PACK_SHEETS,
   PAGE_H,
@@ -6381,6 +6434,7 @@ export {
   phWarrantyOf,
   pickPrices,
   planTermsText,
+  priceDateLine,
   priceLine,
   production,
   proposalFinancing,
@@ -6389,6 +6443,7 @@ export {
   quoteBrownoutFrom,
   quoteNearZeroFrom,
   quoteOptionFromProject,
+  quoteTarget,
   quoteTotals,
   rankBatteries,
   readingCanBeVerified,

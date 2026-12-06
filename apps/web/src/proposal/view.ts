@@ -64,6 +64,9 @@ export interface Story {
     savingAfterPhp: number;
     creditCarriedYearEndPhp: number;
     reachesFixedCharges: boolean;
+    lowMonthPhp?: number;
+    highMonthPhp?: number;
+    matchesQuote?: boolean;
   };
   year1SavingPhp: number;
   lifetimeSavingPhp: number;

@@ -70,6 +70,35 @@ export interface QuoteTerms {
   pricing?: PricingTerms;
 }
 
+/** Days after which a supplier price is called old (same default as the app's price alerts). */
+export const OLD_PRICE_DAYS = 60;
+
+const dayNo = (d: string) => Math.floor(Date.parse(d.slice(0, 10) + 'T00:00:00Z') / 86400000);
+
+/**
+ * The quote's price-date line (6 Dec 2026): the OLDEST price date the quote uses, not the newest, and
+ * the items whose price is older than OLD_PRICE_DAYS on the issue date, by name.
+ */
+export function priceDateLine(lines: Pick<QuoteBomLine, 'description' | 'priceDate'>[], issuedOn: string, oldDays = OLD_PRICE_DAYS): string {
+  const dated = lines.filter((l) => l.priceDate && /^\d{4}-\d{2}-\d{2}/.test(l.priceDate)) as { description: string; priceDate: string }[];
+  if (!dated.length) return `Equipment prices as of ${issuedOn}.`;
+  const dates = [...new Set(dated.map((l) => l.priceDate.slice(0, 10)))].sort();
+  const oldest = dates[0]!;
+  const newest = dates[dates.length - 1]!;
+  const head = oldest === newest ? `Equipment prices as of ${oldest}.` : `Equipment prices as of ${oldest} (oldest) to ${newest}.`;
+  const today = dayNo(issuedOn);
+  const old = new Map<string, string>();
+  for (const l of [...dated].sort((a, b) => a.priceDate.localeCompare(b.priceDate))) {
+    if (Number.isFinite(today) && today - dayNo(l.priceDate) > oldDays) {
+      const name = clientText(l.description);
+      if (!old.has(name)) old.set(name, l.priceDate.slice(0, 10));
+    }
+  }
+  if (!old.size) return head;
+  const list = [...old].map(([n, d]) => `${n} (${d})`).join('; ');
+  return `${head} Prices older than ${oldDays} days, to be confirmed with the supplier before ordering: ${list}.`;
+}
+
 export const DEFAULT_TERMS: Omit<QuoteTerms, 'issuedOn'> = {
   markupPct: 0.2,
   laborPhp: 0,
@@ -559,7 +588,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
             `Monthly payments are estimates from published bank offers (${loanPlans.map((p) => p.source ?? p.name).join('; ')}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`,
           ]
         : []),
-      `Equipment prices as of ${[...new Set(sel.lines.map((l) => l.priceDate).filter(Boolean))].sort().pop() ?? i.terms.issuedOn}.${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ''}`,
+      `${priceDateLine(sel.lines, i.terms.issuedOn)}${unpriced ? ` Includes ${unpriced} minor item(s) sourced locally.` : ''}`,
     ],
     notes: t.notes?.trim() || null,
     disclaimers: [

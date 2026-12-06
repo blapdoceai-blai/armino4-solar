@@ -113,3 +113,25 @@ describe('buildQuoteDocument', () => {
     expect(standardLaborPhp({ perKwpPhp: 1000, fixedPhp: 5000, pctOfEquipment: 0.05 }, 10, 200000)).toBe(25000);
   });
 });
+
+import { priceDateLine } from '../src/index.js';
+
+describe('price date line (6 Dec 2026)', () => {
+  it('one date: as of that date', () => {
+    expect(priceDateLine([{ description: 'Panel', priceDate: '2026-11-30' }], '2026-12-06')).toBe('Equipment prices as of 2026-11-30.');
+  });
+  it('several dates: the oldest first, and items older than 60 days named', () => {
+    const t = priceDateLine(
+      [
+        { description: 'Panel', priceDate: '2026-11-30' },
+        { description: 'Battery breaker', priceDate: '2026-09-23' },
+        { description: 'Cable', priceDate: null },
+      ],
+      '2026-12-06',
+    );
+    expect(t).toBe('Equipment prices as of 2026-09-23 (oldest) to 2026-11-30. Prices older than 60 days, to be confirmed with the supplier before ordering: Battery breaker (2026-09-23).');
+  });
+  it('no dates: the issue date', () => {
+    expect(priceDateLine([], '2026-12-06')).toBe('Equipment prices as of 2026-12-06.');
+  });
+});
