@@ -1003,7 +1003,7 @@ function runSafetyChecks(c) {
       status: listed ? "pass" : claimed ? "warn" : "fail",
       value: b2.model,
       limit: "inverter compatibility list",
-      message: listed ? `${b2.model} is on the ${inv.model} compatibility list.` : claimed ? `${b2.brand}'s datasheet lists ${inv.brand} as compatible, but ${b2.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b2.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
+      message: listed ? `${b2.model} is on the ${inv.model} compatibility list.` : claimed ? b2.brand.toLowerCase() === inv.brand.toLowerCase() ? `${b2.model} and the ${inv.model} are both ${inv.brand}, but this battery is not yet confirmed on ${inv.brand}'s compatibility list for this inverter \u2014 confirm in writing before installing.` : `${b2.brand}'s datasheet lists ${inv.brand} as compatible, but ${b2.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} \u2014 confirm in writing before installing.` : `${b2.model} is not confirmed on the ${inv.model} compatibility list \u2014 get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ""}.`
     });
     if (!b2.knownBrand) push({ code: "BRAND_BATTERY", status: "warn", value: b2.brand, message: `Battery brand ${b2.brand} is unknown \u2014 verify PH warranty support.` });
   }
@@ -1698,7 +1698,7 @@ function buildBom(i) {
   };
   const elsewhere = (itemId, description, qty, section, priceIds = [itemId]) => {
     const pr = priceIds.map((id) => p2.find((x) => x.itemId === id)).find(Boolean);
-    return pr ? { itemId, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate, ...minQtyNote(pr, qty) } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
+    return pr ? { itemId, ...pr.itemId !== itemId ? { pricedItemId: pr.itemId } : {}, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate, ...minQtyNote(pr, qty) } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
   };
   add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${panelLabel(i.panel)} panel` });
   add({ ...priceLine(i.inverter.id, 1, "inverter", p2), description: i.inverter.model });
@@ -5338,7 +5338,9 @@ function toDesignBundle(r, ctx) {
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
       bom_lines: bom.lines.map((l, i) => ({
-        item_key: ctx.knownItemIds(l.itemId) ? l.itemId : null,
+        // The item whose price the line uses (e.g. 'battery-mccb-225' for the 'battery-mccb' line), so price
+        // alerts and the cheaper-supplier check look up the supplier's own row for it.
+        item_key: l.pricedItemId && ctx.knownItemIds(l.pricedItemId) ? l.pricedItemId : ctx.knownItemIds(l.itemId) ? l.itemId : null,
         description: l.description,
         section: l.section,
         qty: l.qty,
@@ -5538,9 +5540,10 @@ function slopeLength(planMm, tiltDeg) {
 var DEFAULT_MONEY_ASSUMPTIONS = {
   escalation: 0.05,
   netMeteringWaitMonths: 6,
-  // Meralco's per-customer charges that do not depend on kWh (supply ₱16.38 + metering ₱5.00 a month, plus VAT),
-  // from Meralco's published residential rate schedule. Check the client's bill and edit.
-  fixedChargesPhp: 24,
+  // Meralco's per-customer charges that do not depend on kWh: Nov 2026 metering ₱6.00 + supply ₱17.00 a month,
+  // plus VAT = ₱25.76, the same figure as the design assumptions and the Near-zero option (near-zero.ts,
+  // MERALCO_FIXED_CHARGES_PHP; was ₱24 here until 6 Dec 2026). Check the client's bill and edit.
+  fixedChargesPhp: 25.76,
   degradation: 4e-3,
   years: 25,
   netMetering: true

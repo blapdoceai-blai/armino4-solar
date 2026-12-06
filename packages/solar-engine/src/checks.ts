@@ -140,7 +140,9 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
       message: listed
         ? `${b.model} is on the ${inv.model} compatibility list.`
         : claimed
-          ? `${b.brand}'s datasheet lists ${inv.brand} as compatible, but ${b.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} — confirm in writing before installing.`
+          ? b.brand.toLowerCase() === inv.brand.toLowerCase()
+            ? `${b.model} and the ${inv.model} are both ${inv.brand}, but this battery is not yet confirmed on ${inv.brand}'s compatibility list for this inverter — confirm in writing before installing.`
+            : `${b.brand}'s datasheet lists ${inv.brand} as compatible, but ${b.model} is not yet confirmed on ${inv.brand}'s own list for the ${inv.model} — confirm in writing before installing.`
           : `${b.model} is not confirmed on the ${inv.model} compatibility list — get written confirmation${(c.batteryCount ?? 1) > 1 ? ` for ${c.batteryCount} in parallel` : ''}.`,
     });
     if (!b.knownBrand) push({ code: 'BRAND_BATTERY', status: 'warn', value: b.brand, message: `Battery brand ${b.brand} is unknown — verify PH warranty support.` });

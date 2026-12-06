@@ -124,7 +124,8 @@ export interface PublicProposal {
   paid: { at: string; amountPhp: number; method: string | null } | null;
   payment: { online: boolean; instructions: string | null };
   /** Per option: the deposit and the exact consent words (made by the server). */
-  terms: Record<string, { depositPhp: number; consent: string }>;
+  /** fromSchedule: the deposit is payment 1 of the quote's payment schedule (not the link's %). */
+  terms: Record<string, { depositPhp: number; consent: string; fromSchedule?: boolean }>;
   checkout_url?: string;
   checkout_error?: string;
 }

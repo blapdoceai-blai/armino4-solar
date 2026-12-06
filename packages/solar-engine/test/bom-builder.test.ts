@@ -35,7 +35,7 @@ describe('BOM builder', () => {
     const prices = pickPrices([...catalog.PRICES, ...offers.OFFERS]);
     const bom = buildBom({ panel: PANEL, inverter: deye12.DEYE_12K, battery: dyness.DYNESS_POWERBRICK_MAX20, batteryCount: 1, totalPanels: 20, strings: [], rows: [], prices, assumptions: A });
     expect(bom.lines.find((l) => l.itemId === 'ac-mcb-80')).toMatchObject({ qty: 2, unitPricePhp: 810 });
-    expect(bom.lines.find((l) => l.itemId === 'battery-mccb')).toMatchObject({ unitPricePhp: 4200 });
+    expect(bom.lines.find((l) => l.itemId === 'battery-mccb')).toMatchObject({ unitPricePhp: 4200, pricedItemId: 'battery-mccb-300' });
     expect(bom.lines.find((l) => l.itemId === 'battery-fuse')?.description).toContain('300 A');
     expect(bom.lines.find((l) => l.itemId === 'thhn-22')?.description).toContain('22 mm²');
   });

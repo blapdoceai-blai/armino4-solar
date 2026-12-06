@@ -7,6 +7,7 @@ import {
   depositCheckoutBody,
   depositPhp,
   depositWebhookUrl,
+  optionDeposit,
   findWebhook,
   KEY,
   newToken,
@@ -224,6 +225,19 @@ Deno.test('deposit, consent text and the public view', () => {
   assertEquals(replaced.status, 'withdrawn');
   assertEquals(replaced.replacedBy, '/p/newtoken');
   assertEquals(publicView(row, '2026-12-01', { online: true, instructions: null }, null, '/p/newtoken').replacedBy, null);
+  // 6 Dec 2026 run-through: a quote with a payment schedule asks for its payment 1, not the link's 30%.
+  const scheduled = {
+    ...row,
+    content: {
+      ...content,
+      options: content.options.map((o) => ({ ...o, pricing: { milestones: [{ no: 1, key: 'signing', label: 'Deposit', due: 'On signing', basis: 'Fixed amount.', amountPhp: 30000 }] } })),
+    },
+  };
+  const sv = publicView(scheduled, '2026-12-01', { online: true, instructions: null });
+  assertEquals(sv.terms.Better!.depositPhp, 30000);
+  assertEquals(sv.terms.Better!.fromSchedule, true);
+  assertMatch(sv.terms.Better!.consent, /deposit of ₱30,000\.00/);
+  assertEquals(optionDeposit({ totalPhp: 525855 }, 0.3), { depositPhp: 157757, fromSchedule: false });
 });
 
 Deno.test('PayMongo: deposit checkout body, paid session, keys and return address', () => {
