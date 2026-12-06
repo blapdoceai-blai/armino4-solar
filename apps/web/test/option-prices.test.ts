@@ -65,3 +65,18 @@ describe('quote price beside each option name (Sizing)', () => {
     }
   });
 });
+
+describe('add your price (Sizing -> Purchasing list)', () => {
+  it('names the unpriced panel by BOM item id, and the focus is taken once', async () => {
+    const { focusBomPrice, takeBomFocus } = await import('../src/bom-focus');
+    const good = c.options[0]!;
+    const panelLine = good.bom.lines.find((l) => l.itemId === good.option.panel.id)!;
+    const edited = compute({ ...p, bomEdits: { [`Good:${panelLine.itemId}`]: { unitPricePhp: null } } });
+    const row = optionQuoteRows(p, edited, clientQuoteTerms(p, null, DEFAULT_PRICING).terms).find((r) => r.label === 'Good')!;
+    expect(row.unpricedMainIds).toContain(panelLine.itemId);
+    expect(row.unpricedMain).toContain(panelLine.description);
+    focusBomPrice(panelLine.itemId);
+    expect(takeBomFocus()).toBe(panelLine.itemId);
+    expect(takeBomFocus()).toBeNull();
+  });
+});

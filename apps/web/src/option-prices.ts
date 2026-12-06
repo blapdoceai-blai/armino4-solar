@@ -72,6 +72,8 @@ export interface OptionQuoteRow {
   vatPhp: number;
   /** Panels, inverter or battery with no price: the total would be far too low, so don't show it. */
   unpricedMain: string[];
+  /** The same items as BOM item ids, for "Add your price" (first one is focused on the Purchasing list). */
+  unpricedMainIds: string[];
 }
 
 export function optionQuoteRows(p: ProjectState, c: Computed, terms: ReturnType<typeof clientQuoteTerms>['terms']): OptionQuoteRow[] {
@@ -82,9 +84,9 @@ export function optionQuoteRows(p: ProjectState, c: Computed, terms: ReturnType<
     );
     const totals = optionTotals(q, terms);
     const vatTotals = optionTotals(q, withVat(terms));
-    const unpricedMain = [
-      ...new Set(v.bom.lines.filter((l) => MAIN_SECTIONS.has(l.section) && l.qty > 0 && l.unitPricePhp == null).map((l) => l.description)),
-    ];
+    const unpricedLines = v.bom.lines.filter((l) => MAIN_SECTIONS.has(l.section) && l.qty > 0 && l.unitPricePhp == null);
+    const unpricedMain = [...new Set(unpricedLines.map((l) => l.description))];
+    const unpricedMainIds = [...new Set(unpricedLines.map((l) => l.itemId))];
     return {
       label: v.option.label,
       kWp: q.kWp,
@@ -96,6 +98,7 @@ export function optionQuoteRows(p: ProjectState, c: Computed, terms: ReturnType<
       saving: v.savings.monthlySavingPhp,
       blocked: unresolvedReds(q).length > 0,
       unpricedMain,
+      unpricedMainIds,
     };
   });
 }

@@ -5,6 +5,7 @@ import { clock12, num, peso, peso2, pct, wiringText } from '../format';
 import { type OptionPick, type ProjectState } from '../state';
 import { BrownoutCard } from './BrownoutCard';
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { focusBomPrice } from '../bom-focus';
 import { clientQuoteTerms, optionQuoteRows, useCompanyQuoteRates, type OptionQuoteRow } from '../option-prices';
 import { applyBillsToSizing, billDrift, monthsAgo, OLD_BILL_MONTHS, type BillSizing } from '../cloud/bills';
 
@@ -164,6 +165,15 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                   {fails ? `${fails} red` : warns ? `${warns} to review` : 'All checks pass'}
                 </span>
               </div>
+              <AddPriceNote
+                row={quoteRows.find((r) => r.label === o.label)}
+                canEdit={canEdit}
+                open={(itemId) => {
+                  set((s) => ({ ...s, selectedOption: o.label }));
+                  focusBomPrice(itemId);
+                  goto('bom');
+                }}
+              />
               <p className="tier-line">
                 <strong>{tier.headline}</strong>
                 <span className="muted small"> · {TIER_WHY[tier.kind]}</span>
@@ -359,6 +369,22 @@ function QuotePrice({ row }: { row?: OptionQuoteRow }) {
       · {peso(row.totalWithVatPhp)}
       {row.vatPhp > 0 && <small className="option-price-vat"> incl. VAT</small>}
     </span>
+  );
+}
+
+/** Under the name of an option with "price incomplete": which item has no price, and where to type one. */
+function AddPriceNote({ row, canEdit, open }: { row?: OptionQuoteRow; canEdit: boolean; open: (itemId: string) => void }) {
+  if (!row || !row.unpricedMain.length) return null;
+  return (
+    <p className="note warn add-price">
+      No price yet for {row.unpricedMain.join(', ')}, so the quote total can't be worked out.{' '}
+      {canEdit && (
+        <button className="link" onClick={() => open(row.unpricedMainIds[0]!)}>
+          Add your price on the Purchasing list
+        </button>
+      )}{' '}
+      Your own supplier's price is fine: it's used for this client's quote.
+    </p>
   );
 }
 
