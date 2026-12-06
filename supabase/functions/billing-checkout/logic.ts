@@ -25,8 +25,9 @@ export function paymentMethods(env: string | undefined): string[] {
   return list.length ? [...new Set(list)] : DEFAULT_METHODS;
 }
 
-export function parseRequest(raw: unknown): { productCode: string } | string {
+export function parseRequest(raw: unknown): { productCode: string } | { check: true } | string {
   if (typeof raw !== 'object' || raw === null) return 'Body must be a JSON object';
+  if ((raw as Record<string, unknown>).check === true) return { check: true };
   const code = (raw as Record<string, unknown>).product_code;
   if (typeof code !== 'string' || !/^[a-z0-9_]{1,40}$/.test(code)) return 'product_code is required';
   return { productCode: code };
@@ -81,4 +82,25 @@ export function checkoutBody(p: {
 export function seatsProblem(planName: string, limit: number | null, members: number): string | null {
   if (limit == null || members <= limit) return null;
   return `${planName} is for ${limit} user${limit === 1 ? '' : 's'}, and your team has ${members}. Choose a plan for more users, or remove people under Company first.`;
+}
+
+// deno-lint-ignore no-explicit-any
+type J = Record<string, any>;
+
+/**
+ * A retrieved checkout session (GET /v2/checkout_sessions/{id}): its paid payment, if any. Used when
+ * the owner comes back from PayMongo, so a payment is credited even if PayMongo's webhook never
+ * arrives (webhook missing, wrong secret, Verify JWT on). apply_payment() credits each checkout once.
+ */
+export function readPaidSession(body: J): { paymentId: string; amountPhp: number; method: string | null; livemode: boolean } | null {
+  const attrs = body?.data?.attributes;
+  const payments: J[] = Array.isArray(attrs?.payments) ? attrs.payments : [];
+  const p = payments.find((x) => x?.attributes?.status === 'paid');
+  if (!p || typeof p.id !== 'string') return null;
+  return {
+    paymentId: p.id,
+    amountPhp: Number(p.attributes.amount) / 100,
+    method: p.attributes.source?.type ?? p.attributes.payment_method_type ?? null,
+    livemode: attrs?.livemode === true || p.attributes.livemode === true,
+  };
 }

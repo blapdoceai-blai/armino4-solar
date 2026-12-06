@@ -183,6 +183,16 @@ export async function startCheckout(db: SupabaseClient, productCode: string): Pr
   return data.checkout_url as string;
 }
 
+/**
+ * Asks PayMongo about this company's pending payments and credits any that were paid (owner only).
+ * Backup for PayMongo's webhook. Returns how many were credited; 0 on any error.
+ */
+export async function checkPendingPayments(db: SupabaseClient): Promise<number> {
+  const { data, error } = await db.functions.invoke('billing-checkout', { body: { check: true } });
+  if (error) return 0;
+  return Number(data?.credited ?? 0);
+}
+
 /** What PayMongo's return address says: ?billing=paid or ?billing=cancelled. Clears it from the address bar. */
 export function takeReturnFlag(loc: Location = window.location, hist: History = window.history): 'paid' | 'cancelled' | null {
   const q = new URLSearchParams(loc.search);

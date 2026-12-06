@@ -3,10 +3,12 @@
 // PayMongo Checkout Session (GCash, Maya, QR Ph, card …). Returns { checkout_url }; the app sends the
 // buyer there. Nothing is granted here: the plan or quotes are added only when PayMongo's signed
 // webhook reaches paymongo-webhook.
+// POST { check: true } asks PayMongo about this company's pending payments and credits any that are
+// paid (the webhook does the same; whichever comes first wins, apply_payment() credits once).
 // Secrets: PAYMONGO_SECRET_KEY (sk_test_… or sk_live_…). Optional: PAYMONGO_METHODS, APP_URL.
 
 import { createClient } from '@supabase/supabase-js';
-import { checkoutBody, parseRequest, paymentMethods, returnBase, seatsProblem } from './logic.ts';
+import { checkoutBody, parseRequest, paymentMethods, readPaidSession, returnBase, seatsProblem } from './logic.ts';
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -43,6 +45,42 @@ Deno.serve(async (req) => {
   const { data: profile } = await db.from('profiles').select('company_id, role').eq('user_id', userData.user.id).maybeSingle();
   if (!profile) return json({ error: 'No company profile for this user' }, 403);
   if (profile.role !== 'owner') return json({ error: 'Only the company owner can pay for a plan or quotes' }, 403);
+
+  if ('check' in r) {
+    const { data: pend } = await admin
+      .from('billing_payments')
+      .select('id, checkout_id')
+      .eq('company_id', profile.company_id)
+      .eq('status', 'pending')
+      .not('checkout_id', 'is', null)
+      .gte('created_at', new Date(Date.now() - 7 * 86_400_000).toISOString())
+      .order('created_at', { ascending: false })
+      .limit(5);
+    const liveOnly = Deno.env.get('PAYMONGO_LIVE') === 'true';
+    let credited = 0;
+    for (const row of pend ?? []) {
+      if (!/^cs_[A-Za-z0-9]+$/.test(row.checkout_id)) continue;
+      const res = await fetch(`https://api.paymongo.com/v2/checkout_sessions/${row.checkout_id}`, {
+        headers: { Authorization: `Basic ${btoa(`${secret}:`)}`, Accept: 'application/json' },
+      });
+      if (!res.ok) {
+        console.warn('PayMongo retrieve failed', res.status, row.checkout_id);
+        continue;
+      }
+      const paid = readPaidSession(await res.json());
+      if (!paid || (liveOnly && !paid.livemode)) continue;
+      const { data, error } = await admin.rpc('apply_payment', {
+        p_checkout: row.checkout_id,
+        p_event: paid.paymentId,
+        p_amount_php: paid.amountPhp,
+        p_method: paid.method,
+        p_livemode: paid.livemode,
+      });
+      if (error) console.error('apply_payment failed', error.message);
+      else if (data?.applied) credited++;
+    }
+    return json({ checked: pend?.length ?? 0, credited });
+  }
 
   const [{ data: product }, { data: company }] = await Promise.all([
     admin.from('billing_products').select('code, name, kind, plan, price_php, note, active').eq('code', r.productCode).maybeSingle(),
