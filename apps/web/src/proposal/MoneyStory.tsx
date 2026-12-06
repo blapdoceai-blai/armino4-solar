@@ -108,6 +108,17 @@ export function BillChart({ s }: { s: Story }) {
 
 // ---------------------------------------------------------------- 4. Savings in two stages, 5. cost per kWh
 
+/** The month-by-month spread around the average. A range only reads true when the average sits inside it. */
+function monthRangeText(v: Story['savings'], avg: number, nm: boolean): string {
+  const lo = v.lowMonthPhp;
+  const hi = v.highMonthPhp;
+  if (lo == null || hi == null || hi - lo < 1) return '';
+  const after = nm ? ' after approval' : '';
+  if (avg >= hi - 1) return `; the rainiest months can save less, down to about ${peso(lo)}${after}`;
+  if (avg <= lo + 1) return `; the sunniest months can save more, up to about ${peso(hi)}${after}`;
+  return `: about ${peso(lo)} to ${peso(hi)} a month${after}`;
+}
+
 export function Savings({ s }: { s: Story }) {
   const v = s.savings;
   const nm = s.settings.netMetering;
@@ -134,9 +145,7 @@ export function Savings({ s }: { s: Story }) {
       </div>
       <p className="small">
         {v.matchesQuote ? 'The same monthly saving as your quotation, as a yearly average' : 'Averages over a year'} (sunny months save more, rainy months less
-        {v.lowMonthPhp != null && v.highMonthPhp != null && v.highMonthPhp - v.lowMonthPhp >= 1
-          ? `: about ${peso(v.lowMonthPhp)} to ${peso(v.highMonthPhp)} a month${nm ? ' after approval' : ''}`
-          : ''}
+        {monthRangeText(v, nm ? v.savingAfterPhp : v.savingBeforePhp, nm)}
         ). Fixed charges of {peso(v.fixedChargesPhp)}/month stay on the bill
         {v.reachesFixedCharges ? '; in some months the bill comes down to just these' : ''}.
         {nm && ` Before approval, solar sent to the grid earns nothing. After, each exported kWh earns a credit of ₱${s.exportCreditPhpPerKwh.toFixed(2)}, not the full ₱${s.ratePhpPerKwh.toFixed(2)} rate.`}
