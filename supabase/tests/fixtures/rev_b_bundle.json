@@ -141,6 +141,8 @@
         "exportMode": "zero",
         "exportCreditPhpPerKwh": 10.63,
         "exportCreditDate": "2026-11",
+        "fixedChargesPhpPerMonth": 25.76,
+        "fixedChargesDate": "2026-11",
         "usageSource": "bill",
         "loadAllowance": 0.1
       },
@@ -206,6 +208,7 @@
           ],
           "efficiency": 0.95
         },
+        "nearZero": null,
         "limitedBySite": false,
         "unstrung": [],
         "savings": {
@@ -795,6 +798,8 @@
         "exportMode": "zero",
         "exportCreditPhpPerKwh": 10.63,
         "exportCreditDate": "2026-11",
+        "fixedChargesPhpPerMonth": 25.76,
+        "fixedChargesDate": "2026-11",
         "usageSource": "bill",
         "loadAllowance": 0.1
       },
@@ -865,6 +870,7 @@
           ],
           "efficiency": 0.95
         },
+        "nearZero": null,
         "limitedBySite": false,
         "unstrung": [],
         "savings": {
@@ -1475,6 +1481,8 @@
         "exportMode": "zero",
         "exportCreditPhpPerKwh": 10.63,
         "exportCreditDate": "2026-11",
+        "fixedChargesPhpPerMonth": 25.76,
+        "fixedChargesDate": "2026-11",
         "usageSource": "bill",
         "loadAllowance": 0.1
       },
@@ -1544,6 +1552,724 @@
             "Aircon 1 HP inverter (split)"
           ],
           "efficiency": 0.95
+        },
+        "nearZero": null,
+        "limitedBySite": true,
+        "unstrung": [],
+        "savings": {
+          "directKwhPerDay": 31.32,
+          "shiftedKwhPerDay": 20.7252,
+          "selfConsumedKwhPerDay": 52.0452,
+          "wastedKwhPerDay": 0,
+          "exportedKwhPerDay": 0,
+          "exportCreditMonthlyPhp": 0,
+          "exportCreditCapped": false,
+          "selfUseSavingPhp": 26262.00792,
+          "monthlySavingPhp": 26262.00792,
+          "billCoverage": 0.9970344827586207,
+          "paybackYears": 1.5972534720541405,
+          "exportMode": "zero"
+        },
+        "bomTotalPhp": 503365,
+        "bomSectionTotals": {
+          "panels": 156000,
+          "inverter": 86000,
+          "battery": 220000,
+          "mounting": 26805,
+          "dc": 14560
+        }
+      },
+      "arrays": [
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "panel_key": "tcl-615",
+          "count": 16
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000002",
+          "panel_key": "tcl-615",
+          "count": 4
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000003",
+          "panel_key": "tcl-615",
+          "count": 4
+        }
+      ],
+      "strings": [
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "mppt": 1,
+          "input": 1,
+          "series_count": 8,
+          "parallel_count": 1,
+          "voc": 401.5,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000001",
+          "mppt": 1,
+          "input": 2,
+          "series_count": 8,
+          "parallel_count": 1,
+          "voc": 401.5,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000002",
+          "mppt": 2,
+          "input": 1,
+          "series_count": 4,
+          "parallel_count": 1,
+          "voc": 200.7,
+          "isc": 15.6
+        },
+        {
+          "surface_id": "5f000000-0000-0000-0000-000000000003",
+          "mppt": 2,
+          "input": 2,
+          "series_count": 4,
+          "parallel_count": 1,
+          "voc": 200.7,
+          "isc": 15.6
+        }
+      ],
+      "checks": [
+        {
+          "check_code": "PHASE",
+          "status": "pass",
+          "value": "single",
+          "limit": "single",
+          "message": "Inverter is single-phase, matches supply."
+        },
+        {
+          "check_code": "BATTERY_CLASS",
+          "status": "pass",
+          "value": "LV (51.2 V)",
+          "limit": "LV",
+          "message": "Battery voltage class matches (LV)."
+        },
+        {
+          "check_code": "BATTERY_VOLTAGE",
+          "status": "pass",
+          "value": "51.2",
+          "limit": "40–60 V",
+          "message": "Battery 51.2 V is inside the inverter's battery range."
+        },
+        {
+          "check_code": "BATTERY_COMPAT",
+          "status": "fail",
+          "value": "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+          "limit": "inverter compatibility list",
+          "message": "Tianneng 16 kWh (314 Ah) 51.2 V IP20 is not confirmed on the GoodWe ES Uniq 12 kW (GW12K-ES-C10) compatibility list — get written confirmation for 2 in parallel."
+        },
+        {
+          "check_code": "BRAND_PANEL",
+          "status": "warn",
+          "value": "TCL",
+          "limit": null,
+          "message": "TCL TCL-MI615-DT210RP-66NS 615 W N-type TOPCon bifacial is not marked BNEF Tier 1 — verify."
+        },
+        {
+          "check_code": "PV_MAX_INPUT",
+          "status": "pass",
+          "value": "14.8",
+          "limit": "24",
+          "message": "PV 14.8 kWp vs inverter max 24 kWp (ratio 1.23×)."
+        },
+        {
+          "check_code": "VOC_COLD_MPPT1",
+          "status": "pass",
+          "value": "401.5",
+          "limit": "560",
+          "message": "MPPT 1: cold Voc 401.5 V vs limit 560 V (standby threshold)."
+        },
+        {
+          "check_code": "VMP_HOT_MPPT1",
+          "status": "pass",
+          "value": "290.8",
+          "limit": "60–550 V",
+          "message": "MPPT 1: hot Vmp 290.8 V vs MPPT window 60–550 V."
+        },
+        {
+          "check_code": "ISC_MPPT1",
+          "status": "pass",
+          "value": "31.2",
+          "limit": "48",
+          "message": "MPPT 1: 2 string(s), Isc 31.2 A vs max 48 A."
+        },
+        {
+          "check_code": "IMP_MPPT1",
+          "status": "pass",
+          "value": "29.4",
+          "limit": "32",
+          "message": "MPPT 1: operating current 29.4 A vs max input 32 A."
+        },
+        {
+          "check_code": "VOC_COLD_MPPT2",
+          "status": "pass",
+          "value": "200.7",
+          "limit": "560",
+          "message": "MPPT 2: cold Voc 200.7 V vs limit 560 V (standby threshold)."
+        },
+        {
+          "check_code": "VMP_HOT_MPPT2",
+          "status": "pass",
+          "value": "145.4",
+          "limit": "60–550 V",
+          "message": "MPPT 2: hot Vmp 145.4 V vs MPPT window 60–550 V."
+        },
+        {
+          "check_code": "ISC_MPPT2",
+          "status": "pass",
+          "value": "31.2",
+          "limit": "48",
+          "message": "MPPT 2: 2 string(s), Isc 31.2 A vs max 48 A."
+        },
+        {
+          "check_code": "IMP_MPPT2",
+          "status": "pass",
+          "value": "29.4",
+          "limit": "32",
+          "message": "MPPT 2: operating current 29.4 A vs max input 32 A."
+        },
+        {
+          "check_code": "ORIENTATION_MPPT2",
+          "status": "warn",
+          "value": "Roof 2 + Carport",
+          "limit": null,
+          "message": "MPPT 2 shares Roof 2, Carport — confirm they face the same direction."
+        },
+        {
+          "check_code": "BACKUP_INVERTER",
+          "status": "pass",
+          "value": "1.41",
+          "limit": "12",
+          "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 1.4 kW backup load."
+        }
+      ],
+      "bom_lines": [
+        {
+          "item_key": "tcl-615",
+          "description": "TCL TCL-MI615-DT210RP-66NS 615 W panel",
+          "section": "panels",
+          "qty": 24,
+          "unit_price": 6500,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 0
+        },
+        {
+          "item_key": "goodwe-gw12k-es-c10",
+          "description": "GoodWe ES Uniq 12 kW (GW12K-ES-C10)",
+          "section": "inverter",
+          "qty": 1,
+          "unit_price": 86000,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 1
+        },
+        {
+          "item_key": "tianneng-16kwh",
+          "description": "Tianneng 16 kWh (314 Ah) 51.2 V IP20",
+          "section": "battery",
+          "qty": 2,
+          "unit_price": 110000,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 2
+        },
+        {
+          "item_key": "goomax-rail-2400",
+          "description": "GOOMAX PV rail 2.4 m",
+          "section": "mounting",
+          "qty": 26,
+          "unit_price": 665,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 3
+        },
+        {
+          "item_key": "goomax-splice",
+          "description": "GOOMAX rail connector splicing kit",
+          "section": "mounting",
+          "qty": 18,
+          "unit_price": 55,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 4
+        },
+        {
+          "item_key": "goomax-lfoot-tek75",
+          "description": "GOOMAX L-foot with 75 mm Tek screw",
+          "section": "mounting",
+          "qty": 53,
+          "unit_price": 75,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 5
+        },
+        {
+          "item_key": "goomax-mid-30",
+          "description": "GOOMAX mid clamp 30 mm",
+          "section": "mounting",
+          "qty": 42,
+          "unit_price": 50,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 6
+        },
+        {
+          "item_key": "goomax-end-30",
+          "description": "GOOMAX end clamp 30 mm",
+          "section": "mounting",
+          "qty": 22,
+          "unit_price": 50,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 7
+        },
+        {
+          "item_key": "goomax-ground-lug",
+          "description": "GOOMAX grounding lug",
+          "section": "mounting",
+          "qty": 10,
+          "unit_price": 30,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 8
+        },
+        {
+          "item_key": "goomax-earth-clip",
+          "description": "GOOMAX earthing clip",
+          "section": "mounting",
+          "qty": 42,
+          "unit_price": 25,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 9
+        },
+        {
+          "item_key": "leader-dc6-red-100m",
+          "description": "DC cable LEADER 6 mm² red, 100 m",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": 6600,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 10
+        },
+        {
+          "item_key": "leader-dc6-black-100m",
+          "description": "DC cable LEADER 6 mm² black, 100 m",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": 6600,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 11
+        },
+        {
+          "item_key": "mc4-6mm-pair",
+          "description": "MC4 connector 6 mm² (pair)",
+          "section": "dc",
+          "qty": 16,
+          "unit_price": 85,
+          "supplier_name": "Prime Tech Philippines",
+          "price_date": "2026-11-28",
+          "source": "engine",
+          "sort_order": 12
+        },
+        {
+          "item_key": null,
+          "description": "gPV string fuse 25 A, 1000 V DC, with holder",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 13
+        },
+        {
+          "item_key": null,
+          "description": "DC isolator 1000 V, ≥ 32 A, 2-pole",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 14
+        },
+        {
+          "item_key": null,
+          "description": "DC SPD Type 2, Ucpv ≥ 482 V, Imax 40 kA",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 15
+        },
+        {
+          "item_key": null,
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths, in metres",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 16
+        },
+        {
+          "item_key": null,
+          "description": "DC MCCB 2-pole 300 A at inverter (240 A × 1.25 = 300 A)",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 17
+        },
+        {
+          "item_key": null,
+          "description": "Class T / NH fuse 150 A with holder, per battery (≥ 1.25 × battery max current)",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 18
+        },
+        {
+          "item_key": null,
+          "description": "Busbar ≥ 400 A for parallel battery packs",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 19
+        },
+        {
+          "item_key": null,
+          "description": "MCB 100 A 2-pole, grid and load ports (75 A × 1.25 = 94 A, essential-loads panel)",
+          "section": "ac",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 20
+        },
+        {
+          "item_key": null,
+          "description": "THHN 30 mm² (L + N, 100 A at 75 °C), in metres",
+          "section": "ac",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 21
+        },
+        {
+          "item_key": null,
+          "description": "THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a 100 A breaker), in metres",
+          "section": "earthing",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
+        },
+        {
+          "item_key": null,
+          "description": "THHN 22 mm² green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the 300 A battery MCCB), in metres",
+          "section": "earthing",
+          "qty": 10,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 23
+        },
+        {
+          "item_key": null,
+          "description": "Grounding rod 16 mm × 2.4 m",
+          "section": "earthing",
+          "qty": 3,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 24
+        },
+        {
+          "item_key": null,
+          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres",
+          "section": "earthing",
+          "qty": 10,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 25
+        }
+      ]
+    },
+    {
+      "option_label": "Near-zero",
+      "assumptions": {
+        "ratePhpPerKwh": 16.82,
+        "rateDate": "2026-11",
+        "daysPerMonth": 30,
+        "peakSunHours": 4.5,
+        "derating": 0.8,
+        "nightShare": 0.4,
+        "batteryDoD": 0.9,
+        "chargeEfficiency": 0.95,
+        "coldVocFactor": 1.02,
+        "hotCellTempC": 70,
+        "mpptMinMargin": 0.1,
+        "targetOffsetGood": 0.8,
+        "targetOffsetBetter": 1,
+        "targetOffsetBest": 1,
+        "brownoutReserveKwh": 3,
+        "mountingSparesPct": 0.1,
+        "cloudyFactor": 0.5,
+        "rainyFactor": 0.2,
+        "backupLoadKw": 3,
+        "backupLoads": [
+          {
+            "id": "lights",
+            "name": "LED lights",
+            "watts": 10,
+            "qty": 8,
+            "hoursPerDay": 6,
+            "on": true
+          },
+          {
+            "id": "ref",
+            "name": "Refrigerator (inverter, 2-door)",
+            "watts": 150,
+            "qty": 1,
+            "hoursPerDay": 10,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "router",
+            "name": "Wi-Fi router / modem",
+            "watts": 15,
+            "qty": 1,
+            "hoursPerDay": 24,
+            "on": true
+          },
+          {
+            "id": "fan",
+            "name": "Electric fan",
+            "watts": 60,
+            "qty": 2,
+            "hoursPerDay": 8,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "tv",
+            "name": "LED TV 43–50\"",
+            "watts": 80,
+            "qty": 1,
+            "hoursPerDay": 5,
+            "on": true
+          },
+          {
+            "id": "chargers",
+            "name": "Phones and laptop charging",
+            "watts": 65,
+            "qty": 1,
+            "hoursPerDay": 4,
+            "on": true
+          },
+          {
+            "id": "aircon",
+            "name": "Aircon 1 HP inverter (split)",
+            "watts": 900,
+            "qty": 1,
+            "hoursPerDay": 8,
+            "on": true,
+            "motor": true
+          },
+          {
+            "id": "pump",
+            "name": "Water pump 0.5 HP",
+            "watts": 450,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false,
+            "motor": true
+          },
+          {
+            "id": "cctv",
+            "name": "CCTV / NVR",
+            "watts": 40,
+            "qty": 1,
+            "hoursPerDay": 24,
+            "on": false
+          },
+          {
+            "id": "pc",
+            "name": "Desktop computer",
+            "watts": 200,
+            "qty": 1,
+            "hoursPerDay": 6,
+            "on": false
+          },
+          {
+            "id": "ricecooker",
+            "name": "Rice cooker",
+            "watts": 600,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false
+          },
+          {
+            "id": "washer",
+            "name": "Washing machine",
+            "watts": 500,
+            "qty": 1,
+            "hoursPerDay": 1,
+            "on": false,
+            "motor": true
+          },
+          {
+            "id": "aircon2",
+            "name": "Aircon 1.5 HP inverter (split)",
+            "watts": 1300,
+            "qty": 1,
+            "hoursPerDay": 8,
+            "on": false,
+            "motor": true
+          }
+        ],
+        "backupEfficiency": 0.95,
+        "exportMode": "zero",
+        "exportCreditPhpPerKwh": 10.63,
+        "exportCreditDate": "2026-11",
+        "fixedChargesPhpPerMonth": 25.76,
+        "fixedChargesDate": "2026-11",
+        "usageSource": "bill",
+        "loadAllowance": 0.1
+      },
+      "inverter_key": "goodwe-gw12k-es-c10",
+      "battery_key": "tianneng-16kwh",
+      "battery_count": 2,
+      "results": {
+        "consumption": {
+          "monthlyKwh": 1566,
+          "dailyKwh": 52.2,
+          "nightKwh": 20.880000000000003,
+          "dayKwh": 31.32,
+          "monthlyPhp": 26340.12
+        },
+        "production": {
+          "panels": 24,
+          "kWp": 14.76,
+          "dailyKwh": 53.136,
+          "monthlyKwh": 1594.0800000000002,
+          "bySurface": [
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000001",
+              "panels": 16,
+              "dailyKwh": 35.424
+            },
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000002",
+              "panels": 4,
+              "dailyKwh": 8.856
+            },
+            {
+              "surfaceId": "5f000000-0000-0000-0000-000000000003",
+              "panels": 4,
+              "dailyKwh": 8.856
+            }
+          ]
+        },
+        "offset": 1.0179310344827588,
+        "surplusKwh": 21.816000000000003,
+        "batteryKwh": 32,
+        "batteryFillsOnAverageDay": false,
+        "night": {
+          "usableKwh": 20.7252,
+          "nightShareCovered": 0.9925862068965516,
+          "hoursCovered": 11.91103448275862,
+          "runsOutAt": "05:55",
+          "lastsNight": false
+        },
+        "socAt6pm": 0.7476625,
+        "brownout": {
+          "usableKwh": 27.36,
+          "runningKw": 1.4100000000000001,
+          "averageKw": 0.465,
+          "dailyKwh": 11.16,
+          "hoursTypical": 58.83870967741935,
+          "hoursAllOn": 19.404255319148934,
+          "hoursFrom6pm": 42.3418064516129,
+          "inverterKw": 12,
+          "overInverter": false,
+          "loadNames": [
+            "8 × LED lights",
+            "Refrigerator (inverter, 2-door)",
+            "Wi-Fi router / modem",
+            "2 × Electric fan",
+            "LED TV 43–50\"",
+            "Phones and laptop charging",
+            "Aircon 1 HP inverter (split)"
+          ],
+          "efficiency": 0.95
+        },
+        "nearZero": {
+          "reached": false,
+          "blockedBy": "roof",
+          "basis": "rainy-season-day",
+          "fixedChargesPhp": 25.76,
+          "fixedChargesDate": "2026-11",
+          "monthlyBillsPhp": [
+            25.76,
+            25.76,
+            25.76,
+            25.76,
+            5198.2329439999985,
+            5198.2329439999985,
+            5198.2329439999985,
+            5198.2329439999985,
+            5198.2329439999985,
+            5198.2329439999985,
+            25.76,
+            25.76
+          ],
+          "highestBillPhp": 5198.2329439999985,
+          "averageBillPhp": 2611.9964719999994,
+          "billBeforePhp": 26365.879999999997
         },
         "limitedBySite": true,
         "unstrung": [],

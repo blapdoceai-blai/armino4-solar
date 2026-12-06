@@ -123,6 +123,40 @@ export function quoteBrownoutFrom(x: unknown): QuoteBrownout | null {
   return [out.hoursTypical, out.hoursAllOn, out.runningKw, out.dailyKwh, out.inverterKw].some((v) => Number.isNaN(v)) ? null : out;
 }
 
+/** The parts of NearZeroBill the quote needs (read back from designs.results.nearZero). */
+export interface QuoteNearZero {
+  reached: boolean;
+  blockedBy: 'roof' | 'net-metering-cap' | null;
+  basis: 'rainy-season-day' | 'year-with-banked-credits';
+  fixedChargesPhp: number;
+  fixedChargesDate: string;
+  highestBillPhp: number;
+}
+
+/** Read results.nearZero from a saved design; null when missing or malformed. */
+export function quoteNearZeroFrom(x: unknown): QuoteNearZero | null {
+  if (typeof x !== 'object' || x === null) return null;
+  const r = x as Record<string, unknown>;
+  const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : NaN);
+  const out: QuoteNearZero = {
+    reached: r.reached === true,
+    blockedBy: r.blockedBy === 'roof' || r.blockedBy === 'net-metering-cap' ? r.blockedBy : null,
+    basis: r.basis === 'year-with-banked-credits' ? 'year-with-banked-credits' : 'rainy-season-day',
+    fixedChargesPhp: num(r.fixedChargesPhp),
+    fixedChargesDate: typeof r.fixedChargesDate === 'string' ? r.fixedChargesDate.slice(0, 20) : '',
+    highestBillPhp: num(r.highestBillPhp),
+  };
+  return Number.isNaN(out.fixedChargesPhp) || Number.isNaN(out.highestBillPhp) ? null : out;
+}
+
+/**
+ * Near-zero bill line for clients (2026-12-06). Never says the bill is ₱0: the Meralco fixed charges stay.
+ */
+export function nearZeroClientLine(n: QuoteNearZero): string {
+  if (!n.reached) return n.blockedBy === 'net-metering-cap' ? 'Not possible here: it would need more than the 100 kW net-metering limit.' : 'Roof too small for near-zero.';
+  return `Only Meralco fixed charges remain: about ${peso(n.fixedChargesPhp)}/month (Meralco ${n.fixedChargesDate}). Not a ₱0 bill.`;
+}
+
 /** One saved design (one row of public.designs with its lines and checks). */
 export interface QuoteOptionInput {
   label: OptionLabel;
@@ -148,6 +182,8 @@ export interface QuoteOptionInput {
   exportCreditMonthlyPhp?: number;
   /** Brownout backup on the client's ticked loads (absent on designs saved before 2026-12-01, or no loads). */
   brownout?: QuoteBrownout | null;
+  /** Near-zero bill option only (absent on designs saved before 2026-12-06). */
+  nearZero?: QuoteNearZero | null;
   /** Panels by surface and facing (doc 08 hourly model). Absent: one group at the option's average orientation. */
   arrays?: { kWp: number; orientationFactor: number; direction?: Direction; type?: SurfaceType }[];
   lines: QuoteBomLine[];
@@ -193,6 +229,8 @@ export interface QuoteOptionSummary {
   blocked: boolean;
   /** Monthly payment per enabled financing plan (cash = 0), same order as QuoteDocument.financingRows. */
   monthlyByPlan: { planId: string; name: string; monthlyPaymentPhp: number }[];
+  /** Near-zero bill: what stays on the Meralco bill (this option, or a Near-zero option that is the same system). */
+  billAfter?: string;
 }
 
 export interface QuoteDocument {
@@ -383,13 +421,15 @@ export const financingLine = (r: FinancingRow): { label: string; value: string }
 export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   const t = i.terms;
   const plans = t.financing ?? DEFAULT_FINANCING_PLANS;
-  const sel = i.options.find((o) => o.label === i.selected);
+  // A Near-zero option the roof can't reach is left out (the card says "roof too small"), unless it is the quoted one.
+  const options = i.options.filter((o) => o.label !== 'Near-zero' || o.nearZero?.reached === true || o.label === i.selected);
+  const sel = options.find((o) => o.label === i.selected);
   if (!sel) throw new Error(`Option ${i.selected} is not saved`);
   const totals = optionTotals(sel, t);
   const reds = unresolvedReds(sel);
   const finRows = financingRows(totals.totalPhp, sel.monthlySavingPhp, plans);
   const repeats = repeatedOptions(
-    i.options,
+    options,
     (o) => [systemLine(o), batteryLine(o), o.inverterName, Math.round(optionTotals(o, t).totalPhp)].join('|'),
     sel.label,
   );
@@ -407,6 +447,11 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   const w = t.warranties;
   const netMetering = i.assumptions.exportMode === 'net-metering';
   const manuf = "Per manufacturer's warranty";
+  // The near-zero result for an option: its own, or that of a Near-zero option it stands in for (same system).
+  const nearZeroOf = (o: QuoteOptionInput): QuoteNearZero | null =>
+    o.nearZero ?? options.find((x) => x.nearZero?.reached && repeats.some((r) => r.label === x.label && r.sameAs === o.label))?.nearZero ?? null;
+  const selNearZero = nearZeroOf(sel);
+  const shownNearZero = options.map(nearZeroOf).find((n) => n?.reached);
 
   return {
     quoteNo: i.quoteNo,
@@ -418,9 +463,11 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
     draft: reds.length > 0,
     draftReasons: reds.map((c) => c.message),
     sameAs: repeats,
-    summary: i.options.filter((o) => !repeats.some((r) => r.label === o.label)).map((o) => {
+    summary: options.filter((o) => !repeats.some((r) => r.label === o.label)).map((o) => {
       const ot = optionTotals(o, t);
+      const nz = nearZeroOf(o);
       return {
+        ...(nz ? { billAfter: nearZeroClientLine(nz) } : {}),
         label: o.label,
         system: systemLine(o),
         battery: batteryLine(o) + brownoutShort(o),
@@ -464,6 +511,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
           ]
         : []),
       { label: 'Share of the bill covered', value: pct(sel.billCoverage) },
+      ...(selNearZero ? [{ label: 'Bill after solar', value: nearZeroClientLine(selNearZero) }] : []),
       {
         label: 'Simple payback',
         value: paybackYears(totals.totalPhp, sel.monthlySavingPhp) != null ? `${paybackYears(totals.totalPhp, sel.monthlySavingPhp)} years on the total price` : 'n/a',
@@ -494,6 +542,11 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
       ...(sel.batteryCount > 0 && sel.brownout
         ? [
             `Brownout backup assumes every chosen load runs at once (${sel.brownout.loadNames.join(', ')}), so most brownouts last longer; it counts the battery only (daytime sun adds more): battery kWh × ${pct(i.assumptions.batteryDoD ?? 0.9)} usable × ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC.`,
+          ]
+        : []),
+      ...(shownNearZero
+        ? [
+            `Near-zero bill: sized so the energy charges are cancelled ${shownNearZero.basis === 'year-with-banked-credits' ? 'over the year, with net-metering credits banked from the sunny months for the rainy months' : 'even on an average rainy-season day (sun 20% lower), with the battery covering the night'}. Meralco's fixed charges (₱${shownNearZero.fixedChargesPhp.toFixed(2)}/month as of ${shownNearZero.fixedChargesDate}) always remain while connected to Meralco; several cloudy days in a row or higher use add to the bill.`,
           ]
         : []),
       ...(loanPlans.length
@@ -546,6 +599,7 @@ export function quoteOptionFromProject(
     exportedKwhPerDay: po.savings.exportedKwhPerDay ?? 0,
     exportCreditMonthlyPhp: po.savings.exportCreditMonthlyPhp ?? 0,
     brownout: o.brownout ?? null,
+    ...(o.nearZero ? { nearZero: quoteNearZeroFrom(o.nearZero) } : {}),
     lines: po.bom.lines.map((l) => ({
       description: l.description,
       section: l.section,

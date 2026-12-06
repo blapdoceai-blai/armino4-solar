@@ -24,6 +24,7 @@ import {
   type SupplyPhase,
   type Surface,
   type SurfaceType,
+  type OptionLabel,
 } from '@armino4/solar-engine';
 
 export interface SurfaceInput extends Surface {
@@ -78,8 +79,8 @@ export interface ProjectState {
    * The installer's picks for one option only (the Use buttons on an option card), by engine id.
    * Anything not picked follows the option's tier: Good cheapest compatible, Better 2nd pick, Best top pick.
    */
-  optionPicks?: Partial<Record<'Good' | 'Better' | 'Best', OptionPick>>;
-  selectedOption: 'Good' | 'Better' | 'Best';
+  optionPicks?: Partial<Record<OptionLabel, OptionPick>>;
+  selectedOption: OptionLabel;
   /** Engineer overrides keyed by `${option}:${checkCode}`. */
   overrides: Record<string, Override>;
   /** BOM edits keyed by `${option}:${itemId}`. */

@@ -1,4 +1,4 @@
-import { atLeastHoursText, panelLabel, repeatedOptions, type ExtraBatteryPayback } from '@armino4/solar-engine';
+import { atLeastHoursText, nearZeroClientLine, panelLabel, quoteNearZeroFrom, repeatedOptions, type ExtraBatteryPayback, type OptionLabel } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
@@ -25,8 +25,10 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
   // When Sizing uses the bills, show what the client actually pays (the bill amount), not kWh × the assumed rate.
   const billPhp = bills && a.usageSource !== 'appliances' && !drift.kwh ? bills.avg.php : null;
   const cons = c.consumption;
+  // A Near-zero option the roof can't reach shows "roof too small" instead of a design (unless it is the selected one).
+  const nearZeroOut = (o: (typeof c.options)[number]['option']) => o.label === 'Near-zero' && o.nearZero?.reached !== true && p.selectedOption !== o.label;
   const repeats = repeatedOptions(
-    c.options.map((v) => ({ label: v.option.label, v })),
+    c.options.filter((v) => !nearZeroOut(v.option)).map((v) => ({ label: v.option.label, v })),
     ({ v }) => [v.option.production.panels, v.option.panel.id, v.option.inverter.id, v.option.battery.id, v.option.batteryCount, Math.round(v.bom.totalPhp)].join('|'),
     p.selectedOption,
   );
@@ -103,6 +105,23 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
         {c.options.map((v) => {
           const o = v.option;
           const repeat = repeats.find((r) => r.label === o.label);
+          const nz = o.nearZero ? quoteNearZeroFrom(o.nearZero) : null;
+          if (nearZeroOut(o))
+            return (
+              <section key={o.label} className="card option">
+                <h2>Near-zero bill</h2>
+                <p>
+                  <strong>{nz ? nearZeroClientLine(nz) : 'Roof too small for near-zero.'}</strong>
+                </p>
+                <p className="muted">
+                  {nz?.blockedBy === 'net-metering-cap'
+                    ? 'The system it needs is over the 100 kW net-metering limit.'
+                    : `Even with every panel that fits (${o.production.panels} panels, ${num(o.production.kWp, 2)} kWp) and the battery for the night, the bill keeps energy charges${
+                        nz ? ` (up to ${peso(nz.highestBillPhp)} in the worst month)` : ''
+                      }. ${a.exportMode === 'net-metering' ? '' : 'Net metering (Project & assumptions) can help: the sunny months then pay for the rainy ones. '}It is left off the quote PDF and the client's proposal page.`}
+                </p>
+              </section>
+            );
           if (repeat)
             return (
               <section key={o.label} className="card option">
@@ -111,6 +130,11 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                   Same as {repeat.sameAs}: same panels, inverter, battery and cost{roofFull(o) ? ', because the roof is full' : ''}. It is left off the quote PDF and the
                   client's proposal page.
                 </p>
+                {nz?.reached && (
+                  <p>
+                    <strong>{repeat.sameAs} already gives a near-zero bill.</strong> {nearZeroClientLine(nz)} The quote and proposal say so on {repeat.sameAs}.
+                  </p>
+                )}
               </section>
             );
           const tier = c.eq.tiers[o.label];
@@ -123,7 +147,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
           return (
             <section key={o.label} className={`card option${selected ? ' selected' : ''}`}>
               <div className="row-between">
-                <h2>{o.label}</h2>
+                <h2>{o.label === 'Near-zero' ? 'Near-zero bill' : o.label}</h2>
                 <span className={`pill ${fails ? 'fail' : warns ? 'warn' : 'pass'}`}>
                   {fails ? `${fails} red` : warns ? `${warns} to review` : 'All checks pass'}
                 </span>
@@ -144,7 +168,23 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                   </>
                 )}
               </p>
-              <p className="muted">Target {pct(o.targetOffset)} of the bill{o.label === 'Best' ? ` + ${a.brownoutReserveKwh} kWh brownout reserve` : ''}</p>
+              {o.label === 'Near-zero' ? (
+                <p className="muted">
+                  Target: only Meralco's fixed charges left ({peso2(nz?.fixedChargesPhp ?? 0)}/month, {nz?.fixedChargesDate}), with the battery for the night +{' '}
+                  {a.brownoutReserveKwh} kWh brownout reserve.{' '}
+                  {a.exportMode === 'net-metering'
+                    ? 'Sized over the year: net-metering credits from the sunny months cover the rainy ones.'
+                    : 'Sized on a rainy-season day (sun 20% lower), zero export.'}
+                </p>
+              ) : (
+                <p className="muted">Target {pct(o.targetOffset)} of the bill{o.label === 'Best' ? ` + ${a.brownoutReserveKwh} kWh brownout reserve` : ''}</p>
+              )}
+              {nz && (
+                <p className={`note ${nz.reached ? '' : 'warn'}`}>
+                  <strong>Bill after solar:</strong> {nearZeroClientLine(nz)}
+                  {!nz.reached && ` Worst month about ${peso(nz.highestBillPhp)}.`} Never promise the client ₱0.
+                </p>
+              )}
               <dl>
                 <dt>Panels</dt>
                 <dd>
@@ -297,7 +337,7 @@ const TIER_WHY: Record<'cheapest' | 'second' | 'top', string> = {
 };
 
 /** The installer picked equipment on an option card (for one option, or any). */
-function hasPicks(p: ProjectState, label?: 'Good' | 'Better' | 'Best'): boolean {
+function hasPicks(p: ProjectState, label?: OptionLabel): boolean {
   const xs = label ? [p.optionPicks?.[label]] : Object.values(p.optionPicks ?? {});
   return xs.some((x) => !!(x && (x.panelId || x.batteryId || x.inverterId)));
 }

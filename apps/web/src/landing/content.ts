@@ -4,7 +4,7 @@
 export const STEPS = [
   { title: 'Upload the Meralco bill', text: 'Take a photo of the bill. The app reads the kWh, the rate and the 12-month history, and you can correct any number.' },
   { title: 'Add the roof', text: 'Enter each roof, wall or carport surface with its size, tilt and direction. The app fits panels and strings them.' },
-  { title: 'Get three options', text: 'Good, Better and Best systems with savings, payback and brownout backup hours, each passing the safety checks.' },
+  { title: 'Get four options', text: 'Good, Better and Best systems with savings, payback and brownout backup hours, plus a Near-zero bill option that leaves only the Meralco fixed charges when the roof fits it. Each passes the safety checks.' },
   { title: 'Send the quote', text: 'A quote PDF with your logo, or a link the client opens on their phone, signs and pays the deposit on.' },
   { title: 'Install and hand over', text: 'Permits, Meralco net metering, the install checklist, commissioning tests, warranties and a portal for your client.' },
 ];
@@ -15,7 +15,7 @@ export const FEATURES = [
   { icon: '✅', title: 'Safety checks', text: 'Cold Voc, MPPT window, current per MPPT, DC/AC ratio, phase, battery voltage and compatibility.' },
   { icon: '🔋', title: 'Equipment picks', text: 'Recommends the best panel, inverter and battery from your catalog, Tier 1 first. Override any pick.' },
   { icon: '📦', title: 'Purchasing list', text: 'Every item from panels to MC4s, priced from supplier lists or your own prices, plus a no-price list for the crew.' },
-  { icon: '📄', title: 'Quote PDF', text: 'Your logo, three options, savings, payback, financing and ways to pay, on A4.' },
+  { icon: '📄', title: 'Quote PDF', text: 'Your logo, up to four options, savings, payback, financing and ways to pay, on A4.' },
   { icon: '✍️', title: 'Proposal link', text: 'Your client compares options on their phone, signs on screen and pays the deposit by GCash, Maya or card.' },
   { icon: '📑', title: 'Permit drawings', text: 'Single-line, string wiring, battery, earthing and layout sheets, ready for your PEE to review and seal.' },
   { icon: '🏛️', title: 'Permits and Meralco', text: 'Track the electrical permit, CFEI and the Meralco net-metering application for each client.' },

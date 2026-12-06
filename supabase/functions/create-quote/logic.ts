@@ -6,7 +6,7 @@ import type { QuoteDoc } from './render.ts';
 type Json = Record<string, unknown>;
 const isObj = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LABELS = ['Good', 'Better', 'Best'];
+const LABELS = ['Good', 'Better', 'Best', 'Near-zero'];
 
 export interface Terms {
   markupPct: number;
@@ -45,6 +45,7 @@ interface EngineApi {
   panelLabel(p: { brand: string; model: string; watts: number }): string;
   parseFinancingPlans(x: unknown): unknown[] | string;
   quoteBrownoutFrom(x: unknown): unknown;
+  quoteNearZeroFrom(x: unknown): unknown;
   /** Doc 08 (proposal function). */
   parseProposalSettings(x: unknown, base?: unknown): Json | string;
   proposalStory(input: unknown): Json;
@@ -230,6 +231,7 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       exportedKwhPerDay: n(at(r, 'savings', 'exportedKwhPerDay')),
       exportCreditMonthlyPhp: n(at(r, 'savings', 'exportCreditMonthlyPhp')),
       brownout: engine.quoteBrownoutFrom(at(r, 'brownout')),
+      nearZero: engine.quoteNearZeroFrom(at(r, 'nearZero')),
       // Doc 08 hourly model: each surface's kWp and facing (west walls produce later in the day).
       ...(arrays.length && arrays.every((x) => x.surfaces)
         ? {

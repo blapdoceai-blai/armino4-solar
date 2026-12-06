@@ -45,11 +45,11 @@ reset role;
 set role service_role;
 select public.save_design_bundle('aaaaaaaa-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000002', :'bundle'::jsonb);
 reset role;
-select public.t_expect((select count(*) from public.designs) = 3, 'three designs saved');
+select public.t_expect((select count(*) from public.designs) = 4, 'four designs saved (Good, Better, Best, Near-zero)');
 select public.t_expect((select sum(count) from public.design_arrays a join public.designs d on d.id = a.design_id where d.option_label = 'Better') = 24, 'Better has 24 panels');
 select public.t_expect((select count(*) from public.design_strings s join public.designs d on d.id = s.design_id where d.option_label = 'Better') = 4, 'Better has 4 strings');
 select public.t_expect((select max(voc) from public.design_strings) = 401.5, 'cold Voc stored (401.5 V)');
-select public.t_expect((select count(*) from public.design_checks where check_code = 'BATTERY_COMPAT' and status = 'fail') = 3, 'BATTERY_COMPAT red on every option');
+select public.t_expect((select count(*) from public.design_checks where check_code = 'BATTERY_COMPAT' and status = 'fail') = 4, 'BATTERY_COMPAT red on every option');
 select public.t_expect((select bool_and(status = 'draft') from public.designs), 'designs with a red check stay draft');
 select public.t_expect((select count(*) from public.bom_lines l join public.boms b on b.id = l.bom_id join public.designs d on d.id = b.design_id
   where d.option_label = 'Better' and l.catalog_item_id is not null and l.supplier_id is not null) > 5, 'priced BOM lines linked to catalog and supplier');
@@ -68,7 +68,7 @@ reset role;
 set role service_role;
 select public.save_design_bundle('aaaaaaaa-0000-0000-0000-000000000000', 'a0000000-0000-0000-0000-000000000002', :'bundle'::jsonb);
 reset role;
-select public.t_expect((select count(*) from public.designs) = 3, 're-save replaces drafts (still 3 designs)');
+select public.t_expect((select count(*) from public.designs) = 4, 're-save replaces drafts (still 4 designs)');
 select public.t_expect((select count(*) from public.design_checks c join public.designs d on d.id = c.design_id
   where d.option_label = 'Better' and c.check_code = 'BATTERY_COMPAT' and c.overridden_by = 'a0000000-0000-0000-0000-000000000003') = 1, 'override carried over to the new Better design');
 

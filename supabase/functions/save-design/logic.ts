@@ -31,7 +31,7 @@ export interface DesignBundle {
 
 export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const SECTIONS = ['panels', 'inverter', 'battery', 'mounting', 'dc', 'protection', 'ac', 'earthing', 'other'];
-const LABELS = ['Good', 'Better', 'Best'];
+const LABELS = ['Good', 'Better', 'Best', 'Near-zero'];
 
 export const isObj = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
 const num = (x: unknown) => (typeof x === 'number' && Number.isFinite(x) ? x : null);

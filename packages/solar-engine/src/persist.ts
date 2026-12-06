@@ -8,7 +8,7 @@ import { stringVocCold } from './strings.js';
 import type { PanelSpec } from './types.js';
 
 export interface DesignRowPayload {
-  option_label: 'Good' | 'Better' | 'Best';
+  option_label: 'Good' | 'Better' | 'Best' | 'Near-zero';
   assumptions: unknown;
   inverter_key: string;
   battery_key: string | null;
@@ -65,6 +65,7 @@ export function toDesignBundle(
         night: o.night,
         socAt6pm: o.socAt6pm,
         brownout: o.brownout ?? null,
+        nearZero: o.nearZero ?? null,
         limitedBySite: o.limitedBySite,
         unstrung: o.unstrung,
         savings,

@@ -64,6 +64,13 @@ export interface Assumptions {
   /** Month the export credit was looked up (ISO). */
   exportCreditDate: string;
   /**
+   * Meralco fixed charges per month that stay on the bill whatever the solar does (metering + supply
+   * per customer, with VAT). Used by the Near-zero bill option (2026-12-06). Default ₱25.76 (Nov 2026).
+   */
+  fixedChargesPhpPerMonth?: number;
+  /** Month the fixed charges were looked up (ISO). */
+  fixedChargesDate?: string;
+  /**
    * Where the monthly kWh comes from (2026-12-02). 'bill' (default): bills or the typed figure.
    * 'appliances': the load list below sets the monthly kWh, the night share and the brownout loads
    * (applyLoadList), for new houses with no bill history.

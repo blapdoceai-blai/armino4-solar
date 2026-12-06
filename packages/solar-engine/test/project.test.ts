@@ -6,7 +6,7 @@ import { REV_B_INPUT } from './rev-b.js';
 describe('computeProject', () => {
   it('gives Good / Better / Best for the Rev B site, with Better = 24 panels', () => {
     const r = computeProject(REV_B_INPUT);
-    expect(r.options.map((o) => o.option.label)).toEqual(['Good', 'Better', 'Best']);
+    expect(r.options.map((o) => o.option.label)).toEqual(['Good', 'Better', 'Best', 'Near-zero']);
     expect(r.options[1]!.option.production.panels).toBe(24);
     expect(r.options.every((o) => o.option.checks.some((c) => c.code === 'BATTERY_COMPAT' && c.status === 'fail'))).toBe(true);
   });
@@ -51,7 +51,7 @@ describe('computeProject', () => {
 
   it('recommends panels from the bill first, then the surfaces limit it', () => {
     const rec = billRecommendation(REV_B_INPUT);
-    expect(rec.map((r) => r.label)).toEqual(['Good', 'Better', 'Best']);
+    expect(rec.map((r) => r.label)).toEqual(['Good', 'Better', 'Best', 'Near-zero']);
     for (const r of rec) expect(r.panels).toBeGreaterThan(4);
     expect(rec[0]!.panels).toBeLessThanOrEqual(rec[1]!.panels);
     // One NW wall with room for 4: the design is limited to what fits.
