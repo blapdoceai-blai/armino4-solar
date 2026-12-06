@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { preparePhoto } from '../bill-photo';
 import { safeFileName } from '../permits';
+import { uploadFile } from './storageUpload';
 
 export type FeedbackKind = 'question' | 'suggestion' | 'problem' | 'comment';
 export type FeedbackStatus = 'new' | 'answered' | 'done';
@@ -106,7 +107,7 @@ export async function sendFeedback(
     if (!/^image\//.test(f.type)) throw new Error('Attach a photo or screenshot (JPG or PNG).');
     if (f.size > 5 * 1024 * 1024) throw new Error('The screenshot is larger than 5 MB.');
     path = `${uid}/${randomId()}-${safeFileName(f.name)}`;
-    const up = await db.storage.from(BUCKET).upload(path, f, { contentType: f.type, upsert: false });
+    const up = await uploadFile(db, BUCKET, path, f, f.type);
     if (up.error) throw new Error(/bucket/i.test(up.error.message) ? NOT_SET_UP : up.error.message);
   }
   const { data, error } = await db.rpc('send_feedback', {

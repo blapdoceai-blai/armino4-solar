@@ -1,5 +1,6 @@
 /** Bill intake (doc 07 screen 2): photos go to the private bill-images bucket, parse-bill reads them, the installer confirms. */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { uploadFile } from './storageUpload';
 
 export interface Bill {
   id: string;
@@ -129,7 +130,7 @@ export async function readBill(db: SupabaseClient, companyId: string, clientId: 
     if (!ext) throw new Error(`${f.name}: use JPG, PNG, WEBP, GIF or PDF.`);
     if (f.size > 10 * 1024 * 1024) throw new Error(`${f.name} is larger than 10 MB.`);
     const path = `${companyId}/${clientId}/${stamp}-${i + 1}.${ext}`;
-    const { error } = await db.storage.from('bill-images').upload(path, f, { contentType: f.type, upsert: false });
+    const { error } = await uploadFile(db, 'bill-images', path, f, f.type);
     if (error) throw new Error(`Upload failed: ${error.message}`);
     paths.push(path);
   }
