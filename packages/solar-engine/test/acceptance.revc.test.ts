@@ -2,11 +2,11 @@
  * Doc 07 acceptance test against doc 04 Rev C (2026-12-07): Deye SUN-12K-SG01LP1-EU-AM3-P,
  * 2 × Dyness 16 kWh, 28 × TCL 615 W, 3-MPPT string plan. Each number within ±2%.
  *
- * Panel values here are doc 04's ASSUMED values (Voc 55.4 V, Isc 14.3 A, Vmp 46 V, Imp 13.6 A,
- * Vmp −0.30 %/°C), which is what doc 04 Rev C computes with. The repo also holds a TCL datasheet
- * reading (catalog.TCL_615: Voc 49.2 V, Vmp 41.8 V, Isc 15.6 A, Billy 2026-11-29); the last block
- * runs the same plan on it, because the west-wall string result changes. Which one is current is
- * an open question for Billy.
+ * Panel values: the TCL TCL-MI615-DT210RP-66NS datasheet reading (catalog.TCL_615: Voc 49.2 V,
+ * Vmp 41.8 V, Isc 15.6 A, Imp 14.72 A), chosen by Billy 2026-12-07 over doc 04's assumed values
+ * (Voc 55.4 V, Vmp 46 V, Isc 14.3 A). Doc 04's string-table numbers (452 V, 28.6 A, 318 / 159 V hot)
+ * therefore become 401.5 V, 31.2 A, 290.8 / 145.4 V hot, and the 1 × 4 west-wall string is blocked by
+ * PV-02 (below the 150 V MPPT minimum when hot). The west-wall redesign is open.
  *
  * TODO fixtures (not on file, not invented): Purchase_List_Recommended_Deye_Dyness_TCL.xlsx line items,
  * the exact Dyness 16 kWh model and its Deye compatibility letter, the battery short-circuit current,
@@ -23,7 +23,6 @@ import {
   summariseMppts,
   surplus,
   type CheckInput,
-  type PanelSpec,
   type StringDef,
   type Surface,
 } from '../src/index.js';
@@ -33,23 +32,8 @@ import { A, BILL_PHP } from './fixtures.js';
 const within2pct = (actual: number, expected: number) =>
   expect(Math.abs(actual - expected) / Math.abs(expected)).toBeLessThanOrEqual(0.02);
 
-/** Doc 04 Rev C assumed TCL 615 W values [TO SOURCE: TCL datasheet]. */
-const PANEL_DOC04: PanelSpec = {
-  id: 'tcl-615-doc04-assumed',
-  brand: 'TCL',
-  model: 'TCL 615 W (doc 04 assumed values)',
-  watts: 615,
-  vocV: 55.4,
-  vmpV: 46,
-  iscA: 14.3,
-  impA: 13.6,
-  tempCoeffVmpPct: -0.3,
-  maxSeriesFuseA: 25, // doc 02 §5 (620 W class panel) — TODO(datasheet)
-  lengthMm: 2384,
-  widthMm: 1134,
-  tier1: true,
-  specsUnverified: true,
-};
+/** TCL 615 W datasheet reading (Billy 2026-11-29; chosen for the reference test 2026-12-07). */
+const PANEL = catalog.TCL_615;
 
 /** Rev C surfaces: carport shares Roof 2's azimuth and tilt (Billy 2026-12-07). */
 const SURFACES: Surface[] = [
@@ -78,7 +62,7 @@ const DYNESS_16 = dynessPowerbrick.DYNESS_POWERBRICK_MAX;
 
 const base = (over: Partial<CheckInput> = {}): CheckInput => ({
   supplyPhase: 'single',
-  panel: PANEL_DOC04,
+  panel: PANEL,
   inverter: DEYE_AM3_12K,
   battery: DYNESS_16,
   batteryCount: 2,
@@ -99,8 +83,8 @@ describe('Rev C — consumption and energy balance', () => {
     within2pct(c.nightKwh, 22.3);
   });
   it('24 panels: 48.7 kWh/day, surplus 15.3; 28 panels: 57.6 kWh/day, surplus 24.1, 17.22 kWp', () => {
-    const p24 = production(ARRAYS_24, SURFACES, PANEL_DOC04, A);
-    const p28 = production(ARRAYS_28, SURFACES, PANEL_DOC04, A);
+    const p24 = production(ARRAYS_24, SURFACES, PANEL, A);
+    const p28 = production(ARRAYS_28, SURFACES, PANEL, A);
     within2pct(p24.dailyKwh, 48.7);
     within2pct(surplus(p24.dailyKwh, c.dayKwh), 15.3);
     expect(p28.kWp).toBeCloseTo(17.22, 2);
@@ -109,27 +93,30 @@ describe('Rev C — consumption and energy balance', () => {
   });
 });
 
-describe('Rev C — string plan on the Deye 12K AM3-P', () => {
-  const m = summariseMppts(STRINGS_REVC, PANEL_DOC04, A);
+describe('Rev C — string plan on the Deye 12K AM3-P (TCL datasheet values)', () => {
+  const m = summariseMppts(STRINGS_REVC, PANEL, A);
   const r = runSafetyChecks(base());
 
-  it('8 × 615 W ≈ 452 V cold Voc passes the 500 V limit (MPPT 1 and 2)', () => {
-    within2pct(m[0]!.vocColdV, 452);
-    within2pct(m[1]!.vocColdV, 452);
+  it('8 × 615 W ≈ 401.5 V cold Voc passes the 500 V limit (MPPT 1 and 2)', () => {
+    within2pct(m[0]!.vocColdV, 401.5);
+    within2pct(m[1]!.vocColdV, 401.5);
     expect(find(r, 'VOC_COLD_MPPT1')?.status).toBe('pass');
     expect(find(r, 'VOC_COLD_MPPT2')?.status).toBe('pass');
   });
-  it('MPPT 1: 2 strings ≈ 28.6 A Isc passes 54 A; MPPT 2 and 3 ≈ 14.3 A', () => {
-    within2pct(m[0]!.iscTotalA, 28.6);
-    within2pct(m[1]!.iscTotalA, 14.3);
-    within2pct(m[2]!.iscTotalA, 14.3);
+  it('MPPT 1: 2 strings ≈ 31.2 A Isc passes 54 A; MPPT 2 and 3 ≈ 15.6 A', () => {
+    within2pct(m[0]!.iscTotalA, 31.2);
+    within2pct(m[1]!.iscTotalA, 15.6);
+    within2pct(m[2]!.iscTotalA, 15.6);
     for (const k of [1, 2, 3]) expect(find(r, `ISC_MPPT${k}`)?.status).toBe('pass');
   });
-  it('8-string Vmp ≈ 318 V hot passes; 4-panel west wall ≈ 159 V hot is flagged PV-02 Warn', () => {
-    within2pct(m[0]!.vmpHotV, 318);
-    within2pct(m[2]!.vmpHotV, 159);
+  it('8-panel strings ≈ 290.8 V hot Vmp pass the 150–425 V window', () => {
+    within2pct(m[0]!.vmpHotV, 290.8);
     expect(find(r, 'VMP_HOT_MPPT1')?.status).toBe('pass');
-    expect(find(r, 'VMP_HOT_MPPT3')?.status).toBe('warn');
+    expect(find(r, 'VMP_HOT_MPPT2')?.status).toBe('pass');
+  });
+  it('1 × 4 west wall ≈ 145.4 V hot is below the 150 V MPPT minimum: PV-02 Block', () => {
+    within2pct(m[2]!.vmpHotV, 145.4);
+    expect(find(r, 'VMP_HOT_MPPT3')?.status).toBe('fail');
   });
   it('17.22 kWp passes the 19.2 kW max PV input (ratio 1.44)', () => {
     expect(find(r, 'PV_MAX_INPUT')?.status).toBe('pass');
@@ -154,8 +141,8 @@ describe('Rev C — string plan on the Deye 12K AM3-P', () => {
     const r3 = runSafetyChecks(base({ strings: bad, totalPanels: 24 }));
     expect(find(r3, 'ORIENTATION_MPPT2')?.status).toBe('fail');
   });
-  it('no Block (fail) results on the Rev C plan (compatibility stays Warn until the Deye record is on file)', () => {
-    expect(r.filter((x) => x.status === 'fail').map((x) => x.code)).toEqual([]);
+  it('the west-wall string is the only Block on the Rev C plan (compatibility stays Warn until the Deye record is on file)', () => {
+    expect(r.filter((x) => x.status === 'fail').map((x) => x.code)).toEqual(['VMP_HOT_MPPT3']);
     expect(find(r, 'BATTERY_COMPAT')?.status).toBe('warn');
   });
 });
@@ -182,7 +169,7 @@ describe('Rev C — inverter, battery and protection', () => {
   it('BT-02 stays Warn until the battery short-circuit current is on file [TO SOURCE]', () => {
     expect(find(r, 'BT02_BATTERY_OCPD')?.status).toBe('warn');
   });
-  it('PV-06: 1.56 × 14.3 A = 22.3 A gPV fuse fits under the 25 A module max', () => {
+  it('PV-06: 1.56 × 15.6 A = 24.3 A gPV fuse fits under the 30 A module max series fuse', () => {
     expect(find(r, 'PV06_STRING_FUSE_MPPT1')?.status).toBe('pass');
   });
   it('GW12K-ET is flagged wrong for a single-phase home with a 48 V LV battery', () => {
@@ -200,8 +187,8 @@ describe('Rev C — inverter, battery and protection', () => {
 describe('Rev C — 2nd battery', () => {
   const run = (sur: number, price: number) =>
     secondBattery({ surplusKwh: sur, unitKwh: 16, unitPricePhp: price, nightNeedKwh: c.nightKwh, assumptions: A });
-  const s24 = surplus(production(ARRAYS_24, SURFACES, PANEL_DOC04, A).dailyKwh, c.dayKwh);
-  const s28 = surplus(production(ARRAYS_28, SURFACES, PANEL_DOC04, A).dailyKwh, c.dayKwh);
+  const s24 = surplus(production(ARRAYS_24, SURFACES, PANEL, A).dailyKwh, c.dayKwh);
+  const s28 = surplus(production(ARRAYS_28, SURFACES, PANEL, A).dailyKwh, c.dayKwh);
   it('not worth it at 24 panels', () => {
     expect(run(s24, 119_190).verdict).toBe('not worth it');
   });
@@ -219,17 +206,4 @@ describe('Rev C — 2nd battery', () => {
 describe('Rev C — purchase list', () => {
   it.todo('BOM for 28 panels = ₱677,940 line by line [TO SOURCE: Purchase_List_Recommended_Deye_Dyness_TCL.xlsx]');
   // Pricing build-up (₱677,940 → ₱1,000,035 → ₱1,540,053; milestones) is covered in pricing.test.ts.
-});
-
-describe('Rev C plan on the TCL datasheet values already in the repo (catalog.TCL_615)', () => {
-  const r = runSafetyChecks(base({ panel: catalog.TCL_615 }));
-  it('cold Voc ≈ 401 V and Isc pass', () => {
-    expect(find(r, 'VOC_COLD_MPPT1')?.status).toBe('pass');
-    expect(find(r, 'ISC_MPPT1')?.status).toBe('pass');
-  });
-  it('west-wall 4-panel string drops below the 150 V MPPT minimum when hot (PV-02 Block)', () => {
-    const v = find(r, 'VMP_HOT_MPPT3')!;
-    expect(Number(v.value)).toBeLessThan(150);
-    expect(v.status).toBe('fail');
-  });
 });
