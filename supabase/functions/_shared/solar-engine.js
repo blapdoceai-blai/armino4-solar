@@ -1379,6 +1379,127 @@ function regionalOffers(offers, jobRegion) {
   return out;
 }
 
+// src/utilities.ts
+var GENERATION_SHARE_ESTIMATE = 10.63 / 16.82;
+var MERALCO_FIXED = 25.76;
+var OTHER_UTILITY_ID = "other";
+var ELECTRIC_UTILITIES = [
+  {
+    id: "meralco",
+    name: "Manila Electric Company (Meralco)",
+    short: "Meralco",
+    kind: "private",
+    regions: ["NCR", "IV-A", "III"],
+    ratePhpPerKwh: 16.82,
+    rateDate: "2026-11",
+    rateSource: "Real residential Meralco bill, 22 Oct \u2013 21 Nov 2026",
+    generationPhpPerKwh: 10.63,
+    fixedChargesPhp: MERALCO_FIXED
+  },
+  {
+    id: "visayan-electric",
+    name: "Visayan Electric Company (VECO)",
+    short: "Visayan Electric",
+    kind: "private",
+    regions: ["VII"],
+    ratePhpPerKwh: 14.96,
+    rateDate: "2026-08",
+    rateSource: "SunStar Cebu, 20 Aug 2026 (August 2026 residential rate)",
+    generationPhpPerKwh: null,
+    fixedChargesPhp: null
+  },
+  {
+    id: "davao-light",
+    name: "Davao Light and Power Company",
+    short: "Davao Light",
+    kind: "private",
+    regions: ["XI"],
+    ratePhpPerKwh: 13.33,
+    rateDate: "2026-11",
+    rateSource: "SunStar Davao, 21 Oct 2026 (billing 11 Oct \u2013 10 Nov 2026)",
+    generationPhpPerKwh: null,
+    fixedChargesPhp: null
+  },
+  {
+    id: "beneco",
+    name: "Benguet Electric Cooperative (BENECO)",
+    short: "BENECO",
+    kind: "cooperative",
+    regions: ["CAR"],
+    ratePhpPerKwh: 11.65,
+    rateDate: "2026-10",
+    rateSource: "Daily Tribune, 16 Oct 2026 (October 2026 blended residential rate)",
+    generationPhpPerKwh: null,
+    fixedChargesPhp: null
+  },
+  {
+    id: OTHER_UTILITY_ID,
+    name: "Other utility or electric cooperative",
+    short: "the electric cooperative",
+    kind: "other",
+    regions: [],
+    ratePhpPerKwh: 12.43,
+    rateDate: "2026-06",
+    rateSource: "National average residential rate, June 2026 (ICSC, Philstar 25 Jul 2026)",
+    generationPhpPerKwh: null,
+    fixedChargesPhp: null
+  }
+];
+var utilityById = (id) => ELECTRIC_UTILITIES.find((u) => u.id === (id || "meralco")) ?? ELECTRIC_UTILITIES[0];
+var utilityOf = (a) => utilityById(a.utilityId);
+function utilityShort(a) {
+  const u = utilityOf(a);
+  if (u.id === OTHER_UTILITY_ID) return a.utilityName?.trim() || u.short;
+  return u.short;
+}
+var isMeralco = (a) => utilityOf(a).id === "meralco";
+function utilitiesForRegion(region) {
+  const local = ELECTRIC_UTILITIES.filter((u) => region && u.regions.includes(region));
+  const rest = ELECTRIC_UTILITIES.filter((u) => !local.includes(u) && u.id !== OTHER_UTILITY_ID);
+  return [...local, ...rest, utilityById(OTHER_UTILITY_ID)];
+}
+function utilityOutsideRegion(a, region) {
+  const u = utilityOf(a);
+  return !!region && u.regions.length > 0 && !u.regions.includes(region);
+}
+function exportCreditDefault(u) {
+  if (u.generationPhpPerKwh != null) return { php: u.generationPhpPerKwh, estimated: false };
+  return { php: Math.round(u.ratePhpPerKwh * GENERATION_SHARE_ESTIMATE * 100) / 100, estimated: true };
+}
+function utilityAssumptions(id, name) {
+  const u = utilityById(id);
+  const credit = exportCreditDefault(u);
+  return {
+    utilityId: u.id,
+    utilityName: u.id === OTHER_UTILITY_ID ? name ?? "" : void 0,
+    ratePhpPerKwh: u.ratePhpPerKwh,
+    rateDate: u.rateDate,
+    exportCreditPhpPerKwh: credit.php,
+    exportCreditDate: u.rateDate,
+    fixedChargesPhpPerMonth: u.fixedChargesPhp ?? MERALCO_FIXED,
+    fixedChargesDate: u.fixedChargesPhp != null ? u.rateDate : "2026-11"
+  };
+}
+var possessive = (name) => `${name}'s`;
+var capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+var squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
+function utilityMatches(printed, a) {
+  const p2 = squash(printed);
+  if (!p2) return true;
+  const u = utilityOf(a);
+  if (u.id === OTHER_UTILITY_ID) {
+    const typed = squash(a.utilityName ?? "");
+    return !typed || p2.includes(typed) || typed.includes(p2);
+  }
+  return [u.short, u.name, u.id].some((n2) => {
+    const q = squash(n2);
+    return p2.includes(q) || q.includes(p2);
+  }) || u.id === "visayan-electric" && p2.includes("veco") || u.id === "meralco" && p2.includes("manilaelectric");
+}
+function utilityFromBill(printed) {
+  return ELECTRIC_UTILITIES.find((u) => u.id !== OTHER_UTILITY_ID && utilityMatches(printed, { utilityId: u.id })) ?? null;
+}
+
 // src/savings.ts
 var isNetMetering = (a) => a.exportMode === "net-metering";
 function savings(p2) {
@@ -1948,7 +2069,7 @@ function context(i) {
   const three = i.supplyPhase === "three" || o.inverter.phase === "three";
   const kWp = o.production.kWp;
   const summary = `Hybrid solar PV${hasBattery ? " + battery" : ""} \xB7 ${o.production.panels} \xD7 ${panelLabel(i.panel)} (${n1(kWp)} kWp) \xB7 ${o.inverter.model}` + (hasBattery ? ` \xB7 ${o.batteryCount} \xD7 ${i.battery.model}` : "") + ` \xB7 ${three ? "three-phase 400 V" : "single-phase 230 V"}`;
-  return { i, runs: { ...DEFAULT_RUNS, ...i.runs }, strings, blocking, hasBattery, three, summary, total: SHEET_TITLES.length };
+  return { i, runs: { ...DEFAULT_RUNS, ...i.runs }, strings, blocking, hasBattery, three, summary, total: SHEET_TITLES.length, du: utilityShort(o.assumptions) };
 }
 var AREA = { x: 8, y: 23, w: 200, h: 148 };
 var NOTES = { x: 213, y: 26, w: 77 };
@@ -2114,7 +2235,7 @@ function sheetGeneral(c) {
     "Equipment grounding conductors per PEC Table 2.50.6.13. The inverter is transformerless: do not earth PV+ or PV\u2212.",
     "Single system earth: all electrodes bonded to the existing service electrode (E-6). Target < 5 \u03A9.",
     'Label every panel board "DUAL POWER SOURCE" with a breaker schedule; label DC boxes "PV DC \u2014 live in daylight".',
-    "Interconnection with Meralco (net-metering or zero-export) per the DU application; no export until approved.",
+    `Interconnection with ${c.du} (net-metering or zero-export) per the DU application; no export until approved.`,
     "Roof, wall and carport structures checked by a licensed civil/structural engineer for dead load and typhoon wind uplift (NSCP 2015).",
     "Field-verify all lengths, roof dimensions, shading and the existing main breaker and busbar ratings before installation."
   ], { numbered: true });
@@ -2433,11 +2554,11 @@ function sheetAc(c) {
   const cond = c.three ? `${mm2(ac.mm2)} 3L+N + ${mm2(egc)} G` : `${mm2(ac.mm2)} L+N + ${mm2(egc)} G`;
   const backupA = backupLoadKwOf(o.assumptions) * 1e3 / (c.three ? Math.sqrt(3) * 400 : 230);
   const rccbA = [25, 40, 63, 80, 100].find((x) => x >= ac.breakerA) ?? 100;
-  const s = frame(c, 4, `Meralco \u2192 main panel \u2192 inverter GRID port \xB7 inverter BACK-UP port \u2192 changeover \u2192 essential-loads panel \xB7 every run = ${c.three ? "3L + N + PE" : "L + N + PE"}`);
+  const s = frame(c, 4, `${c.du} \u2192 main panel \u2192 inverter GRID port \xB7 inverter BACK-UP port \u2192 changeover \u2192 essential-loads panel \xB7 every run = ${c.three ? "3L + N + PE" : "L + N + PE"}`);
   const W = { stroke: COLORS.ac, width: 0.55 };
-  s.box(AREA.x, AREA.y + 12, 26, 13, ["Meralco", "service drop", c.three ? "400/230 V 3-ph" : "230 V 1-ph"], { fill: "#eee" }, 1.9);
+  s.box(AREA.x, AREA.y + 12, 26, 13, [c.du, "service drop", c.three ? "400/230 V 3-ph" : "230 V 1-ph"], { fill: "#eee" }, 1.9);
   s.line(AREA.x + 13, AREA.y + 25, AREA.x + 13, AREA.y + 40, W);
-  s.box(AREA.x, AREA.y + 40, 26, 11, ["kWh meter", "Meralco (net / bi-dir.)"], { fill: "#eee" }, 1.9);
+  s.box(AREA.x, AREA.y + 40, 26, 11, ["kWh meter", `${c.du} (net / bi-dir.)`], { fill: "#eee" }, 1.9);
   s.line(AREA.x + 13, AREA.y + 51, AREA.x + 13, AREA.y + 70, W);
   s.circle(AREA.x + 13, AREA.y + 62, 2, { stroke: COLORS.comms });
   s.text(AREA.x + 16, AREA.y + 62.6, "CT", { size: 1.8, fill: COLORS.comms });
@@ -2495,7 +2616,7 @@ function sheetAc(c) {
     `Inverter max AC current ${n1(ac.currentA)} A (larger of output and grid input) \xD7 1.25 = ${n1(ac.needA)} A \u2192 ${poles} MCB ${ac.breakerA} A, curve C, 10 kA.`,
     `THHN ${mm2(ac.mm2)} = ${ac.wireA} A at 75 \xB0C \u2265 ${n1(ac.needA)} A \u2713.`,
     `EGC ${mm2(egc)} for a ${ac.breakerA} A OCPD (PEC Table 2.50.6.13).`,
-    "Changeover is break-before-make, so the inverter output can never be paralleled with Meralco."
+    `Changeover is break-before-make, so the inverter output can never be paralleled with ${c.du}.`
   ]);
   y = notes(s, y, "Hold points", [
     "Backup neutral earthing: in outage mode the inverter opens grid L and N. Confirm it bonds N\u2013PE inside; if not, fit the external N\u2013PE relay so the 30 mA RCCB can trip.",
@@ -2503,7 +2624,7 @@ function sheetAc(c) {
     ...ac.passThroughA ? [`Whole-house pass-through (${ac.passThroughA} A): if the whole house runs through the inverter, size the feed to the main breaker instead.`] : [],
     ...grid75 ? [`Grid draw ${n1(ac.currentA)} A exceeds ${ac.breakerA} A: limit grid charging in the inverter settings.`] : []
   ], { numbered: true, highlight: true });
-  notes(s, y, "Labels", ['All panels "DUAL POWER SOURCE" with a breaker schedule (PEC).', "Apply to Meralco for net-metering or zero-export before energising export."]);
+  notes(s, y, "Labels", ['All panels "DUAL POWER SOURCE" with a breaker schedule (PEC).', `Apply to ${c.du} for net-metering or zero-export before energising export.`]);
   return wrapSvg(s);
 }
 function sheetEarthing(c) {
@@ -2564,7 +2685,7 @@ function sheetEarthing(c) {
   ], true);
   notes(s, NOTES.y, "Rules", [
     "Target < 5 \u03A9, measured with a 3-pole tester in the dry season. If higher, add a rod or enhancement compound.",
-    "One system only. Any extra rod (e.g. a carport footing) bonds to this same system and to the existing Meralco service electrode.",
+    `One system only. Any extra rod (e.g. a carport footing) bonds to this same system and to the existing ${c.du} service electrode.`,
     "Do NOT earth PV+ or PV\u2212. The inverter is transformerless, so only frames and enclosures are earthed.",
     "Bond every rail run with a lug, and every panel with bonding clips under the clamps (anodizing blocks contact).",
     "SPD earth leads < 0.5 m and straight.",
@@ -3200,7 +3321,7 @@ function turnkeyPricing(i) {
   add("peePlans", "PEE plans, signing & sealing", "Lump sum", t.peePlansPhp);
   add("lguPermit", "LGU electrical permit + CFEI", "Lump sum", t.lguPermitCfeiPhp);
   const nm = t.netMetering !== false;
-  if (nm) add("meralcoNm", "Meralco net-metering processing", "Lump sum", t.meralcoNmPhp);
+  if (nm) add("meralcoNm", `${i.utility ?? "Meralco"} net-metering processing`, "Lump sum", t.meralcoNmPhp);
   add("hauling", "Hauling, delivery, scaffolding", "Lump sum (local)", t.haulingPhp);
   add("mobilization", "Mobilization", `${t.mobilizationTier} ${MOBILIZATION_TIERS.find((m) => m.tier === t.mobilizationTier)?.label ?? ""}`.trim(), mob);
   add(
@@ -3271,7 +3392,7 @@ function turnkeyPricing(i) {
       no: 4,
       key: "net_metering",
       label: "Net metering approved",
-      due: "7 days after the Meralco net-metering contract",
+      due: `7 days after the ${i.utility ?? "Meralco"} net-metering contract`,
       basis: "Rest of the net metering service",
       amountPhp: p4
     }
@@ -3503,7 +3624,7 @@ function scopeOfWork(i) {
   if (has2(/net metering/i) || has2(/permit/i) && i.netMetering === true)
     out.push({
       title: "Net metering service",
-      detail: "Electrical plans signed and sealed by a licensed PEE, LGU electrical permit and CFEI, Meralco net-metering application, and follow-up until the bidirectional meter is installed."
+      detail: `Electrical plans signed and sealed by a licensed PEE, LGU electrical permit and CFEI, ${i.utility ?? "Meralco"} net-metering application, and follow-up until the bidirectional meter is installed.`
     });
   else if (has2(/permit/i))
     out.push({
@@ -3594,9 +3715,9 @@ function quoteNearZeroFrom(x) {
   };
   return Number.isNaN(out.fixedChargesPhp) || Number.isNaN(out.highestBillPhp) ? null : out;
 }
-function nearZeroClientLine(n2) {
+function nearZeroClientLine(n2, utility = "Meralco") {
   if (!n2.reached) return n2.blockedBy === "net-metering-cap" ? "Not possible here: it would need more than the 100 kW net-metering limit." : "Roof too small for near-zero.";
-  return `Only Meralco fixed charges remain: about ${peso2(n2.fixedChargesPhp)}/month (Meralco ${n2.fixedChargesDate}). Not a \u20B10 bill.`;
+  return `Only ${utility} fixed charges remain: about ${peso2(n2.fixedChargesPhp)}/month (${utility} ${n2.fixedChargesDate}). Not a \u20B10 bill.`;
 }
 var SECTION_NAMES = {
   panels: "Solar panels",
@@ -3629,7 +3750,8 @@ function optionTotals(o, t) {
       batteryPhp: sectionCostPhp(o, "battery"),
       kWp: o.kWp,
       batteryKwh: o.batteryKwh,
-      terms: t.pricing
+      terms: t.pricing,
+      utility: t.utility
     });
     const amt = (...keys) => r24(tk.costLines.filter((l) => keys.includes(l.key)).reduce((s, l) => s + l.amountPhp, 0));
     const contingencyPhp = amt("contingency");
@@ -3688,7 +3810,7 @@ var financingLine = (r) => {
   return { label: `${r.name} (${r.terms})`, value: `${down}${peso2(r.monthlyPaymentPhp)}/month; saves ${peso2(r.monthlySavingPhp)}/month, so ${net}` };
 };
 function buildQuoteDocument(i) {
-  const t = i.terms;
+  const t = { ...i.terms, utility: i.terms.utility ?? utilityShort(i.assumptions) };
   const plans = t.financing ?? DEFAULT_FINANCING_PLANS;
   const options = i.options.filter((o) => o.label !== "Near-zero" || o.nearZero?.reached === true || o.label === i.selected);
   const sel = options.find((o) => o.label === i.selected);
@@ -3713,6 +3835,8 @@ function buildQuoteDocument(i) {
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
   const netMetering = i.assumptions.exportMode === "net-metering";
+  const du = utilityShort(i.assumptions);
+  const duPossessive = possessive(du);
   const manuf = "Per manufacturer's warranty";
   const nearZeroOf = (o) => o.nearZero ?? options.find((x) => x.nearZero?.reached && repeats.some((r) => r.label === x.label && r.sameAs === o.label))?.nearZero ?? null;
   const selNearZero = nearZeroOf(sel);
@@ -3731,7 +3855,7 @@ function buildQuoteDocument(i) {
       const ot = optionTotals(o, t);
       const nz = nearZeroOf(o);
       return {
-        ...nz ? { billAfter: nearZeroClientLine(nz) } : {},
+        ...nz ? { billAfter: nearZeroClientLine(nz, du) } : {},
         label: o.label,
         system: systemLine(o),
         battery: batteryLine(o) + brownoutShort(o),
@@ -3767,11 +3891,11 @@ function buildQuoteDocument(i) {
       ...netMetering && (sel.exportCreditMonthlyPhp ?? 0) > 0 ? [
         {
           label: "Net-metering credit",
-          value: `${peso2(sel.exportCreditMonthlyPhp)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString("en-PH")} kWh/month sent to Meralco`
+          value: `${peso2(sel.exportCreditMonthlyPhp)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString("en-PH")} kWh/month sent to ${du}`
         }
       ] : [],
       { label: "Share of the bill covered", value: pct(sel.billCoverage) },
-      ...selNearZero ? [{ label: "Bill after solar", value: nearZeroClientLine(selNearZero) }] : [],
+      ...selNearZero ? [{ label: "Bill after solar", value: nearZeroClientLine(selNearZero, du) }] : [],
       {
         label: "Simple payback",
         value: paybackYears(totals.totalPhp, sel.monthlySavingPhp) != null ? `${paybackYears(totals.totalPhp, sel.monthlySavingPhp)} years on the total price` : "n/a"
@@ -3787,16 +3911,16 @@ function buildQuoteDocument(i) {
       { label: "Workmanship", value: w.workmanship?.trim() || "To be confirmed by the installer" }
     ],
     assumptions: [
-      `Meralco rate \u20B1${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
+      `${du} rate \u20B1${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
       ...i.assumptions.usageSource === "appliances" && i.assumptions.loadList?.length ? [
         `No bill history: monthly use is estimated from the client's appliance list (watts \xD7 hours \xD7 use factor, plus ${pct(i.assumptions.loadAllowance ?? 0.1)} for unlisted loads). Real use can differ; the design should be checked against the first months of bills.`
       ] : [],
-      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use${i.assumptions.usageSource === "appliances" && i.assumptions.loadList?.length ? " (from the appliance list)" : ""}. ` + (netMetering ? `Net metering: surplus solar is sent to Meralco and credited at \u20B1${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? "date not set"}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.` : "Zero export: savings count only energy used on site, no net metering."),
+      `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use${i.assumptions.usageSource === "appliances" && i.assumptions.loadList?.length ? " (from the appliance list)" : ""}. ` + (netMetering ? `Net metering: surplus solar is sent to ${du} and credited at \u20B1${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? "date not set"}), not the full rate; credits only reduce the bill. Needs ${duPossessive} net-metering approval and a bidirectional meter.` : "Zero export: savings count only energy used on site, no net metering."),
       ...sel.batteryCount > 0 && sel.brownout ? [
         `Brownout backup assumes every chosen load runs at once (${sel.brownout.loadNames.join(", ")}), so most brownouts last longer; it counts the battery only (daytime sun adds more): battery kWh \xD7 ${pct(i.assumptions.batteryDoD ?? 0.9)} usable \xD7 ${pct(sel.brownout.efficiency ?? 0.95)} battery-to-AC.`
       ] : [],
       ...shownNearZero ? [
-        `Near-zero bill: sized so the energy charges are cancelled ${shownNearZero.basis === "year-with-banked-credits" ? "over the year, with net-metering credits banked from the sunny months for the rainy months" : "even on an average rainy-season day (sun 20% lower), with the battery covering the night"}. Meralco's fixed charges (\u20B1${shownNearZero.fixedChargesPhp.toFixed(2)}/month as of ${shownNearZero.fixedChargesDate}) always remain while connected to Meralco; several cloudy days in a row or higher use add to the bill.`
+        `Near-zero bill: sized so the energy charges are cancelled ${shownNearZero.basis === "year-with-banked-credits" ? "over the year, with net-metering credits banked from the sunny months for the rainy months" : "even on an average rainy-season day (sun 20% lower), with the battery covering the night"}. ${capFirst(duPossessive)} fixed charges (\u20B1${shownNearZero.fixedChargesPhp.toFixed(2)}/month as of ${shownNearZero.fixedChargesDate}) always remain while connected to ${du}; several cloudy days in a row or higher use add to the bill.`
       ] : [],
       ...loanPlans.length ? [
         `Monthly payments are estimates from published bank offers (${loanPlans.map((p2) => p2.source ?? p2.name).join("; ")}). The bank sets the final rate, term and fees on approval. Defaults as of ${FINANCING_AS_OF}.`
@@ -3813,7 +3937,7 @@ function buildQuoteDocument(i) {
   };
   return {
     ...doc,
-    scope: scopeOfWork({ price: doc.price, system: doc.system, equipment: doc.equipment, netMetering, included: cp?.included }),
+    scope: scopeOfWork({ price: doc.price, system: doc.system, equipment: doc.equipment, netMetering, included: cp?.included, utility: du }),
     taxLine: totalTaxLine(doc.price, cp?.taxNote ?? null)
   };
 }
@@ -5718,11 +5842,12 @@ var pct3 = (x, d = 0) => `${(x * 100).toFixed(d)}%`;
 var peso3 = (x) => "\u20B1" + x.toLocaleString("en-PH", { maximumFractionDigits: 2 });
 function moneyAssumptionLines(m, extra = {}) {
   const a = m.assumptions;
+  const du = extra.utility ?? "Meralco";
   const lines = [
-    `Meralco rate today ${peso3(a.ratePhpPerKwh)}/kWh${extra.rateDate ? ` (${extra.rateDate})` : ""}, rising ${pct3(a.escalation)} a year (an assumption, not a forecast)`,
+    `${du} rate today ${peso3(a.ratePhpPerKwh)}/kWh${extra.rateDate ? ` (${extra.rateDate})` : ""}, rising ${pct3(a.escalation)} a year (an assumption, not a forecast)`,
     `Fixed charges that stay on the bill: ${peso3(a.fixedChargesPhp)}/month`,
-    a.netMetering ? `Net metering: exported solar is credited at ${peso3(a.exportCreditPhpPerKwh)}/kWh${extra.exportCreditDate ? ` (${extra.exportCreditDate})` : ""}, Meralco's generation charge, not the full rate. Credits only lower the bill; unused credits carry over and are not paid in cash` : "No net metering: solar the house and battery cannot use earns nothing",
-    a.netMetering ? `Net metering approval assumed ${a.netMeteringWaitMonths} months after switch-on; no credits before then. Approval is up to Meralco` : "",
+    a.netMetering ? `Net metering: exported solar is credited at ${peso3(a.exportCreditPhpPerKwh)}/kWh${extra.exportCreditDate ? ` (${extra.exportCreditDate})` : ""}, ${du}'s generation charge, not the full rate. Credits only lower the bill; unused credits carry over and are not paid in cash` : "No net metering: solar the house and battery cannot use earns nothing",
+    a.netMetering ? `Net metering approval assumed ${a.netMeteringWaitMonths} months after switch-on; no credits before then. Approval is up to ${du}` : "",
     `Panels lose ${pct3(a.degradation, 1)} of their output each year`,
     `Analysis period ${a.years} years`,
     m.batteryReplacement ? `Battery replaced once, in year ${m.batteryReplacement.year}, at about ${peso3(m.batteryReplacement.costPhp)}` : "No battery replacement counted in the cost per kWh",
@@ -5871,12 +5996,13 @@ function proposalStory(p2) {
     `Your use: ${Math.round(p2.monthlyUseKwh).toLocaleString("en-PH")} kWh a month (bill \u20B1${Math.round(billToday).toLocaleString("en-PH")}${target ? `: energy \u20B1${Math.round(p2.monthlyBillPhp).toLocaleString("en-PH")} + fixed charges` : ""}), ${Math.round(a.nightShare * 100)}% of it from 6 pm to 6 am, shaped like: ${LOAD_PROFILE_NAMES[s.loadProfile].toLowerCase()}`,
     `Sun: ${a.peakSunHours} peak sun hours a day on average (\xD71.05 in the dry season November\u2013April, \xD70.8 in the rainy season May\u2013October), system losses ${Math.round((1 - a.derating) * 100)}%`,
     p2.batteryKwh > 0 ? `Battery: ${Math.round(hourlyA.batteryDoD * 100)}% of its capacity is usable, ${Math.round(hourlyA.chargeEfficiency * 100)}% charging efficiency` : "",
-    ...moneyAssumptionLines(m, { rateDate: a.rateDate, exportCreditDate: a.exportCreditDate }),
+    ...moneyAssumptionLines(m, { rateDate: a.rateDate, exportCreditDate: a.exportCreditDate, utility: utilityShort(a) }),
     s.financing ? `Financing example: ${Math.round(s.financing.downPct * 100)}% down, ${s.financing.months} months at ${r27(s.financing.annualRate * 100)}% a year. Subject to the lender's approval` : ""
   ].filter(Boolean);
   return {
     version: 1,
     settings: s,
+    utility: utilityShort(a),
     ratePhpPerKwh: r27(a.ratePhpPerKwh),
     exportCreditPhpPerKwh: r27(exportCredit),
     billTodayPhp: Math.round(billToday),
@@ -6272,12 +6398,14 @@ export {
   DEFAULT_TC_VOC_PCT,
   DEFAULT_TERMS,
   EARTH_TARGET_OHM,
+  ELECTRIC_UTILITIES,
   ENGINE_VERSION,
   EXPORT_CREDIT_NOTE,
   FINANCING_AS_OF,
   FIT_CLEARANCE_MM,
   FIT_GAP_MM,
   FIT_TYPHOON_CLEARANCE_MM,
+  GENERATION_SHARE_ESTIMATE,
   IDEAL_ROOF,
   INSTALLATION_LABEL,
   ISLAND_GROUPS,
@@ -6295,6 +6423,7 @@ export {
   NET_METERING_CAP_KW,
   OLD_PRICE_DAYS,
   OPTION_LABELS,
+  OTHER_UTILITY_ID,
   PACK_SHEETS,
   PAGE_H,
   PAGE_W,
@@ -6346,6 +6475,7 @@ export {
   brownoutBackup,
   buildBom,
   buildQuoteDocument,
+  capFirst,
   primetech_2026_11_28_exports as catalog,
   chosenInverters,
   cleanBackupLoads,
@@ -6379,6 +6509,7 @@ export {
   expectedIscAt,
   expectedStrings,
   expectedVocAt,
+  exportCreditDefault,
   extraBatteryPayback,
   fillSurfaces,
   financingLine,
@@ -6395,6 +6526,7 @@ export {
   inverterFromReading,
   inverterPrices,
   inverterProblems,
+  isMeralco,
   isNetMetering,
   islandName,
   jinko_590_2026_11_30_exports as jinko590,
@@ -6437,6 +6569,7 @@ export {
   phWarrantyOf,
   pickPrices,
   planTermsText,
+  possessive,
   priceDateLine,
   priceLine,
   production,
@@ -6495,6 +6628,14 @@ export {
   turnkeyPricing,
   twoStageSavings,
   unresolvedReds,
+  utilitiesForRegion,
+  utilityAssumptions,
+  utilityById,
+  utilityFromBill,
+  utilityMatches,
+  utilityOf,
+  utilityOutsideRegion,
+  utilityShort,
   voltageDropPct,
   withAssumptions,
   withCompatibility,

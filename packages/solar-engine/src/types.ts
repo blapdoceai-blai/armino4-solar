@@ -12,7 +12,14 @@ export type Direction = 'N' | 'NE' | 'E' | 'SE' | 'S' | 'SW' | 'W' | 'NW' | 'fla
 
 /** Every default from doc 02 §1. All user-editable; store with every design. */
 export interface Assumptions {
-  /** Meralco residential rate, PHP/kWh. */
+  /**
+   * The client's electric utility (utilities.ts, 2026-12-07): 'meralco', 'davao-light', 'other', ...
+   * Missing = Meralco (projects saved before 2026-12-07, doc 04).
+   */
+  utilityId?: string;
+  /** Utility name typed by the installer when utilityId is 'other' (e.g. "CEBECO I"). */
+  utilityName?: string;
+  /** The utility's residential rate, PHP/kWh (all-in: bill ₱ ÷ kWh). */
   ratePhpPerKwh: number;
   /** Date the rate was looked up (ISO). Shown next to every number that uses it. */
   rateDate: string;
@@ -56,7 +63,7 @@ export interface Assumptions {
   /**
    * What happens to surplus solar that the house and battery can't use (2026-12-01).
    * 'zero' (default, doc 02 §9): no export, the surplus is wasted.
-   * 'net-metering': exported to Meralco under net metering and credited at exportCreditPhpPerKwh.
+   * 'net-metering': exported to the utility under net metering and credited at exportCreditPhpPerKwh.
    */
   exportMode: ExportMode;
   /** Net-metering credit per exported kWh. ERC rules credit exports at the DU's blended generation cost, not the retail rate. */
@@ -64,7 +71,7 @@ export interface Assumptions {
   /** Month the export credit was looked up (ISO). */
   exportCreditDate: string;
   /**
-   * Meralco fixed charges per month that stay on the bill whatever the solar does (metering + supply
+   * The utility's fixed charges per month that stay on the bill whatever the solar does (metering + supply
    * per customer, with VAT). Used by the Near-zero bill option (2026-12-06). Default ₱25.76 (Nov 2026).
    */
   fixedChargesPhpPerMonth?: number;

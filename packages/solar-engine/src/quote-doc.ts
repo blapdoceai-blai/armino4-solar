@@ -4,6 +4,7 @@
  * Client-facing: equipment is shown with quantities but without unit costs, and the markup is folded
  * into "Equipment and materials" (the installer's own price breakdown stays in the price snapshot).
  */
+import { capFirst, possessive, utilityShort } from './utilities.js';
 import type { OptionLabel } from './sizing.js';
 import type { Direction, SurfaceType } from './types.js';
 import { PEE_DISCLAIMER, quoteTotals, type QuoteTotals } from './quote.js';
@@ -58,6 +59,8 @@ export interface QuoteTerms {
   contingencyPct: number;
   validityDays: number;
   issuedOn: string; // YYYY-MM-DD
+  /** The client's utility, short name, for the net-metering cost line and payment 4 (2026-12-07); missing = Meralco. */
+  utility?: string;
   /** Free text per item; blank prints "Per manufacturer's warranty". */
   warranties: { panels?: string; inverter?: string; battery?: string; workmanship?: string };
   notes?: string;
@@ -182,9 +185,9 @@ export function quoteNearZeroFrom(x: unknown): QuoteNearZero | null {
 /**
  * Near-zero bill line for clients (2026-12-06). Never says the bill is ₱0: the Meralco fixed charges stay.
  */
-export function nearZeroClientLine(n: QuoteNearZero): string {
+export function nearZeroClientLine(n: QuoteNearZero, utility = 'Meralco'): string {
   if (!n.reached) return n.blockedBy === 'net-metering-cap' ? 'Not possible here: it would need more than the 100 kW net-metering limit.' : 'Roof too small for near-zero.';
-  return `Only Meralco fixed charges remain: about ${peso(n.fixedChargesPhp)}/month (Meralco ${n.fixedChargesDate}). Not a ₱0 bill.`;
+  return `Only ${utility} fixed charges remain: about ${peso(n.fixedChargesPhp)}/month (${utility} ${n.fixedChargesDate}). Not a ₱0 bill.`;
 }
 
 /** One saved design (one row of public.designs with its lines and checks). */
@@ -226,6 +229,9 @@ export interface QuoteDocInput {
   monthlyUseKwh: number;
   monthlyBillPhp: number;
   assumptions: {
+    /** The client's utility (2026-12-07); missing = Meralco. */
+    utilityId?: string;
+    utilityName?: string;
     ratePhpPerKwh: number;
     rateDate: string;
     peakSunHours: number;
@@ -352,6 +358,7 @@ export function optionTotals(o: QuoteOptionInput, t: QuoteTerms): QuoteTotals {
       kWp: o.kWp,
       batteryKwh: o.batteryKwh,
       terms: t.pricing,
+      utility: t.utility,
     });
     const amt = (...keys: string[]) => r2(tk.costLines.filter((l) => keys.includes(l.key)).reduce((s, l) => s + l.amountPhp, 0));
     const contingencyPhp = amt('contingency');
@@ -453,7 +460,7 @@ export const financingLine = (r: FinancingRow): { label: string; value: string }
 };
 
 export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
-  const t = i.terms;
+  const t = { ...i.terms, utility: i.terms.utility ?? utilityShort(i.assumptions) };
   const plans = t.financing ?? DEFAULT_FINANCING_PLANS;
   // A Near-zero option the roof can't reach is left out (the card says "roof too small"), unless it is the quoted one.
   const options = i.options.filter((o) => o.label !== 'Near-zero' || o.nearZero?.reached === true || o.label === i.selected);
@@ -480,6 +487,8 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
   const netMetering = i.assumptions.exportMode === 'net-metering';
+  const du = utilityShort(i.assumptions);
+  const duPossessive = possessive(du);
   const manuf = "Per manufacturer's warranty";
   // The near-zero result for an option: its own, or that of a Near-zero option it stands in for (same system).
   const nearZeroOf = (o: QuoteOptionInput): QuoteNearZero | null =>
@@ -501,7 +510,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
       const ot = optionTotals(o, t);
       const nz = nearZeroOf(o);
       return {
-        ...(nz ? { billAfter: nearZeroClientLine(nz) } : {}),
+        ...(nz ? { billAfter: nearZeroClientLine(nz, du) } : {}),
         label: o.label,
         system: systemLine(o),
         battery: batteryLine(o) + brownoutShort(o),
@@ -540,12 +549,12 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
         ? [
             {
               label: 'Net-metering credit',
-              value: `${peso(sel.exportCreditMonthlyPhp!)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString('en-PH')} kWh/month sent to Meralco`,
+              value: `${peso(sel.exportCreditMonthlyPhp!)}/month of the saving, for about ${Math.round((sel.exportedKwhPerDay ?? 0) * 30).toLocaleString('en-PH')} kWh/month sent to ${du}`,
             },
           ]
         : []),
       { label: 'Share of the bill covered', value: pct(sel.billCoverage) },
-      ...(selNearZero ? [{ label: 'Bill after solar', value: nearZeroClientLine(selNearZero) }] : []),
+      ...(selNearZero ? [{ label: 'Bill after solar', value: nearZeroClientLine(selNearZero, du) }] : []),
       {
         label: 'Simple payback',
         value: paybackYears(totals.totalPhp, sel.monthlySavingPhp) != null ? `${paybackYears(totals.totalPhp, sel.monthlySavingPhp)} years on the total price` : 'n/a',
@@ -563,7 +572,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
       { label: 'Workmanship', value: w.workmanship?.trim() || 'To be confirmed by the installer' },
     ],
     assumptions: [
-      `Meralco rate ₱${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
+      `${du} rate ₱${i.assumptions.ratePhpPerKwh.toFixed(2)}/kWh (${i.assumptions.rateDate}); peak sun ${i.assumptions.peakSunHours} h/day; system derating ${pct(i.assumptions.derating)}.`,
       ...(i.assumptions.usageSource === 'appliances' && i.assumptions.loadList?.length
         ? [
             `No bill history: monthly use is estimated from the client's appliance list (watts × hours × use factor, plus ${pct(i.assumptions.loadAllowance ?? 0.1)} for unlisted loads). Real use can differ; the design should be checked against the first months of bills.`,
@@ -571,7 +580,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
         : []),
       `Night use (6 pm to 6 am) taken as ${pct(i.assumptions.nightShare)} of daily use${i.assumptions.usageSource === 'appliances' && i.assumptions.loadList?.length ? ' (from the appliance list)' : ''}. ` +
         (netMetering
-          ? `Net metering: surplus solar is sent to Meralco and credited at ₱${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? 'date not set'}), not the full rate; credits only reduce the bill. Needs Meralco's net-metering approval and a bidirectional meter.`
+          ? `Net metering: surplus solar is sent to ${du} and credited at ₱${(i.assumptions.exportCreditPhpPerKwh ?? 0).toFixed(2)}/kWh (blended generation cost, ${i.assumptions.exportCreditDate ?? 'date not set'}), not the full rate; credits only reduce the bill. Needs ${duPossessive} net-metering approval and a bidirectional meter.`
           : 'Zero export: savings count only energy used on site, no net metering.'),
       ...(sel.batteryCount > 0 && sel.brownout
         ? [
@@ -580,7 +589,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
         : []),
       ...(shownNearZero
         ? [
-            `Near-zero bill: sized so the energy charges are cancelled ${shownNearZero.basis === 'year-with-banked-credits' ? 'over the year, with net-metering credits banked from the sunny months for the rainy months' : 'even on an average rainy-season day (sun 20% lower), with the battery covering the night'}. Meralco's fixed charges (₱${shownNearZero.fixedChargesPhp.toFixed(2)}/month as of ${shownNearZero.fixedChargesDate}) always remain while connected to Meralco; several cloudy days in a row or higher use add to the bill.`,
+            `Near-zero bill: sized so the energy charges are cancelled ${shownNearZero.basis === 'year-with-banked-credits' ? 'over the year, with net-metering credits banked from the sunny months for the rainy months' : 'even on an average rainy-season day (sun 20% lower), with the battery covering the night'}. ${capFirst(duPossessive)} fixed charges (₱${shownNearZero.fixedChargesPhp.toFixed(2)}/month as of ${shownNearZero.fixedChargesDate}) always remain while connected to ${du}; several cloudy days in a row or higher use add to the bill.`,
           ]
         : []),
       ...(loanPlans.length
@@ -601,7 +610,7 @@ export function buildQuoteDocument(i: QuoteDocInput): QuoteDocument {
   // Client copy with the total only (6 Dec 2026): what the total covers, described line by line, no amounts.
   return {
     ...doc,
-    scope: scopeOfWork({ price: doc.price, system: doc.system, equipment: doc.equipment, netMetering, included: cp?.included }),
+    scope: scopeOfWork({ price: doc.price, system: doc.system, equipment: doc.equipment, netMetering, included: cp?.included, utility: du }),
     taxLine: totalTaxLine(doc.price, cp?.taxNote ?? null),
   };
 }

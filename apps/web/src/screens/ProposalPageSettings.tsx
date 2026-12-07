@@ -82,7 +82,7 @@ export function ProposalPageSettingsForm({
     <details className="pp-settings">
       <summary>Client page numbers (bill, net metering, financing)</summary>
       {!ready && <div className="banner warn">Paste migration48_proposal_page.sql in Supabase to keep company defaults and service terms. The link still works with the defaults below.</div>}
-      <p className="small muted">The client sees every one of these in the assumptions list. Fixed charges: read them off the client's Meralco bill.</p>
+      <p className="small muted">The client sees every one of these in the assumptions list. Fixed charges: read them off the client's electric bill.</p>
       <div className="row">
         {num('Fixed charges', value.fixedChargesPhp, (x) => set('fixedChargesPhp', x), { unit: '₱/month' })}
         {num('Rate rise', Math.round(value.escalation * 1000) / 10, (x) => set('escalation', x / 100), { step: 0.5, unit: '%/yr' })}

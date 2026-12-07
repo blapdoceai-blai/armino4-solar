@@ -29,7 +29,7 @@ export interface QuickAnswer {
 export const INSTALLER_ANSWERS: QuickAnswer[] = [
   {
     q: 'How do I start a design for a new client?',
-    a: "Open Clients and add the client. Add their Meralco bills (or the appliance list for a new house), then their roof, wall or carport surfaces on Site survey or Project & assumptions. Sizing then shows the Good, Better and Best options, plus Near-zero bill (only the Meralco fixed charges left) when the roof fits it.",
+    a: "Open Clients and add the client. Add their electric bills (Meralco, another utility or a cooperative; or the appliance list for a new house), then their roof, wall or carport surfaces on Site survey or Project & assumptions. Sizing then shows the Good, Better and Best options, plus Near-zero bill (only the Meralco fixed charges left) when the roof fits it.",
   },
   {
     q: 'What do the red safety checks mean?',

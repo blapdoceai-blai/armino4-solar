@@ -84,7 +84,7 @@ export const PRIVACY: LegalDoc = {
             'Name, contact number, email and the address of the house or building.',
             'Electricity bills: monthly kWh, amounts, rates, and photos of the bill, which can show the account number and service address.',
             'Site survey: roof measurements, panel board and meter details, and photos of the site.',
-            'Designs, purchasing lists, quotes, permit and Meralco paperwork, installation records and photos, warranties, maintenance and service tickets.',
+            'Designs, purchasing lists, quotes, permit and utility (net-metering) paperwork, installation records and photos, warranties, maintenance and service tickets.',
           ],
         },
         "From clients themselves, when they use the proposal link or client page the installer sends them:",

@@ -3,15 +3,15 @@
 import { howToPayAnswer } from '../plan-payments';
 
 export const STEPS = [
-  { title: 'Upload the Meralco bill', text: 'Take a photo of the bill. The app reads the kWh, the rate and the 12-month history, and you can correct any number.' },
+  { title: 'Upload the electric bill', text: 'Take a photo of the bill from Meralco, any other utility or your electric cooperative. The app reads the kWh, the rate and the 12-month history, and you can correct any number.' },
   { title: 'Add the roof', text: 'Enter each roof, wall or carport surface with its size, tilt and direction. The app fits panels and strings them.' },
-  { title: 'Get four options', text: 'Good, Better and Best systems with savings, payback and brownout backup hours, plus a Near-zero bill option that leaves only the Meralco fixed charges when the roof fits it. Each passes the safety checks.' },
+  { title: 'Get four options', text: 'Good, Better and Best systems with savings, payback and brownout backup hours, plus a Near-zero bill option that leaves only the utility’s fixed charges when the roof fits it. Each passes the safety checks.' },
   { title: 'Send the quote', text: 'A quote PDF with your logo, or a link the client opens on their phone, signs and pays the deposit on.' },
-  { title: 'Install and hand over', text: 'Permits, Meralco net metering, the install checklist, commissioning tests, warranties and a portal for your client.' },
+  { title: 'Install and hand over', text: 'Permits, net metering with Meralco or your local utility, the install checklist, commissioning tests, warranties and a portal for your client.' },
 ];
 
 export const FEATURES = [
-  { icon: '🧾', title: 'Bill reading', text: 'Photo of the Meralco bill to monthly kWh and rate, with every assumption shown and editable.' },
+  { icon: '🧾', title: 'Bill reading', text: 'Photo of the Meralco, utility or cooperative bill to monthly kWh and rate, with every assumption shown and editable.' },
   { icon: '📐', title: 'Sizing from the bill', text: 'Panel count, inverter and battery sized to the bill and the roof, with MPPT strings worked out for you.' },
   { icon: '✅', title: 'Safety checks', text: 'Cold Voc, MPPT window, current per MPPT, DC/AC ratio, phase, battery voltage and compatibility.' },
   { icon: '🔋', title: 'Equipment picks', text: 'Recommends the best panel, inverter and battery from your catalog, Tier 1 first. Override any pick.' },
@@ -19,7 +19,7 @@ export const FEATURES = [
   { icon: '📄', title: 'Quote PDF', text: 'Your logo, up to four options, savings, payback, financing and ways to pay, on A4.' },
   { icon: '✍️', title: 'Proposal link', text: 'Your client compares options on their phone, signs on screen and pays the deposit by GCash, Maya or card.' },
   { icon: '📑', title: 'Permit drawings', text: 'Single-line, string wiring, battery, earthing and layout sheets, ready for your PEE to review and seal.' },
-  { icon: '🏛️', title: 'Permits and Meralco', text: 'Track the electrical permit, CFEI and the Meralco net-metering application for each client.' },
+  { icon: '🏛️', title: 'Permits and net metering', text: 'Track the electrical permit, CFEI and the net-metering application with Meralco or the local utility for each client.' },
   { icon: '🛠️', title: 'Installation', text: 'Schedule, stage checklists, site photos and string tests compared against the design, with an A4 report.' },
   { icon: '🛡️', title: 'After-sales', text: 'Warranties from the commissioning date, maintenance visits and service tickets in one record.' },
   { icon: '📱', title: 'Client portal', text: 'Each client gets a link to their system, warranties and maintenance, and can report a problem with photos.' },

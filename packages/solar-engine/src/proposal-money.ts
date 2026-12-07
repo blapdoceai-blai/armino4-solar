@@ -356,15 +356,16 @@ const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
 const peso = (x: number) => '₱' + x.toLocaleString('en-PH', { maximumFractionDigits: 2 });
 
 /** Doc 08 §11: plain-language list of what the money numbers rest on. */
-export function moneyAssumptionLines(m: MoneyStory, extra: { rateDate?: string; exportCreditDate?: string } = {}): string[] {
+export function moneyAssumptionLines(m: MoneyStory, extra: { rateDate?: string; exportCreditDate?: string; utility?: string } = {}): string[] {
   const a = m.assumptions;
+  const du = extra.utility ?? 'Meralco';
   const lines = [
-    `Meralco rate today ${peso(a.ratePhpPerKwh)}/kWh${extra.rateDate ? ` (${extra.rateDate})` : ''}, rising ${pct(a.escalation)} a year (an assumption, not a forecast)`,
+    `${du} rate today ${peso(a.ratePhpPerKwh)}/kWh${extra.rateDate ? ` (${extra.rateDate})` : ''}, rising ${pct(a.escalation)} a year (an assumption, not a forecast)`,
     `Fixed charges that stay on the bill: ${peso(a.fixedChargesPhp)}/month`,
     a.netMetering
-      ? `Net metering: exported solar is credited at ${peso(a.exportCreditPhpPerKwh)}/kWh${extra.exportCreditDate ? ` (${extra.exportCreditDate})` : ''}, Meralco's generation charge, not the full rate. Credits only lower the bill; unused credits carry over and are not paid in cash`
+      ? `Net metering: exported solar is credited at ${peso(a.exportCreditPhpPerKwh)}/kWh${extra.exportCreditDate ? ` (${extra.exportCreditDate})` : ''}, ${du}'s generation charge, not the full rate. Credits only lower the bill; unused credits carry over and are not paid in cash`
       : 'No net metering: solar the house and battery cannot use earns nothing',
-    a.netMetering ? `Net metering approval assumed ${a.netMeteringWaitMonths} months after switch-on; no credits before then. Approval is up to Meralco` : '',
+    a.netMetering ? `Net metering approval assumed ${a.netMeteringWaitMonths} months after switch-on; no credits before then. Approval is up to ${du}` : '',
     `Panels lose ${pct(a.degradation, 1)} of their output each year`,
     `Analysis period ${a.years} years`,
     m.batteryReplacement ? `Battery replaced once, in year ${m.batteryReplacement.year}, at about ${peso(m.batteryReplacement.costPhp)}` : 'No battery replacement counted in the cost per kWh',

@@ -85,7 +85,7 @@ export function PricingFields({ p, set, disabled, perQuote }: { p: PricingTerms;
         <Num label="Installation labour" value={p.laborPerKwpPhp} onChange={(v) => u({ laborPerKwpPhp: v })} unit="₱/kWp" step={500} disabled={disabled} />
         <Php label="PEE plans, signing & sealing" value={p.peePlansPhp} onChange={(v) => u({ peePlansPhp: v })} disabled={disabled} />
         <Php label="LGU electrical permit + CFEI" value={p.lguPermitCfeiPhp} onChange={(v) => u({ lguPermitCfeiPhp: v })} disabled={disabled} />
-        <Php label="Meralco net-metering processing" value={p.meralcoNmPhp} onChange={(v) => u({ meralcoNmPhp: v })} disabled={disabled} />
+        <Php label="Net-metering processing (Meralco or the utility)" value={p.meralcoNmPhp} onChange={(v) => u({ meralcoNmPhp: v })} disabled={disabled} />
         <Php label="Hauling, delivery, scaffolding" value={p.haulingPhp} onChange={(v) => u({ haulingPhp: v })} disabled={disabled} />
         {!perQuote &&
           MOBILIZATION_TIERS.map((m) => (

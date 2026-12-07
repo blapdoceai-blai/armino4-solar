@@ -39,7 +39,7 @@ export function Landing() {
           <div className="lp-wrap lp-hero-grid">
             <div>
               <p className="lp-eyebrow">For Philippine solar installers</p>
-              <h1>From Meralco bill to signed quote, in one app.</h1>
+              <h1>From electric bill to signed quote, in one app.</h1>
               <p className="lp-lead">
                 Read the bill, size the system, run the safety checks, price it from your suppliers and send a quote your client can sign on their phone. Then track
                 permits, installation and after-sales in the same place.
@@ -55,7 +55,7 @@ export function Landing() {
               <p className="lp-fine">{payLaterLine()}</p>
             </div>
             <figure className="lp-shot lp-hero-shot">
-              <img src="/landing/sizing.jpg" width="1280" height="900" alt="Sizing screen with three system options built from a Meralco bill" />
+              <img src="/landing/sizing.jpg" width="1280" height="900" alt="Sizing screen with three system options built from an electric bill" />
             </figure>
           </div>
           <div className="lp-wrap">
@@ -67,10 +67,10 @@ export function Landing() {
                 <b>PEC</b> Philippine Electrical Code wire and breaker sizes
               </li>
               <li>
-                <b>230 V</b> Single-phase Meralco homes, three-phase when needed
+                <b>230 V</b> Single-phase homes on Meralco, other utilities or co-ops; three-phase when needed
               </li>
               <li>
-                <b>Net metering</b> Meralco application tracked per client
+                <b>Net metering</b> Application tracked per client, Meralco or your local utility
               </li>
             </ul>
           </div>

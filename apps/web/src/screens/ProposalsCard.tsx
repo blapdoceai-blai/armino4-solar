@@ -120,7 +120,7 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
     <section className="card">
       <h2>Online proposal link</h2>
       <p className="muted small">
-        The client opens the link on a phone, sees what Meralco would cost against owning the system, the savings before and after net metering and a day with the system, compares Good, Better and Best at the quoted prices, accepts one, signs on screen and pays the deposit. No
+        The client opens the link on a phone, sees what the electric bill would cost against owning the system, the savings before and after net metering and a day with the system, compares Good, Better and Best at the quoted prices, accepts one, signs on screen and pays the deposit. No
         sign-in for the client. Prices are frozen as quoted; the link ends on the quote's valid-until date.
       </p>
 

@@ -8,6 +8,7 @@
  * (PEC 2017 Art. 6.90, Billy 2026-11-30), wire sizes in THHN / PV1-F mm², and the safety checks.
  * Every sheet carries the PEE seal box and the disclaimer (project instructions, rule 3).
  */
+import { utilityShort } from '../utilities.js';
 import { backupLoadKwOf } from '../backup.js';
 import { acProtection, batteryProtection, egcMm2, stringFuseA } from '../bom-builder.js';
 
@@ -165,6 +166,8 @@ interface Ctx {
   three: boolean;
   summary: string;
   total: number;
+  /** The client's utility, short name (2026-12-07; Meralco when not set). */
+  du: string;
 }
 
 function context(i: DrawingSetInput): Ctx {
@@ -178,7 +181,7 @@ function context(i: DrawingSetInput): Ctx {
     `Hybrid solar PV${hasBattery ? ' + battery' : ''} · ${o.production.panels} × ${panelLabel(i.panel)} (${n1(kWp)} kWp) · ${o.inverter.model}` +
     (hasBattery ? ` · ${o.batteryCount} × ${i.battery!.model}` : '') +
     ` · ${three ? 'three-phase 400 V' : 'single-phase 230 V'}`;
-  return { i, runs: { ...DEFAULT_RUNS, ...i.runs }, strings, blocking, hasBattery, three, summary, total: SHEET_TITLES.length };
+  return { i, runs: { ...DEFAULT_RUNS, ...i.runs }, strings, blocking, hasBattery, three, summary, total: SHEET_TITLES.length, du: utilityShort(o.assumptions) };
 }
 
 /** Drawing area (left of the notes column, above the title block). */
@@ -372,7 +375,7 @@ function sheetGeneral(c: Ctx): string {
     'Equipment grounding conductors per PEC Table 2.50.6.13. The inverter is transformerless: do not earth PV+ or PV−.',
     'Single system earth: all electrodes bonded to the existing service electrode (E-6). Target < 5 Ω.',
     'Label every panel board "DUAL POWER SOURCE" with a breaker schedule; label DC boxes "PV DC — live in daylight".',
-    'Interconnection with Meralco (net-metering or zero-export) per the DU application; no export until approved.',
+    `Interconnection with ${c.du} (net-metering or zero-export) per the DU application; no export until approved.`,
     'Roof, wall and carport structures checked by a licensed civil/structural engineer for dead load and typhoon wind uplift (NSCP 2015).',
     'Field-verify all lengths, roof dimensions, shading and the existing main breaker and busbar ratings before installation.',
   ], { numbered: true });
@@ -726,13 +729,13 @@ function sheetAc(c: Ctx): string {
   const cond = c.three ? `${mm2(ac.mm2)} 3L+N + ${mm2(egc)} G` : `${mm2(ac.mm2)} L+N + ${mm2(egc)} G`;
   const backupA = (backupLoadKwOf(o.assumptions) * 1000) / (c.three ? Math.sqrt(3) * 400 : 230);
   const rccbA = [25, 40, 63, 80, 100].find((x) => x >= ac.breakerA) ?? 100;
-  const s = frame(c, 4, `Meralco → main panel → inverter GRID port · inverter BACK-UP port → changeover → essential-loads panel · every run = ${c.three ? '3L + N + PE' : 'L + N + PE'}`);
+  const s = frame(c, 4, `${c.du} → main panel → inverter GRID port · inverter BACK-UP port → changeover → essential-loads panel · every run = ${c.three ? '3L + N + PE' : 'L + N + PE'}`);
   const W = { stroke: COLORS.ac, width: 0.55 };
 
   // Utility side
-  s.box(AREA.x, AREA.y + 12, 26, 13, ['Meralco', 'service drop', c.three ? '400/230 V 3-ph' : '230 V 1-ph'], { fill: '#eee' }, 1.9);
+  s.box(AREA.x, AREA.y + 12, 26, 13, [c.du, 'service drop', c.three ? '400/230 V 3-ph' : '230 V 1-ph'], { fill: '#eee' }, 1.9);
   s.line(AREA.x + 13, AREA.y + 25, AREA.x + 13, AREA.y + 40, W);
-  s.box(AREA.x, AREA.y + 40, 26, 11, ['kWh meter', 'Meralco (net / bi-dir.)'], { fill: '#eee' }, 1.9);
+  s.box(AREA.x, AREA.y + 40, 26, 11, ['kWh meter', `${c.du} (net / bi-dir.)`], { fill: '#eee' }, 1.9);
   s.line(AREA.x + 13, AREA.y + 51, AREA.x + 13, AREA.y + 70, W);
   s.circle(AREA.x + 13, AREA.y + 62, 2, { stroke: COLORS.comms });
   s.text(AREA.x + 16, AREA.y + 62.6, 'CT', { size: 1.8, fill: COLORS.comms });
@@ -803,7 +806,7 @@ function sheetAc(c: Ctx): string {
     `Inverter max AC current ${n1(ac.currentA)} A (larger of output and grid input) × 1.25 = ${n1(ac.needA)} A → ${poles} MCB ${ac.breakerA} A, curve C, 10 kA.`,
     `THHN ${mm2(ac.mm2)} = ${ac.wireA} A at 75 °C ≥ ${n1(ac.needA)} A ✓.`,
     `EGC ${mm2(egc)} for a ${ac.breakerA} A OCPD (PEC Table 2.50.6.13).`,
-    'Changeover is break-before-make, so the inverter output can never be paralleled with Meralco.',
+    `Changeover is break-before-make, so the inverter output can never be paralleled with ${c.du}.`,
   ]);
   y = notes(s, y, 'Hold points', [
     'Backup neutral earthing: in outage mode the inverter opens grid L and N. Confirm it bonds N–PE inside; if not, fit the external N–PE relay so the 30 mA RCCB can trip.',
@@ -811,7 +814,7 @@ function sheetAc(c: Ctx): string {
     ...(ac.passThroughA ? [`Whole-house pass-through (${ac.passThroughA} A): if the whole house runs through the inverter, size the feed to the main breaker instead.`] : []),
     ...(grid75 ? [`Grid draw ${n1(ac.currentA)} A exceeds ${ac.breakerA} A: limit grid charging in the inverter settings.`] : []),
   ], { numbered: true, highlight: true });
-  notes(s, y, 'Labels', ['All panels "DUAL POWER SOURCE" with a breaker schedule (PEC).', 'Apply to Meralco for net-metering or zero-export before energising export.']);
+  notes(s, y, 'Labels', ['All panels "DUAL POWER SOURCE" with a breaker schedule (PEC).', `Apply to ${c.du} for net-metering or zero-export before energising export.`]);
   return wrapSvg(s);
 }
 
@@ -878,7 +881,7 @@ function sheetEarthing(c: Ctx): string {
 
   notes(s, NOTES.y, 'Rules', [
     'Target < 5 Ω, measured with a 3-pole tester in the dry season. If higher, add a rod or enhancement compound.',
-    'One system only. Any extra rod (e.g. a carport footing) bonds to this same system and to the existing Meralco service electrode.',
+    `One system only. Any extra rod (e.g. a carport footing) bonds to this same system and to the existing ${c.du} service electrode.`,
     'Do NOT earth PV+ or PV−. The inverter is transformerless, so only frames and enclosures are earthed.',
     'Bond every rail run with a lug, and every panel with bonding clips under the clamps (anodizing blocks contact).',
     'SPD earth leads < 0.5 m and straight.',

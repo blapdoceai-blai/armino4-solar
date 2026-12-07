@@ -77,15 +77,19 @@ describe('retake prompts from the reader', () => {
   it('asks for the chart when the history was not found (e.g. only page 2 was photographed)', () => {
     const r = retakePrompts({ ...good, consumption_history: [] });
     expect(r).toHaveLength(2);
-    expect(r[0]).toMatch(/12-month history chart was not found/);
+    expect(r[0]).toMatch(/12-month history was not found/);
     expect(r[1]).toMatch(/Chart labels are rounded/);
   });
-  it('asks for kWh, amount and period when missing, and says when it is not a Meralco bill', () => {
+  it('asks for kWh, amount and period when missing, and says when it is not an electric bill', () => {
     const r = retakePrompts({ ...good, kwh_consumed: null, current_charges_php: null, total_amount_due_php: null, billing_period_end: null, billing_period_start: null });
     expect(r.join(' ')).toMatch(/billing period/);
     expect(r.join(' ')).toMatch(/Actual Consumption/);
     expect(r.join(' ')).toMatch(/amount was not found/);
-    expect(retakePrompts({ ...good, is_meralco_bill: false })[0]).toMatch(/does not look like a Meralco bill/);
+    expect(retakePrompts({ ...good, is_electric_bill: false })[0]).toMatch(/does not look like an electric bill/);
+    // Bills read before 2026-12-07 carry is_meralco_bill only.
+    expect(retakePrompts({ kwh_consumed: 1, current_charges_php: 1, billing_period_end: '2026-11-01', consumption_history: [], is_meralco_bill: false })[0]).toMatch(/electric bill/);
+    // A cooperative bill is an electric bill: no "not a bill" prompt.
+    expect(retakePrompts({ ...good, is_meralco_bill: undefined, is_electric_bill: true, utility_name: 'CEBECO II' }).join(' ')).not.toMatch(/does not look like/);
   });
 });
 

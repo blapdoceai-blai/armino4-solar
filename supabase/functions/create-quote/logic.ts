@@ -279,6 +279,9 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
     monthlyUseKwh: n(consumption?.monthlyKwh),
     monthlyBillPhp: n(consumption?.monthlyPhp),
     assumptions: {
+      // The client's utility (2026-12-07); designs saved before it have none and stay Meralco.
+      ...(typeof a.utilityId === 'string' && a.utilityId ? { utilityId: a.utilityId.slice(0, 40) } : {}),
+      ...(typeof a.utilityName === 'string' && a.utilityName.trim() ? { utilityName: a.utilityName.trim().slice(0, 80) } : {}),
       ratePhpPerKwh: n(a.ratePhpPerKwh),
       rateDate: String(a.rateDate ?? ''),
       peakSunHours: n(a.peakSunHours),

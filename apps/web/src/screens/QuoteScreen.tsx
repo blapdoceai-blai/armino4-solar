@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { paybackYears } from '@armino4/solar-engine';
+import { paybackYears, utilityShort } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { unpricedMainItems } from '../equipment';
 import { peso, peso2, pct } from '../format';
@@ -260,6 +260,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
           selectOption={(label) => set((s) => ({ ...s, selectedOption: label as typeof s.selectedOption }))}
           quotes={quotes}
           exportCreditPhpPerKwh={p.assumptions.exportCreditPhpPerKwh}
+          utility={utilityShort(p.assumptions)}
           gotoSizing={() => goto('sizing')}
           gotoCompany={cloud?.isOwner ? () => goto('company') : undefined}
         />

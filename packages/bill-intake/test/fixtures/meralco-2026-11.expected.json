@@ -1,6 +1,7 @@
 {
   "_note": "Hand-read from a real 2-page Meralco bill (billing period 22 Oct – 21 Nov 2026). Name, account number and address redacted; the photos are NOT in the repo.",
-  "is_meralco_bill": true,
+  "is_electric_bill": true,
+  "utility_name": "Meralco",
   "account_number": "REDACTED",
   "customer_name": "REDACTED",
   "service_address": "REDACTED, Quezon City",
@@ -10,6 +11,7 @@
   "current_charges_php": 26339.98,
   "total_amount_due_php": 26339.98,
   "generation_charge_php_per_kwh": 10.6349,
+  "fixed_charges_php": null,
   "printed_rate_php_per_kwh": 16.82,
   "average_monthly_kwh_12m": 1200,
   "consumption_history": [

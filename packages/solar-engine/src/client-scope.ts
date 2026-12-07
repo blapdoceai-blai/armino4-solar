@@ -23,6 +23,8 @@ export interface ScopeInput {
   equipment?: { section: string; items: { description: string; qty: number }[] }[];
   /** False: zero export (no net metering in the price). */
   netMetering?: boolean;
+  /** The client's utility, short name (2026-12-07); missing = Meralco. */
+  utility?: string;
   /** "Included" lines of a turnkey quote (Design & engineering, Monitoring setup, …). */
   included?: { label: string; value: string }[];
 }
@@ -83,7 +85,7 @@ export function scopeOfWork(i: ScopeInput): ScopeLine[] {
     out.push({
       title: 'Net metering service',
       detail:
-        'Electrical plans signed and sealed by a licensed PEE, LGU electrical permit and CFEI, Meralco net-metering application, and follow-up until the bidirectional meter is installed.',
+        `Electrical plans signed and sealed by a licensed PEE, LGU electrical permit and CFEI, ${i.utility ?? 'Meralco'} net-metering application, and follow-up until the bidirectional meter is installed.`,
     });
   else if (has(/permit/i))
     out.push({

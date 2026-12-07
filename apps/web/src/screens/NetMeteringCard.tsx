@@ -1,3 +1,4 @@
+import { isMeralco, utilityShort } from '@armino4/solar-engine';
 import { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
@@ -49,6 +50,16 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
   const [err, setErr] = useState<string | null>(null);
   const [open, setOpen] = useState(false);
   const exportMode = p.assumptions.exportMode === 'net-metering' ? 'net-metering' : 'zero';
+  const du = utilityShort(p.assumptions);
+  const meralco = isMeralco(p.assumptions);
+  // Another utility or cooperative (2026-12-07): same ERC rules, its own forms.
+  const otherDu = !meralco && (
+    <div className="banner warn" role="status">
+      The client's utility is {du}. This pack follows Meralco's June 2026 forms. {du} uses the same ERC net-metering rules (up to 100 kW, exports credited at its
+      generation cost) but its own application form and checklist: get them from {du}, then copy the entries from sheets NM-2 and NM-3, which are filled in from
+      this design. The NM-4 authorization letter is addressed to Meralco; edit the addressee before printing or use {du}'s own form.
+    </div>
+  );
   const d = drawingInfo(p);
 
   useEffect(() => {
@@ -98,12 +109,12 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
     return (
       <section className="card">
         <div className="row-between">
-          <h3>Meralco net-metering pack</h3>
+          <h3>{meralco ? 'Meralco net-metering pack' : 'Net-metering pack (Meralco forms)'}</h3>
           <button className="ghost small" onClick={() => setOpen(true)}>
             Show
           </button>
         </div>
-        <small>This design is zero export, so Meralco needs only the own-use notification. Set Export to net metering in Project &amp; assumptions if the client wants export credits.</small>
+        <small>This design is zero export, so {du} needs only the own-use notification. Set Export to net metering in Project &amp; assumptions if the client wants export credits.</small>
       </section>
     );
 
@@ -153,7 +164,7 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
   return (
     <section className="card">
       <div className="row-between">
-        <h3>Meralco net-metering pack</h3>
+        <h3>{meralco ? 'Meralco net-metering pack' : 'Net-metering pack (Meralco forms)'}</h3>
         <div className="row">
           <button className="ghost small" disabled={!form} onClick={() => void print()} title="A4: checklist, form data, technical summary, authorization letter">
             Print pack
@@ -166,6 +177,7 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
         </div>
       </div>
       {err && <div className="banner fail">{err}</div>}
+      {otherDu}
       <small>
         Fills Meralco’s Net Metering Application Form for Solar PV Systems ({MERALCO_NM_FORMS[0].version}) from this client and the {v.option.label} design:{' '}
         {sys.panel.count} × {sys.panel.brand} {sys.panel.model} = {sys.panel.kWp} kWp, {sys.inverter.brand} {sys.inverter.model} {sys.inverter.totalAcKw} kW

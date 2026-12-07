@@ -3,6 +3,7 @@
  * option, as plain JSON (stored frozen in proposals.content). Runs the hourly model (§4) and the
  * formulas (§3) with the design's own assumptions plus the installer's proposal settings (§2).
  */
+import { utilityShort } from './utilities.js';
 import { dayCaption, hourlyModel, LOAD_PROFILE_NAMES, SEASONS, type HourlyArray, type LoadProfileKind, type Season } from './hourly.js';
 import {
   DEFAULT_MONEY_ASSUMPTIONS,
@@ -119,6 +120,9 @@ export interface ProposalStoryInput {
   batteryPricePhp?: number;
   startDate: string;
   assumptions: {
+    /** The client's utility (2026-12-07); missing = Meralco. */
+    utilityId?: string;
+    utilityName?: string;
     ratePhpPerKwh: number;
     rateDate?: string;
     peakSunHours: number;
@@ -166,6 +170,8 @@ export interface StoryDay {
 export interface ProposalStory {
   version: 1;
   settings: ProposalSettings;
+  /** The client's utility, short name ("Meralco", "Davao Light"). Absent on links made before 2026-12-07 (Meralco). */
+  utility?: string;
   ratePhpPerKwh: number;
   exportCreditPhpPerKwh: number;
   billTodayPhp: number;
@@ -295,7 +301,7 @@ export function proposalStory(p: ProposalStoryInput): ProposalStory {
     p.batteryKwh > 0
       ? `Battery: ${Math.round((hourlyA.batteryDoD) * 100)}% of its capacity is usable, ${Math.round(hourlyA.chargeEfficiency * 100)}% charging efficiency`
       : '',
-    ...moneyAssumptionLines(m, { rateDate: a.rateDate, exportCreditDate: a.exportCreditDate }),
+    ...moneyAssumptionLines(m, { rateDate: a.rateDate, exportCreditDate: a.exportCreditDate, utility: utilityShort(a) }),
     s.financing
       ? `Financing example: ${Math.round(s.financing.downPct * 100)}% down, ${s.financing.months} months at ${r2(s.financing.annualRate * 100)}% a year. Subject to the lender's approval`
       : '',
@@ -304,6 +310,7 @@ export function proposalStory(p: ProposalStoryInput): ProposalStory {
   return {
     version: 1,
     settings: s,
+    utility: utilityShort(a),
     ratePhpPerKwh: r2(a.ratePhpPerKwh),
     exportCreditPhpPerKwh: r2(exportCredit),
     billTodayPhp: Math.round(billToday),

@@ -41,6 +41,8 @@ export interface Requirement {
 
 export interface PermitContext {
   exportMode: 'zero' | 'net-metering';
+  /** The client's utility, short name (2026-12-07). Missing or 'Meralco': steps as written. */
+  utility?: string;
   /** A carport or other new structure is part of the design. */
   hasCarport: boolean;
 }
@@ -297,8 +299,36 @@ export function addWorkingDays(dateIso: string, days: number): string {
   return iso(d);
 }
 
+/**
+ * The steps are written from Meralco's pages. For another utility or an electric cooperative (2026-12-07) the
+ * same ERC net-metering and DOE own-use rules apply, but the forms, offices and contacts are the utility's own:
+ * the steps name that utility, Meralco-only contacts are dropped, and a note says to confirm with it.
+ */
+export function stepForUtility(def: StepDef, utility: string | undefined): StepDef {
+  if (!utility || utility === 'Meralco' || !/Meralco/.test(JSON.stringify({ ...def, applies: undefined }) + def.applies({ exportMode: 'net-metering', hasCarport: false }).why + def.applies({ exportMode: 'zero', hasCarport: false }).why))
+    return def;
+  const r = (t: string) => t.replace(/Meralco’s|Meralco's/g, `${utility}’s`).replace(/Meralco/g, utility);
+  const meralcoOnly = (t?: string) => !!t && /meralco\.com|Business Center|June 2026|10 digits/i.test(t);
+  return {
+    ...def,
+    title: r(def.title),
+    office: r(def.office),
+    applies: (ctx) => {
+      const a = def.applies(ctx);
+      return { ...a, why: r(a.why) };
+    },
+    requirements: def.requirements.map((q) => ({ ...q, label: r(q.label), hint: meralcoOnly(q.hint) ? undefined : q.hint && r(q.hint) })),
+    deadline: def.deadline && { ...def.deadline, whenLate: r(def.deadline.whenLate) },
+    notes: [
+      ...(def.notes ?? []).filter((n) => !meralcoOnly(n)).map(r),
+      `${utility} follows the same ERC and DOE rules, but uses its own forms and may ask for other papers or take longer. Ask ${utility} for its current checklist before filing.`,
+    ],
+    source: `${def.source} (Meralco’s process; confirm with ${utility})`,
+  };
+}
+
 export function permitView(ctx: PermitContext, records: StepRecord[], docs: FiledDoc[], today: string): StepView[] {
-  return PERMIT_STEPS.map((def) => {
+  return PERMIT_STEPS.map((d) => stepForUtility(d, ctx.utility)).map((def) => {
     const { applies, why } = def.applies(ctx);
     const record = records.find((r) => r.code === def.code) ?? null;
     const status: PermitStatus = record?.status ?? (applies === 'not_needed' ? 'not_needed' : 'not_started');
@@ -340,7 +370,8 @@ export function safeFileName(name: string): string {
 const esc = (s: string) => s.replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[ch]!);
 
 /** A printable A4 permit checklist for one client (white background, page numbers via the print footer). */
-export function permitChecklistHtml(view: StepView[], info: { clientName: string; siteAddress: string; companyName?: string; today: string; exportMode: PermitContext['exportMode'] }): string {
+export function permitChecklistHtml(view: StepView[], info: { clientName: string; siteAddress: string; companyName?: string; today: string; exportMode: PermitContext['exportMode']; utility?: string }): string {
+  const du = info.utility || 'Meralco';
   const s = permitSummary(view);
   const rows = view
     .map((v, i) => {
@@ -375,9 +406,9 @@ h1 { font-size: 15pt; margin: 0 0 2px; } h3 { font-size: 11pt; margin: 0 0 2px; 
 .step.nn { color: #777; } .st { float: right; font-weight: 600; font-size: 9.5pt; }
 .foot { margin-top: 10px; font-size: 8.5pt; color: #444; border-top: 1px solid #bbb; padding-top: 6px; }
 </style></head><body>
-<h1>Permit and Meralco checklist</h1>
+<h1>Permit and ${esc(du)} checklist</h1>
 <p><strong>${esc(info.clientName || 'Client')}</strong>${info.siteAddress ? ` · ${esc(info.siteAddress)}` : ''}${info.companyName ? ` · ${esc(info.companyName)}` : ''}</p>
-<p class="muted">Printed ${info.today}. ${info.exportMode === 'net-metering' ? 'Net metering (exports to Meralco).' : 'Zero export (no export to Meralco).'} ${s.done} of ${s.needed} steps done.</p>
+<p class="muted">Printed ${info.today}. ${info.exportMode === 'net-metering' ? `Net metering (exports to ${esc(du)}).` : `Zero export (no export to ${esc(du)}).`} ${s.done} of ${s.needed} steps done.</p>
 ${rows}
 <p class="foot">Requirements checked on ${PERMIT_RULES_CHECKED} against doc 05, Meralco's net-metering and DER pages, JMC No. 001 s. 2026 and the DOE advisory of 30 Mar 2026. Rules change: verify with the LGU and Meralco for each job. Deadlines count Monday to Friday only; holidays move them later. Prepared for review — must be signed and sealed by a licensed PEE before permit submission.</p>
 </body></html>`;
