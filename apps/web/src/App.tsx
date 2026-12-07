@@ -27,6 +27,7 @@ import { billSizing } from './cloud/bills';
 import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { PaymentsScreen } from './screens/PaymentsScreen';
+import { InstallersScreen } from './screens/InstallersScreen';
 import { isTeam } from './cloud/feedback';
 import { SuppliersScreen } from './screens/SuppliersScreen';
 import { SalesScreen } from './screens/SalesScreen';
@@ -38,7 +39,7 @@ import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 
-type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'suppliers' | 'sales' | 'jobcost';
+type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'suppliers' | 'sales' | 'jobcost';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
 const PRICED_TABS = new Set<Tab>(['setup', 'sizing', 'bom', 'quote', 'suppliers', 'jobcost', 'sales']);
 const TABS: { id: Tab; name: string }[] = [
@@ -59,6 +60,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'suppliers', name: 'Suppliers' },
   { id: 'billing', name: 'Plan & billing' },
   { id: 'payments', name: 'Payments' },
+  { id: 'installers', name: 'Installers' },
   { id: 'company', name: 'Company' },
 ];
 
@@ -297,7 +299,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       };
 
   const cloudOnly = (id: Tab) => id === 'survey' || id === 'permits' || id === 'install' || id === 'aftersales' || id === 'jobcost';
-  const always = (id: Tab) => id === 'start' || id === 'clients' || id === 'company' || id === 'billing' || id === 'payments' || id === 'suppliers' || id === 'sales';
+  const always = (id: Tab) => id === 'start' || id === 'clients' || id === 'company' || id === 'billing' || id === 'payments' || id === 'installers' || id === 'suppliers' || id === 'sales';
   // Sales dashboard: owners and sales only (the server refuses everyone else too).
   const canSeeSales = !!cloud && ['owner', 'sales'].includes(cloud.profile.role);
   const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id)))
@@ -305,6 +307,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     .filter((t) => t.id !== 'sales' || canSeeSales)
     // Payments: the ARMINO4 team only (platform admins), to confirm GCash / bank payments.
     .filter((t) => t.id !== 'payments' || armino4Team)
+    // Installers: the ARMINO4 team only, counts per installer company (no client details).
+    .filter((t) => t.id !== 'installers' || armino4Team)
     .filter((t) => t.id !== 'start' || tab === 'start' || showGuideTab(isOwner, steps, choices))
     // Job costing: costs and margins are internal (owner, engineer, sales); crew and clients never see it.
     .filter((t) => t.id !== 'jobcost' || canEdit)
@@ -458,6 +462,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           </>
         )}
         {view === 'payments' && cloud && armino4Team && <PaymentsScreen db={cloud.db} />}
+        {view === 'installers' && cloud && armino4Team && <InstallersScreen db={cloud.db} />}
         {view === 'billing' && cloud && (
           <BillingScreen db={cloud.db} companyId={cloud.profile.companyId} isOwner={cloud.profile.role === 'owner'} returned={billingReturn} />
         )}
