@@ -592,7 +592,10 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {cloud
           ? 'Designs are sized again on the server when you save; the saved checks are the ones that count for the quote.'
           : 'Local preview: saved on this device only.'}{' '}
-        {isCrew ? '' : priceSourcesText()} Designs are for review and must be checked by a licensed PEE.
+        {isCrew ? '' : priceSourcesText()} Designs are for review and must be checked by a licensed PEE.{' '}
+        <span className="legal-links">
+          <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
+        </span>
       </footer>
     </div>
   );

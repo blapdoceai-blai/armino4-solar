@@ -225,7 +225,9 @@ function Portal({ token, d, reload }: { token: string; d: PortalData; reload: ()
           {contact ? ` · ${contact}` : ''}
         </p>
         <p>This page is private to you. Anyone with the link can see it, so share it only with your household.</p>
-        <p>Prepared with ARMINO4 Solar Edition.</p>
+        <p className="legal-links">
+          Prepared with ARMINO4 Solar Edition · <a href="/privacy">Privacy Policy</a>
+        </p>
       </footer>
     </div>
   );

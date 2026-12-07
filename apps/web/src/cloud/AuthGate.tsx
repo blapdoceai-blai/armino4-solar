@@ -7,6 +7,7 @@ import { Landing } from '../landing/Landing';
 import { authPage } from '../landing/route';
 import { mySupplier, pendingSupplierToken, rememberSupplierToken, supplierToken, type MySupplier } from './suppliers';
 import { SupplierApp, SupplierRegister } from '../supplier/SupplierApp';
+import { signUpAgreement } from '../legal/agreement';
 
 /** Sign-in, then (first time) start a company. Renders children with the signed-in profile. */
 export function AuthGate({ db, children }: { db: SupabaseClient; children: (profile: Profile, signOut: () => void, refresh: () => Promise<void>) => ReactNode }) {
@@ -110,10 +111,11 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
   const [mode, setMode] = useState<'in' | 'up'>(initialMode);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [agreed, setAgreed] = useState(false);
   const submit = async () => {
     setBusy(true);
     setMsg(null);
-    const r = mode === 'in' ? await db.auth.signInWithPassword({ email, password }) : await db.auth.signUp({ email, password });
+    const r = mode === 'in' ? await db.auth.signInWithPassword({ email, password }) : await db.auth.signUp({ email, password, options: { data: signUpAgreement(new Date()) } });
     setBusy(false);
     if (r.error) setMsg({ ok: false, text: r.error.message });
     else if (mode === 'up' && !r.data.session) setMsg({ ok: true, text: 'Check your email to confirm the account, then sign in.' });
@@ -136,8 +138,24 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
         Password
         <input type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
       </label>
+      {mode === 'up' && (
+        <label className="agree">
+          <input type="checkbox" checked={agreed} onChange={(e) => setAgreed(e.target.checked)} />
+          <span>
+            I agree to the{' '}
+            <a href="/terms" target="_blank" rel="noopener">
+              Terms of Service
+            </a>{' '}
+            and have read the{' '}
+            <a href="/privacy" target="_blank" rel="noopener">
+              Privacy Policy
+            </a>
+            .
+          </span>
+        </label>
+      )}
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
-      <button className="primary" disabled={busy || !email || password.length < 8} onClick={submit}>
+      <button className="primary" disabled={busy || !email || password.length < 8 || (mode === 'up' && !agreed)} onClick={submit}>
         {mode === 'in' ? 'Sign in' : 'Create account'}
       </button>
       <button className="link" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>

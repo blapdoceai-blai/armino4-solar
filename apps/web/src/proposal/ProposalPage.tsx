@@ -173,7 +173,9 @@ export function ProposalPage({ token }: { token: string }) {
           {c.company.address ? ` · ${c.company.address}` : ''}
           {c.company.contact ? ` · ${c.company.contact}` : ''}
         </p>
-        <p>Prepared with ARMINO4 Solar Edition.</p>
+        <p className="legal-links">
+          Prepared with ARMINO4 Solar Edition · <a href="/privacy">Privacy Policy</a>
+        </p>
       </footer>
       {opt.story && data.status !== 'withdrawn' && data.status !== 'expired' && (
         <StickyBar s={opt.story} o={opt} onSave={() => openRequest('save')} onBook={() => openRequest('book')} />
