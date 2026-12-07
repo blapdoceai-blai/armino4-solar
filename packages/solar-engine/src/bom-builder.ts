@@ -54,7 +54,7 @@ export function stringFuseA(panel: PanelSpec): number | null {
 const nextUp = (sizes: number[], min: number) => sizes.find((x) => x >= min - 1e-9) ?? sizes[sizes.length - 1]!;
 
 /** Flexible copper battery cable, 90 °C, in free air, at 40 °C ambient (base × 0.91), A. */
-const BATTERY_CABLE_A: [number, number][] = [
+export const BATTERY_CABLE_A: [number, number][] = [
   [16, 91],
   [25, 123],
   [35, 154],
@@ -66,7 +66,7 @@ const BATTERY_CABLE_A: [number, number][] = [
   [185, 455],
 ];
 /** THHN copper, 75 °C terminal column (inverter and breaker terminals), A. */
-const THHN_A: [number, number][] = [
+export const THHN_A: [number, number][] = [
   [3.5, 25],
   [5.5, 35],
   [8, 50],
@@ -84,7 +84,7 @@ export const DC_MCCB_A = [125, 160, 180, 200, 225, 250, 300, 350, 400, 500, 630]
 export const CLASS_T_FUSES_A = [100, 110, 125, 150, 175, 200, 225, 250, 300, 350, 400];
 
 /** The inverter's datasheet currents: its own spec fields first, then the currents table. */
-function currents(inv: InverterSpec) {
+export function inverterCurrents(inv: InverterSpec) {
   const t = INVERTER_CURRENTS[inv.id];
   return {
     maxAcOutputA: inv.maxAcOutputA ?? t?.maxAcOutputA,
@@ -115,7 +115,7 @@ export function egcMm2(ocpdA: number): number {
 
 /** Battery circuit: the lower of the inverter's and the batteries' max current; cable, fuse and MCCB at 125%. */
 export function batteryProtection(inv: InverterSpec, battery: BatterySpec | undefined, batteryCount: number) {
-  const invA = currents(inv).maxBatteryCurrentA ?? (inv.acKw * 1000) / 48;
+  const invA = inverterCurrents(inv).maxBatteryCurrentA ?? (inv.acKw * 1000) / 48;
   const perBatteryA = battery?.maxDischargeA ?? invA / Math.max(1, batteryCount);
   const currentA = Math.min(invA, perBatteryA * Math.max(1, batteryCount));
   const needA = 1.25 * currentA;
@@ -139,7 +139,7 @@ export function batteryCableMm2(inverterKw: number): { currentA: number; mm2: nu
 /** Grid and load port circuits: the larger of the max AC output and input current, at 125%. */
 export function acProtection(inv: InverterSpec) {
   const rated = (inv.acKw * 1000) / 230;
-  const c = currents(inv);
+  const c = inverterCurrents(inv);
   const currentA = Math.max(c.maxAcOutputA ?? rated, c.maxAcInputA ?? rated);
   const needA = 1.25 * currentA;
   const wire = THHN_A.find(([, a]) => a >= needA - 1e-9) ?? THHN_A[THHN_A.length - 1]!;

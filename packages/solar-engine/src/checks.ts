@@ -1,4 +1,5 @@
 import { backupLoadKwOf } from './backup.js';
+import { protectionChecks } from './protection-checks.js';
 import { designDcLimitV, mpptLimits, stringVocCold, summariseMppts } from './strings.js';
 import type {
   Assumptions,
@@ -246,12 +247,21 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
     const names = m.surfaceIds.map((id) => c.surfaces.find((s) => s.id === id)?.name ?? id);
     const known = new Set(surf.filter((s) => s.direction !== 'unknown').map((s) => s.direction));
     const factors = new Set(surf.map((s) => s.orientationFactor));
+    const groups = new Set(surf.map((s) => s.orientationGroup));
+    const sameGroup = surf.length > 1 && groups.size === 1 && !groups.has(undefined);
     if (known.size > 1 || factors.size > 1)
       push({
         code: `ORIENTATION_MPPT${m.mppt}`,
         status: 'fail',
         value: names.join(' + '),
         message: `MPPT ${m.mppt} mixes surfaces with different orientation (${names.join(', ')}). Doc 02: different directions → different MPPTs.`,
+      });
+    else if (sameGroup)
+      push({
+        code: `ORIENTATION_MPPT${m.mppt}`,
+        status: 'pass',
+        value: names.join(' + '),
+        message: `MPPT ${m.mppt} shares ${names.join(', ')}, confirmed same azimuth and tilt.`,
       });
     else if (surf.length > 1 && surf.some((s) => s.direction === 'unknown'))
       push({
@@ -270,6 +280,9 @@ export function runSafetyChecks(c: CheckInput): CheckResult[] {
 
   // Essential-loads backup
   for (const r of backupChecks(inv, a, c.battery, c.batteryCount)) push(r);
+
+  // Protection sizing from datasheet currents (doc 02 §5, §11 PV-06, AC-01, AC-02, BT-01, BT-02)
+  for (const r of protectionChecks({ panel, inverter: inv, battery: c.battery, batteryCount: c.batteryCount, strings: c.strings })) push(r);
   return out;
 }
 
