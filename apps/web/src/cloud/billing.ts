@@ -39,12 +39,16 @@ export interface Payment {
   method: string | null;
   paidAt: string | null;
   createdAt: string;
+  /** 'paymongo' or 'manual' (GCash / bank transfer confirmed by the ARMINO4 team, migration 71). */
+  provider: string;
+  payerRef: string | null;
+  reviewNote: string | null;
 }
 
 const PLAN_NAME: Record<PlanCode, string> = { trial: 'Free trial', solo: 'Solo', team: 'Team', enterprise: 'Enterprise' };
 export const planName = (p: PlanCode) => PLAN_NAME[p] ?? p;
 
-const METHOD_NAME: Record<string, string> = { gcash: 'GCash', paymaya: 'Maya', card: 'Card', qrph: 'QR Ph', dob: 'Online banking', grab_pay: 'GrabPay' };
+const METHOD_NAME: Record<string, string> = { gcash: 'GCash', paymaya: 'Maya', card: 'Card', qrph: 'QR Ph', dob: 'Online banking', grab_pay: 'GrabPay', bank: 'Bank transfer' };
 export const methodName = (m: string | null) => (m ? (METHOD_NAME[m] ?? m) : '');
 
 /** Is a paid plan running on this date? Enterprise without an end date always is. */
@@ -150,8 +154,9 @@ export async function listProducts(db: SupabaseClient): Promise<Product[]> {
 export async function listPayments(db: SupabaseClient): Promise<Payment[]> {
   const { data, error } = await db
     .from('billing_payments')
-    .select('id, product_code, amount_php, status, payment_method, paid_at, created_at')
-    .neq('status', 'failed')
+    .select('id, product_code, amount_php, status, payment_method, paid_at, created_at, provider, payer_ref, review_note')
+    // Failed PayMongo checkouts are noise; a manual payment marked not received stays so the owner sees why.
+    .or('status.neq.failed,provider.eq.manual')
     .order('created_at', { ascending: false })
     .limit(50);
   if (error) throw new Error(error.message);
@@ -163,7 +168,80 @@ export async function listPayments(db: SupabaseClient): Promise<Payment[]> {
     method: r.payment_method,
     paidAt: r.paid_at,
     createdAt: r.created_at,
+    provider: r.provider ?? 'paymongo',
+    payerRef: r.payer_ref ?? null,
+    reviewNote: r.review_note ?? null,
   }));
+}
+
+/** Status words on the owner's Payments table. */
+export function paymentStatusText(p: Pick<Payment, 'status' | 'provider'>): string {
+  if (p.status === 'paid') return 'Paid';
+  if (p.provider === 'manual') return p.status === 'pending' ? 'Waiting for ARMINO4 to confirm' : 'Not received';
+  return 'Not completed';
+}
+
+const rpcError = (e: { message: string }) => new Error(e.message);
+
+/** Owner: "I've paid" by GCash or bank transfer (migration 71). Returns the payment id. */
+export async function requestManualPayment(db: SupabaseClient, productCode: string, payerRef: string, method: 'gcash' | 'bank', payerName: string): Promise<string> {
+  const { data, error } = await db.rpc('request_manual_payment', { p_product: productCode, p_payer_ref: payerRef, p_method: method, p_payer_name: payerName });
+  if (error) throw rpcError(error);
+  return data as string;
+}
+
+export interface ManualPaymentRow {
+  id: string;
+  companyId: string;
+  companyName: string;
+  ownerEmail: string | null;
+  productName: string;
+  amountPhp: number;
+  method: string | null;
+  payerRef: string | null;
+  payerName: string | null;
+  status: 'pending' | 'paid' | 'failed';
+  createdAt: string;
+  reviewedAt: string | null;
+  reviewNote: string | null;
+  plan: PlanCode | null;
+  planUntil: string | null;
+  credits: number | null;
+}
+
+/** ARMINO4 team only: manual payments, waiting ones first. */
+export async function listManualPayments(db: SupabaseClient): Promise<ManualPaymentRow[]> {
+  const { data, error } = await db.rpc('list_manual_payments', { p_status: null });
+  if (error) throw rpcError(error);
+  return ((data ?? []) as Record<string, unknown>[]).map((r) => ({
+    id: r.id as string,
+    companyId: r.company_id as string,
+    companyName: r.company_name as string,
+    ownerEmail: (r.owner_email as string | null) ?? null,
+    productName: r.product_name as string,
+    amountPhp: Number(r.amount_php),
+    method: (r.payment_method as string | null) ?? null,
+    payerRef: (r.payer_ref as string | null) ?? null,
+    payerName: (r.payer_name as string | null) ?? null,
+    status: r.status as ManualPaymentRow['status'],
+    createdAt: r.created_at as string,
+    reviewedAt: (r.reviewed_at as string | null) ?? null,
+    reviewNote: (r.review_note as string | null) ?? null,
+    plan: (r.plan as PlanCode | null) ?? null,
+    planUntil: (r.plan_until as string | null) ?? null,
+    credits: r.quote_credits == null ? null : Number(r.quote_credits),
+  }));
+}
+
+export async function confirmManualPayment(db: SupabaseClient, id: string): Promise<void> {
+  const { data, error } = await db.rpc('confirm_manual_payment', { p_id: id });
+  if (error) throw rpcError(error);
+  if (data && data.applied === false) throw new Error(`Not applied: ${data.reason ?? 'unknown reason'}`);
+}
+
+export async function rejectManualPayment(db: SupabaseClient, id: string, note: string): Promise<void> {
+  const { error } = await db.rpc('reject_manual_payment', { p_id: id, p_note: note });
+  if (error) throw rpcError(error);
 }
 
 /** Opens a PayMongo checkout for the product and returns the page to send the owner to. */
