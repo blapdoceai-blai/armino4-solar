@@ -5,7 +5,7 @@ import { listInstallers, setCompanyTest } from '../cloud/installers';
 import { followUps, installerTotals, planState, planText, sortInstallers, type InstallerRow } from '../installers';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
-const signIn = (iso: string | null) =>
+const lastUse = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : 'Never';
 
 /**
@@ -51,7 +51,7 @@ export function InstallersScreen({ db }: { db: SupabaseClient }) {
           <div>
             <h2>Installers</h2>
             <p className="muted small">
-              Every installer company on ARMINO4 Solar: plan, quotes, users and payments. Counts only. Their clients' names, bills and prices stay private to
+              Every installer company on ARMINO4 Solar: plan, quotes, users, when they last used the app, and payments. Counts only. Their clients' names, bills and prices stay private to
               them.
             </p>
           </div>
@@ -96,7 +96,7 @@ export function InstallersScreen({ db }: { db: SupabaseClient }) {
                     <th className="num">Quotes total</th>
                     <th className="num">Prepaid quotes left</th>
                     <th className="num">Users</th>
-                    <th>Last sign-in</th>
+                    <th>Last active</th>
                     <th className="num">Clients</th>
                     <th className="num">Paid</th>
                     <th>Follow up</th>
@@ -142,7 +142,7 @@ export function InstallersScreen({ db }: { db: SupabaseClient }) {
                           {r.users}
                           {r.maxUsers != null ? ` of ${r.maxUsers}` : ''}
                         </td>
-                        <td>{signIn(r.lastSignIn)}</td>
+                        <td>{lastUse(r.lastActive)}</td>
                         <td className="num">{r.clients}</td>
                         <td className="num">
                           {peso(r.paidPhp)}
