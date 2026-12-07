@@ -196,6 +196,9 @@ export function Landing() {
             <p className="lp-fine">
               Already have an account? <a href="/signin">Sign in</a>
             </p>
+            <p className="lp-fine">
+              By creating an account you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
+            </p>
           </div>
         </section>
       </main>
@@ -206,6 +209,8 @@ export function Landing() {
             <img className="app-logo" src="/icons/app-logo-96.png" width={28} height={28} alt="" />
             <span>
               <b>ARMINO4 Solar Edition</b> · part of the ARMINO4 AI-Automation family
+              <br />
+              <a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Policy</a>
             </span>
           </span>
           <span className="lp-fine">Drawings and permit outputs are prepared for review and must be signed and sealed by a licensed PEE before permit submission.</span>
