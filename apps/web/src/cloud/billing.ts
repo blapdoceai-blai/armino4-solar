@@ -39,7 +39,7 @@ export interface Payment {
   method: string | null;
   paidAt: string | null;
   createdAt: string;
-  /** 'paymongo' or 'manual' (GCash / bank transfer confirmed by the ARMINO4 team, migration 70). */
+  /** 'paymongo' or 'manual' (GCash / bank transfer confirmed by the ARMINO4 team, migration 71). */
   provider: string;
   payerRef: string | null;
   reviewNote: string | null;
@@ -183,7 +183,7 @@ export function paymentStatusText(p: Pick<Payment, 'status' | 'provider'>): stri
 
 const rpcError = (e: { message: string }) => new Error(e.message);
 
-/** Owner: "I've paid" by GCash or bank transfer (migration 70). Returns the payment id. */
+/** Owner: "I've paid" by GCash or bank transfer (migration 71). Returns the payment id. */
 export async function requestManualPayment(db: SupabaseClient, productCode: string, payerRef: string, method: 'gcash' | 'bank', payerName: string): Promise<string> {
   const { data, error } = await db.rpc('request_manual_payment', { p_product: productCode, p_payer_ref: payerRef, p_method: method, p_payer_name: payerName });
   if (error) throw rpcError(error);

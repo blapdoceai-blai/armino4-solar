@@ -1,6 +1,6 @@
--- Manual GCash / bank payments (migration 70): owner sends a request, ARMINO4 team confirms or rejects.
+-- Manual GCash / bank payments (migration 71): owner sends a request, ARMINO4 team confirms or rejects.
 \set ON_ERROR_STOP 1
-\ir ../migrations/20261207000070_manual_payments.sql
+\ir ../migrations/20261207000071_manual_payments.sql
 insert into auth.users (id, email) values ('c0000000-0000-0000-0000-000000000001', 'owner@sun.test'), ('c0000000-0000-0000-0000-000000000002', null),
   ('d0000000-0000-0000-0000-000000000001', null), ('ad000000-0000-0000-0000-000000000001', null);
 insert into public.companies (id, name) values ('c1000000-0000-0000-0000-000000000000', 'Sun Co'), ('d1000000-0000-0000-0000-000000000000', 'Other Co');
