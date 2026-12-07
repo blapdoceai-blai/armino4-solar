@@ -1,7 +1,7 @@
 # proposal
 
 The online proposal link (migration 26). The installer turns a quote into a link like
-`https://armino4-solar.pages.dev/p/<token>`; the client opens it on a phone, compares Good/Better/Best at
+`https://armino4solar.com/p/<token>`; the client opens it on a phone, compares Good/Better/Best at
 the quoted prices, accepts one, signs on screen and pays the deposit. No sign-in for the client.
 
 - **Frozen content**: on `create` the server re-runs the engine for every saved option with the quote's own
@@ -35,7 +35,7 @@ the quoted prices, accepts one, signs on screen and pays the deposit. No sign-in
   valid-until date or when withdrawn.
 
 Deploy: name `proposal`, **Verify JWT OFF** (clients have no login; staff actions check the JWT inside).
-Optional secrets: `APP_URL` (default `https://armino4-solar.pages.dev`), `PAYMONGO_METHODS` (default `qrph,gcash,paymaya,card`).
+Optional secrets: `APP_URL` (default `https://armino4solar.com,https://www.armino4solar.com,https://armino4-solar.pages.dev`; the first is the fallback), `PAYMONGO_METHODS` (default `qrph,gcash,paymaya,card`).
 
 Tests: `deno test --allow-env --config proposal/deno.json proposal/` from `supabase/functions`; database: `bash supabase/tests/run.sh` (proposals_test.sql).
 

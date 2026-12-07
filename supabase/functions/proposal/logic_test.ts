@@ -256,7 +256,9 @@ Deno.test('PayMongo: deposit checkout body, paid session, keys and return addres
   assertEquals(paid, { amountPhp: 300000, method: 'gcash', paidAt: '2025-12-01T04:00:00.000Z' });
   assert(KEY.test('sk_test_abcDEF123456'));
   assert(!KEY.test('pk_test_abcDEF123456'));
-  assertEquals(returnBase('https://evil.example', undefined), 'https://armino4-solar.pages.dev');
+  assertEquals(returnBase('https://evil.example', undefined), 'https://armino4solar.com');
+  assertEquals(returnBase('https://armino4-solar.pages.dev', undefined), 'https://armino4-solar.pages.dev');
+  assertEquals(returnBase('https://www.armino4solar.com', undefined), 'https://www.armino4solar.com');
   assertEquals(returnBase('http://localhost:5173', undefined), 'http://localhost:5173');
 });
 

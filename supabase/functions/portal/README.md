@@ -1,7 +1,7 @@
 # portal
 
 The client portal link (migration 30). Staff make it on the After-sales tab (Client portal card); the client
-opens `https://armino4-solar.pages.dev/c/<token>` on a phone with no sign-in and sees their system, warranties,
+opens `https://armino4solar.com/c/<token>` on a phone with no sign-in and sees their system, warranties,
 maintenance due dates, the monitoring app link, their proposals, and can report a problem with photos.
 
 - **Link**: one per client in `client_portals` (token: 32 random bytes, base64url). Staff can pause it, switch off

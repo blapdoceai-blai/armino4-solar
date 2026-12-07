@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { publicOrigin } from '../cloud/public-url';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createPortalLink, loadPortalLink, monitoringLink, updatePortalLink, type PortalLink, type PortalPatch } from '../cloud/portal';
 import { portalUrl, sameSummary, type PortalSummary } from '../portal/view';
@@ -64,7 +65,7 @@ export function PortalCard({ db, clientId, clientName, canEdit, summary }: Props
   const patch = (k: string, p: PortalPatch) => link && run(k, () => updatePortalLink(db, link.id, p));
 
   if (!loaded) return null;
-  const url = link ? portalUrl(window.location.origin, link.token) : null;
+  const url = link ? portalUrl(publicOrigin(), link.token) : null;
   const copy = async () => {
     if (!url) return;
     try {

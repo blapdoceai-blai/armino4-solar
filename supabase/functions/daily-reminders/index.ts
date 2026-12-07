@@ -10,7 +10,7 @@
 //
 // Deploy with Verify JWT OFF (pg_cron has no sign-in; the secret is the check).
 // Secrets: RESEND_API_KEY or BREVO_API_KEY, and REMINDERS_FROM ("ARMINO4 Solar <reminders@your-domain>").
-// Optional: APP_URL (default https://armino4-solar.pages.dev).
+// Optional: APP_URL (default https://armino4solar.com).
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { asDigest, DEFAULT_APP_URL, emailHtml, emailText, manilaDate, parseFrom, pickProvider, providerRequest, sameSecret, subject, webhookBody, type Digest } from './logic.ts';

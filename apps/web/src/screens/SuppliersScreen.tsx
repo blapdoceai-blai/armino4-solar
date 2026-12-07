@@ -1,4 +1,5 @@
 import { SupplierAreaEditor } from '../SupplierAreaEditor';
+import { publicOrigin } from '../cloud/public-url';
 import { Fragment, useCallback, useEffect, useState } from 'react';
 import { PriceListUpload } from '../supplier/PriceListUpload';
 import { DatasheetReviewList } from './DatasheetReview';
@@ -64,7 +65,7 @@ export function InviteCard({ db, company, onChange }: { db: SupabaseClient; comp
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
-  const origin = window.location.origin;
+  const origin = publicOrigin();
 
   const load = useCallback(() => listSupplierInvites(db).then(setInvites), [db]);
   useEffect(() => {

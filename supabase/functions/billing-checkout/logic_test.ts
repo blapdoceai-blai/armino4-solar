@@ -23,7 +23,8 @@ Deno.test('request needs a product code', () => {
 Deno.test('buyer only returns to the app', () => {
   const live = 'https://armino4-solar.pages.dev';
   assertEquals(returnBase(live, undefined), live);
-  assertEquals(returnBase('https://evil.example', undefined), live);
+  assertEquals(returnBase('https://armino4solar.com', undefined), 'https://armino4solar.com');
+  assertEquals(returnBase('https://evil.example', undefined), 'https://armino4solar.com');
   assertEquals(returnBase('http://localhost:5173', undefined), 'http://localhost:5173');
   assertEquals(returnBase('https://billing.armino4-solar.pages.dev', `${live},https://billing.armino4-solar.pages.dev/`), 'https://billing.armino4-solar.pages.dev');
   assertEquals(returnBase(null, `${live}/`), live);
