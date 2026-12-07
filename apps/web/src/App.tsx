@@ -33,6 +33,7 @@ import { isTeam } from './cloud/feedback';
 import { SuppliersScreen } from './screens/SuppliersScreen';
 import { SalesScreen } from './screens/SalesScreen';
 import { JobCostScreen } from './screens/JobCostScreen';
+import { ExpensesScreen } from './screens/ExpensesScreen';
 import { getBilling, takeReturnFlag, trialBadge, type BillingStatus } from './cloud/billing';
 import { ensurePrices, resetPrices } from './cloud/prices';
 import { priceSourcesText } from './price-sources';
@@ -40,7 +41,7 @@ import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 
-type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'suppliers' | 'sales' | 'jobcost';
+type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
 const PRICED_TABS = new Set<Tab>(['setup', 'sizing', 'bom', 'quote', 'suppliers', 'jobcost', 'sales']);
 const TABS: { id: Tab; name: string }[] = [
@@ -56,6 +57,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'drawings', name: 'Drawings' },
   { id: 'permits', name: 'Permits' },
   { id: 'install', name: 'Installation' },
+  { id: 'expenses', name: 'Expenses' },
   { id: 'jobcost', name: 'Job costing' },
   { id: 'aftersales', name: 'After-sales' },
   { id: 'suppliers', name: 'Suppliers' },
@@ -309,7 +311,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           }),
       };
 
-  const cloudOnly = (id: Tab) => id === 'survey' || id === 'permits' || id === 'install' || id === 'aftersales' || id === 'jobcost';
+  const cloudOnly = (id: Tab) => id === 'survey' || id === 'permits' || id === 'install' || id === 'aftersales' || id === 'jobcost' || id === 'expenses';
   const always = (id: Tab) => id === 'start' || id === 'clients' || id === 'company' || id === 'billing' || id === 'payments' || id === 'installers' || id === 'suppliers' || id === 'sales';
   // Sales dashboard: owners and sales only (the server refuses everyone else too).
   const canSeeSales = !!cloud && ['owner', 'sales'].includes(cloud.profile.role);
@@ -593,6 +595,17 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             <Empty error={c.error} />
           ))}
         {p && view === 'jobcost' && cloud && p.cloud && canEdit && <JobCostScreen db={cloud.db} clientId={p.cloud.clientId} clientName={p.clientName} />}
+        {p && view === 'expenses' && cloud && p.cloud && (
+          <ExpensesScreen
+            key={p.cloud.clientId}
+            db={cloud.db}
+            companyId={cloud.profile.companyId}
+            clientId={p.cloud.clientId}
+            clientName={p.clientName}
+            canEdit={canEdit}
+            userName={cloud.profile.fullName ?? ''}
+          />
+        )}
         {p && c && view === 'aftersales' && cloud && p.cloud &&
           (v ? (
             <AfterSalesScreen

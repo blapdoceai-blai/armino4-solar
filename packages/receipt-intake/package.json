@@ -1,0 +1,22 @@
+{
+  "name": "@armino4/receipt-intake",
+  "version": "0.1.0",
+  "description": "Reads a construction expense receipt photo or PDF with the Claude API into supplier, totals and line items with a suggested discipline.",
+  "type": "module",
+  "private": true,
+  "main": "src/index.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@anthropic-ai/sdk": "^1.14.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^5.9.3",
+    "vitest": "^2.1.9"
+  },
+  "license": "UNLICENSED"
+}
