@@ -18,6 +18,10 @@ import {
   catalog,
   consumptionFromBillPhp,
   dynessPowerbrick,
+  buildBom,
+  offers,
+  turnkeyPricing,
+  DEFAULT_PRICING,
   production,
   runSafetyChecks,
   secondBattery,
@@ -27,6 +31,7 @@ import {
   type StringDef,
   type Surface,
 } from '../src/index.js';
+import type { PanelRow } from '../src/mounting.js';
 import { DEYE_AM3_12K } from '../src/catalog/deye-am3-12k-2026-12-07.js';
 import { A, BILL_PHP } from './fixtures.js';
 
@@ -54,6 +59,16 @@ const ARRAYS_REF = [
   { surfaceId: 'roof1', panels: 16 },
   { surfaceId: 'roof2', panels: 4 },
   { surfaceId: 'carport', panels: 4 },
+];
+
+/** Doc 04 panel fit at 300 mm without the west wall: Roof 1 2 × 7 portrait + 2 landscape; Roof 2 3 portrait + 1 landscape; carport 4. */
+const ROWS_REF: PanelRow[] = [
+  { surfaceId: 'roof1', panels: 7, orientation: 'portrait' },
+  { surfaceId: 'roof1', panels: 7, orientation: 'portrait' },
+  { surfaceId: 'roof1', panels: 2, orientation: 'landscape' },
+  { surfaceId: 'roof2', panels: 3, orientation: 'portrait' },
+  { surfaceId: 'roof2', panels: 1, orientation: 'landscape' },
+  { surfaceId: 'carport', panels: 4, orientation: 'portrait' },
 ];
 
 /** Doc 04 Rev D string plan: one orientation per MPPT, west wall dropped. */
@@ -224,7 +239,48 @@ describe('2nd battery', () => {
   it.todo('confirmed Dyness 16 kWh price on file → payback verdict [TO SOURCE: Dyness price]');
 });
 
-describe('purchase list', () => {
-  it.todo('BOM for the 24-panel Rev D design, line by line [TO SOURCE: purchase list xlsx; ₱677,940 was the 28-panel list]');
-  // Pricing build-up from ₱677,940 (28-panel list) is covered in pricing.test.ts; re-run with the Rev D materials once sourced.
+describe('Rev D purchasing list (engine quantities, Prime Tech 2026-11-28 + IAN Solar Dyness 2026-10-26)', () => {
+  const dyness = offers.OFFERS_2026_12.find((o) => o.itemId === DYNESS_16.id)!;
+  const bom = buildBom({
+    panel: PANEL,
+    inverter: DEYE_AM3_12K,
+    battery: DYNESS_16,
+    batteryCount: 2,
+    totalPanels: 24,
+    strings: STRINGS_REF,
+    rows: ROWS_REF,
+    prices: [...catalog.PRICES, dyness],
+    assumptions: A,
+  });
+  const qty = (id: string) => bom.lines.find((l) => l.itemId === id)?.qty;
+
+  it('quantities: 24 panels, 1 inverter, 2 batteries; mounting per doc 02 §8 for 6 rows', () => {
+    expect(qty('tcl-615')).toBe(24);
+    expect(qty('deye-sun-12k-sg01lp1-am3')).toBe(1);
+    expect(qty('dyness-powerbrick-max')).toBe(2);
+    expect([qty('goomax-rail-2400'), qty('goomax-splice'), qty('goomax-lfoot-tek75'), qty('goomax-mid-30'), qty('goomax-end-30'), qty('goomax-ground-lug'), qty('goomax-earth-clip')]).toEqual([34, 24, 64, 40, 26, 12, 40]);
+    expect([qty('leader-dc6-red-100m'), qty('leader-dc6-black-100m'), qty('mc4-6mm-pair')]).toEqual([1, 1, 12]);
+    expect(qty('ac-mcb-80')).toBe(2);
+  });
+  it('priced lines total ₱425,610: panels ₱156,000, batteries ₱222,000, mounting ₱33,390, DC ₱14,220', () => {
+    expect(bom.sectionTotals).toEqual({ panels: 156_000, battery: 222_000, mounting: 33_390, dc: 14_220 });
+    expect(Object.values(bom.sectionTotals).reduce((a, b) => a + (b ?? 0), 0)).toBe(425_610);
+  });
+  it('the inverter and the protection, AC and earthing lines are unpriced (TODO, not guessed)', () => {
+    expect(bom.unpricedLines.map((l) => l.itemId)).toContain('deye-sun-12k-sg01lp1-am3');
+    expect(bom.unpricedLines).toHaveLength(14);
+  });
+  it.todo('Deye SUN-12K-SG01LP1-EU-AM3-P price [TO SOURCE: supplier quote]');
+  it.todo('protection, AC cable and earthing prices [TO SOURCE: supplier list]');
+  it.todo('carport structure cost [TO SOURCE]');
+
+  it('pricing build-up on the priced lines only: cost ≈ ₱697,907, selling ≈ ₱1,074,777; each unpriced ₱1 adds ≈ ₱1.72', () => {
+    const q = (m: number) => turnkeyPricing({ materialsPhp: m, inverterPhp: 0, batteryPhp: 222_000, kWp: 14.76, batteryKwh: 32.16, terms: DEFAULT_PRICING });
+    const p = q(425_610);
+    expect(Math.abs(p.totalCostPhp - 697_907)).toBeLessThanOrEqual(1);
+    expect(Math.abs(p.sellingPricePhp - 1_074_777)).toBeLessThanOrEqual(1);
+    [30_000, 461_189, 537_389, 46_200].forEach((x, k) => expect(Math.abs(p.milestones[k]!.amountPhp - x)).toBeLessThanOrEqual(1));
+    expect(p.cashFlow.ok).toBe(true);
+    expect(q(425_611).sellingPricePhp - p.sellingPricePhp).toBeCloseTo(1.72, 2);
+  });
 });
