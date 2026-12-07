@@ -782,7 +782,7 @@ function summariseMppts(strings, panel, a) {
         const n2 = ss.filter((s) => s.input === i).length;
         return { input: i, strings: n2, iscA: n2 * panel.iscA, impA: n2 * panel.impA };
       }),
-      surfaceIds: [...new Set(ss.map((s) => s.surfaceId))]
+      surfaceIds: [...new Set(ss.flatMap((s) => [s.surfaceId, ...s.alsoSurfaceIds ?? []]))]
     };
   });
 }
@@ -916,8 +916,390 @@ function proposeStrings(arrays, surfaces, panel, inv, a) {
   return { strings: alloc.strings, unstrung };
 }
 
-// src/checks.ts
+// src/bom.ts
+function priceLine(itemId, qty, section, prices, source = "engine") {
+  const p2 = prices.find((x) => x.itemId === itemId);
+  return {
+    itemId,
+    description: p2?.description ?? itemId,
+    section,
+    qty,
+    unitPricePhp: p2?.unitPricePhp ?? null,
+    supplier: p2?.supplier ?? null,
+    source,
+    priceDate: p2?.priceDate,
+    ...p2 ? minQtyNote(p2, qty) : {}
+  };
+}
+function totalBom(lines) {
+  const sectionTotals = {};
+  const bySupplier = {};
+  let totalPhp = 0;
+  for (const l of lines) {
+    if (l.unitPricePhp == null || l.qty === 0) continue;
+    const amt = l.qty * l.unitPricePhp;
+    sectionTotals[l.section] = (sectionTotals[l.section] ?? 0) + amt;
+    const sup = l.supplier ?? "unknown";
+    bySupplier[sup] = (bySupplier[sup] ?? 0) + amt;
+    totalPhp += amt;
+  }
+  return { lines, sectionTotals, bySupplier, totalPhp, unpricedLines: lines.filter((l) => l.unitPricePhp == null) };
+}
+var PRICE_GROUPS = [
+  {
+    name: "mounting",
+    basket: {
+      "goomax-rail-2400": 2,
+      "goomax-lfoot-tek75": 6,
+      "goomax-mid-30": 14,
+      "goomax-end-30": 4,
+      "goomax-splice": 1,
+      "goomax-ground-lug": 2,
+      "goomax-earth-clip": 8
+    }
+  }
+];
+function minQtyNote(p2, qty) {
+  const notes2 = [
+    p2.minQty && qty < p2.minQty ? `${p2.supplier} gives this price from ${p2.minQty} pcs; this job needs ${qty}. Ask for the per-piece price.` : "",
+    // Supplier regions (2026-12-04): no supplier serving the job's region has it.
+    p2.shipFrom ? `From ${p2.shipFrom}, add shipping: no supplier in this job's region has it.` : ""
+  ].filter(Boolean);
+  return notes2.length ? { note: notes2.join(" ") } : {};
+}
+function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
+  const all = /* @__PURE__ */ new Map();
+  for (const o of offers) all.set(o.itemId, [...all.get(o.itemId) ?? [], o]);
+  const byItem = /* @__PURE__ */ new Map();
+  for (const [id, xs] of all) {
+    const ok = xs.filter((o) => !o.minQty || (qty[id] ?? 0) >= o.minQty);
+    byItem.set(id, ok.length ? ok : xs);
+  }
+  const best = (xs) => [...xs].sort((a, b2) => a.unitPricePhp - b2.unitPricePhp || b2.priceDate.localeCompare(a.priceDate))[0];
+  const chosen = /* @__PURE__ */ new Map();
+  for (const g of groups) {
+    const items = Object.keys(g.basket);
+    const suppliers = [...new Set(items.flatMap((id) => (byItem.get(id) ?? []).map((o) => o.supplier)))];
+    const full = suppliers.filter((s) => items.every((id) => byItem.get(id)?.some((o) => o.supplier === s))).map((s) => {
+      const set = items.map((id) => best(byItem.get(id).filter((o) => o.supplier === s)));
+      return { set, cost: set.reduce((sum, o) => sum + o.unitPricePhp * g.basket[o.itemId], 0) };
+    }).sort((a, b2) => a.cost - b2.cost)[0];
+    for (const o of full?.set ?? []) chosen.set(o.itemId, o);
+  }
+  for (const [id, xs] of byItem) if (!chosen.has(id)) chosen.set(id, best(xs));
+  return [...chosen.values()];
+}
+
+// src/mounting.ts
+var DEFAULT_MOUNTING = {
+  railLengthMm: 2400,
+  gapMm: 20,
+  lFootSpacingMm: 1200,
+  tekScrewsPerLFoot: 2,
+  sparesPct: 0.1
+};
+function rowLengthMm(row, panel, gapMm) {
+  const across = row.orientation === "portrait" ? panel.widthMm : panel.lengthMm;
+  return row.panels * across + (row.panels - 1) * gapMm;
+}
+function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
+  let rails = 0;
+  let splices = 0;
+  let lFeet = 0;
+  let mid = 0;
+  let end = 0;
+  const lengths = [];
+  for (const row of rows) {
+    if (row.panels <= 0) continue;
+    const L = rowLengthMm(row, panel, opt.gapMm);
+    lengths.push(L);
+    const railsPerRun = Math.ceil(L / opt.railLengthMm - 1e-9);
+    rails += 2 * railsPerRun;
+    splices += 2 * (railsPerRun - 1);
+    lFeet += 2 * Math.ceil(L / opt.lFootSpacingMm - 1e-9);
+    mid += 2 * (row.panels - 1);
+    end += 4;
+  }
+  const railRuns = 2 * lengths.length;
+  const base5 = {
+    rails,
+    splices,
+    lFeet,
+    tekScrews: lFeet * opt.tekScrewsPerLFoot,
+    midClamps: mid,
+    endClamps: end,
+    groundingLugs: railRuns,
+    earthingClips: mid,
+    railRuns
+  };
+  const sp2 = (n2) => n2 + Math.round(n2 * opt.sparesPct);
+  const lFeetS = sp2(lFeet);
+  return {
+    rails,
+    splices: sp2(splices),
+    lFeet: lFeetS,
+    tekScrews: lFeetS * opt.tekScrewsPerLFoot,
+    midClamps: sp2(mid),
+    endClamps: sp2(end),
+    groundingLugs: railRuns,
+    earthingClips: sp2(mid),
+    railRuns,
+    base: base5,
+    rowLengthsMm: lengths
+  };
+}
+function rowsFromArrays(arrays, perRow = 7) {
+  const rows = [];
+  for (const a of arrays) {
+    let left = a.panels;
+    const nRows = Math.ceil(left / perRow);
+    for (let r = 0; r < nRows; r++) {
+      const n2 = Math.ceil(left / (nRows - r));
+      rows.push({ surfaceId: a.surfaceId, panels: n2, orientation: "portrait" });
+      left -= n2;
+    }
+  }
+  return rows;
+}
+
+// src/catalog/inverter-currents-2026-11-30.ts
+var INVERTER_CURRENTS = {
+  "deye-sun-12k-sg01lp1": { maxAcOutputA: 57.4, maxAcInputA: 60, acPassThroughA: 100, maxBatteryCurrentA: 220 },
+  "deye-sun-14k-sg01lp1": { maxAcOutputA: 67, maxAcInputA: 70, acPassThroughA: 100, maxBatteryCurrentA: 250 },
+  "deye-sun-16k-sg01lp1": { maxAcOutputA: 76.5, maxAcInputA: 80, acPassThroughA: 100, maxBatteryCurrentA: 290 },
+  "deye-sun-6k-sg05lp1": { maxAcOutputA: 28.7, maxAcInputA: 30, acPassThroughA: 40, maxBatteryCurrentA: 135 },
+  "deye-sun-8k-sg05lp1": { maxAcOutputA: 38.3, maxAcInputA: 40, acPassThroughA: 50, maxBatteryCurrentA: 190 },
+  "deye-sun-10k-sg05lp1": { maxAcOutputA: 47.9, maxAcInputA: 50, acPassThroughA: 50, maxBatteryCurrentA: 210 },
+  "goodwe-hybrid-6k": { maxAcOutputA: 30, maxAcInputA: 40, maxBatteryCurrentA: 140 },
+  "goodwe-hybrid-8k": { maxAcOutputA: 40, maxAcInputA: 75, maxBatteryCurrentA: 160 },
+  "goodwe-hybrid-10k": { maxAcOutputA: 50, maxAcInputA: 75, maxBatteryCurrentA: 200 },
+  "goodwe-gw12k-es-c10": { maxAcOutputA: 60, maxAcInputA: 75, maxBatteryCurrentA: 240 }
+};
+
+// src/bom-builder.ts
+var BOM_ITEMS = {
+  rail: "goomax-rail-2400",
+  lFoot: "goomax-lfoot-tek75",
+  midClamp: "goomax-mid-30",
+  endClamp: "goomax-end-30",
+  splice: "goomax-splice",
+  lug: "goomax-ground-lug",
+  clip: "goomax-earth-clip",
+  dc6Red: "leader-dc6-red-100m",
+  dc6Black: "leader-dc6-black-100m",
+  mc4: "mc4-6mm-pair"
+};
+var STANDARD_FUSES_A = [10, 12, 15, 16, 20, 25, 30, 32];
+function stringFuseA(panel) {
+  const min = 1.56 * panel.iscA;
+  const f2 = STANDARD_FUSES_A.find((x) => x >= min);
+  if (f2 == null) return null;
+  if (panel.maxSeriesFuseA != null && f2 > panel.maxSeriesFuseA) return null;
+  return f2;
+}
+var nextUp = (sizes, min) => sizes.find((x) => x >= min - 1e-9) ?? sizes[sizes.length - 1];
+var BATTERY_CABLE_A = [
+  [16, 91],
+  [25, 123],
+  [35, 154],
+  [50, 188],
+  [70, 244],
+  [95, 298],
+  [120, 349],
+  [150, 400],
+  [185, 455]
+];
+var THHN_A = [
+  [3.5, 25],
+  [5.5, 35],
+  [8, 50],
+  [14, 65],
+  [22, 85],
+  [30, 100],
+  [38, 115],
+  [50, 130],
+  [60, 150],
+  [80, 175],
+  [100, 200]
+];
+var AC_BREAKERS_A = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125];
+var DC_MCCB_A = [125, 160, 180, 200, 225, 250, 300, 350, 400, 500, 630];
+var CLASS_T_FUSES_A = [100, 110, 125, 150, 175, 200, 225, 250, 300, 350, 400];
+function inverterCurrents(inv) {
+  const t = INVERTER_CURRENTS[inv.id];
+  return {
+    maxAcOutputA: inv.maxAcOutputA ?? t?.maxAcOutputA,
+    maxAcInputA: inv.maxAcInputA ?? t?.maxAcInputA,
+    acPassThroughA: inv.acPassThroughA ?? t?.acPassThroughA,
+    maxBatteryCurrentA: inv.maxBatteryCurrentA ?? t?.maxBatteryCurrentA
+  };
+}
+var EGC_TABLE = [
+  [15, 2],
+  [20, 3.5],
+  [60, 5.5],
+  [100, 8],
+  [200, 14],
+  [300, 22],
+  [400, 30],
+  [500, 38],
+  [600, 50],
+  [800, 60]
+];
+function egcMm2(ocpdA) {
+  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1])[1];
+}
+function batteryProtection(inv, battery, batteryCount) {
+  const invA = inverterCurrents(inv).maxBatteryCurrentA ?? inv.acKw * 1e3 / 48;
+  const perBatteryA = battery?.maxDischargeA ?? invA / Math.max(1, batteryCount);
+  const currentA = Math.min(invA, perBatteryA * Math.max(1, batteryCount));
+  const needA = 1.25 * currentA;
+  const cable = BATTERY_CABLE_A.find(([, a]) => a >= needA - 1e-9) ?? BATTERY_CABLE_A[BATTERY_CABLE_A.length - 1];
+  return {
+    currentA,
+    needA,
+    mm2: cable[0],
+    cableA: cable[1],
+    mccbA: nextUp(DC_MCCB_A, needA),
+    fuseA: nextUp(CLASS_T_FUSES_A, 1.25 * Math.min(perBatteryA, currentA))
+  };
+}
+function batteryCableMm2(inverterKw) {
+  const b2 = batteryProtection({ id: "", acKw: inverterKw }, void 0, 1);
+  return { currentA: b2.currentA, mm2: b2.mm2 };
+}
+function acProtection(inv) {
+  const rated = inv.acKw * 1e3 / 230;
+  const c = inverterCurrents(inv);
+  const currentA = Math.max(c.maxAcOutputA ?? rated, c.maxAcInputA ?? rated);
+  const needA = 1.25 * currentA;
+  const wire = THHN_A.find(([, a]) => a >= needA - 1e-9) ?? THHN_A[THHN_A.length - 1];
+  return { currentA, needA, breakerA: nextUp(AC_BREAKERS_A, needA), mm2: wire[0], wireA: wire[1], passThroughA: c.acPassThroughA };
+}
+function buildBom(i) {
+  const p2 = i.prices;
+  const lines = [];
+  const add = (l) => {
+    if (l.qty > 0) lines.push(l);
+  };
+  const elsewhere = (itemId, description, qty, section, priceIds = [itemId]) => {
+    const pr = priceIds.map((id) => p2.find((x) => x.itemId === id)).find(Boolean);
+    return pr ? { itemId, ...pr.itemId !== itemId ? { pricedItemId: pr.itemId } : {}, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate, ...minQtyNote(pr, qty) } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
+  };
+  add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${panelLabel(i.panel)} panel` });
+  add({ ...priceLine(i.inverter.id, 1, "inverter", p2), description: i.inverter.model });
+  if (i.battery) add({ ...priceLine(i.battery.id, i.batteryCount, "battery", p2), description: i.battery.model });
+  const m = mountingQuantities(i.rows, i.panel, i.mounting ?? DEFAULT_MOUNTING);
+  add(priceLine(BOM_ITEMS.rail, m.rails, "mounting", p2));
+  add(priceLine(BOM_ITEMS.splice, m.splices, "mounting", p2));
+  add(priceLine(BOM_ITEMS.lFoot, m.lFeet, "mounting", p2));
+  add(priceLine(BOM_ITEMS.midClamp, m.midClamps, "mounting", p2));
+  add(priceLine(BOM_ITEMS.endClamp, m.endClamps, "mounting", p2));
+  add(priceLine(BOM_ITEMS.lug, m.groundingLugs, "mounting", p2));
+  add(priceLine(BOM_ITEMS.clip, m.earthingClips, "mounting", p2));
+  const nStrings = i.strings.length;
+  const runM = i.pvRunPerStringM ?? 25;
+  const rolls = Math.ceil(nStrings * runM / 100);
+  add(priceLine(BOM_ITEMS.dc6Red, rolls, "dc", p2));
+  add(priceLine(BOM_ITEMS.dc6Black, rolls, "dc", p2));
+  add(priceLine(BOM_ITEMS.mc4, 4 * nStrings, "dc", p2));
+  const mppts = new Set(i.strings.map((s) => s.mppt)).size;
+  const maxVoc = Math.max(0, ...i.strings.map((s) => stringVocCold(s.series, i.panel, i.assumptions)));
+  const fuse = stringFuseA(i.panel);
+  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection", fuse ? [`pv-string-fuse-${fuse}`] : []));
+  add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
+  const spdV = Math.ceil(1.2 * maxVoc);
+  add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
+  if (i.battery && i.batteryCount > 0) {
+    const b2 = batteryProtection(i.inverter, i.battery, i.batteryCount);
+    const amps = `${Math.round(b2.currentA)} A \xD7 1.25 = ${Math.round(b2.needA)} A`;
+    add(elsewhere("battery-cable", `Battery cable ${b2.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b2.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths, in metres`, 4 * i.batteryCount, "protection", [`battery-cable-${b2.mm2}`]));
+    add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b2.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b2.mccbA}`, ...b2.mccbA === 250 ? ["battery-mccb"] : []]));
+    add(elsewhere("battery-fuse", `Class T / NH fuse ${b2.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
+    if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b2.mccbA)} A for parallel battery packs`, 1, "protection"));
+  }
+  const ac = acProtection(i.inverter);
+  const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
+  const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : "";
+  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, "ac"));
+  add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C), in metres`, 20, "ac"));
+  const egcAc = Math.max(8, egcMm2(ac.breakerA));
+  add(
+    egcAc === 8 ? elsewhere("thhn-8-green", `THHN 8.0 mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, "earthing") : elsewhere(`thhn-${egcAc}-green`, `THHN ${egcAc} mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, "earthing", [`thhn-${egcAc}-green`, `thhn-${egcAc}`])
+  );
+  if (i.battery && i.batteryCount > 0) {
+    const bp = batteryProtection(i.inverter, i.battery, i.batteryCount);
+    const egcBat = egcMm2(bp.mccbA);
+    add(elsewhere("battery-egc", `THHN ${egcBat} mm\xB2 green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the ${bp.mccbA} A battery MCCB), in metres`, 10, "earthing", [`thhn-${egcBat}-green`, `thhn-${egcBat}`]));
+  }
+  add(elsewhere("ground-rod", "Grounding rod 16 mm \xD7 2.4 m", 3, "earthing"));
+  add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods \u2265 2.4 m apart), in metres", 10, "earthing"));
+  return totalBom(lines);
+}
+
+// src/protection-checks.ts
 var r1 = (x) => Math.round(x * 10) / 10;
+function protectionChecks(c) {
+  const out = [];
+  const { panel, inverter: inv } = c;
+  const needFuseA = 1.56 * panel.iscA;
+  for (const m of summariseMppts(c.strings, panel, DEFAULT_ASSUMPTIONS)) {
+    const parallel = m.strings.length;
+    const maxFuse = panel.maxSeriesFuseA;
+    if (maxFuse == null) {
+      out.push({ code: `PV06_STRING_FUSE_MPPT${m.mppt}`, status: "warn", value: r1(needFuseA), message: `MPPT ${m.mppt}: module max series fuse not on file; string fuse \u2265 ${r1(needFuseA)} A (1.56 \xD7 Isc) cannot be checked against it.` });
+      continue;
+    }
+    const ok = needFuseA <= maxFuse;
+    out.push({
+      code: `PV06_STRING_FUSE_MPPT${m.mppt}`,
+      status: ok ? "pass" : parallel >= 3 ? "fail" : "warn",
+      value: r1(needFuseA),
+      limit: maxFuse,
+      message: ok ? `MPPT ${m.mppt}: ${parallel} string(s); gPV fuse \u2265 ${r1(needFuseA)} A and \u2264 ${maxFuse} A module max series fuse${parallel >= 3 ? " (required)" : " (not required for 1\u20132 strings, used as practice)"}.` : `MPPT ${m.mppt}: 1.56 \xD7 Isc = ${r1(needFuseA)} A is above the module max series fuse ${maxFuse} A \u2014 no fuse size fits.`
+    });
+  }
+  const cur = inverterCurrents(inv);
+  const ac = acProtection(inv);
+  const acKnown = cur.maxAcOutputA != null || cur.maxAcInputA != null;
+  out.push({
+    code: "AC01_AC_BREAKER",
+    status: !acKnown ? "warn" : ac.breakerA < ac.needA - 1e-9 ? "fail" : "pass",
+    value: ac.breakerA,
+    limit: r1(ac.needA),
+    message: acKnown ? `AC breaker ${ac.breakerA} A \u2265 1.25 \xD7 ${r1(ac.currentA)} A = ${r1(ac.needA)} A (datasheet max AC current).` : `AC breaker ${ac.breakerA} A estimated from ${inv.acKw} kW \xF7 230 V \u2014 enter the datasheet max AC input/output current.`
+  });
+  out.push({
+    code: "AC02_AC_CONDUCTOR",
+    status: ac.wireA >= ac.breakerA ? "pass" : "fail",
+    value: `${ac.mm2} mm\xB2 (${ac.wireA} A)`,
+    limit: ac.breakerA,
+    message: ac.wireA >= ac.breakerA ? `THHN ${ac.mm2} mm\xB2 copper, ${ac.wireA} A at 75 \xB0C, protects under the ${ac.breakerA} A breaker. Apply temperature and conduit-fill derating per PEC for the actual run.` : `THHN ${ac.mm2} mm\xB2 (${ac.wireA} A) is below the ${ac.breakerA} A breaker \u2014 use a larger conductor.`
+  });
+  if (c.battery && inv.batteryClass) {
+    const bp = batteryProtection(inv, c.battery, c.batteryCount ?? 1);
+    const portKnown = cur.maxBatteryCurrentA != null;
+    out.push({
+      code: "BT01_BATTERY_CABLE",
+      status: !portKnown ? "warn" : bp.cableA >= bp.needA - 1e-9 ? "pass" : "fail",
+      value: `${bp.mm2} mm\xB2 (${bp.cableA} A)`,
+      limit: r1(bp.needA),
+      message: portKnown ? `Battery cable ${bp.mm2} mm\xB2 flexible copper (${bp.cableA} A) \u2265 1.25 \xD7 ${r1(bp.currentA)} A = ${r1(bp.needA)} A; keep < 2 m and equal lengths.` : `Battery port current not on file; cable sized from ${inv.acKw} kW \xF7 48 V \u2014 enter the datasheet max charge/discharge current.`
+    });
+    const isc = c.battery.shortCircuitA;
+    out.push({
+      code: "BT02_BATTERY_OCPD",
+      status: isc == null ? "warn" : "pass",
+      value: `${bp.mccbA} A DC MCCB / ${bp.fuseA} A class T per battery`,
+      limit: isc ?? "battery Isc not on file",
+      message: isc == null ? `DC breaker ${bp.mccbA} A at the inverter, ${bp.fuseA} A fuse per battery. Battery short-circuit current is not on file: confirm the breaker's DC interrupting rating (Icu) is above it before purchase.` : `DC breaker ${bp.mccbA} A, ${bp.fuseA} A fuse per battery; DC interrupting rating must be \u2265 ${isc} A (battery short-circuit current).`
+    });
+  }
+  return out;
+}
+
+// src/checks.ts
+var r12 = (x) => Math.round(x * 10) / 10;
 var DEFAULT_BACKUP_LOAD_KW = 3;
 function batteryVoltageFits(inv, b2) {
   if (!inv.batteryVoltageRangeV) return true;
@@ -934,16 +1316,16 @@ function backupChecks(inv, a, battery, batteryCount = 0) {
   const out = [];
   if (!inv.batteryClass) return out;
   if (load > inv.acKw) {
-    out.push({ code: "BACKUP_INVERTER", status: "fail", value: load, limit: inv.acKw, message: `Backup load ${r1(load)} kW is more than ${inv.model} can supply (${inv.acKw} kW). Move loads off the backup panel or use a bigger inverter.` });
+    out.push({ code: "BACKUP_INVERTER", status: "fail", value: load, limit: inv.acKw, message: `Backup load ${r12(load)} kW is more than ${inv.model} can supply (${inv.acKw} kW). Move loads off the backup panel or use a bigger inverter.` });
   } else if (load > 0.8 * inv.acKw) {
-    out.push({ code: "BACKUP_INVERTER", status: "warn", value: load, limit: r1(0.8 * inv.acKw), message: `Backup load ${r1(load)} kW is over 80% of ${inv.acKw} kW. Motor starts (aircon, pump, ref) may trip the backup output.` });
+    out.push({ code: "BACKUP_INVERTER", status: "warn", value: load, limit: r12(0.8 * inv.acKw), message: `Backup load ${r12(load)} kW is over 80% of ${inv.acKw} kW. Motor starts (aircon, pump, ref) may trip the backup output.` });
   } else {
-    out.push({ code: "BACKUP_INVERTER", status: "pass", value: load, limit: inv.acKw, message: `${inv.model} can carry the ${r1(load)} kW backup load.` });
+    out.push({ code: "BACKUP_INVERTER", status: "pass", value: load, limit: inv.acKw, message: `${inv.model} can carry the ${r12(load)} kW backup load.` });
   }
   if (battery && batteryCount > 0 && battery.maxDischargeA) {
-    const kw = r1(battery.nominalV * battery.maxDischargeA * batteryCount / 1e3);
+    const kw = r12(battery.nominalV * battery.maxDischargeA * batteryCount / 1e3);
     out.push(
-      load > kw ? { code: "BACKUP_BATTERY", status: "fail", value: load, limit: kw, message: `${batteryCount} \xD7 ${battery.model} can discharge ${kw} kW, less than the ${r1(load)} kW backup load.` } : { code: "BACKUP_BATTERY", status: "pass", value: load, limit: kw, message: `Batteries can discharge ${kw} kW for the ${r1(load)} kW backup load.` }
+      load > kw ? { code: "BACKUP_BATTERY", status: "fail", value: load, limit: kw, message: `${batteryCount} \xD7 ${battery.model} can discharge ${kw} kW, less than the ${r12(load)} kW backup load.` } : { code: "BACKUP_BATTERY", status: "pass", value: load, limit: kw, message: `Batteries can discharge ${kw} kW for the ${r12(load)} kW backup load.` }
     );
   }
   return out;
@@ -1030,9 +1412,9 @@ function runSafetyChecks(c) {
   push({
     code: "PV_MAX_INPUT",
     status: kwp <= inv.maxPvKwp ? "pass" : "fail",
-    value: r1(kwp),
+    value: r12(kwp),
     limit: inv.maxPvKwp,
-    message: `PV ${r1(kwp)} kWp vs inverter max ${inv.maxPvKwp} kWp (ratio ${(kwp / inv.acKw).toFixed(2)}\xD7).`
+    message: `PV ${r12(kwp)} kWp vs inverter max ${inv.maxPvKwp} kWp (ratio ${(kwp / inv.acKw).toFixed(2)}\xD7).`
   });
   const strung = c.strings.reduce((s, x) => s + x.series, 0);
   if (strung !== c.totalPanels)
@@ -1044,35 +1426,35 @@ function runSafetyChecks(c) {
     push({
       code: `VOC_COLD_MPPT${m.mppt}`,
       status: m.vocColdV < limitV ? "pass" : "fail",
-      value: r1(m.vocColdV),
+      value: r12(m.vocColdV),
       limit: limitV,
-      message: `MPPT ${m.mppt}: cold Voc ${r1(m.vocColdV)} V vs limit ${limitV} V${inv.standbyDcV ? " (standby threshold)" : ""}.`
+      message: `MPPT ${m.mppt}: cold Voc ${r12(m.vocColdV)} V vs limit ${limitV} V${inv.standbyDcV ? " (standby threshold)" : ""}.`
     });
     const vmpMinNeeded = inv.mpptRangeV[0] * (1 + a.mpptMinMargin);
     push({
       code: `VMP_HOT_MPPT${m.mppt}`,
       status: m.vmpHotV >= vmpMinNeeded ? "pass" : m.vmpHotV >= inv.mpptRangeV[0] ? "warn" : "fail",
-      value: r1(m.vmpHotV),
+      value: r12(m.vmpHotV),
       limit: `${inv.mpptRangeV[0]}\u2013${inv.mpptRangeV[1]} V`,
-      message: `MPPT ${m.mppt}: hot Vmp ${r1(m.vmpHotV)} V vs MPPT window ${inv.mpptRangeV[0]}\u2013${inv.mpptRangeV[1]} V.`
+      message: `MPPT ${m.mppt}: hot Vmp ${r12(m.vmpHotV)} V vs MPPT window ${inv.mpptRangeV[0]}\u2013${inv.mpptRangeV[1]} V.`
     });
     const maxVmpStc = Math.max(...m.strings.map((s) => s.series * panel.vmpV));
     if (maxVmpStc > inv.mpptRangeV[1])
-      push({ code: `VMP_HIGH_MPPT${m.mppt}`, status: "fail", value: r1(maxVmpStc), limit: inv.mpptRangeV[1], message: `MPPT ${m.mppt}: Vmp ${r1(maxVmpStc)} V above MPPT max.` });
+      push({ code: `VMP_HIGH_MPPT${m.mppt}`, status: "fail", value: r12(maxVmpStc), limit: inv.mpptRangeV[1], message: `MPPT ${m.mppt}: Vmp ${r12(maxVmpStc)} V above MPPT max.` });
     const lim = mpptLimits(inv, m.mppt);
     push({
       code: `ISC_MPPT${m.mppt}`,
       status: m.iscTotalA <= lim.maxIscA ? "pass" : "fail",
-      value: r1(m.iscTotalA),
+      value: r12(m.iscTotalA),
       limit: lim.maxIscA,
-      message: `MPPT ${m.mppt}: ${m.strings.length} string(s), Isc ${r1(m.iscTotalA)} A vs max ${lim.maxIscA} A.`
+      message: `MPPT ${m.mppt}: ${m.strings.length} string(s), Isc ${r12(m.iscTotalA)} A vs max ${lim.maxIscA} A.`
     });
     push({
       code: `IMP_MPPT${m.mppt}`,
       status: m.impTotalA <= lim.maxInputCurrentA ? "pass" : "warn",
-      value: r1(m.impTotalA),
+      value: r12(m.impTotalA),
       limit: lim.maxInputCurrentA,
-      message: `MPPT ${m.mppt}: operating current ${r1(m.impTotalA)} A vs max input ${lim.maxInputCurrentA} A${m.impTotalA > lim.maxInputCurrentA ? " (clipped)" : ""}.`
+      message: `MPPT ${m.mppt}: operating current ${r12(m.impTotalA)} A vs max input ${lim.maxInputCurrentA} A${m.impTotalA > lim.maxInputCurrentA ? " (clipped)" : ""}.`
     });
     for (const p2 of m.perInput) {
       if (p2.input > lim.inputs)
@@ -1081,9 +1463,9 @@ function runSafetyChecks(c) {
         push({
           code: `INPUT_CURRENT_MPPT${m.mppt}_IN${p2.input}`,
           status: "fail",
-          value: r1(p2.impA),
+          value: r12(p2.impA),
           limit: inv.maxInputCurrentPerInputA,
-          message: `MPPT ${m.mppt} input ${p2.input}: ${p2.strings} strings paralleled = ${r1(p2.impA)} A on a ${inv.maxInputCurrentPerInputA} A input \u2014 put each string on its own input.`
+          message: `MPPT ${m.mppt} input ${p2.input}: ${p2.strings} strings paralleled = ${r12(p2.impA)} A on a ${inv.maxInputCurrentPerInputA} A input \u2014 put each string on its own input.`
         });
     }
     const lengths = new Set(m.strings.map((s) => s.series));
@@ -1093,12 +1475,21 @@ function runSafetyChecks(c) {
     const names = m.surfaceIds.map((id) => c.surfaces.find((s) => s.id === id)?.name ?? id);
     const known = new Set(surf.filter((s) => s.direction !== "unknown").map((s) => s.direction));
     const factors = new Set(surf.map((s) => s.orientationFactor));
+    const groups = new Set(surf.map((s) => s.orientationGroup));
+    const sameGroup = surf.length > 1 && groups.size === 1 && !groups.has(void 0);
     if (known.size > 1 || factors.size > 1)
       push({
         code: `ORIENTATION_MPPT${m.mppt}`,
         status: "fail",
         value: names.join(" + "),
         message: `MPPT ${m.mppt} mixes surfaces with different orientation (${names.join(", ")}). Doc 02: different directions \u2192 different MPPTs.`
+      });
+    else if (sameGroup)
+      push({
+        code: `ORIENTATION_MPPT${m.mppt}`,
+        status: "pass",
+        value: names.join(" + "),
+        message: `MPPT ${m.mppt} shares ${names.join(", ")}, confirmed same azimuth and tilt.`
       });
     else if (surf.length > 1 && surf.some((s) => s.direction === "unknown"))
       push({
@@ -1112,6 +1503,7 @@ function runSafetyChecks(c) {
   if (longest > 0 && stringVocCold(longest, panel, a) >= limitV)
     push({ code: "STRING_TOO_LONG", status: "fail", value: longest, message: `A ${longest}-panel string exceeds the inverter DC limit.` });
   for (const r of backupChecks(inv, a, c.battery, c.batteryCount)) push(r);
+  for (const r of protectionChecks({ panel, inverter: inv, battery: c.battery, batteryCount: c.batteryCount, strings: c.strings })) push(r);
   return out;
 }
 function blockingFailures(results) {
@@ -1178,152 +1570,6 @@ function batteryFill(p2) {
   const hours = needKwh / chargeKw;
   const reached = Math.min(1, chargeKw * a.peakSunHours / needKwh, surplusKwh / needKwh);
   return { hours, fills: hours <= a.peakSunHours + 1e-9 && surplusKwh >= needKwh - 1e-9, reached, chargeKw };
-}
-
-// src/mounting.ts
-var DEFAULT_MOUNTING = {
-  railLengthMm: 2400,
-  gapMm: 20,
-  lFootSpacingMm: 1200,
-  tekScrewsPerLFoot: 2,
-  sparesPct: 0.1
-};
-function rowLengthMm(row, panel, gapMm) {
-  const across = row.orientation === "portrait" ? panel.widthMm : panel.lengthMm;
-  return row.panels * across + (row.panels - 1) * gapMm;
-}
-function mountingQuantities(rows, panel, opt = DEFAULT_MOUNTING) {
-  let rails = 0;
-  let splices = 0;
-  let lFeet = 0;
-  let mid = 0;
-  let end = 0;
-  const lengths = [];
-  for (const row of rows) {
-    if (row.panels <= 0) continue;
-    const L = rowLengthMm(row, panel, opt.gapMm);
-    lengths.push(L);
-    const railsPerRun = Math.ceil(L / opt.railLengthMm - 1e-9);
-    rails += 2 * railsPerRun;
-    splices += 2 * (railsPerRun - 1);
-    lFeet += 2 * Math.ceil(L / opt.lFootSpacingMm - 1e-9);
-    mid += 2 * (row.panels - 1);
-    end += 4;
-  }
-  const railRuns = 2 * lengths.length;
-  const base5 = {
-    rails,
-    splices,
-    lFeet,
-    tekScrews: lFeet * opt.tekScrewsPerLFoot,
-    midClamps: mid,
-    endClamps: end,
-    groundingLugs: railRuns,
-    earthingClips: mid,
-    railRuns
-  };
-  const sp2 = (n2) => n2 + Math.round(n2 * opt.sparesPct);
-  const lFeetS = sp2(lFeet);
-  return {
-    rails,
-    splices: sp2(splices),
-    lFeet: lFeetS,
-    tekScrews: lFeetS * opt.tekScrewsPerLFoot,
-    midClamps: sp2(mid),
-    endClamps: sp2(end),
-    groundingLugs: railRuns,
-    earthingClips: sp2(mid),
-    railRuns,
-    base: base5,
-    rowLengthsMm: lengths
-  };
-}
-function rowsFromArrays(arrays, perRow = 7) {
-  const rows = [];
-  for (const a of arrays) {
-    let left = a.panels;
-    const nRows = Math.ceil(left / perRow);
-    for (let r = 0; r < nRows; r++) {
-      const n2 = Math.ceil(left / (nRows - r));
-      rows.push({ surfaceId: a.surfaceId, panels: n2, orientation: "portrait" });
-      left -= n2;
-    }
-  }
-  return rows;
-}
-
-// src/bom.ts
-function priceLine(itemId, qty, section, prices, source = "engine") {
-  const p2 = prices.find((x) => x.itemId === itemId);
-  return {
-    itemId,
-    description: p2?.description ?? itemId,
-    section,
-    qty,
-    unitPricePhp: p2?.unitPricePhp ?? null,
-    supplier: p2?.supplier ?? null,
-    source,
-    priceDate: p2?.priceDate,
-    ...p2 ? minQtyNote(p2, qty) : {}
-  };
-}
-function totalBom(lines) {
-  const sectionTotals = {};
-  const bySupplier = {};
-  let totalPhp = 0;
-  for (const l of lines) {
-    if (l.unitPricePhp == null || l.qty === 0) continue;
-    const amt = l.qty * l.unitPricePhp;
-    sectionTotals[l.section] = (sectionTotals[l.section] ?? 0) + amt;
-    const sup = l.supplier ?? "unknown";
-    bySupplier[sup] = (bySupplier[sup] ?? 0) + amt;
-    totalPhp += amt;
-  }
-  return { lines, sectionTotals, bySupplier, totalPhp, unpricedLines: lines.filter((l) => l.unitPricePhp == null) };
-}
-var PRICE_GROUPS = [
-  {
-    name: "mounting",
-    basket: {
-      "goomax-rail-2400": 2,
-      "goomax-lfoot-tek75": 6,
-      "goomax-mid-30": 14,
-      "goomax-end-30": 4,
-      "goomax-splice": 1,
-      "goomax-ground-lug": 2,
-      "goomax-earth-clip": 8
-    }
-  }
-];
-function minQtyNote(p2, qty) {
-  const notes2 = [
-    p2.minQty && qty < p2.minQty ? `${p2.supplier} gives this price from ${p2.minQty} pcs; this job needs ${qty}. Ask for the per-piece price.` : "",
-    // Supplier regions (2026-12-04): no supplier serving the job's region has it.
-    p2.shipFrom ? `From ${p2.shipFrom}, add shipping: no supplier in this job's region has it.` : ""
-  ].filter(Boolean);
-  return notes2.length ? { note: notes2.join(" ") } : {};
-}
-function pickPrices(offers, groups = PRICE_GROUPS, qty = {}) {
-  const all = /* @__PURE__ */ new Map();
-  for (const o of offers) all.set(o.itemId, [...all.get(o.itemId) ?? [], o]);
-  const byItem = /* @__PURE__ */ new Map();
-  for (const [id, xs] of all) {
-    const ok = xs.filter((o) => !o.minQty || (qty[id] ?? 0) >= o.minQty);
-    byItem.set(id, ok.length ? ok : xs);
-  }
-  const best = (xs) => [...xs].sort((a, b2) => a.unitPricePhp - b2.unitPricePhp || b2.priceDate.localeCompare(a.priceDate))[0];
-  const chosen = /* @__PURE__ */ new Map();
-  for (const g of groups) {
-    const items = Object.keys(g.basket);
-    const suppliers = [...new Set(items.flatMap((id) => (byItem.get(id) ?? []).map((o) => o.supplier)))];
-    const full = suppliers.filter((s) => items.every((id) => byItem.get(id)?.some((o) => o.supplier === s))).map((s) => {
-      const set = items.map((id) => best(byItem.get(id).filter((o) => o.supplier === s)));
-      return { set, cost: set.reduce((sum, o) => sum + o.unitPricePhp * g.basket[o.itemId], 0) };
-    }).sort((a, b2) => a.cost - b2.cost)[0];
-    for (const o of full?.set ?? []) chosen.set(o.itemId, o);
-  }
-  for (const [id, xs] of byItem) if (!chosen.has(id)) chosen.set(id, best(xs));
-  return [...chosen.values()];
 }
 
 // src/regions.ts
@@ -1695,181 +1941,6 @@ function dayCaption(d, batteryKwh) {
   const nightLoad = d.hours.filter((r) => isNight(r.hour)).reduce((t, r) => t + r.load, 0);
   const small2 = d.nightFromGridKwh > 0.25 * nightLoad ? " The battery is small for this night use, so the rest of the night comes from the grid." : " The rest of the night comes from the grid.";
   return `On ${label} ${at}.${small2}${fill}`;
-}
-
-// src/catalog/inverter-currents-2026-11-30.ts
-var INVERTER_CURRENTS = {
-  "deye-sun-12k-sg01lp1": { maxAcOutputA: 57.4, maxAcInputA: 60, acPassThroughA: 100, maxBatteryCurrentA: 220 },
-  "deye-sun-14k-sg01lp1": { maxAcOutputA: 67, maxAcInputA: 70, acPassThroughA: 100, maxBatteryCurrentA: 250 },
-  "deye-sun-16k-sg01lp1": { maxAcOutputA: 76.5, maxAcInputA: 80, acPassThroughA: 100, maxBatteryCurrentA: 290 },
-  "deye-sun-6k-sg05lp1": { maxAcOutputA: 28.7, maxAcInputA: 30, acPassThroughA: 40, maxBatteryCurrentA: 135 },
-  "deye-sun-8k-sg05lp1": { maxAcOutputA: 38.3, maxAcInputA: 40, acPassThroughA: 50, maxBatteryCurrentA: 190 },
-  "deye-sun-10k-sg05lp1": { maxAcOutputA: 47.9, maxAcInputA: 50, acPassThroughA: 50, maxBatteryCurrentA: 210 },
-  "goodwe-hybrid-6k": { maxAcOutputA: 30, maxAcInputA: 40, maxBatteryCurrentA: 140 },
-  "goodwe-hybrid-8k": { maxAcOutputA: 40, maxAcInputA: 75, maxBatteryCurrentA: 160 },
-  "goodwe-hybrid-10k": { maxAcOutputA: 50, maxAcInputA: 75, maxBatteryCurrentA: 200 },
-  "goodwe-gw12k-es-c10": { maxAcOutputA: 60, maxAcInputA: 75, maxBatteryCurrentA: 240 }
-};
-
-// src/bom-builder.ts
-var BOM_ITEMS = {
-  rail: "goomax-rail-2400",
-  lFoot: "goomax-lfoot-tek75",
-  midClamp: "goomax-mid-30",
-  endClamp: "goomax-end-30",
-  splice: "goomax-splice",
-  lug: "goomax-ground-lug",
-  clip: "goomax-earth-clip",
-  dc6Red: "leader-dc6-red-100m",
-  dc6Black: "leader-dc6-black-100m",
-  mc4: "mc4-6mm-pair"
-};
-var STANDARD_FUSES_A = [10, 12, 15, 16, 20, 25, 30, 32];
-function stringFuseA(panel) {
-  const min = 1.56 * panel.iscA;
-  const f2 = STANDARD_FUSES_A.find((x) => x >= min);
-  if (f2 == null) return null;
-  if (panel.maxSeriesFuseA != null && f2 > panel.maxSeriesFuseA) return null;
-  return f2;
-}
-var nextUp = (sizes, min) => sizes.find((x) => x >= min - 1e-9) ?? sizes[sizes.length - 1];
-var BATTERY_CABLE_A = [
-  [16, 91],
-  [25, 123],
-  [35, 154],
-  [50, 188],
-  [70, 244],
-  [95, 298],
-  [120, 349],
-  [150, 400],
-  [185, 455]
-];
-var THHN_A = [
-  [3.5, 25],
-  [5.5, 35],
-  [8, 50],
-  [14, 65],
-  [22, 85],
-  [30, 100],
-  [38, 115],
-  [50, 130],
-  [60, 150],
-  [80, 175],
-  [100, 200]
-];
-var AC_BREAKERS_A = [16, 20, 25, 32, 40, 50, 63, 80, 100, 125];
-var DC_MCCB_A = [125, 160, 180, 200, 225, 250, 300, 350, 400, 500, 630];
-var CLASS_T_FUSES_A = [100, 110, 125, 150, 175, 200, 225, 250, 300, 350, 400];
-function currents(inv) {
-  const t = INVERTER_CURRENTS[inv.id];
-  return {
-    maxAcOutputA: inv.maxAcOutputA ?? t?.maxAcOutputA,
-    maxAcInputA: inv.maxAcInputA ?? t?.maxAcInputA,
-    acPassThroughA: inv.acPassThroughA ?? t?.acPassThroughA,
-    maxBatteryCurrentA: inv.maxBatteryCurrentA ?? t?.maxBatteryCurrentA
-  };
-}
-var EGC_TABLE = [
-  [15, 2],
-  [20, 3.5],
-  [60, 5.5],
-  [100, 8],
-  [200, 14],
-  [300, 22],
-  [400, 30],
-  [500, 38],
-  [600, 50],
-  [800, 60]
-];
-function egcMm2(ocpdA) {
-  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1])[1];
-}
-function batteryProtection(inv, battery, batteryCount) {
-  const invA = currents(inv).maxBatteryCurrentA ?? inv.acKw * 1e3 / 48;
-  const perBatteryA = battery?.maxDischargeA ?? invA / Math.max(1, batteryCount);
-  const currentA = Math.min(invA, perBatteryA * Math.max(1, batteryCount));
-  const needA = 1.25 * currentA;
-  const cable = BATTERY_CABLE_A.find(([, a]) => a >= needA - 1e-9) ?? BATTERY_CABLE_A[BATTERY_CABLE_A.length - 1];
-  return {
-    currentA,
-    needA,
-    mm2: cable[0],
-    cableA: cable[1],
-    mccbA: nextUp(DC_MCCB_A, needA),
-    fuseA: nextUp(CLASS_T_FUSES_A, 1.25 * Math.min(perBatteryA, currentA))
-  };
-}
-function batteryCableMm2(inverterKw) {
-  const b2 = batteryProtection({ id: "", acKw: inverterKw }, void 0, 1);
-  return { currentA: b2.currentA, mm2: b2.mm2 };
-}
-function acProtection(inv) {
-  const rated = inv.acKw * 1e3 / 230;
-  const c = currents(inv);
-  const currentA = Math.max(c.maxAcOutputA ?? rated, c.maxAcInputA ?? rated);
-  const needA = 1.25 * currentA;
-  const wire = THHN_A.find(([, a]) => a >= needA - 1e-9) ?? THHN_A[THHN_A.length - 1];
-  return { currentA, needA, breakerA: nextUp(AC_BREAKERS_A, needA), mm2: wire[0], wireA: wire[1], passThroughA: c.acPassThroughA };
-}
-function buildBom(i) {
-  const p2 = i.prices;
-  const lines = [];
-  const add = (l) => {
-    if (l.qty > 0) lines.push(l);
-  };
-  const elsewhere = (itemId, description, qty, section, priceIds = [itemId]) => {
-    const pr = priceIds.map((id) => p2.find((x) => x.itemId === id)).find(Boolean);
-    return pr ? { itemId, ...pr.itemId !== itemId ? { pricedItemId: pr.itemId } : {}, description: `${pr.description} (${description})`, section, qty, unitPricePhp: pr.unitPricePhp, supplier: pr.supplier, source: "engine", priceDate: pr.priceDate, ...minQtyNote(pr, qty) } : { itemId, description, section, qty, unitPricePhp: null, supplier: null, source: "engine" };
-  };
-  add({ ...priceLine(i.panel.id, i.totalPanels, "panels", p2), description: `${panelLabel(i.panel)} panel` });
-  add({ ...priceLine(i.inverter.id, 1, "inverter", p2), description: i.inverter.model });
-  if (i.battery) add({ ...priceLine(i.battery.id, i.batteryCount, "battery", p2), description: i.battery.model });
-  const m = mountingQuantities(i.rows, i.panel, i.mounting ?? DEFAULT_MOUNTING);
-  add(priceLine(BOM_ITEMS.rail, m.rails, "mounting", p2));
-  add(priceLine(BOM_ITEMS.splice, m.splices, "mounting", p2));
-  add(priceLine(BOM_ITEMS.lFoot, m.lFeet, "mounting", p2));
-  add(priceLine(BOM_ITEMS.midClamp, m.midClamps, "mounting", p2));
-  add(priceLine(BOM_ITEMS.endClamp, m.endClamps, "mounting", p2));
-  add(priceLine(BOM_ITEMS.lug, m.groundingLugs, "mounting", p2));
-  add(priceLine(BOM_ITEMS.clip, m.earthingClips, "mounting", p2));
-  const nStrings = i.strings.length;
-  const runM = i.pvRunPerStringM ?? 25;
-  const rolls = Math.ceil(nStrings * runM / 100);
-  add(priceLine(BOM_ITEMS.dc6Red, rolls, "dc", p2));
-  add(priceLine(BOM_ITEMS.dc6Black, rolls, "dc", p2));
-  add(priceLine(BOM_ITEMS.mc4, 4 * nStrings, "dc", p2));
-  const mppts = new Set(i.strings.map((s) => s.mppt)).size;
-  const maxVoc = Math.max(0, ...i.strings.map((s) => stringVocCold(s.series, i.panel, i.assumptions)));
-  const fuse = stringFuseA(i.panel);
-  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection", fuse ? [`pv-string-fuse-${fuse}`] : []));
-  add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
-  const spdV = Math.ceil(1.2 * maxVoc);
-  add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
-  if (i.battery && i.batteryCount > 0) {
-    const b2 = batteryProtection(i.inverter, i.battery, i.batteryCount);
-    const amps = `${Math.round(b2.currentA)} A \xD7 1.25 = ${Math.round(b2.needA)} A`;
-    add(elsewhere("battery-cable", `Battery cable ${b2.mm2} mm\xB2 flexible copper (${amps}; \u2248 ${b2.cableA} A at 40 \xB0C), red + black, < 2 m each, equal lengths, in metres`, 4 * i.batteryCount, "protection", [`battery-cable-${b2.mm2}`]));
-    add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b2.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b2.mccbA}`, ...b2.mccbA === 250 ? ["battery-mccb"] : []]));
-    add(elsewhere("battery-fuse", `Class T / NH fuse ${b2.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
-    if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b2.mccbA)} A for parallel battery packs`, 1, "protection"));
-  }
-  const ac = acProtection(i.inverter);
-  const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
-  const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : "";
-  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, "ac"));
-  add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C), in metres`, 20, "ac"));
-  const egcAc = Math.max(8, egcMm2(ac.breakerA));
-  add(
-    egcAc === 8 ? elsewhere("thhn-8-green", `THHN 8.0 mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, "earthing") : elsewhere(`thhn-${egcAc}-green`, `THHN ${egcAc} mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, "earthing", [`thhn-${egcAc}-green`, `thhn-${egcAc}`])
-  );
-  if (i.battery && i.batteryCount > 0) {
-    const bp = batteryProtection(i.inverter, i.battery, i.batteryCount);
-    const egcBat = egcMm2(bp.mccbA);
-    add(elsewhere("battery-egc", `THHN ${egcBat} mm\xB2 green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the ${bp.mccbA} A battery MCCB), in metres`, 10, "earthing", [`thhn-${egcBat}-green`, `thhn-${egcBat}`]));
-  }
-  add(elsewhere("ground-rod", "Grounding rod 16 mm \xD7 2.4 m", 3, "earthing"));
-  add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods \u2265 2.4 m apart), in metres", 10, "earthing"));
-  return totalBom(lines);
 }
 
 // src/quote.ts
@@ -5054,6 +5125,36 @@ var SOURCES9 = {
   [DEYE_AM3_18K.id]: AM3
 };
 
+// src/catalog/deye-am3-12k-2026-12-07.ts
+var deye_am3_12k_2026_12_07_exports = {};
+__export(deye_am3_12k_2026_12_07_exports, {
+  DEYE_AM3_12K: () => DEYE_AM3_12K,
+  SOURCE: () => SOURCE
+});
+var DEYE_AM3_12K = {
+  id: "deye-sun-12k-sg01lp1-am3",
+  brand: "Deye",
+  model: "Deye SUN-12K-SG01LP1-EU-AM3-P 12 kW",
+  phase: "single",
+  acKw: 12,
+  batteryClass: "LV",
+  batteryVoltageRangeV: [40, 60],
+  mpptCount: 3,
+  inputsPerMppt: 2,
+  mpptRangeV: [150, 425],
+  maxDcV: 500,
+  maxInputCurrentPerMpptA: 36,
+  maxIscPerMpptA: 54,
+  maxPvKwp: 19.2,
+  maxAcOutputA: 57.4,
+  maxAcInputA: 60,
+  acPassThroughA: 100,
+  maxBatteryCurrentA: 220,
+  compatibleBatteryIds: [],
+  tier1OrKnownBrand: true
+};
+var SOURCE = "Deye datasheet SUN-12/14/16/18K-SG01LP1-EU-AM3-P 2026-09-11, online copy read 2026-12-07 (doc 04 Rev C); PDF not on file";
+
 // src/catalog/datasheets-2026-12-01.ts
 var datasheets_2026_12_01_exports = {};
 __export(datasheets_2026_12_01_exports, {
@@ -5441,7 +5542,7 @@ function perOptionOf(t) {
 
 // src/persist.ts
 var str = (x) => x === void 0 || x === null ? null : String(x);
-var r12 = (x) => Math.round(x * 10) / 10;
+var r13 = (x) => Math.round(x * 10) / 10;
 var r25 = (x) => Math.round(x * 100) / 100;
 function toDesignBundle(r, ctx) {
   return {
@@ -5478,7 +5579,7 @@ function toDesignBundle(r, ctx) {
         input: s.input,
         series_count: s.series,
         parallel_count: 1,
-        voc: r12(stringVocCold(s.series, o.panel ?? ctx.panel, o.assumptions)),
+        voc: r13(stringVocCold(s.series, o.panel ?? ctx.panel, o.assumptions)),
         isc: r25((o.panel ?? ctx.panel).iscA)
       })),
       checks: o.checks.map((c) => ({ check_code: c.code, status: c.status, value: str(c.value), limit: str(c.limit), message: c.message })),
@@ -6381,6 +6482,7 @@ export {
   APPLIANCE_PRESETS,
   APPLICANT_LABEL,
   BACKUP_LOAD_PRESETS,
+  BATTERY_CABLE_A,
   BOM_ITEMS,
   CLASS_T_FUSES_A,
   COMMISSIONING_RULES_CHECKED,
@@ -6439,6 +6541,7 @@ export {
   SHEET_TITLES,
   STANDARD_PANEL_WIDTH_MM,
   StringAllocator,
+  THHN_A,
   TIER1_LIST,
   acProtection,
   applianceFromPreset,
@@ -6497,6 +6600,7 @@ export {
   deye_2026_11_30_exports as deye,
   deye_sg01lp1_2026_11_30_exports as deye12,
   deye_2026_12_01_exports as deye202612,
+  deye_am3_12k_2026_12_07_exports as deyeAm3,
   drawingSet,
   drawingSetHtml,
   dyness_2026_11_29_exports as dyness,
@@ -6523,6 +6627,7 @@ export {
   includedLines,
   insulationTest,
   inverterBatteryFit,
+  inverterCurrents,
   inverterFromReading,
   inverterPrices,
   inverterProblems,
@@ -6576,6 +6681,7 @@ export {
   proposalFinancing,
   proposalStory,
   proposeStrings,
+  protectionChecks,
   quoteBrownoutFrom,
   quoteNearZeroFrom,
   quoteOptionFromProject,

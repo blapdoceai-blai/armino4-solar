@@ -73,7 +73,7 @@ export function summariseMppts(strings: StringDef[], panel: PanelSpec, a: Assump
         const n = ss.filter((s) => s.input === i).length;
         return { input: i, strings: n, iscA: n * panel.iscA, impA: n * panel.impA };
       }),
-      surfaceIds: [...new Set(ss.map((s) => s.surfaceId))],
+      surfaceIds: [...new Set(ss.flatMap((s) => [s.surfaceId, ...(s.alsoSurfaceIds ?? [])]))],
     };
   });
 }

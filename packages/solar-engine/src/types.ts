@@ -199,6 +199,8 @@ export interface BatterySpec {
   warrantyYears?: number;
   /** True while the values are an automatic datasheet reading nobody has checked yet (2026-12-04). */
   specsUnverified?: boolean;
+  /** Prospective short-circuit current at the terminals, A (datasheet). Needed for BT-02 interrupting rating. */
+  shortCircuitA?: number;
 }
 
 export interface Surface {
@@ -210,6 +212,11 @@ export interface Surface {
   orientationFactor: number;
   /** Max panels that fit (Phase 1 lite: entered; Phase 2: polygon fit). */
   maxPanels: number;
+  /**
+   * Surfaces with the same group are confirmed to share azimuth and tilt (e.g. doc 04 Rev C: carport
+   * matches Roof 2, Billy 2026-12-07), so they may share one MPPT without the "confirm direction" warning.
+   */
+  orientationGroup?: string;
 }
 
 export interface ArrayOnSurface {
@@ -223,6 +230,11 @@ export interface StringDef {
   series: number;
   mppt: number; // 1-based
   input: number; // 1-based input on that MPPT; several strings on one input = paralleled in a combiner
+  /**
+   * Other surfaces this one series string continues onto (doc 04 Rev C MPPT 2: Roof 2 (4) + carport (4)).
+   * The orientation check treats them like strings on the same MPPT: different directions fail.
+   */
+  alsoSurfaceIds?: string[];
 }
 
 export interface Bill {

@@ -380,6 +380,48 @@
           "value": "1.41",
           "limit": "12",
           "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 1.4 kW backup load."
+        },
+        {
+          "check_code": "PV06_STRING_FUSE_MPPT1",
+          "status": "pass",
+          "value": "24.3",
+          "limit": "30",
+          "message": "MPPT 1: 2 string(s); gPV fuse ≥ 24.3 A and ≤ 30 A module max series fuse (not required for 1–2 strings, used as practice)."
+        },
+        {
+          "check_code": "PV06_STRING_FUSE_MPPT2",
+          "status": "pass",
+          "value": "24.3",
+          "limit": "30",
+          "message": "MPPT 2: 1 string(s); gPV fuse ≥ 24.3 A and ≤ 30 A module max series fuse (not required for 1–2 strings, used as practice)."
+        },
+        {
+          "check_code": "AC01_AC_BREAKER",
+          "status": "pass",
+          "value": "100",
+          "limit": "93.8",
+          "message": "AC breaker 100 A ≥ 1.25 × 75 A = 93.8 A (datasheet max AC current)."
+        },
+        {
+          "check_code": "AC02_AC_CONDUCTOR",
+          "status": "pass",
+          "value": "30 mm² (100 A)",
+          "limit": "100",
+          "message": "THHN 30 mm² copper, 100 A at 75 °C, protects under the 100 A breaker. Apply temperature and conduit-fill derating per PEC for the actual run."
+        },
+        {
+          "check_code": "BT01_BATTERY_CABLE",
+          "status": "pass",
+          "value": "120 mm² (349 A)",
+          "limit": "300",
+          "message": "Battery cable 120 mm² flexible copper (349 A) ≥ 1.25 × 240 A = 300 A; keep < 2 m and equal lengths."
+        },
+        {
+          "check_code": "BT02_BATTERY_OCPD",
+          "status": "warn",
+          "value": "300 A DC MCCB / 300 A class T per battery",
+          "limit": "battery Isc not on file",
+          "message": "DC breaker 300 A at the inverter, 300 A fuse per battery. Battery short-circuit current is not on file: confirm the breaker's DC interrupting rating (Icu) is above it before purchase."
         }
       ],
       "bom_lines": [
@@ -1063,6 +1105,48 @@
           "value": "1.41",
           "limit": "12",
           "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 1.4 kW backup load."
+        },
+        {
+          "check_code": "PV06_STRING_FUSE_MPPT1",
+          "status": "pass",
+          "value": "24.3",
+          "limit": "30",
+          "message": "MPPT 1: 2 string(s); gPV fuse ≥ 24.3 A and ≤ 30 A module max series fuse (not required for 1–2 strings, used as practice)."
+        },
+        {
+          "check_code": "PV06_STRING_FUSE_MPPT2",
+          "status": "pass",
+          "value": "24.3",
+          "limit": "30",
+          "message": "MPPT 2: 2 string(s); gPV fuse ≥ 24.3 A and ≤ 30 A module max series fuse (not required for 1–2 strings, used as practice)."
+        },
+        {
+          "check_code": "AC01_AC_BREAKER",
+          "status": "pass",
+          "value": "100",
+          "limit": "93.8",
+          "message": "AC breaker 100 A ≥ 1.25 × 75 A = 93.8 A (datasheet max AC current)."
+        },
+        {
+          "check_code": "AC02_AC_CONDUCTOR",
+          "status": "pass",
+          "value": "30 mm² (100 A)",
+          "limit": "100",
+          "message": "THHN 30 mm² copper, 100 A at 75 °C, protects under the 100 A breaker. Apply temperature and conduit-fill derating per PEC for the actual run."
+        },
+        {
+          "check_code": "BT01_BATTERY_CABLE",
+          "status": "pass",
+          "value": "120 mm² (349 A)",
+          "limit": "300",
+          "message": "Battery cable 120 mm² flexible copper (349 A) ≥ 1.25 × 240 A = 300 A; keep < 2 m and equal lengths."
+        },
+        {
+          "check_code": "BT02_BATTERY_OCPD",
+          "status": "warn",
+          "value": "300 A DC MCCB / 300 A class T per battery",
+          "limit": "battery Isc not on file",
+          "message": "DC breaker 300 A at the inverter, 300 A fuse per battery. Battery short-circuit current is not on file: confirm the breaker's DC interrupting rating (Icu) is above it before purchase."
         }
       ],
       "bom_lines": [
@@ -1746,6 +1830,48 @@
           "value": "1.41",
           "limit": "12",
           "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 1.4 kW backup load."
+        },
+        {
+          "check_code": "PV06_STRING_FUSE_MPPT1",
+          "status": "pass",
+          "value": "24.3",
+          "limit": "30",
+          "message": "MPPT 1: 2 string(s); gPV fuse ≥ 24.3 A and ≤ 30 A module max series fuse (not required for 1–2 strings, used as practice)."
+        },
+        {
+          "check_code": "PV06_STRING_FUSE_MPPT2",
+          "status": "pass",
+          "value": "24.3",
+          "limit": "30",
+          "message": "MPPT 2: 2 string(s); gPV fuse ≥ 24.3 A and ≤ 30 A module max series fuse (not required for 1–2 strings, used as practice)."
+        },
+        {
+          "check_code": "AC01_AC_BREAKER",
+          "status": "pass",
+          "value": "100",
+          "limit": "93.8",
+          "message": "AC breaker 100 A ≥ 1.25 × 75 A = 93.8 A (datasheet max AC current)."
+        },
+        {
+          "check_code": "AC02_AC_CONDUCTOR",
+          "status": "pass",
+          "value": "30 mm² (100 A)",
+          "limit": "100",
+          "message": "THHN 30 mm² copper, 100 A at 75 °C, protects under the 100 A breaker. Apply temperature and conduit-fill derating per PEC for the actual run."
+        },
+        {
+          "check_code": "BT01_BATTERY_CABLE",
+          "status": "pass",
+          "value": "120 mm² (349 A)",
+          "limit": "300",
+          "message": "Battery cable 120 mm² flexible copper (349 A) ≥ 1.25 × 240 A = 300 A; keep < 2 m and equal lengths."
+        },
+        {
+          "check_code": "BT02_BATTERY_OCPD",
+          "status": "warn",
+          "value": "300 A DC MCCB / 150 A class T per battery",
+          "limit": "battery Isc not on file",
+          "message": "DC breaker 300 A at the inverter, 150 A fuse per battery. Battery short-circuit current is not on file: confirm the breaker's DC interrupting rating (Icu) is above it before purchase."
         }
       ],
       "bom_lines": [
@@ -2463,6 +2589,48 @@
           "value": "1.41",
           "limit": "12",
           "message": "GoodWe ES Uniq 12 kW (GW12K-ES-C10) can carry the 1.4 kW backup load."
+        },
+        {
+          "check_code": "PV06_STRING_FUSE_MPPT1",
+          "status": "pass",
+          "value": "24.3",
+          "limit": "30",
+          "message": "MPPT 1: 2 string(s); gPV fuse ≥ 24.3 A and ≤ 30 A module max series fuse (not required for 1–2 strings, used as practice)."
+        },
+        {
+          "check_code": "PV06_STRING_FUSE_MPPT2",
+          "status": "pass",
+          "value": "24.3",
+          "limit": "30",
+          "message": "MPPT 2: 2 string(s); gPV fuse ≥ 24.3 A and ≤ 30 A module max series fuse (not required for 1–2 strings, used as practice)."
+        },
+        {
+          "check_code": "AC01_AC_BREAKER",
+          "status": "pass",
+          "value": "100",
+          "limit": "93.8",
+          "message": "AC breaker 100 A ≥ 1.25 × 75 A = 93.8 A (datasheet max AC current)."
+        },
+        {
+          "check_code": "AC02_AC_CONDUCTOR",
+          "status": "pass",
+          "value": "30 mm² (100 A)",
+          "limit": "100",
+          "message": "THHN 30 mm² copper, 100 A at 75 °C, protects under the 100 A breaker. Apply temperature and conduit-fill derating per PEC for the actual run."
+        },
+        {
+          "check_code": "BT01_BATTERY_CABLE",
+          "status": "pass",
+          "value": "120 mm² (349 A)",
+          "limit": "300",
+          "message": "Battery cable 120 mm² flexible copper (349 A) ≥ 1.25 × 240 A = 300 A; keep < 2 m and equal lengths."
+        },
+        {
+          "check_code": "BT02_BATTERY_OCPD",
+          "status": "warn",
+          "value": "300 A DC MCCB / 150 A class T per battery",
+          "limit": "battery Isc not on file",
+          "message": "DC breaker 300 A at the inverter, 150 A fuse per battery. Battery short-circuit current is not on file: confirm the breaker's DC interrupting rating (Icu) is above it before purchase."
         }
       ],
       "bom_lines": [
