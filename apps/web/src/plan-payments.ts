@@ -17,8 +17,8 @@ export const PLAN_PAYMENTS: PlanPaymentMode = 'manual';
  * empty, the page asks the installer to message us for the details instead.
  */
 export const MANUAL_PAYMENT = {
-  gcashNumber: '', // e.g. '0917 123 4567'
-  gcashName: '', // account name as GCash shows it, e.g. 'B**** A.'
+  gcashNumber: '0917 503 5407',
+  gcashName: 'Belarmino Apdo',
   bankName: '', // e.g. 'BDO'
   bankAccountName: '',
   bankAccountNumber: '',
