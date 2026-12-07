@@ -17,6 +17,7 @@ import {
   type Payment,
   type Product,
 } from '../cloud/billing';
+import { MANUAL_PAYMENT, manualAccounts, paymentReference, PLAN_PAYMENTS } from '../plan-payments';
 
 export function BillingScreen({ db, companyId, isOwner, returned }: { db: SupabaseClient; companyId: string; isOwner: boolean; returned: 'paid' | 'cancelled' | null }) {
   const [status, setStatus] = useState<BillingStatus | null>(null);
@@ -24,6 +25,9 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
   const [payments, setPayments] = useState<Payment[]>([]);
   const [err, setErr] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  // Manual mode (PLAN_PAYMENTS = 'manual'): the product whose GCash / bank instructions are open.
+  const [manualFor, setManualFor] = useState<string | null>(null);
+  const online = PLAN_PAYMENTS === 'online';
 
   const refresh = useCallback(() => {
     Promise.all([getBilling(db, companyId), listProducts(db), isOwner ? listPayments(db) : Promise.resolve([])])
@@ -71,6 +75,11 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
 
   const buy = async (code: string) => {
     setErr(null);
+    if (!online) {
+      setManualFor(code);
+      window.setTimeout(() => document.getElementById('manual-pay')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 0);
+      return;
+    }
     setBusy(code);
     try {
       window.location.assign(await startCheckout(db, code));
@@ -84,6 +93,8 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
   const plans = products.filter((p) => p.kind === 'plan');
   const packs = products.filter((p) => p.kind === 'quotes');
   const active = status ? planActive(status) : false;
+  const chosen = manualFor ? products.find((p) => p.code === manualFor) : undefined;
+  const reference = paymentReference(companyId);
 
   return (
     <div className="stack">
@@ -123,7 +134,7 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
         <p className="muted small">Unlimited designs and quotes, your company name on every quote, and the supplier price lists. Prices include VAT.</p>
         <div className="billing-grid">
           {plans.map((p) => (
-            <Offer key={p.code} p={p} busy={busy} isOwner={isOwner} buy={buy}
+            <Offer key={p.code} p={p} busy={busy} isOwner={isOwner} buy={buy} online={online} picked={manualFor === p.code}
               price={`${peso(p.pricePhp)}${p.months === 1 ? ' / month' : ` / ${p.months} months`}`}
               sub={p.months && p.months > 1 ? `${peso(perMonth(p) ?? 0)} a month` : null}
               action={active && status?.plan === p.plan ? 'Add time' : 'Choose'} />
@@ -140,16 +151,20 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
         <p className="muted small">For a few quotes a month. Prepaid quotes do not expire.</p>
         <div className="billing-grid">
           {packs.map((p) => (
-            <Offer key={p.code} p={p} busy={busy} isOwner={isOwner} buy={buy} price={peso(p.pricePhp)}
+            <Offer key={p.code} p={p} busy={busy} isOwner={isOwner} buy={buy} online={online} picked={manualFor === p.code} price={peso(p.pricePhp)}
               sub={p.quotes && p.quotes > 1 ? `${peso(perQuote(p) ?? 0)} a quote` : null} action="Buy" />
           ))}
         </div>
       </section>
 
       {!isOwner && <p className="muted">Only the company owner can pay. Ask them to open Plan &amp; billing.</p>}
-      {isOwner && (
+      {isOwner && online && (
         <p className="muted small">Pay with GCash, Maya, QR Ph (any banking app) or card on PayMongo's secure page. PayMongo emails the receipt.</p>
       )}
+      {isOwner && !online && !chosen && (
+        <p className="muted small">Pay by GCash or bank transfer: choose a plan or quote pack above to see where to send it. We turn it on once we see the payment.</p>
+      )}
+      {isOwner && !online && chosen && <ManualPayment product={chosen} reference={reference} close={() => setManualFor(null)} />}
 
       {isOwner && payments.length > 0 && (
         <section className="card">
@@ -186,8 +201,48 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
   );
 }
 
-function Offer(props: { p: Product; price: string; sub: string | null; action: string; busy: string | null; isOwner: boolean; buy: (code: string) => void }) {
-  const { p, price, sub, action, busy, isOwner, buy } = props;
+function ManualPayment({ product, reference, close }: { product: Product; reference: string; close: () => void }) {
+  const accounts = manualAccounts();
+  const proof = MANUAL_PAYMENT.proofContact.trim();
+  return (
+    <section className="card" id="manual-pay">
+      <h2>Pay by GCash or bank transfer</h2>
+      <p>
+        <strong>{product.name}</strong> · <strong>{peso(product.pricePhp)}</strong>
+      </p>
+      <ol className="small">
+        {accounts.length > 0 ? (
+          <li>
+            Send exactly {peso(product.pricePhp)} to one of these:
+            <ul>
+              {accounts.map((a) => (
+                <li key={a.label}>
+                  <strong>{a.label}:</strong> {a.lines.join(' · ')}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ) : (
+          <li>Press the Help button at the top of the page and ask for our GCash or bank details. We reply with where to send {peso(product.pricePhp)}.</li>
+        )}
+        <li>
+          Write <strong>{reference}</strong> in the message or reference box of your transfer.
+        </li>
+        <li>
+          Send a screenshot of the receipt with {reference} and "{product.name}" through the Help button{proof ? ` or to ${proof}` : ''}.
+        </li>
+        <li>We turn on your plan or add your quotes once we see the payment. This page shows it when it is done.</li>
+      </ol>
+      <p className="muted small">Online payment by card, Maya and QR Ph is coming soon.</p>
+      <button className="ghost small" onClick={close}>
+        Close
+      </button>
+    </section>
+  );
+}
+
+function Offer(props: { p: Product; price: string; sub: string | null; action: string; busy: string | null; isOwner: boolean; buy: (code: string) => void; online: boolean; picked: boolean }) {
+  const { p, price, sub, action, busy, isOwner, buy, online, picked } = props;
   return (
     <div className="offer">
       <strong>{p.name}</strong>
@@ -195,7 +250,7 @@ function Offer(props: { p: Product; price: string; sub: string | null; action: s
       {sub && <small className="muted">{sub}</small>}
       {p.note && <small className="muted">{p.note}</small>}
       <button className="primary small" disabled={!isOwner || !!busy} onClick={() => buy(p.code)}>
-        {busy === p.code ? 'Opening PayMongo…' : action}
+        {busy === p.code ? 'Opening PayMongo…' : online ? action : picked ? 'Shown below' : action}
       </button>
     </div>
   );
