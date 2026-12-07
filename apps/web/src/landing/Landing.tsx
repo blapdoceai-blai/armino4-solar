@@ -1,4 +1,5 @@
 import { FEATURES, FAQ, PLANS, STEPS } from './content';
+import { payLaterLine } from '../plan-payments';
 import './landing.css';
 
 /**
@@ -51,7 +52,7 @@ export function Landing() {
                   See how it works
                 </a>
               </div>
-              <p className="lp-fine">No card needed. Pay later with GCash, Maya, QR Ph or card.</p>
+              <p className="lp-fine">{payLaterLine()}</p>
             </div>
             <figure className="lp-shot lp-hero-shot">
               <img src="/landing/sizing.jpg" width="1280" height="900" alt="Sizing screen with three system options built from a Meralco bill" />

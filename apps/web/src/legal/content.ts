@@ -74,7 +74,7 @@ export const PRIVACY: LegalDoc = {
           list: [
             'Account details: email address, password (stored only as a secure hash), your name, your role in the company.',
             'Company details: company name, address, contact numbers, logo, service regions, quote settings and price lists.',
-            'Billing records: plan, payments and quote credits. Card, GCash, Maya and bank details are entered on PayMongo\'s checkout page and are not stored by us; we keep only the payment reference, amount, method and status.',
+            'Billing records: plan, payments and quote credits. Card, GCash, Maya and bank details entered on PayMongo\'s checkout page are not stored by us; we keep only the payment reference, amount, method and status. If you pay us by GCash or bank transfer, we keep the receipt you send us and the sender name, amount, date and reference shown on it.',
             'Messages you send through Help and feedback, and the answers given.',
           ],
         },
@@ -259,7 +259,7 @@ export const TERMS: LegalDoc = {
             'Pay per quote: ₱250 per quote, or 10 quotes for ₱1,990. Quote credits do not expire. Draft quotes are free, and a revised quote to the same client within 90 days does not use another credit.',
             'Monthly and yearly plans (such as Solo at ₱1,990 a month or ₱19,900 for 12 months, and Team at ₱4,990 a month) are paid in advance and do not renew automatically. When a paid period ends, you keep your data and can read it, and you pay again to keep making quotes.',
             'Prices shown on the pricing page and at checkout include any taxes that apply, unless stated otherwise. We may change prices for future purchases; a price change never affects a period or credits you already paid for.',
-            'Payments are processed by PayMongo. Fees already paid are not refundable, except where the law requires a refund or we charged you by mistake. Write to us within 30 days about a wrong charge.',
+            'Payments are made by GCash or bank transfer to us, or through PayMongo where online payment is offered. A plan or quote credits start once we confirm the payment. Fees already paid are not refundable, except where the law requires a refund or we charged you by mistake. Write to us within 30 days about a wrong charge.',
           ],
         },
       ],

@@ -1,5 +1,6 @@
 // Words on the public landing page. Prices match billing_products (migration 31, approved 2026-12-02);
 // change both together.
+import { howToPayAnswer } from '../plan-payments';
 
 export const STEPS = [
   { title: 'Upload the Meralco bill', text: 'Take a photo of the bill. The app reads the kWh, the rate and the 12-month history, and you can correct any number.' },
@@ -80,7 +81,7 @@ export const FAQ = [
   },
   {
     q: 'How do I pay?',
-    a: 'GCash, Maya, QR Ph from any banking app, or card, through PayMongo. Plans are prepaid and do not renew by themselves.',
+    a: howToPayAnswer(),
   },
   {
     q: 'What do I get on the free trial?',
