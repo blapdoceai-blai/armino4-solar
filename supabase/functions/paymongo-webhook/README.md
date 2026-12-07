@@ -13,7 +13,7 @@ Subscription billing, first stage: the free trial, pay per quote and the Solo pl
 
 1. Sign up at paymongo.com as a business and finish the account activation (business documents). Test mode works before activation.
 2. Developers → API keys: copy the **secret key** (`sk_test_…` first, `sk_live_…` at launch).
-3. Supabase → Edge Functions → Secrets: `PAYMONGO_SECRET_KEY` = that key. Optional: `PAYMONGO_METHODS` (default `qrph,gcash,paymaya,card`; only methods enabled on the PayMongo account work), `APP_URL` (default `https://armino4-solar.pages.dev`; comma-separate a branch preview too).
+3. Supabase → Edge Functions → Secrets: `PAYMONGO_SECRET_KEY` = that key. Optional: `PAYMONGO_METHODS` (default `qrph,gcash,paymaya,card`; only methods enabled on the PayMongo account work), `APP_URL` (default `https://armino4solar.com,https://www.armino4solar.com,https://armino4-solar.pages.dev`; the first is the fallback; comma-separate a branch preview too).
 4. Deploy `paymongo-webhook` with **Verify JWT turned off** (PayMongo cannot sign in; the signature is the check).
 5. PayMongo → Developers → Webhooks → Add endpoint: `https://<project-ref>.supabase.co/functions/v1/paymongo-webhook`, event `checkout_session.payment.paid`. Copy the webhook's secret key into `PAYMONGO_WEBHOOK_SECRET` (test and live secrets comma-separated).
 6. At launch: switch to the live keys and set `PAYMONGO_LIVE=true`, so test-mode payments never add a plan.

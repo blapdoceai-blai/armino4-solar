@@ -21,7 +21,7 @@ export interface Digest {
   count: number;
 }
 
-export const DEFAULT_APP_URL = 'https://armino4-solar.pages.dev';
+export const DEFAULT_APP_URL = 'https://armino4solar.com';
 
 /** Manila calendar date (yyyy-mm-dd). */
 export const manilaDate = (d = new Date()) => new Date(d.getTime() + 8 * 3600_000).toISOString().slice(0, 10);

@@ -1,4 +1,5 @@
 import { RegionSelect } from '../RegionSelect';
+import { publicOrigin } from '../cloud/public-url';
 import { useCallback, useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../cloud/api';
@@ -319,7 +320,7 @@ export function TeamCard({ db, profile, isOwner, onChange }: { db: SupabaseClien
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState<string | null>(null);
   const company = profile.companyName;
-  const appUrl = window.location.origin;
+  const appUrl = publicOrigin();
 
   const load = useCallback(async () => {
     const [m, i] = await Promise.all([listMembers(db), listInvites(db)]);

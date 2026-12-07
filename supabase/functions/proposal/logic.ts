@@ -441,7 +441,7 @@ export function paymentMethods(env: string | undefined): string[] {
 
 /** Only the app's own address (APP_URL, comma-separated) or localhost may be a return address. */
 export function returnBase(origin: string | null, appUrls: string | undefined): string {
-  const allowed = (appUrls ?? 'https://armino4-solar.pages.dev').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
+  const allowed = (appUrls ?? 'https://armino4solar.com,https://www.armino4solar.com,https://armino4-solar.pages.dev').split(',').map((s) => s.trim().replace(/\/+$/, '')).filter(Boolean);
   const o = (origin ?? '').replace(/\/+$/, '');
   if (o && (allowed.includes(o) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o))) return o;
   return allowed[0];

@@ -22,7 +22,7 @@
 // the client closes the browser; (2) reading the checkout session back from PayMongo when the client
 // returns, anyone opens the proposal, or staff press "Check payment".
 // Deploy with Verify JWT OFF: clients have no login; staff actions check the JWT here.
-// Optional secrets: APP_URL (return address, default https://armino4-solar.pages.dev), PAYMONGO_METHODS.
+// Optional secrets: APP_URL (return address, default armino4solar.com, www and armino4-solar.pages.dev), PAYMONGO_METHODS.
 
 import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { engine, manilaToday, quoteInput, type Terms } from '../create-quote/logic.ts';

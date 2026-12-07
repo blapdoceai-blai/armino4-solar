@@ -1,5 +1,6 @@
 /** Online proposals: staff reads go to the tables (RLS); every write goes through the `proposal` function. */
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { publicOrigin } from './public-url';
 import type { PublicProposal } from '../proposal/view';
 
 async function call<T>(db: SupabaseClient, body: Record<string, unknown>): Promise<T> {
@@ -83,7 +84,7 @@ export async function listProposals(db: SupabaseClient, clientId: string): Promi
   }));
 }
 
-export const proposalUrl = (token: string) => `${window.location.origin}/p/${token}`;
+export const proposalUrl = (token: string) => `${publicOrigin()}/p/${token}`;
 
 export const createProposal = (db: SupabaseClient, quoteId: string, depositPct: number) =>
   call<{ proposal_id: string; token: string }>(db, { action: 'create', quote_id: quoteId, deposit_pct: depositPct });
