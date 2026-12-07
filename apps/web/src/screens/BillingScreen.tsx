@@ -12,6 +12,8 @@ import {
   planActive,
   planName,
   startCheckout,
+  paymentStatusText,
+  requestManualPayment,
   checkPendingPayments,
   type BillingStatus,
   type Payment,
@@ -28,6 +30,7 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
   // Manual mode (PLAN_PAYMENTS = 'manual'): the product whose GCash / bank instructions are open.
   const [manualFor, setManualFor] = useState<string | null>(null);
   const online = PLAN_PAYMENTS === 'online';
+  const [sentNote, setSentNote] = useState(false);
 
   const refresh = useCallback(() => {
     Promise.all([getBilling(db, companyId), listProducts(db), isOwner ? listPayments(db) : Promise.resolve([])])
@@ -42,7 +45,7 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
 
   // Backup for PayMongo's webhook: ask PayMongo directly about payments still pending (last 7 days),
   // now and twice more a few seconds apart; reload when one gets credited.
-  const hasPending = payments.some((p) => p.status === 'pending' && Date.now() - new Date(p.createdAt).getTime() < 7 * 86_400_000);
+  const hasPending = payments.some((p) => p.provider !== 'manual' && p.status === 'pending' && Date.now() - new Date(p.createdAt).getTime() < 7 * 86_400_000);
   useEffect(() => {
     if (!isOwner || !hasPending) return;
     let tries = 0;
@@ -62,7 +65,7 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
   }, [db, isOwner, hasPending, refresh]);
 
   // PayMongo confirms the payment to the server a few seconds after the buyer comes back; check again.
-  const pending = payments.some((p) => p.status === 'pending' && Date.now() - new Date(p.createdAt).getTime() < 30 * 60_000);
+  const pending = payments.some((p) => p.provider !== 'manual' && p.status === 'pending' && Date.now() - new Date(p.createdAt).getTime() < 30 * 60_000);
   useEffect(() => {
     if (returned !== 'paid' || !pending) return;
     const t = window.setInterval(refresh, 4000);
@@ -105,6 +108,9 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
       )}
       {returned === 'cancelled' && <div className="banner warn">Payment cancelled. Nothing was charged.</div>}
       {err && <div className="banner fail">{err}</div>}
+      {sentNote && (
+        <div className="banner pass">Thank you. ARMINO4 checks the payment and turns it on, usually the same day. You can see it under Payments below.</div>
+      )}
 
       <section className="card">
         <h2>Your plan</h2>
@@ -164,7 +170,7 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
       {isOwner && !online && !chosen && (
         <p className="muted small">Pay by GCash or bank transfer: choose a plan or quote pack above to see where to send it. We turn it on once we see the payment.</p>
       )}
-      {isOwner && !online && chosen && <ManualPayment product={chosen} reference={reference} close={() => setManualFor(null)} />}
+      {isOwner && !online && chosen && <ManualPayment db={db} product={chosen} reference={reference} close={() => setManualFor(null)} sent={() => { setManualFor(null); setSentNote(true); refresh(); }} />}
 
       {isOwner && payments.length > 0 && (
         <section className="card">
@@ -185,10 +191,14 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
                   <tr key={p.id}>
                     <td>{(p.paidAt ?? p.createdAt).slice(0, 10)}</td>
                     <td>{nameOf(p.productCode)}</td>
-                    <td>{methodName(p.method)}</td>
+                    <td>
+                      {methodName(p.method)}
+                      {p.payerRef && <small className="muted"> · Ref {p.payerRef}</small>}
+                    </td>
                     <td className="num">{peso(p.amountPhp)}</td>
                     <td>
-                      <span className={`pill ${p.status === 'paid' ? 'pass' : 'warn'}`}>{p.status === 'paid' ? 'Paid' : 'Not completed'}</span>
+                      <span className={`pill ${p.status === 'paid' ? 'pass' : p.status === 'failed' ? 'fail' : 'warn'}`}>{paymentStatusText(p)}</span>
+                      {p.status === 'failed' && p.reviewNote && <small className="muted"> {p.reviewNote}</small>}
                     </td>
                   </tr>
                 ))}
@@ -201,9 +211,27 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
   );
 }
 
-function ManualPayment({ product, reference, close }: { product: Product; reference: string; close: () => void }) {
+function ManualPayment(props: { db: SupabaseClient; product: Product; reference: string; close: () => void; sent: () => void }) {
+  const { db, product, reference, close, sent } = props;
   const accounts = manualAccounts();
+  const hasBank = accounts.some((a) => a.label !== 'GCash');
   const proof = MANUAL_PAYMENT.proofContact.trim();
+  const [method, setMethod] = useState<'gcash' | 'bank'>('gcash');
+  const [ref, setRef] = useState('');
+  const [name, setName] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState<string | null>(null);
+  const send = async () => {
+    setErr(null);
+    setBusy(true);
+    try {
+      await requestManualPayment(db, product.code, ref, method, name);
+      sent();
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
   return (
     <section className="card" id="manual-pay">
       <h2>Pay by GCash or bank transfer</h2>
@@ -213,7 +241,7 @@ function ManualPayment({ product, reference, close }: { product: Product; refere
       <ol className="small">
         {accounts.length > 0 ? (
           <li>
-            Send exactly {peso(product.pricePhp)} to one of these:
+            Send exactly {peso(product.pricePhp)} to {accounts.length > 1 ? 'one of these' : 'this account'}:
             <ul>
               {accounts.map((a) => (
                 <li key={a.label}>
@@ -226,17 +254,42 @@ function ManualPayment({ product, reference, close }: { product: Product; refere
           <li>Press the Help button at the top of the page and ask for our GCash or bank details. We reply with where to send {peso(product.pricePhp)}.</li>
         )}
         <li>
-          Write <strong>{reference}</strong> in the message or reference box of your transfer.
+          If your app lets you add a message, write <strong>{reference}</strong>.
         </li>
+        <li>Type the reference number from your receipt below and press I've paid.</li>
         <li>
-          Send a screenshot of the receipt with {reference} and "{product.name}" through the Help button{proof ? ` or to ${proof}` : ''}.
+          We check it and turn on your plan or add your quotes. This page shows it when it is done.{proof ? ` Questions: ${proof}.` : ''}
         </li>
-        <li>We turn on your plan or add your quotes once we see the payment. This page shows it when it is done.</li>
       </ol>
+      {err && <div className="banner fail">{err}</div>}
+      <div className="stack">
+        {hasBank && (
+          <label>
+            Paid with{' '}
+            <select value={method} onChange={(e) => setMethod(e.target.value as 'gcash' | 'bank')}>
+              <option value="gcash">GCash</option>
+              <option value="bank">Bank transfer</option>
+            </select>
+          </label>
+        )}
+        <label>
+          Reference number on the receipt
+          <input value={ref} onChange={(e) => setRef(e.target.value)} placeholder={method === 'gcash' ? 'e.g. 1234 567 890123' : 'Bank reference'} maxLength={60} />
+        </label>
+        <label>
+          Name on the sending account (optional)
+          <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} />
+        </label>
+        <div className="row">
+          <button className="primary small" disabled={busy || ref.trim().length < 4} onClick={() => void send()}>
+            {busy ? 'Sending…' : "I've paid"}
+          </button>
+          <button className="ghost small" onClick={close}>
+            Close
+          </button>
+        </div>
+      </div>
       <p className="muted small">Online payment by card, Maya and QR Ph is coming soon.</p>
-      <button className="ghost small" onClick={close}>
-        Close
-      </button>
     </section>
   );
 }

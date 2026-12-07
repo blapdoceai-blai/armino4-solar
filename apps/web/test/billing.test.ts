@@ -40,3 +40,14 @@ describe('billing status', () => {
     expect(takeReturnFlag({ search: '?billing=evil', pathname: '/', hash: '' } as Location, hist)).toBeNull();
   });
 });
+
+describe('payment status words', () => {
+  it('names manual payments by what the owner waits for', async () => {
+    const { paymentStatusText, methodName } = await import('../src/cloud/billing');
+    expect(paymentStatusText({ status: 'pending', provider: 'manual' })).toBe('Waiting for ARMINO4 to confirm');
+    expect(paymentStatusText({ status: 'failed', provider: 'manual' })).toBe('Not received');
+    expect(paymentStatusText({ status: 'paid', provider: 'manual' })).toBe('Paid');
+    expect(paymentStatusText({ status: 'pending', provider: 'paymongo' })).toBe('Not completed');
+    expect(methodName('bank')).toBe('Bank transfer');
+  });
+});
