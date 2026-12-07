@@ -1,12 +1,13 @@
-import { regionOf, batteryInputLabel, starterLoadList, batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
+import { isMeralco, utilityShort, regionOf, batteryInputLabel, starterLoadList, batteryFill, batteryFit, catalog, panelLabel, inverterBatteryFit, specificYield, type BatteryFill, defaultOrientationFactor, suitableInverters, withCompatibility, type Assumptions, type BatterySpec, type PanelSpec, type Surface } from '@armino4/solar-engine';
 import { applyBillsToSizing, billDrift, type BillSizing } from '../cloud/bills';
 import { priceOf, unpricedMainItems, type Equipment } from '../equipment';
 import type { Computed } from '../compute';
 import { skippedLines } from '../skipped-text';
 import { LoadListCard } from './LoadListCard';
-import { BATTERIES, DIRECTIONS, INVERTERS, NEEDS_DATASHEET, newSurfaceId, PANELS, PRICES, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
+import { BATTERIES, DIRECTIONS, INVERTERS, jobRegion, NEEDS_DATASHEET, newSurfaceId, PANELS, PRICES, SURFACE_TYPES, type ProjectState, type SurfaceInput } from '../state';
 import { NumberField } from '../NumberField';
 import { RegionSelect } from '../RegionSelect';
+import { UtilityPicker } from '../UtilityPicker';
 import { num, peso, peso2, wiringText } from '../format';
 
 interface Props {
@@ -17,14 +18,14 @@ interface Props {
   compat: { inverterId: string; batteryId: string }[];
   /** Computed designs (null while there is no project). */
   c: Computed | null;
-  /** The client's saved Meralco bills (cloud only), to flag a hand-typed monthly use that no longer matches them. */
+  /** The client's saved electric bills (cloud only), to flag a hand-typed monthly use that no longer matches them. */
   bills?: BillSizing | null;
 }
 
 type NumKey = { [K in keyof Assumptions]-?: Assumptions[K] extends number ? K : never }[keyof Assumptions];
 
 const ASSUMPTION_FIELDS: { key: NumKey; label: string; step: number; unit?: string; pct?: boolean }[] = [
-  { key: 'ratePhpPerKwh', label: 'Meralco rate', step: 0.01, unit: '₱/kWh' },
+  { key: 'ratePhpPerKwh', label: 'Electric rate', step: 0.01, unit: '₱/kWh' },
   { key: 'peakSunHours', label: 'Peak sun hours', step: 0.1, unit: 'h/day' },
   { key: 'derating', label: 'System derating', step: 0.01, pct: true },
   { key: 'nightShare', label: 'Night share of usage (6 pm–6 am)', step: 0.01, pct: true },
@@ -280,6 +281,7 @@ export function inverterSummary(c: Computed | null | undefined, _battery?: Equip
 
 export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
   const a = p.assumptions;
+  const du = utilityShort(a);
   const drift = billDrift(p, bills ?? null);
   const fromAppliances = a.usageSource === 'appliances';
   const invWithCompat = withCompatibility(INVERTERS, compat);
@@ -318,6 +320,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
               <small>Prices come from suppliers that deliver here. Another region's price is used only when no local supplier has the item, and it is marked "add shipping".</small>
             </label>
           )}
+          <UtilityPicker a={a} region={jobRegion(p)} onChange={(patch) => set((s) => ({ ...s, assumptions: { ...s.assumptions, ...patch } }))} />
           <div className="full">
             <span>Monthly use from</span>
             <div className="seg" role="group" aria-label="Monthly use from">
@@ -599,7 +602,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
               onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportMode: e.target.value === 'net-metering' ? 'net-metering' : 'zero' } }))}
             >
               <option value="zero">Zero export (no credit)</option>
-              <option value="net-metering">Net metering (Meralco credits exports)</option>
+              <option value="net-metering">Net metering ({du} credits exports)</option>
             </select>
           </label>
           {a.exportMode === 'net-metering' && (
@@ -626,10 +629,10 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
             </>
           )}
           <label>
-            Meralco fixed charges
+            Fixed charges
             <div className="with-unit">
               <NumberInput
-                label="Meralco fixed charges"
+                label="Fixed charges"
                 value={a.fixedChargesPhpPerMonth ?? 25.76}
                 step={0.01}
                 onChange={(v) => set((s) => ({ ...s, assumptions: { ...s.assumptions, fixedChargesPhpPerMonth: v } }))}
@@ -646,13 +649,15 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
           </label>
         </div>
         <small>
-          Meralco fixed charges stay on every bill while the house is connected (Nov 2026: metering ₱6.00 + supply ₱17.00 per month, plus VAT). The Near-zero bill
-          option is sized so only these remain; check the amount against the client's own bill.
+          {isMeralco(a)
+            ? 'Meralco fixed charges stay on every bill while the house is connected (Nov 2026: metering ₱6.00 + supply ₱17.00 per month, plus VAT).'
+            : `${du} fixed charges (metering, supply or customer charge) stay on every bill while the house is connected. Until you read them off the client's bill, Meralco's Nov 2026 figure is used as an estimate.`}{' '}
+          The Near-zero bill option is sized so only these remain; check the amount against the client's own bill.
         </small>
         <small>
           {a.exportMode === 'net-metering'
-            ? `Net metering: what the house and battery can't use goes to Meralco and is credited at ₱${a.exportCreditPhpPerKwh.toFixed(2)}/kWh (Meralco's generation charge, dated ${a.exportCreditDate}), not the full ₱${a.ratePhpPerKwh.toFixed(2)} rate. Credits only reduce the bill. The client needs Meralco's net-metering approval and a bidirectional meter (systems up to 100 kW).`
-            : 'Zero export: the surplus the battery can’t store is wasted and earns nothing. Switch to net metering if the client will apply for it with Meralco.'}
+            ? `Net metering: what the house and battery can't use goes to ${du} and is credited at ₱${a.exportCreditPhpPerKwh.toFixed(2)}/kWh (${du}'s generation charge, dated ${a.exportCreditDate}), not the full ₱${a.ratePhpPerKwh.toFixed(2)} rate. Credits only reduce the bill. The client needs ${du}'s net-metering approval and a bidirectional meter (systems up to 100 kW, ERC rules for every utility and cooperative).`
+            : `Zero export: the surplus the battery can’t store is wasted and earns nothing. Switch to net metering if the client will apply for it with ${du}.`}
         </small>
         <small>
           Effective yield {num(a.peakSunHours * a.derating, 2)} kWh per kWp per day ({a.peakSunHours} h × {Math.round(a.derating * 100)}%).

@@ -401,7 +401,7 @@ export function SurveyScreen({ p, set, panel, goto, companyName, cloud }: Props)
         <PhotoBlock title="Panel board" section="main_panel" surfaceKey={null} upload={upload('main_panel', null)} {...photoProps} />
         <div className="survey-fields">
           <label>
-            Meralco meter number
+            Utility meter number
             <TextField value={r.meterNumber} disabled={ro} max={60} onChange={field('meterNumber')} />
           </label>
           <label className="wide">

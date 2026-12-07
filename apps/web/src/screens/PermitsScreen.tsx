@@ -1,3 +1,4 @@
+import { utilityShort } from '@armino4/solar-engine';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { drawingSetHtml } from '@armino4/solar-engine';
@@ -69,8 +70,9 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud 
   const [drawingSha, setDrawingSha] = useState<string | null>(null);
   const autoDone = useRef(false);
 
-  const ctx = { exportMode: p.assumptions.exportMode === 'net-metering' ? 'net-metering' : 'zero', hasCarport: p.surfaces.some((s) => s.type === 'carport') } as const;
-  const view = useMemo(() => permitView(ctx, records, docs, today()), [ctx.exportMode, ctx.hasCarport, records, docs]);
+  const du = utilityShort(p.assumptions);
+  const ctx = { exportMode: p.assumptions.exportMode === 'net-metering' ? 'net-metering' : 'zero', hasCarport: p.surfaces.some((s) => s.type === 'carport'), utility: du } as const;
+  const view = useMemo(() => permitView(ctx, records, docs, today()), [ctx.exportMode, ctx.hasCarport, ctx.utility, records, docs]);
   const summary = permitSummary(view);
   const d = drawingInfo(p);
   const drawingHtml = useMemo(() => drawingSetHtml(drawingInput(p, c, v, companyName, logoUrl)), [p, c, v, companyName, logoUrl]);
@@ -174,7 +176,7 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud 
   const quoteStale = !!bestQuote && !!lastQuote && lastQuote.quoteId !== bestQuote.id;
 
   const print = () =>
-    printHtml(permitChecklistHtml(view, { clientName: p.clientName, siteAddress: d.siteAddress, companyName, today: today(), exportMode: ctx.exportMode }));
+    printHtml(permitChecklistHtml(view, { clientName: p.clientName, siteAddress: d.siteAddress, companyName, today: today(), exportMode: ctx.exportMode, utility: du }));
 
   return (
     <div className="stack">
@@ -189,7 +191,7 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud 
       )}
       <section className="card">
         <div className="row-between">
-          <h2>Permits and Meralco</h2>
+          <h2>Permits and {du}</h2>
           <button className="ghost small" onClick={print} title="A4 checklist with status, dates and what each office needs">
             Print checklist
           </button>
@@ -216,7 +218,7 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud 
         </div>
         <small>
           Steps follow doc 05, Meralco’s net-metering and zero-export pages, JMC No. 001 s. 2026 and the DOE advisory of 30 Mar 2026, checked on{' '}
-          {PERMIT_RULES_CHECKED}. Rules change: confirm with the LGU and Meralco for each job. Deadlines count Monday to Friday; holidays push them later.
+          {PERMIT_RULES_CHECKED}. Rules change: confirm with the LGU and {du} for each job. Deadlines count Monday to Friday; holidays push them later.
         </small>
       </section>
 

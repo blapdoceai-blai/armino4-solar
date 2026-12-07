@@ -20,7 +20,7 @@ export function RentVsOwn({ s }: { s: Story }) {
       <h2>Keep renting your power, or own it</h2>
       <div className="pp-vs">
         <div className="pp-vs-card rent">
-          <div className="pp-vs-title">Keep paying Meralco</div>
+          <div className="pp-vs-title">Keep paying {duOf(s)}</div>
           <div className="pp-big">{peso(s.meralco10yrPhp)}</div>
           <div className="small muted">over 10 years</div>
           <div className="pp-mid">{peso(s.meralco25yrPhp)}</div>
@@ -42,7 +42,7 @@ export function RentVsOwn({ s }: { s: Story }) {
         </div>
       </div>
       <p className="small muted">
-        Meralco totals assume the rate rises {pct(s.settings.escalation)} a year (an assumption, not a forecast). Net savings are 25 years of savings minus
+        {duOf(s)} totals assume the rate rises {pct(s.settings.escalation)} a year (an assumption, not a forecast). Net savings are 25 years of savings minus
         the price{f && f.interestPhp > 0 ? ', the financing interest' : ''} and any battery replacement listed in the assumptions.
       </p>
     </section>
@@ -66,7 +66,7 @@ export function BillChart({ s }: { s: Story }) {
   const ticks = Array.from({ length: Math.round(max / step) + 1 }, (_, i) => i * step);
   return (
     <section className="card">
-      <h2>What Meralco would cost you</h2>
+      <h2>What {duOf(s)} would cost you</h2>
       <svg className="pp-chart" viewBox={`0 0 ${W} ${H}`} role="img" aria-label={`Bills from ${s.bills[0]?.year} to ${s.bills[s.bills.length - 1]?.year}`}>
         {ticks.map((t) => (
           <g key={t}>
@@ -167,7 +167,7 @@ export function Savings({ s }: { s: Story }) {
           <h3>Cost per kWh</h3>
           <div className="pp-stages">
             <div>
-              <div className="small muted">Meralco today</div>
+              <div className="small muted">{duOf(s)} today</div>
               <div className="pp-mid">₱{s.ratePhpPerKwh.toFixed(2)}</div>
             </div>
             <div>
@@ -184,6 +184,9 @@ export function Savings({ s }: { s: Story }) {
 }
 
 // ---------------------------------------------------------------- 6. A day with your system
+
+/** The client's utility on the page; links made before 2026-12-07 are Meralco. */
+const duOf = (s: Story) => s.utility || 'Meralco';
 
 const SERIES: { key: keyof StoryHour; label: string; cls: string; below?: boolean }[] = [
   { key: 'direct', label: 'Solar used directly', cls: 'direct' },
@@ -205,7 +208,7 @@ export function DayChart({ s, hasBattery }: { s: Story; hasBattery: boolean }) {
   const zero = pad.t + (H - pad.t - pad.b) * (up / span);
   const k = (H - pad.t - pad.b) / span;
   const bw = (W - pad.l - pad.r) / 24;
-  const series = SERIES.filter((x) => hasBattery || (x.key !== 'battIn' && x.key !== 'battOut'));
+  const series = SERIES.map((x) => (x.key === 'grid' ? { ...x, label: `From ${duOf(s)}` } : x)).filter((x) => hasBattery || (x.key !== 'battIn' && x.key !== 'battOut'));
   const exportLabel = s.settings.netMetering ? 'Solar sent to the grid' : 'Solar not used (no export)';
   return (
     <section className="card">
@@ -237,7 +240,7 @@ export function DayChart({ s, hasBattery }: { s: Story; hasBattery: boolean }) {
           return (
             <g key={h.hour}>
               <title>
-                {`${hourLabel(h.hour)}: use ${h.load.toFixed(1)} kWh · solar direct ${h.direct.toFixed(1)} · battery ${h.battOut.toFixed(1)} · Meralco ${h.grid.toFixed(1)}` +
+                {`${hourLabel(h.hour)}: use ${h.load.toFixed(1)} kWh · solar direct ${h.direct.toFixed(1)} · battery ${h.battOut.toFixed(1)} · ${duOf(s)} ${h.grid.toFixed(1)}` +
                   (hasBattery ? ` · charging ${h.battIn.toFixed(1)} · battery ${h.soc}%` : '') +
                   ` · to grid ${h.export.toFixed(1)}`}
               </title>
@@ -274,7 +277,7 @@ export function DayChart({ s, hasBattery }: { s: Story; hasBattery: boolean }) {
         <strong>{d.caption}</strong>
       </p>
       <p className="small muted">
-        This day: solar {d.totals.solar.toFixed(1)} kWh, use {d.totals.load.toFixed(1)} kWh, from Meralco {d.totals.grid.toFixed(1)} kWh. A model of a typical day, not a
+        This day: solar {d.totals.solar.toFixed(1)} kWh, use {d.totals.load.toFixed(1)} kWh, from {duOf(s)} {d.totals.grid.toFixed(1)} kWh. A model of a typical day, not a
         measurement; weather and your habits change it.
       </p>
     </section>
@@ -361,8 +364,8 @@ export function Timeline({ s }: { s: Story }) {
     ['Final electrical inspection (CFEI)', 'about 7 working days'],
     ...(s.settings.netMetering
       ? [
-          ['Net metering application to Meralco', 'after the CFEI'],
-          ['Meralco installs the two-way meter', `we assume about ${s.settings.netMeteringWaitMonths} months from switch-on in the numbers above`],
+          [`Net metering application to ${duOf(s)}`, 'after the CFEI'],
+          [`${duOf(s)} installs the two-way meter`, `we assume about ${s.settings.netMeteringWaitMonths} months from switch-on in the numbers above`],
         ]
       : []),
   ];
@@ -377,7 +380,7 @@ export function Timeline({ s }: { s: Story }) {
           </li>
         ))}
       </ol>
-      <p className="small muted">Typical times only. Approval is up to the city and Meralco, so dates are not promised.</p>
+      <p className="small muted">Typical times only. Approval is up to the city and {duOf(s)}, so dates are not promised.</p>
     </section>
   );
 }

@@ -1,4 +1,4 @@
-import { atLeastHoursText, nearZeroClientLine, panelLabel, quoteNearZeroFrom, repeatedOptions, type ExtraBatteryPayback, type OptionLabel } from '@armino4/solar-engine';
+import { atLeastHoursText, nearZeroClientLine, utilityShort, panelLabel, quoteNearZeroFrom, repeatedOptions, type ExtraBatteryPayback, type OptionLabel } from '@armino4/solar-engine';
 import type { Computed } from '../compute';
 import { priceOf } from '../equipment';
 import { clock12, num, peso, peso2, pct, wiringText } from '../format';
@@ -17,7 +17,7 @@ interface Props {
   /** Redo the design with the recommended equipment from today's catalog, and save. */
   redesign?: () => void;
   busy?: boolean;
-  /** The client's saved Meralco bills (cloud only), so Sizing can show when it no longer matches them. */
+  /** The client's saved electric bills (cloud only), so Sizing can show when it no longer matches them. */
   bills?: BillSizing | null;
   canEdit?: boolean;
   /** Signed-in owner/engineer/sales: show each option's quote price beside its name (crew never get here). */
@@ -28,6 +28,7 @@ interface Props {
 
 export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit = true, cloud, showPrices = !!cloud }: Props) {
   const a = p.assumptions;
+  const du = utilityShort(a);
   // The full quote price per option, worked out the same way as the Quote tab and PDF (Billy 2026-12-06).
   const qr = useCompanyQuoteRates(cloud);
   const quoteRows = showPrices && qr.loaded ? optionQuoteRows(p, c, clientQuoteTerms(p, qr.rates, qr.companyPricing).terms) : [];
@@ -60,7 +61,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
         </div>
         {bills && a.usageSource !== 'appliances' && (
           <p className="small bill-source">
-            Meralco bills, {monthYear(bills.avg.from)}
+            Electric bills, {monthYear(bills.avg.from)}
             {bills.avg.to !== bills.avg.from ? ` to ${monthYear(bills.avg.to)}` : ''} ({bills.avg.months} month{bills.avg.months === 1 ? '' : 's'}): {num(bills.avg.kwh, 1)} kWh
             {bills.avg.php != null ? `, ${peso(bills.avg.php)}` : ''} a month on average.
             {bills.avg.unconfirmed > 0 && ` ${bills.avg.unconfirmed} not confirmed yet.`}
@@ -121,7 +122,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
               <section key={o.label} className="card option">
                 <h2>Near-zero bill</h2>
                 <p>
-                  <strong>{nz ? nearZeroClientLine(nz) : 'Roof too small for near-zero.'}</strong>
+                  <strong>{nz ? nearZeroClientLine(nz, du) : 'Roof too small for near-zero.'}</strong>
                 </p>
                 <p className="muted">
                   {nz?.blockedBy === 'net-metering-cap'
@@ -142,7 +143,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 </p>
                 {nz?.reached && (
                   <p>
-                    <strong>{repeat.sameAs} already gives a near-zero bill.</strong> {nearZeroClientLine(nz)} The quote and proposal say so on {repeat.sameAs}.
+                    <strong>{repeat.sameAs} already gives a near-zero bill.</strong> {nearZeroClientLine(nz, du)} The quote and proposal say so on {repeat.sameAs}.
                   </p>
                 )}
               </section>
@@ -192,7 +193,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
               </p>
               {o.label === 'Near-zero' ? (
                 <p className="muted">
-                  Target: only Meralco's fixed charges left ({peso2(nz?.fixedChargesPhp ?? 0)}/month, {nz?.fixedChargesDate}), with the battery for the night +{' '}
+                  Target: only {du}'s fixed charges left ({peso2(nz?.fixedChargesPhp ?? 0)}/month, {nz?.fixedChargesDate}), with the battery for the night +{' '}
                   {a.brownoutReserveKwh} kWh brownout reserve.{' '}
                   {a.exportMode === 'net-metering'
                     ? 'Sized over the year: net-metering credits from the sunny months cover the rainy ones.'
@@ -203,7 +204,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
               )}
               {nz && (
                 <p className={`note ${nz.reached ? '' : 'warn'}`}>
-                  <strong>Bill after solar:</strong> {nearZeroClientLine(nz)}
+                  <strong>Bill after solar:</strong> {nearZeroClientLine(nz, du)}
                   {!nz.reached && ` Worst month about ${peso(nz.highestBillPhp)}.`} Never promise the client ₱0.
                 </p>
               )}
@@ -283,7 +284,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 <dd>
                   {v.savings.exportMode === 'net-metering'
                     ? v.savings.exportedKwhPerDay > 0
-                      ? `${num(v.savings.exportedKwhPerDay)} kWh/day to Meralco · credit ${peso(v.savings.exportCreditMonthlyPhp)}/month${v.savings.exportCreditCapped ? ' (capped at the rest of the bill)' : ''}`
+                      ? `${num(v.savings.exportedKwhPerDay)} kWh/day to ${du} · credit ${peso(v.savings.exportCreditMonthlyPhp)}/month${v.savings.exportCreditCapped ? ' (capped at the rest of the bill)' : ''}`
                       : 'none exported'
                     : v.savings.wastedKwhPerDay > 0.05
                       ? `${num(v.savings.wastedKwhPerDay)} kWh/day wasted (zero export)`

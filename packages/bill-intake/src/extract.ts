@@ -11,12 +11,16 @@ export interface BillFile {
   mediaType: BillMediaType;
 }
 
-const SYSTEM = `You read Philippine Meralco electricity bills for a solar installer's sizing tool.
+const SYSTEM = `You read Philippine electricity bills for a solar installer's sizing tool: Meralco, other private
+distribution utilities (Visayan Electric, Davao Light, MORE Power, ...) and electric cooperatives. Layouts differ;
+find the same facts on any of them.
 Return only what is printed on the bill. Use null for anything not visible; never estimate a number.
 Amounts are in Philippine pesos and kWh, as plain numbers without commas or currency signs.
 Dates are YYYY-MM-DD; history months are YYYY-MM. If several pages or photos are given, they are the same bill.
-current_charges_php is "Charges for this billing period" (not arrears or previous balance).
-For consumption_history, use the monthly consumption chart: take only the 12 most recent months, not the
+current_charges_php is the charges for this billing period only (Meralco: "Charges for this billing period"),
+not arrears, previous balance or penalties. fixed_charges_php adds the per-month charges that do not depend on kWh
+(fixed metering, fixed supply, customer or meter charge); null if the bill has none or you cannot find them.
+For consumption_history, use the monthly consumption chart or table: take only the 12 most recent months, not the
 previous-year comparison bars. Chart labels such as "1.1k" mean 1100 kWh and are approximate (approximate: true).
 List anything blurry, cut off or uncertain in readability_issues.`;
 
@@ -34,7 +38,7 @@ export async function extractBill(client: Anthropic, files: BillFile[]): Promise
       ? { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: f.base64 } }
       : { type: 'image', source: { type: 'base64', media_type: f.mediaType, data: f.base64 } },
   );
-  content.push({ type: 'text', text: 'Extract the fields from this Meralco bill.' });
+  content.push({ type: 'text', text: 'Extract the fields from this electric bill.' });
 
   const response = await client.beta.messages.parse({
     model: BILL_MODEL,

@@ -88,7 +88,7 @@ export function setupSteps(f: SetupFacts, ch: LocalChoices = NO_CHOICES): Step[]
     {
       id: 'client',
       title: 'First client',
-      why: 'Add a client, scan their Meralco bill and get three sized options with safety checks and a quote.',
+      why: 'Add a client, scan their electric bill and get three sized options with safety checks and a quote.',
       done: f.clients > 0,
       optional: false,
     },

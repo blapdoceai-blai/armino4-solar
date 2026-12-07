@@ -18,10 +18,15 @@ export interface Normalized {
   warnings: string[];
 }
 
-/** Plausible Meralco effective residential rate band, ₱/kWh (Nov 2026 ≈ ₱15.55). Outside it, ask the user to check. */
+/** Plausible PH effective residential rate band, ₱/kWh (Meralco Nov 2026 ≈ ₱16.82, co-ops ~₱9.85–16.57 Jun 2026). Outside it, ask the user to check. */
 export const RATE_BAND_PHP: [number, number] = [8, 25];
 
 const round = (x: number, d: number) => Math.round(x * 10 ** d) / 10 ** d;
+
+/** Bills read before 2026-12-07 only have is_meralco_bill. */
+export function isElectricBill(e: Partial<Pick<BillExtraction, 'is_electric_bill'>> & { is_meralco_bill?: boolean }): boolean {
+  return e.is_electric_bill ?? e.is_meralco_bill ?? false;
+}
 
 /** The billing month is the month the service period ends in. */
 export function billingMonth(e: BillExtraction): string | null {
@@ -32,7 +37,7 @@ export function billingMonth(e: BillExtraction): string | null {
 
 export function normalizeExtraction(e: BillExtraction, imagePath: string | null): Normalized {
   const warnings: string[] = [...e.readability_issues];
-  if (!e.is_meralco_bill) warnings.push('This does not look like a Meralco bill — check the upload.');
+  if (!isElectricBill(e)) warnings.push('This does not look like an electric bill — check the upload.');
 
   const period = billingMonth(e);
   const amount = e.current_charges_php ?? e.total_amount_due_php;

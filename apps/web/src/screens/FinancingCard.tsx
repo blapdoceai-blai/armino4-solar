@@ -46,7 +46,7 @@ export function FinancingCard({ plans, onChange, options, selected }: Props) {
         </div>
       </div>
       <p className="muted small">
-        Monthly payment per option next to its Meralco saving. A green number means the saving pays the whole instalment. Ticked plans print on the PDF quote.
+        Monthly payment per option next to its electric bill saving. A green number means the saving pays the whole instalment. Ticked plans print on the PDF quote.
       </p>
       <div className="table-wrap">
         <table className="quotes">

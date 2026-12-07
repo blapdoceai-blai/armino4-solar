@@ -161,6 +161,8 @@ export interface TurnkeyInput {
   kWp: number;
   batteryKwh: number;
   terms: PricingTerms;
+  /** The client's utility, short name (2026-12-07); missing = Meralco. */
+  utility?: string;
 }
 
 export interface TurnkeyPricing {
@@ -231,7 +233,7 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
   add('peePlans', 'PEE plans, signing & sealing', 'Lump sum', t.peePlansPhp);
   add('lguPermit', 'LGU electrical permit + CFEI', 'Lump sum', t.lguPermitCfeiPhp);
   const nm = t.netMetering !== false;
-  if (nm) add('meralcoNm', 'Meralco net-metering processing', 'Lump sum', t.meralcoNmPhp);
+  if (nm) add('meralcoNm', `${i.utility ?? 'Meralco'} net-metering processing`, 'Lump sum', t.meralcoNmPhp);
   add('hauling', 'Hauling, delivery, scaffolding', 'Lump sum (local)', t.haulingPhp);
   add('mobilization', 'Mobilization', `${t.mobilizationTier} ${MOBILIZATION_TIERS.find((m) => m.tier === t.mobilizationTier)?.label ?? ''}`.trim(), mob);
   add(
@@ -313,7 +315,7 @@ export function turnkeyPricing(i: TurnkeyInput): TurnkeyPricing {
       no: 4,
       key: 'net_metering',
       label: 'Net metering approved',
-      due: '7 days after the Meralco net-metering contract',
+      due: `7 days after the ${i.utility ?? 'Meralco'} net-metering contract`,
       basis: 'Rest of the net metering service',
       amountPhp: p4,
     },

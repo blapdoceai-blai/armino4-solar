@@ -124,6 +124,9 @@ export function cleanAssumptions(raw: unknown): Json {
     } else if (typeof v === 'string' && typeof raw[k] === 'string') out[k] = String(raw[k]).slice(0, 40);
   }
   if (out.exportMode !== 'net-metering') out.exportMode = 'zero';
+  // The client's electric utility (2026-12-07): Meralco when missing (older designs, doc 04).
+  if (typeof raw.utilityId === 'string' && /^[a-z0-9-]{1,40}$/.test(raw.utilityId)) out.utilityId = raw.utilityId;
+  if (typeof raw.utilityName === 'string' && raw.utilityName.trim()) out.utilityName = raw.utilityName.trim().slice(0, 80);
   // Brownout loads (2026-12-01): a list, not a number; anything else keeps the default list.
   const loads = engine.cleanBackupLoads(raw.backupLoads);
   if (loads) out.backupLoads = loads;

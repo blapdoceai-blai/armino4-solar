@@ -10,6 +10,7 @@ import {
   confirmAll,
   deleteBill,
   latestRate,
+  latestRead,
   MAX_BILL_FILES,
   monthsAgo,
   OLD_BILL_MONTHS,
@@ -20,6 +21,7 @@ import {
 } from '../cloud/bills';
 import type { BillsState } from '../cloud/use-bills';
 import { num } from '../format';
+import { isMeralco, OTHER_UTILITY_ID, utilityAssumptions, utilityFromBill, utilityMatches, utilityShort } from '@armino4/solar-engine';
 import type { ProjectState } from '../state';
 
 interface Props {
@@ -168,6 +170,10 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
   const avg = sizing?.avg ?? null;
   const drift = billDrift(p, sizing);
   const rate = latestRate(bills);
+  const billRead = latestRead(bills);
+  const du = utilityShort(p.assumptions);
+  const mismatch = !!billRead?.utility && !utilityMatches(billRead.utility, p.assumptions);
+  const billUtility = billRead?.utility ? utilityFromBill(billRead.utility) : null;
   useEffect(() => {
     if (rate) setRateText(String(rate.rate));
   }, [rate?.rate, rate?.month]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -181,7 +187,7 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
   return (
     <section className="card">
       <div className="row-between">
-        <h2>Meralco bills</h2>
+        <h2>Electric bills{isMeralco(p.assumptions) ? ' (Meralco)' : ` (${du})`}</h2>
         {unconfirmed > 0 && canEdit && (
           <button className="ghost small" disabled={ro} onClick={() => run('Confirming…', () => confirmAll(db, clientId))}>
             Confirm all {unconfirmed}
@@ -407,11 +413,11 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
       {rate && (
         <div className="row-between bill-summary">
           <span>
-            Meralco rate (₱ ÷ kWh on the {monthShort(rate.month)} bill: ₱{num(rate.rate, 2)}): ₱
+            {du} rate (₱ ÷ kWh on the {monthShort(rate.month)} bill: ₱{num(rate.rate, 2)}): ₱
             <input
               className="bill-rate"
               inputMode="decimal"
-              aria-label="Meralco rate per kWh"
+              aria-label="Electric rate per kWh"
               value={rateText}
               disabled={!canEdit}
               onChange={(e) => setRateText(e.target.value)}
@@ -423,8 +429,57 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
             disabled={!canEdit || rateVal == null || rateVal <= 0 || rateUsed}
             onClick={() => rateVal != null && set((s) => ({ ...s, assumptions: { ...s.assumptions, ratePhpPerKwh: rateVal, rateDate: rateMonth } }))}
           >
-            {rateUsed ? 'Used as Meralco rate' : 'Use as Meralco rate'}
+            {rateUsed ? 'Used as the rate' : 'Use as the rate'}
           </button>
+        </div>
+      )}
+      {billRead && (
+        <div className="bill-summary">
+          <p className="small">
+            From the {monthShort(billRead.month)} bill{billRead.utility ? <>: <strong>{billRead.utility}</strong></> : null}
+            {billRead.generationPhpPerKwh ? `, generation charge ₱${num(billRead.generationPhpPerKwh, 4)}/kWh` : ''}
+            {billRead.fixedChargesPhp ? `, fixed charges ₱${num(billRead.fixedChargesPhp, 2)}/month` : ''}.
+            {mismatch && <span className="warn"> The client's utility is set to {du}, but this bill is from {billRead.utility}.</span>}
+          </p>
+          <div className="row">
+            {mismatch && canEdit && (
+              <button
+                className="primary small"
+                onClick={() =>
+                  set((s) => ({
+                    ...s,
+                    assumptions: {
+                      ...s.assumptions,
+                      // A listed utility takes its defaults; any other is typed in under "Other", named as on the bill.
+                      ...(billUtility ? utilityAssumptions(billUtility.id) : utilityAssumptions(OTHER_UTILITY_ID, billRead.utility!)),
+                      // The bill's own rate beats the utility's default.
+                      ...(rate ? { ratePhpPerKwh: rate.rate, rateDate: rate.month } : {}),
+                    },
+                  }))
+                }
+              >
+                Switch to {billUtility?.short ?? billRead.utility}
+              </button>
+            )}
+            {billRead.generationPhpPerKwh != null && (
+              <button
+                className="ghost small"
+                disabled={!canEdit || (Math.abs(p.assumptions.exportCreditPhpPerKwh - billRead.generationPhpPerKwh) < 0.005 && p.assumptions.exportCreditDate === billRead.month)}
+                onClick={() => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportCreditPhpPerKwh: Math.round(billRead.generationPhpPerKwh! * 100) / 100, exportCreditDate: billRead.month } }))}
+              >
+                Use as net-metering credit
+              </button>
+            )}
+            {billRead.fixedChargesPhp != null && (
+              <button
+                className="ghost small"
+                disabled={!canEdit || (Math.abs((p.assumptions.fixedChargesPhpPerMonth ?? 0) - billRead.fixedChargesPhp) < 0.005 && p.assumptions.fixedChargesDate === billRead.month)}
+                onClick={() => set((s) => ({ ...s, assumptions: { ...s.assumptions, fixedChargesPhpPerMonth: billRead.fixedChargesPhp!, fixedChargesDate: billRead.month } }))}
+              >
+                Use as fixed charges
+              </button>
+            )}
+          </div>
         </div>
       )}
       {(avg || rate) && (

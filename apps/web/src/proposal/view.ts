@@ -46,6 +46,8 @@ export interface Payback { years: number | null; calendarYear: number | null }
 export interface Story {
   version: 1;
   settings: { escalation: number; netMeteringWaitMonths: number; fixedChargesPhp: number; netMetering: boolean; financing: { downPct: number; months: number; annualRate: number } | null };
+  /** The client's utility, short name (2026-12-07). Absent on older links: Meralco. */
+  utility?: string;
   ratePhpPerKwh: number;
   exportCreditPhpPerKwh: number;
   billTodayPhp: number;

@@ -11,6 +11,25 @@ export interface Bill {
   parsedBy: 'manual' | 'claude';
   fromChart: boolean;
   confirmed: boolean;
+  /** Read off a scanned bill (2026-12-07): the utility's name, generation charge ₱/kWh, fixed charges ₱/month. */
+  read?: { utility: string | null; generationPhpPerKwh: number | null; fixedChargesPhp: number | null };
+}
+
+const posNum = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null);
+
+function readOf(raw: unknown): Bill['read'] {
+  if (typeof raw !== 'object' || raw === null) return undefined;
+  const r = raw as Record<string, unknown>;
+  if (r.source === 'consumption_history') return undefined;
+  const utility = typeof r.utility_name === 'string' && r.utility_name.trim() ? r.utility_name.trim().slice(0, 80) : null;
+  const out = { utility, generationPhpPerKwh: posNum(r.generation_charge_php_per_kwh), fixedChargesPhp: posNum(r.fixed_charges_php) };
+  return out.utility || out.generationPhpPerKwh || out.fixedChargesPhp ? out : undefined;
+}
+
+/** What the newest scanned bill says about the utility (name, generation charge, fixed charges), or null. */
+export function latestRead(bills: Bill[]): (NonNullable<Bill['read']> & { month: string }) | null {
+  const b = [...bills].sort((x, y) => y.period.localeCompare(x.period)).find((x) => x.read);
+  return b?.read ? { ...b.read, month: b.period.slice(0, 7) } : null;
 }
 
 const toBill = (r: Record<string, unknown>): Bill => ({
@@ -22,6 +41,7 @@ const toBill = (r: Record<string, unknown>): Bill => ({
   parsedBy: r.parsed_by as Bill['parsedBy'],
   fromChart: (r.parsed_raw as { source?: string } | null)?.source === 'consumption_history',
   confirmed: r.confirmed === true,
+  read: readOf(r.parsed_raw),
 });
 
 export async function listBills(db: SupabaseClient, clientId: string): Promise<Bill[]> {
@@ -87,7 +107,13 @@ export interface ReadResult {
 
 /** The parts of parse-bill's extraction the retake prompts look at. */
 export interface ScanExtraction {
+  /** Since 2026-12-07 (any PH utility or electric cooperative). */
+  is_electric_bill?: boolean;
+  /** Bills read before 2026-12-07. */
   is_meralco_bill?: boolean;
+  utility_name?: string | null;
+  generation_charge_php_per_kwh?: number | null;
+  fixed_charges_php?: number | null;
   billing_period_end?: string | null;
   billing_period_start?: string | null;
   kwh_consumed?: number | null;
@@ -100,17 +126,17 @@ export interface ScanExtraction {
 /** Tells the installer what to retake when the reader missed something. */
 export function retakePrompts(e: ScanExtraction | null | undefined): string[] {
   if (!e) return [];
-  if (e.is_meralco_bill === false)
-    return ['This does not look like a Meralco bill. Retake page 1 of the Meralco bill (the page with "Your electric bill" and the Meralco logo).'];
+  if ((e.is_electric_bill ?? e.is_meralco_bill) === false)
+    return ['This does not look like an electric bill. Retake the first page of the bill (the page with the utility or cooperative name, the kWh used and the amount due).'];
   const out: string[] = [];
   if (!e.billing_period_end && !e.billing_period_start)
     out.push('The billing period was not found. Retake page 1 with the top of the page in the photo ("Billing Period … to …").');
   if (e.kwh_consumed == null)
-    out.push('This month\'s kWh was not found. Retake page 1 with "Actual Consumption" in the photo.');
+    out.push('This month\'s kWh was not found. Retake page 1 with the kWh used (Meralco: "Actual Consumption") in the photo.');
   if (e.current_charges_php == null && e.total_amount_due_php == null)
-    out.push('The amount was not found. Retake page 1 with "Charges for this billing period" or "Total Amount Due" in the photo.');
+    out.push('The amount was not found. Retake page 1 with this month\'s charges or "Total Amount Due" in the photo.');
   if (!e.consumption_history?.length)
-    out.push('The 12-month history chart was not found. Retake page 1 with the whole "Your monthly consumption" chart in the photo, including the month labels and kWh numbers under the bars.');
+    out.push('The 12-month history was not found. If the bill has a monthly consumption chart or table, retake it with the month labels and kWh numbers in the photo. Some cooperative bills have none: scan the older bills instead.');
   const issues = (e.readability_issues ?? []).filter(Boolean);
   if (issues.length && out.length)
     out.push(`The reader also noted: ${issues.slice(0, 3).join('; ')}. Hold the phone flat over the page, in good light, without glare.`);
@@ -257,7 +283,7 @@ export function oldBillWarning(months: string[], today: Date = new Date()): stri
   if (ago <= OLD_BILL_MONTHS) return null;
   const label = new Date(`${newest.slice(0, 7)}-01T00:00:00Z`).toLocaleDateString('en-PH', { month: 'long', year: 'numeric', timeZone: 'UTC' });
   const age = ago >= 24 ? `${Math.floor(ago / 12)} years` : `${ago} months`;
-  return `This bill is for ${label}, ${age} ago. It is used as read, fine for a test design; for a real quote, scan the client's latest Meralco bill since use and rates may have changed. Savings use today's rate, not the old bill's.`;
+  return `This bill is for ${label}, ${age} ago. It is used as read, fine for a test design; for a real quote, scan the client's latest electric bill since use and rates may have changed. Savings use today's rate, not the old bill's.`;
 }
 
 /** The most recent month with both kWh and ₱: its effective rate. */

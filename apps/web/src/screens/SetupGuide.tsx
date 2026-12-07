@@ -214,7 +214,7 @@ function ClientStep({ db, reload, open }: { db: SupabaseClient; reload: () => vo
       </div>
       <ol className="setup-next small">
         <li>
-          On <strong>Project &amp; assumptions</strong>, scan the client's Meralco bill with your phone camera, or type the monthly kWh. New house with no
+          On <strong>Project &amp; assumptions</strong>, scan the client's electric bill (Meralco, another utility or a cooperative) with your phone camera, or type the monthly kWh. New house with no
           bills yet? Use the appliance list instead.
         </li>
         <li>

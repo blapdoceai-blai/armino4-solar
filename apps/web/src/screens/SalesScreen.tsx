@@ -8,7 +8,7 @@ const STAGES: { id: Stage; name: string; help: string }[] = [
   { id: 'lead', name: 'Leads', help: 'No quote sent yet' },
   { id: 'quoted', name: 'Quoted', help: 'Quote sent, waiting for the client' },
   { id: 'signed', name: 'Signed', help: 'Signed online or marked Approved' },
-  { id: 'permits', name: 'Permits', help: 'Permit or Meralco step under way' },
+  { id: 'permits', name: 'Permits', help: 'Permit or utility (net-metering) step under way' },
   { id: 'installing', name: 'Installing', help: 'Installation job open' },
   { id: 'commissioned', name: 'Commissioned', help: 'Commissioned or handed over' },
   { id: 'lost', name: 'Lost or expired', help: 'Rejected, or the quote ran past its valid-until date' },

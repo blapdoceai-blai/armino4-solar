@@ -32,6 +32,8 @@ interface Props {
   /** Newest first. */
   quotes: QuoteRow[];
   exportCreditPhpPerKwh: number;
+  /** The client's utility, short name (2026-12-07); missing = Meralco. */
+  utility?: string;
   gotoSizing: () => void;
   gotoCompany?: () => void;
 }
@@ -40,6 +42,7 @@ const diff = (now: number, before: number) => (now < before ? `${peso(before - n
 
 export function ReviseCard(p: Props) {
   const sel = p.rows.find((r) => r.label === p.selected) ?? p.rows[0];
+  const du = p.utility ?? 'Meralco';
   if (!sel) return null;
   const last = p.quotes[0];
   const nextRev = p.quotes.length + 1;
@@ -85,20 +88,20 @@ export function ReviseCard(p: Props) {
 
       <h3>1. Net metering</h3>
       <label className="check">
-        <input type="checkbox" checked={p.netMetering} onChange={(e) => p.setNetMetering(e.target.checked)} /> Client will apply for Meralco net metering (two-way
+        <input type="checkbox" checked={p.netMetering} onChange={(e) => p.setNetMetering(e.target.checked)} /> Client will apply for {du} net metering (two-way
         meter, export credit)
       </label>
       <div className="muted small">
         {p.netMetering ? (
           <p>
-            Included: {nmPart ? `"Net metering" ${peso(nmPart.amountPhp)} on the quote (PEE plans, LGU permit + CFEI, Meralco processing)` : 'the net-metering service'}{' '}
-            and a 4th payment when Meralco approves. Untick if the client does not want it: the system becomes zero export.
+            Included: {nmPart ? `"Net metering" ${peso(nmPart.amountPhp)} on the quote (PEE plans, LGU permit + CFEI, ${du} processing)` : 'the net-metering service'}{' '}
+            and a 4th payment when {du} approves. Untick if the client does not want it: the system becomes zero export.
           </p>
         ) : (
           <p>
-            Zero export: the Meralco net-metering processing and the 4th payment are off the quote, and the savings no longer count an export credit
+            Zero export: the {du} net-metering processing and the 4th payment are off the quote, and the savings no longer count an export credit
             (₱{p.exportCreditPhpPerKwh.toFixed(2)}/kWh), so the monthly saving drops and payback gets longer. <strong>Permits stay</strong>: PEE-signed plans
-            and the LGU permit are still needed, and Meralco must still be told about the system (DOE DC2026-08-0017, Aug 2026). Set the inverter to zero
+            and the LGU permit are still needed, and {du} must still be told about the system (DOE DC2026-08-0017, Aug 2026). Set the inverter to zero
             export with its CT or meter. Save the design before making the PDF.
           </p>
         )}
