@@ -634,3 +634,47 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 /* Free trial days left (header chip, migration 67). */
 .trial-chip { white-space: nowrap; }
 .trial-chip.urgent { color: var(--fail); border-color: var(--fail); }
+
+/* Solar Construction Expenses Tracker (migration 74) */
+.expenses .exp-nav { margin-top: 10px; }
+.expenses .exp-h { font-size: 13px; letter-spacing: 0.06em; text-transform: uppercase; margin: 0 0 8px; }
+.expenses .exp-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 12px; }
+.expenses .exp-tile { display: flex; flex-direction: column; gap: 4px; margin: 0; }
+.expenses .exp-tile strong { font-size: clamp(18px, 4vw, 22px); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.expenses .pass-text { color: var(--pass); }
+.expenses .warn-text { color: var(--warn); }
+.expenses .fail-text { color: var(--fail); }
+.expenses .accent-text { color: var(--accent); }
+.expenses .exp-forecast { gap: 32px; }
+.expenses .exp-forecast > div { display: flex; flex-direction: column; }
+.expenses .exp-forecast strong { font-size: 18px; font-variant-numeric: tabular-nums; }
+.expenses .exp-bva { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.expenses .exp-bva:last-child { border-bottom: 0; }
+.expenses .exp-dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; vertical-align: middle; }
+.expenses .exp-bar { height: 6px; border-radius: 3px; background: var(--line); margin: 6px 0; overflow: hidden; }
+.expenses .exp-bar.thin { height: 4px; width: 120px; margin: 2px 0; }
+.expenses .exp-bar > div { height: 100%; border-radius: 3px; }
+.expenses .exp-chips { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; color: var(--muted); }
+.expenses .exp-badge { font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 10px; white-space: nowrap; }
+.expenses .exp-badge.on-track { color: var(--pass); background: var(--pass-bg); }
+.expenses .exp-badge.watch, .expenses .exp-badge.no-budget { color: var(--warn); background: var(--warn-bg); }
+.expenses .exp-badge.over { color: var(--fail); background: var(--fail-bg); }
+.expenses .exp-chart { width: 100%; height: auto; display: block; }
+.expenses .exp-grid { stroke: var(--line); stroke-width: 1; }
+.expenses .exp-axis { fill: var(--muted); font-size: 11px; }
+.expenses .exp-donut-big { fill: var(--text); font-size: 28px; font-weight: 700; }
+.expenses .exp-legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12px; margin-bottom: 6px; }
+.expenses .exp-donut { display: flex; flex-wrap: wrap; gap: 20px; align-items: center; }
+.expenses .exp-donut-list { flex: 1; min-width: 240px; display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 6px 24px; }
+.expenses .exp-donut-list > div { border-bottom: 1px solid var(--line); padding: 4px 0; font-size: 13px; }
+.expenses .exp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
+.expenses .exp-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.expenses .exp-lines input, .expenses .exp-lines select { width: 100%; min-width: 90px; }
+.expenses .exp-lines .exp-narrow { min-width: 60px; max-width: 110px; }
+.expenses .exp-lines tr.exp-first td { border-top: 2px solid var(--line); }
+.expenses .exp-totals { align-items: flex-start; gap: 16px; margin: 10px 0; flex-wrap: wrap; }
+.expenses .exp-totals textarea { flex: 1; min-width: 220px; }
+.expenses .exp-totals .totals { min-width: 220px; }
+.expenses .exp-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 10px; }
+.expenses .exp-filters input:not([type]) { flex: 1; min-width: 200px; }
+.expenses td .row { gap: 4px; flex-wrap: nowrap; }
