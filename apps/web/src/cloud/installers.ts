@@ -21,7 +21,7 @@ export async function listInstallers(db: SupabaseClient, includeTest: boolean): 
     quoteCredits: n(r.quote_credits),
     users: n(r.users),
     maxUsers: r.max_users == null ? null : Number(r.max_users),
-    lastSignIn: (r.last_sign_in as string | null) ?? null,
+    lastActive: (r.last_active as string | null) ?? null,
     clients: n(r.clients),
     quotesThisMonth: n(r.quotes_this_month),
     quotesTotal: n(r.quotes_total),
@@ -31,6 +31,15 @@ export async function listInstallers(db: SupabaseClient, includeTest: boolean): 
     lastPaidAt: (r.last_paid_at as string | null) ?? null,
     paymentsWaiting: n(r.payments_waiting),
   }));
+}
+
+/** Marks this user as using the app now (the server stamps at most every 10 minutes). Never throws. */
+export async function touchLastSeen(db: SupabaseClient): Promise<void> {
+  try {
+    await db.rpc('touch_last_seen');
+  } catch {
+    // Before migration 73, or offline: nothing to do.
+  }
 }
 
 export async function setCompanyTest(db: SupabaseClient, companyId: string, isTest: boolean): Promise<void> {

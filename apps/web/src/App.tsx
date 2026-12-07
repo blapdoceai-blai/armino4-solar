@@ -28,6 +28,7 @@ import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { PaymentsScreen } from './screens/PaymentsScreen';
 import { InstallersScreen } from './screens/InstallersScreen';
+import { touchLastSeen } from './cloud/installers';
 import { isTeam } from './cloud/feedback';
 import { SuppliersScreen } from './screens/SuppliersScreen';
 import { SalesScreen } from './screens/SalesScreen';
@@ -99,6 +100,16 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   const [armino4Team, setArmino4Team] = useState(false);
   useEffect(() => {
     if (billingDb) void isTeam(billingDb).then(setArmino4Team);
+  }, [billingDb]);
+  // Last active (Installers tab): stamp when the app opens and when it comes back on screen.
+  useEffect(() => {
+    if (!billingDb) return;
+    void touchLastSeen(billingDb);
+    const onShow = () => {
+      if (document.visibilityState === 'visible') void touchLastSeen(billingDb);
+    };
+    document.addEventListener('visibilitychange', onShow);
+    return () => document.removeEventListener('visibilitychange', onShow);
   }, [billingDb]);
   const [compat, setCompat] = useState<{ inverterId: string; batteryId: string }[]>([]);
   const [saveState, setSaveState] = useState<SaveState>({ kind: 'idle' });

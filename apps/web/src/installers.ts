@@ -18,7 +18,8 @@ export interface InstallerRow {
   quoteCredits: number;
   users: number;
   maxUsers: number | null;
-  lastSignIn: string | null;
+  /** Latest of app use, sign-in and newest quote by anyone in the company (migration 73). */
+  lastActive: string | null;
   clients: number;
   quotesThisMonth: number;
   quotesTotal: number;
@@ -31,7 +32,7 @@ export interface InstallerRow {
 
 /** Days before a trial or plan ends when the team should follow up. */
 export const FOLLOW_UP_DAYS = 7;
-/** No sign-in for this many days counts as gone quiet. */
+/** No activity for this many days counts as gone quiet. */
 export const QUIET_DAYS = 14;
 
 const DAY = 86_400_000;
@@ -82,11 +83,11 @@ export function followUps(r: InstallerRow, now: Date): string[] {
   } else if (state === 'paid-ended' && !canQuote) {
     out.push('Plan ended, not renewed');
   }
-  if (r.lastSignIn) {
-    const quiet = -daysUntil(r.lastSignIn, now);
-    if (quiet >= QUIET_DAYS) out.push(`No sign-in for ${quiet} days`);
+  if (r.lastActive) {
+    const quiet = Math.floor((now.getTime() - new Date(r.lastActive).getTime()) / DAY);
+    if (quiet >= QUIET_DAYS) out.push(`Not used for ${quiet} days`);
   } else {
-    out.push('Never signed in');
+    out.push('Never used the app');
   }
   return out;
 }

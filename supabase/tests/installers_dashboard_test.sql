@@ -1,6 +1,6 @@
--- Installers tab (migration 72): ARMINO4 team sees counts per company, installers see nothing, no client details.
+-- Installers tab (migrations 72, 73): ARMINO4 team sees counts per company, installers see nothing, no client details.
 \set ON_ERROR_STOP 1
-\ir ../migrations/20261207000072_installers_dashboard.sql
+\ir ../migrations/20261207000073_last_active.sql
 insert into auth.users (id, email, last_sign_in_at) values
   ('c0000000-0000-0000-0000-000000000001', 'owner@sun.test', '2026-12-05 10:00+08'),
   ('c0000000-0000-0000-0000-000000000002', 'sales@sun.test', '2026-12-06 09:00+08'),
@@ -35,6 +35,23 @@ do $$ begin
   raise exception 'FAIL installer marked a test company';
 exception when insufficient_privilege then raise notice 'ok   installers cannot see the Installers list'; end $$;
 
+-- Opening the app stamps last_seen_at once per 10 minutes.
+select public.touch_last_seen();
+do $$ begin
+  if (select last_seen_at from public.profiles where user_id = 'c0000000-0000-0000-0000-000000000001') is null then raise exception 'FAIL not stamped'; end if;
+end $$;
+reset role;
+update public.profiles set last_seen_at = now() - interval '5 minutes' where user_id = 'c0000000-0000-0000-0000-000000000001';
+set role authenticated;
+select public.touch_last_seen();
+do $$ begin
+  if (select last_seen_at from public.profiles where user_id = 'c0000000-0000-0000-0000-000000000001') > now() - interval '4 minutes' then raise exception 'FAIL stamped again within 10 minutes'; end if;
+  raise notice 'ok   app use stamps last seen, at most every 10 minutes';
+end $$;
+reset role;
+update public.profiles set last_seen_at = '2026-12-07 08:00+08' where user_id = 'c0000000-0000-0000-0000-000000000001';
+set role authenticated;
+
 set request.jwt.claim.sub = 'ad000000-0000-0000-0000-000000000001';
 select public.set_company_test('d1000000-0000-0000-0000-000000000000', true);
 do $$
@@ -44,7 +61,7 @@ begin
   if (select count(*) from public.list_installers(true)) <> 2 then raise exception 'FAIL test company shown on request'; end if;
   select * into r from public.list_installers() limit 1;
   if r.company_name <> 'Sun Co' or r.owner_email <> 'owner@sun.test' then raise exception 'FAIL company/owner: %', r; end if;
-  if r.users <> 2 or r.last_sign_in <> '2026-12-06 09:00+08'::timestamptz then raise exception 'FAIL users/sign-in: %', r; end if;
+  if r.users <> 2 or r.last_active <> '2026-12-07 08:00+08'::timestamptz then raise exception 'FAIL users/last active: %', r; end if;
   if r.clients <> 1 then raise exception 'FAIL test client counted: %', r.clients; end if;
   if r.quote_credits <> 4 or r.trial_quotes_left <> 2 or r.plan <> 'trial' or r.trial_until is null then raise exception 'FAIL billing: %', r; end if;
   if r.payments <> 1 or r.paid_php <> 250 or r.paid_quotes_this_month <> 1 then raise exception 'FAIL payments: %', r; end if;
@@ -60,8 +77,8 @@ do $$ begin
   raise notice 'ok   no client details returned';
 end $$;
 reset role;
-\ir ../migrations/20261207000072_installers_dashboard.sql
+\ir ../migrations/20261207000073_last_active.sql
 do $$ begin
   if not (select is_test from public.companies where id = 'd1000000-0000-0000-0000-000000000000') then raise exception 'FAIL rerun changed is_test'; end if;
-  raise notice 'ok   migration 72 runs twice';
+  raise notice 'ok   migration 73 runs twice';
 end $$;
