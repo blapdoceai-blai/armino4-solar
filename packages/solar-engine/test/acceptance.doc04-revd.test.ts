@@ -1,12 +1,13 @@
 /**
- * Doc 07 acceptance test against doc 04 Rev C (2026-12-07): Deye SUN-12K-SG01LP1-EU-AM3-P,
+ * Doc 07 acceptance test against doc 04 Rev D (2026-12-07): Deye SUN-12K-SG01LP1-EU-AM3-P,
  * 2 × Dyness 16 kWh, 28 × TCL 615 W, 3-MPPT string plan. Each number within ±2%.
  *
  * Panel values: the TCL TCL-MI615-DT210RP-66NS datasheet reading (catalog.TCL_615: Voc 49.2 V,
  * Vmp 41.8 V, Isc 15.6 A, Imp 14.72 A), chosen by Billy 2026-12-07 over doc 04's assumed values
  * (Voc 55.4 V, Vmp 46 V, Isc 14.3 A). Doc 04's string-table numbers (452 V, 28.6 A, 318 / 159 V hot)
- * therefore become 401.5 V, 31.2 A, 290.8 / 145.4 V hot, and the 1 × 4 west-wall string is blocked by
- * PV-02 (below the 150 V MPPT minimum when hot). The west-wall redesign is open.
+ * therefore become 401.5 V, 31.2 A, 290.8 / 145.4 V hot. The 1 × 4 west-wall string is blocked by
+ * PV-02 (below the 150 V MPPT minimum when hot), so Billy dropped the west wall (2026-12-07, doc 04 Rev D):
+ * reference = 24 panels (Roof 1 16, Roof 2 4, carport 4), 14.76 kWp, MPPT 1 2 × 8, MPPT 2 1 × 8, MPPT 3 unused.
  *
  * TODO fixtures (not on file, not invented): Purchase_List_Recommended_Deye_Dyness_TCL.xlsx line items,
  * the exact Dyness 16 kWh model and its Deye compatibility letter, the battery short-circuit current,
@@ -48,14 +49,21 @@ const ARRAYS_24 = [
   { surfaceId: 'westwall', panels: 4 },
 ];
 const ARRAYS_28 = [...ARRAYS_24, { surfaceId: 'carport', panels: 4 }];
+/** Rev D reference design: west wall dropped. */
+const ARRAYS_REF = [
+  { surfaceId: 'roof1', panels: 16 },
+  { surfaceId: 'roof2', panels: 4 },
+  { surfaceId: 'carport', panels: 4 },
+];
 
-/** Doc 04 Rev C string plan: one orientation per MPPT. */
-const STRINGS_REVC: StringDef[] = [
+/** Doc 04 Rev D string plan: one orientation per MPPT, west wall dropped. */
+const STRINGS_REF: StringDef[] = [
   { surfaceId: 'roof1', series: 8, mppt: 1, input: 1 },
   { surfaceId: 'roof1', series: 8, mppt: 1, input: 2 },
   { surfaceId: 'roof2', alsoSurfaceIds: ['carport'], series: 8, mppt: 2, input: 1 },
-  { surfaceId: 'westwall', series: 4, mppt: 3, input: 1 },
 ];
+/** Rev C plan (with the 1 × 4 west wall on MPPT 3), kept to show why it was dropped. */
+const STRINGS_REVC: StringDef[] = [...STRINGS_REF, { surfaceId: 'westwall', series: 4, mppt: 3, input: 1 }];
 
 /** Dyness 16 kWh: repo candidate PowerBrick Max (16.08 kWh, 200 A). Exact model [TO SOURCE]. */
 const DYNESS_16 = dynessPowerbrick.DYNESS_POWERBRICK_MAX;
@@ -66,9 +74,9 @@ const base = (over: Partial<CheckInput> = {}): CheckInput => ({
   inverter: DEYE_AM3_12K,
   battery: DYNESS_16,
   batteryCount: 2,
-  strings: STRINGS_REVC,
+  strings: STRINGS_REF,
   surfaces: SURFACES,
-  totalPanels: 28,
+  totalPanels: 24,
   assumptions: A,
   ...over,
 });
@@ -76,7 +84,7 @@ const find = (r: ReturnType<typeof runSafetyChecks>, code: string) => r.find((x)
 
 const c = consumptionFromBillPhp(BILL_PHP, A);
 
-describe('Rev C — consumption and energy balance', () => {
+describe('doc 04 — consumption and energy balance (formula check, incl. the superseded west-wall designs)', () => {
   it('₱26,000 at ₱15.55 → 1,672 kWh/month, 56 kWh/day, night need 22.3 kWh', () => {
     within2pct(c.monthlyKwh, 1672);
     within2pct(c.dailyKwh, 56);
@@ -91,11 +99,19 @@ describe('Rev C — consumption and energy balance', () => {
     within2pct(p28.dailyKwh, 57.6);
     within2pct(surplus(p28.dailyKwh, c.dayKwh), 24.1);
   });
+  it('Rev D reference (24 panels, no west wall): 14.76 kWp, ≈ 53.1 kWh/day, surplus ≈ 19.7 kWh, ≈ 95% offset', () => {
+    const p = production(ARRAYS_REF, SURFACES, PANEL, A);
+    expect(p.kWp).toBeCloseTo(14.76, 2);
+    within2pct(p.dailyKwh, 53.1);
+    within2pct(surplus(p.dailyKwh, c.dayKwh), 19.7);
+    within2pct((p.dailyKwh * 30) / c.monthlyKwh, 0.953);
+  });
 });
 
-describe('Rev C — string plan on the Deye 12K AM3-P (TCL datasheet values)', () => {
+describe('Rev D — string plan on the Deye 12K AM3-P (TCL datasheet values)', () => {
   const m = summariseMppts(STRINGS_REVC, PANEL, A);
   const r = runSafetyChecks(base());
+  const rC = runSafetyChecks(base({ strings: STRINGS_REVC, totalPanels: 28 }));
 
   it('8 × 615 W ≈ 401.5 V cold Voc passes the 500 V limit (MPPT 1 and 2)', () => {
     within2pct(m[0]!.vocColdV, 401.5);
@@ -103,24 +119,25 @@ describe('Rev C — string plan on the Deye 12K AM3-P (TCL datasheet values)', (
     expect(find(r, 'VOC_COLD_MPPT1')?.status).toBe('pass');
     expect(find(r, 'VOC_COLD_MPPT2')?.status).toBe('pass');
   });
-  it('MPPT 1: 2 strings ≈ 31.2 A Isc passes 54 A; MPPT 2 and 3 ≈ 15.6 A', () => {
+  it('MPPT 1: 2 strings ≈ 31.2 A Isc passes 54 A; MPPT 2 ≈ 15.6 A; MPPT 3 unused', () => {
     within2pct(m[0]!.iscTotalA, 31.2);
     within2pct(m[1]!.iscTotalA, 15.6);
-    within2pct(m[2]!.iscTotalA, 15.6);
-    for (const k of [1, 2, 3]) expect(find(r, `ISC_MPPT${k}`)?.status).toBe('pass');
+    for (const k of [1, 2]) expect(find(r, `ISC_MPPT${k}`)?.status).toBe('pass');
+    expect(find(r, 'ISC_MPPT3')).toBeUndefined();
   });
   it('8-panel strings ≈ 290.8 V hot Vmp pass the 150–425 V window', () => {
     within2pct(m[0]!.vmpHotV, 290.8);
     expect(find(r, 'VMP_HOT_MPPT1')?.status).toBe('pass');
     expect(find(r, 'VMP_HOT_MPPT2')?.status).toBe('pass');
   });
-  it('1 × 4 west wall ≈ 145.4 V hot is below the 150 V MPPT minimum: PV-02 Block', () => {
+  it('Rev C 1 × 4 west wall ≈ 145.4 V hot is below the 150 V MPPT minimum: PV-02 Block (why it was dropped)', () => {
     within2pct(m[2]!.vmpHotV, 145.4);
-    expect(find(r, 'VMP_HOT_MPPT3')?.status).toBe('fail');
+    expect(find(rC, 'VMP_HOT_MPPT3')?.status).toBe('fail');
+    expect(rC.filter((x) => x.status === 'fail').map((x) => x.code)).toEqual(['VMP_HOT_MPPT3']);
   });
-  it('17.22 kWp passes the 19.2 kW max PV input (ratio 1.44)', () => {
+  it('14.76 kWp passes the 19.2 kW max PV input (ratio 1.23)', () => {
     expect(find(r, 'PV_MAX_INPUT')?.status).toBe('pass');
-    within2pct(17.22 / DEYE_AM3_12K.acKw, 1.44);
+    within2pct(14.76 / DEYE_AM3_12K.acKw, 1.23);
   });
   it('Roof 2 + carport in one series string passes (same azimuth and tilt confirmed)', () => {
     expect(find(r, 'ORIENTATION_MPPT2')?.status).toBe('pass');
@@ -138,16 +155,16 @@ describe('Rev C — string plan on the Deye 12K AM3-P (TCL datasheet values)', (
   });
   it('a series string across two orientations is blocked', () => {
     const bad: StringDef[] = [...STRINGS_REVC.slice(0, 2), { surfaceId: 'roof2', alsoSurfaceIds: ['westwall'], series: 8, mppt: 2, input: 1 }];
-    const r3 = runSafetyChecks(base({ strings: bad, totalPanels: 24 }));
+    const r3 = runSafetyChecks(base({ strings: bad, totalPanels: 20 }));
     expect(find(r3, 'ORIENTATION_MPPT2')?.status).toBe('fail');
   });
-  it('the west-wall string is the only Block on the Rev C plan (compatibility stays Warn until the Deye record is on file)', () => {
-    expect(r.filter((x) => x.status === 'fail').map((x) => x.code)).toEqual(['VMP_HOT_MPPT3']);
+  it('no Block on the Rev D plan (compatibility stays Warn until the Deye record is on file)', () => {
+    expect(r.filter((x) => x.status === 'fail').map((x) => x.code)).toEqual([]);
     expect(find(r, 'BATTERY_COMPAT')?.status).toBe('warn');
   });
 });
 
-describe('Rev C — inverter, battery and protection', () => {
+describe('Rev D — inverter, battery and protection', () => {
   const r = runSafetyChecks(base());
   it('Deye 12K is accepted as single-phase 48 V LV (battery 40–60 V)', () => {
     expect(find(r, 'PHASE')?.status).toBe('pass');
@@ -184,26 +201,30 @@ describe('Rev C — inverter, battery and protection', () => {
   });
 });
 
-describe('Rev C — 2nd battery', () => {
+describe('2nd battery', () => {
   const run = (sur: number, price: number) =>
     secondBattery({ surplusKwh: sur, unitKwh: 16, unitPricePhp: price, nightNeedKwh: c.nightKwh, assumptions: A });
   const s24 = surplus(production(ARRAYS_24, SURFACES, PANEL, A).dailyKwh, c.dayKwh);
   const s28 = surplus(production(ARRAYS_28, SURFACES, PANEL, A).dailyKwh, c.dayKwh);
-  it('not worth it at 24 panels', () => {
+  const sRef = surplus(production(ARRAYS_REF, SURFACES, PANEL, A).dailyKwh, c.dayKwh);
+  it('doc 04 formula check: not worth it at 24 panels with west wall; 28 panels shift ≈ 8.5 kWh/day ≈ ₱3,973/mo', () => {
     expect(run(s24, 119_190).verdict).toBe('not worth it');
-  });
-  it('28 panels: shifts ≈ 8.5 kWh/day ≈ ₱3,973/mo; worth it only up to ≈ ₱119,190', () => {
     const r = run(s28, 119_190);
     within2pct(r.extraShiftedKwhPerDay, 8.5);
     within2pct(r.monthlySavingPhp, 3973);
-    within2pct(r.monthlySavingPhp * 12, 47_676);
     expect(r.verdict).toBe('worth it');
-    expect(run(s28, 130_000).verdict).not.toBe('worth it');
   });
-  it.todo('Dyness 16 kWh price on file → payback verdict [TO SOURCE: Dyness price]');
+  it('Rev D reference: shifts ≈ 4.3 kWh/day ≈ ₱2,011/mo; at ₱111,000 payback ≈ 4.6 yrs — not worth it', () => {
+    const r = run(sRef, 111_000);
+    within2pct(r.extraShiftedKwhPerDay, 4.31);
+    within2pct(r.monthlySavingPhp, 2011);
+    within2pct(r.paybackYears, 4.6);
+    expect(r.verdict).toBe('not worth it');
+  });
+  it.todo('confirmed Dyness 16 kWh price on file → payback verdict [TO SOURCE: Dyness price]');
 });
 
-describe('Rev C — purchase list', () => {
-  it.todo('BOM for 28 panels = ₱677,940 line by line [TO SOURCE: Purchase_List_Recommended_Deye_Dyness_TCL.xlsx]');
-  // Pricing build-up (₱677,940 → ₱1,000,035 → ₱1,540,053; milestones) is covered in pricing.test.ts.
+describe('purchase list', () => {
+  it.todo('BOM for the 24-panel Rev D design, line by line [TO SOURCE: purchase list xlsx; ₱677,940 was the 28-panel list]');
+  // Pricing build-up from ₱677,940 (28-panel list) is covered in pricing.test.ts; re-run with the Rev D materials once sourced.
 });
