@@ -1,0 +1,663 @@
+{
+  "formId": "ARMINO4-SPF-1",
+  "title": "ARMINO4 Solar Edition – Supplier Price Form",
+  "lists": {
+    "yesNoVat": [
+      "Yes – includes 12% VAT",
+      "No – 12% VAT will be added"
+    ],
+    "phase": [
+      "Single-phase",
+      "Three-phase"
+    ],
+    "inverterType": [
+      "Hybrid – 48 V battery (LV)",
+      "Hybrid – high-voltage battery (HV)",
+      "Grid-tie (no battery)"
+    ],
+    "stock": [
+      "In stock",
+      "Low stock",
+      "On order",
+      "Out of stock"
+    ],
+    "phWarranty": [
+      "Yes – maker's PH service center",
+      "Yes – we handle warranty claims",
+      "No PH warranty support"
+    ]
+  },
+  "supplierFields": [
+    {
+      "key": "name",
+      "label": "Company name",
+      "kind": "text",
+      "required": true,
+      "example": "ABC Solar Trading"
+    },
+    {
+      "key": "contact",
+      "label": "Contact person",
+      "kind": "text",
+      "required": false,
+      "example": "Juan Dela Cruz"
+    },
+    {
+      "key": "phone",
+      "label": "Mobile / phone",
+      "kind": "text",
+      "required": false,
+      "example": "0917 123 4567"
+    },
+    {
+      "key": "email",
+      "label": "Email",
+      "kind": "text",
+      "required": false,
+      "example": "sales@abcsolar.ph"
+    },
+    {
+      "key": "priceDate",
+      "label": "Price date",
+      "kind": "date",
+      "required": true,
+      "help": "The date these prices are for (today if new)."
+    },
+    {
+      "key": "validUntil",
+      "label": "Prices valid until",
+      "kind": "date",
+      "required": false,
+      "help": "Leave blank if there is no end date."
+    },
+    {
+      "key": "notes",
+      "label": "Notes for the installer",
+      "kind": "text",
+      "required": false,
+      "help": "Delivery areas, payment terms, lead time."
+    }
+  ],
+  "priceColumns": [
+    {
+      "key": "price",
+      "label": "Unit price per piece",
+      "unit": "₱",
+      "kind": "number",
+      "required": true,
+      "min": 1,
+      "max": 10000000,
+      "width": 16,
+      "help": "Price for ONE piece in pesos, numbers only (e.g. 6500). Not per pallet or per set."
+    },
+    {
+      "key": "vat",
+      "label": "Price includes 12% VAT?",
+      "kind": "list",
+      "list": "yesNoVat",
+      "required": true,
+      "width": 26
+    },
+    {
+      "key": "minQty",
+      "label": "Minimum order",
+      "unit": "pcs",
+      "kind": "integer",
+      "required": false,
+      "min": 1,
+      "max": 100000,
+      "width": 12,
+      "help": "Leave blank if you sell single pieces."
+    },
+    {
+      "key": "stock",
+      "label": "Stock",
+      "kind": "list",
+      "list": "stock",
+      "required": false,
+      "width": 14,
+      "help": "Blank = In stock."
+    },
+    {
+      "key": "phWarranty",
+      "label": "PH warranty support",
+      "kind": "list",
+      "list": "phWarranty",
+      "required": true,
+      "width": 30,
+      "help": "Who handles warranty claims in the Philippines."
+    },
+    {
+      "key": "phServiceCenter",
+      "label": "PH warranty contact / service center",
+      "kind": "text",
+      "required": false,
+      "width": 30
+    },
+    {
+      "key": "remarks",
+      "label": "Remarks",
+      "kind": "text",
+      "required": false,
+      "width": 30
+    }
+  ],
+  "sheets": [
+    {
+      "type": "panel",
+      "name": "Panels",
+      "intro": "Solar panels (PV modules). Copy every value from the datasheet column for the EXACT wattage you sell, at STC.",
+      "columns": [
+        {
+          "key": "brand",
+          "label": "Brand",
+          "kind": "text",
+          "required": true,
+          "width": 16,
+          "example": "JA Solar"
+        },
+        {
+          "key": "model",
+          "label": "Model code",
+          "kind": "text",
+          "required": true,
+          "width": 26,
+          "example": "JAM66D45-625/LB",
+          "help": "Full model code as printed on the datasheet and box label, including the wattage."
+        },
+        {
+          "key": "watts",
+          "label": "Rated power Pmax",
+          "unit": "W",
+          "kind": "number",
+          "required": true,
+          "min": 100,
+          "max": 1000,
+          "example": 625
+        },
+        {
+          "key": "vocV",
+          "label": "Open-circuit voltage Voc",
+          "unit": "V",
+          "kind": "number",
+          "required": true,
+          "min": 20,
+          "max": 120,
+          "example": 48.7
+        },
+        {
+          "key": "vmpV",
+          "label": "Max-power voltage Vmp",
+          "unit": "V",
+          "kind": "number",
+          "required": true,
+          "min": 15,
+          "max": 110,
+          "example": 40.45
+        },
+        {
+          "key": "iscA",
+          "label": "Short-circuit current Isc",
+          "unit": "A",
+          "kind": "number",
+          "required": true,
+          "min": 1,
+          "max": 40,
+          "example": 16.15
+        },
+        {
+          "key": "impA",
+          "label": "Max-power current Imp",
+          "unit": "A",
+          "kind": "number",
+          "required": true,
+          "min": 1,
+          "max": 40,
+          "example": 15.45
+        },
+        {
+          "key": "tempCoeffVocPct",
+          "label": "Temp. coefficient of Voc",
+          "unit": "%/°C",
+          "kind": "number",
+          "required": true,
+          "min": -1,
+          "max": 0,
+          "example": -0.25,
+          "help": "Negative number, e.g. -0.25. Not the Isc coefficient."
+        },
+        {
+          "key": "tempCoeffPmaxPct",
+          "label": "Temp. coefficient of Pmax",
+          "unit": "%/°C",
+          "kind": "number",
+          "required": true,
+          "min": -1,
+          "max": 0,
+          "example": -0.29,
+          "help": "Negative number, e.g. -0.29."
+        },
+        {
+          "key": "maxSeriesFuseA",
+          "label": "Max series fuse rating",
+          "unit": "A",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 60,
+          "example": 35
+        },
+        {
+          "key": "lengthMm",
+          "label": "Length",
+          "unit": "mm",
+          "kind": "number",
+          "required": true,
+          "min": 1000,
+          "max": 2600,
+          "example": 2382
+        },
+        {
+          "key": "widthMm",
+          "label": "Width",
+          "unit": "mm",
+          "kind": "number",
+          "required": true,
+          "min": 600,
+          "max": 1400,
+          "example": 1134
+        },
+        {
+          "key": "maxSystemVoltageV",
+          "label": "Max system voltage",
+          "unit": "V",
+          "kind": "number",
+          "required": false,
+          "min": 600,
+          "max": 1500,
+          "example": 1500
+        },
+        {
+          "key": "productWarrantyYears",
+          "label": "Product warranty",
+          "unit": "years",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 40
+        },
+        {
+          "key": "performanceWarrantyYears",
+          "label": "Power output warranty",
+          "unit": "years",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 40
+        }
+      ],
+      "examplePrice": {
+        "price": 6720,
+        "vat": "Yes – includes 12% VAT",
+        "minQty": 36,
+        "stock": "In stock",
+        "phWarranty": "Yes – maker's PH service center",
+        "phServiceCenter": "",
+        "remarks": "Example only: price per piece, by the pallet of 36"
+      }
+    },
+    {
+      "type": "inverter",
+      "name": "Inverters",
+      "intro": "Solar inverters (hybrid or grid-tie). Copy the values for the EXACT model from the datasheet.",
+      "columns": [
+        {
+          "key": "brand",
+          "label": "Brand",
+          "kind": "text",
+          "required": true,
+          "width": 14,
+          "example": "Deye"
+        },
+        {
+          "key": "model",
+          "label": "Model code",
+          "kind": "text",
+          "required": true,
+          "width": 28,
+          "example": "SUN-12K-SG01LP1-EU-AM3-P",
+          "help": "Full model code as printed on the datasheet and nameplate."
+        },
+        {
+          "key": "phase",
+          "label": "Grid phase",
+          "kind": "list",
+          "list": "phase",
+          "required": true,
+          "width": 15,
+          "example": "Single-phase"
+        },
+        {
+          "key": "acKw",
+          "label": "Rated AC output power",
+          "unit": "kW",
+          "kind": "number",
+          "required": true,
+          "min": 0.5,
+          "max": 150,
+          "example": 12,
+          "help": "In kW, not W (12000 W = 12)."
+        },
+        {
+          "key": "batteryType",
+          "label": "Inverter type",
+          "kind": "list",
+          "list": "inverterType",
+          "required": true,
+          "width": 30,
+          "example": "Hybrid – 48 V battery (LV)"
+        },
+        {
+          "key": "batteryVoltageMinV",
+          "label": "Battery voltage range – min",
+          "unit": "V",
+          "kind": "number",
+          "required": false,
+          "min": 10,
+          "max": 1000,
+          "example": 40,
+          "help": "Required for hybrid inverters."
+        },
+        {
+          "key": "batteryVoltageMaxV",
+          "label": "Battery voltage range – max",
+          "unit": "V",
+          "kind": "number",
+          "required": false,
+          "min": 10,
+          "max": 1000,
+          "example": 60,
+          "help": "Required for hybrid inverters."
+        },
+        {
+          "key": "maxBatteryCurrentA",
+          "label": "Max battery charge/discharge current",
+          "unit": "A",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 1000,
+          "example": 220
+        },
+        {
+          "key": "mpptCount",
+          "label": "Number of MPPTs",
+          "kind": "integer",
+          "required": true,
+          "min": 1,
+          "max": 12,
+          "example": 3
+        },
+        {
+          "key": "inputsPerMppt",
+          "label": "Strings per MPPT",
+          "kind": "perMppt",
+          "required": true,
+          "width": 14,
+          "example": "2",
+          "help": "One number if every MPPT is the same (e.g. 2). If they differ, one per MPPT, MPPT 1 first: 2/1/1."
+        },
+        {
+          "key": "mpptMinV",
+          "label": "MPPT voltage range – min",
+          "unit": "V",
+          "kind": "number",
+          "required": true,
+          "min": 30,
+          "max": 1000,
+          "example": 150,
+          "help": "The MPPT operating range, not the start-up voltage."
+        },
+        {
+          "key": "mpptMaxV",
+          "label": "MPPT voltage range – max",
+          "unit": "V",
+          "kind": "number",
+          "required": true,
+          "min": 50,
+          "max": 1500,
+          "example": 425
+        },
+        {
+          "key": "maxDcV",
+          "label": "Max DC (PV) input voltage",
+          "unit": "V",
+          "kind": "number",
+          "required": true,
+          "min": 100,
+          "max": 1500,
+          "example": 500
+        },
+        {
+          "key": "maxInputCurrentPerMpptA",
+          "label": "Max input current per MPPT",
+          "unit": "A",
+          "kind": "perMppt",
+          "required": true,
+          "width": 16,
+          "example": "36",
+          "help": "One number if every MPPT is the same. If they differ: 36/18/18."
+        },
+        {
+          "key": "maxIscPerMpptA",
+          "label": "Max short-circuit current per MPPT",
+          "unit": "A",
+          "kind": "perMppt",
+          "required": true,
+          "width": 16,
+          "example": "54",
+          "help": "One number if every MPPT is the same. If they differ: 54/27/27."
+        },
+        {
+          "key": "maxPvKw",
+          "label": "Max PV array power",
+          "unit": "kWp",
+          "kind": "number",
+          "required": true,
+          "min": 0.5,
+          "max": 300,
+          "example": 19.2,
+          "help": "Max PV (DC) input power in kW (19200 W = 19.2)."
+        },
+        {
+          "key": "maxAcOutputA",
+          "label": "Max AC output current",
+          "unit": "A",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 1000,
+          "example": 57.4
+        },
+        {
+          "key": "maxAcInputA",
+          "label": "Max AC input current from grid",
+          "unit": "A",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 1000,
+          "example": 60
+        },
+        {
+          "key": "acPassThroughA",
+          "label": "Max grid pass-through (bypass) current",
+          "unit": "A",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 1000,
+          "example": 100
+        },
+        {
+          "key": "compatibleBatteries",
+          "label": "Compatible batteries (brand + model)",
+          "kind": "text",
+          "required": false,
+          "width": 34,
+          "example": "Brand Model; Brand Model (as on the maker's approved list)",
+          "help": "Hybrid inverters: batteries on the inverter maker's written compatibility list. Please also send that list."
+        },
+        {
+          "key": "productWarrantyYears",
+          "label": "Product warranty",
+          "unit": "years",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 30
+        }
+      ],
+      "examplePrice": {
+        "price": 98000,
+        "vat": "Yes – includes 12% VAT",
+        "minQty": "",
+        "stock": "In stock",
+        "phWarranty": "Yes – maker's PH service center",
+        "phServiceCenter": "",
+        "remarks": "Example only"
+      }
+    },
+    {
+      "type": "battery",
+      "name": "Batteries",
+      "intro": "Batteries for solar inverters. Values for ONE battery as sold (one module or pack).",
+      "columns": [
+        {
+          "key": "brand",
+          "label": "Brand",
+          "kind": "text",
+          "required": true,
+          "width": 14,
+          "example": "Dyness"
+        },
+        {
+          "key": "model",
+          "label": "Model code",
+          "kind": "text",
+          "required": true,
+          "width": 26,
+          "example": "PowerBrick SC 16.08 kWh",
+          "help": "Full model code as printed on the datasheet and label."
+        },
+        {
+          "key": "nominalV",
+          "label": "Nominal voltage",
+          "unit": "V",
+          "kind": "number",
+          "required": true,
+          "min": 12,
+          "max": 1000,
+          "example": 51.2
+        },
+        {
+          "key": "ah",
+          "label": "Capacity",
+          "unit": "Ah",
+          "kind": "number",
+          "required": true,
+          "min": 1,
+          "max": 2000,
+          "example": 314
+        },
+        {
+          "key": "kwh",
+          "label": "Energy",
+          "unit": "kWh",
+          "kind": "number",
+          "required": true,
+          "min": 1,
+          "max": 100,
+          "example": 16.08,
+          "help": "In kWh, not Wh (16080 Wh = 16.08)."
+        },
+        {
+          "key": "maxChargeA",
+          "label": "Max continuous charge current",
+          "unit": "A",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 1000,
+          "example": 200
+        },
+        {
+          "key": "maxDischargeA",
+          "label": "Max continuous discharge current",
+          "unit": "A",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 1000,
+          "example": 200
+        },
+        {
+          "key": "ip",
+          "label": "IP rating",
+          "kind": "text",
+          "required": false,
+          "width": 10,
+          "example": "IP20"
+        },
+        {
+          "key": "cycleLife",
+          "label": "Cycle life",
+          "unit": "cycles",
+          "kind": "integer",
+          "required": false,
+          "min": 100,
+          "max": 30000,
+          "example": 8000
+        },
+        {
+          "key": "dodPct",
+          "label": "Depth of discharge",
+          "unit": "%",
+          "kind": "number",
+          "required": false,
+          "min": 50,
+          "max": 100,
+          "example": 95
+        },
+        {
+          "key": "warrantyYears",
+          "label": "Product warranty",
+          "unit": "years",
+          "kind": "number",
+          "required": false,
+          "min": 1,
+          "max": 30,
+          "example": 10
+        },
+        {
+          "key": "inverterBrandsListed",
+          "label": "Compatible inverter brands",
+          "kind": "text",
+          "required": false,
+          "width": 30,
+          "example": "Deye; GoodWe; Growatt; Luxpower; Solis",
+          "help": "Inverter brands listed on the battery datasheet, separated by ;"
+        }
+      ],
+      "examplePrice": {
+        "price": 111000,
+        "vat": "Yes – includes 12% VAT",
+        "minQty": "",
+        "stock": "In stock",
+        "phWarranty": "Yes – maker's PH service center",
+        "phServiceCenter": "",
+        "remarks": "Example only"
+      }
+    }
+  ]
+}

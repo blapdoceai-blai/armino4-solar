@@ -20,6 +20,7 @@ import {
   type MySupplier,
 } from '../cloud/suppliers';
 import { PRICE_LIST_ACCEPT, priceListFolder, readPriceListFile, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
+import { addProductFromForm, blockingProblems } from '../cloud/supplierForm';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MAJOR: CatalogType[] = ['panel', 'inverter', 'battery'];
@@ -79,6 +80,7 @@ export function PriceListUpload({
       const r = await readPriceListFile(db, priceListFolder(supplier.id, team), f);
       setResult(r);
       if (r.priceDate) setPriceDate(r.priceDate);
+      if (r.form?.validUntil) setValidUntil(r.form.validUntil);
       setRows(
         r.lines.map((line) => {
           const old = line.match ? prices.get(line.match.id) : undefined;
@@ -88,14 +90,14 @@ export function PriceListUpload({
             itemId: line.match?.id ?? '',
             price: String(line.price),
             vat: line.vatIncluded == null ? '' : line.vatIncluded ? 'yes' : 'no',
-            save: !!line.match && changed,
+            save: !!line.match && changed && line.price > 0,
           };
         }),
       );
       const matched = r.lines.filter((l) => l.match).length;
       setMsg({
         ok: true,
-        text: `Read ${r.lines.length} priced lines: ${matched} matched to products in the list, ${r.lines.length - matched} not in the list yet. Check them below and save.`,
+        text: `${r.form ? `ARMINO4 supplier form${r.supplierName ? ` from ${r.supplierName}` : ''}: read cell by cell. ` : ''}Read ${r.lines.length} priced lines: ${matched} matched to products in the list, ${r.lines.length - matched} not in the list yet. Check them below and save.`,
       });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -125,6 +127,24 @@ export function PriceListUpload({
     }
   };
 
+  /** A product from the supplier form that isn't listed yet: added with the form's values and its datasheet. */
+  const addFromForm = async (i: number, file: File) => {
+    const r = rows[i]!;
+    if (!r.line.form) return;
+    setBusy(`add${i}`);
+    setMsg(null);
+    try {
+      const id = await addProductFromForm(db, supplier.id, team, r.line.form, file);
+      await reload();
+      set(i, { itemId: id, save: true });
+      setMsg({ ok: true, text: `${r.line.brand} ${r.line.model} added with the form's values. The ARMINO4 team checks them against the datasheet before designs rely on them.` });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
   const saveAll = async () => {
     setBusy('save');
     setMsg(null);
@@ -138,10 +158,10 @@ export function PriceListUpload({
         price: Number(r.price.replace(/,/g, '')),
         vatIncluded: r.vat === 'yes',
         minQty: r.line.minQty,
-        stock: old?.stock ?? 'in_stock',
+        stock: r.line.form?.stock ?? old?.stock ?? 'in_stock',
         priceDate,
         validUntil: validUntil || null,
-        description: old?.description ?? (r.line.unit ? `per ${r.line.unit}` : ''),
+        description: r.line.form?.priceNote || (old?.description ?? (r.line.unit ? `per ${r.line.unit}` : '')),
       } as const;
       const bad = priceProblem(input);
       if (bad) {
@@ -171,6 +191,13 @@ export function PriceListUpload({
         {team
           ? "Their newest price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show the old and new prices. Nothing changes until you press Save. Every installer's next quotes use the saved prices."
           : 'Your usual price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show your old and new prices. Nothing changes until you press Save.'}
+      </p>
+      <p className="small">
+        <a href="/ARMINO4_Supplier_Price_Form.xlsx" download>
+          Download the ARMINO4 supplier price form (Excel)
+        </a>{' '}
+        for panels, inverters and batteries: it has a column for every datasheet value the safety checks need, so a filled-in form
+        is read exactly, cell by cell, and new models can be added straight from it.
       </p>
       <label className="small">
         Price list (PDF, photo or Excel, up to 10 MB)
@@ -240,6 +267,15 @@ export function PriceListUpload({
                           {r.line.unit ? ` · per ${r.line.unit}` : ''}
                           {r.line.minQty ? ` · min. ${r.line.minQty}` : ''}
                         </div>
+                        {r.line.form && r.line.form.problems.length > 0 && (
+                          <ul className="form-problems">
+                            {r.line.form.problems.map((p, k) => (
+                              <li key={k} className={p.level === 'check' ? 'warn' : 'danger'}>
+                                {p.message}
+                              </li>
+                            ))}
+                          </ul>
+                        )}
                       </td>
                       <td className="small">
                         <select value={r.itemId} onChange={(e) => set(i, { itemId: e.target.value, save: !!e.target.value })}>
@@ -253,7 +289,21 @@ export function PriceListUpload({
                           ))}
                         </select>
                         {!r.itemId &&
-                          (major ? (
+                          (major && r.line.form ? (
+                            blockingProblems(r.line.form).length ? (
+                              <div className="danger">Fix the values in red in the form, then upload it again.</div>
+                            ) : (
+                              <label className="small">
+                                {busy === `add${i}` ? 'Adding…' : "Add with the form's values: attach its datasheet (PDF or photo)"}
+                                <input
+                                  type="file"
+                                  accept="application/pdf,image/png,image/jpeg"
+                                  disabled={!!busy}
+                                  onChange={(e) => e.target.files?.[0] && void addFromForm(i, e.target.files[0])}
+                                />
+                              </label>
+                            )
+                          ) : major ? (
                             <div>
                               {onAddDatasheet ? (
                                 <button className="link" onClick={onAddDatasheet}>
