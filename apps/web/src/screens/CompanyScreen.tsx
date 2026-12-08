@@ -6,6 +6,7 @@ import type { Profile } from '../cloud/api';
 import { getPricingDefaults, getQuoteRates, saveQuoteRates } from '../cloud/api';
 import { clampOldPriceDays, DEFAULT_OLD_PRICE_DAYS, MAX_OLD_PRICE_DAYS, MIN_OLD_PRICE_DAYS } from '../old-prices';
 import { PricingDefaultsCard } from './PricingCard';
+import { RoughRatesCard } from './RoughRatesCard';
 import {
   displayName,
   inviteMember,
@@ -82,6 +83,7 @@ export function CompanyScreen({ db, profile, refresh, openGuide }: Props) {
         />
       )}
       {rates && <RatesCard rates={rates} cloud={{ db, companyId: profile.companyId, isOwner }} onSaved={setRates} />}
+      <RoughRatesCard db={db} companyId={profile.companyId} isOwner={isOwner} />
       <TeamCard db={db} profile={profile} isOwner={isOwner} />
       <RemindersCard db={db} profile={profile} />
       <MeCard db={db} profile={profile} refresh={refresh} />

@@ -59,10 +59,13 @@ export interface RoughRates {
   perKwpHigh: number;
   perBatteryKwhLow: number;
   perBatteryKwhHigh: number;
+  /** The company's own rates (migration 78), not the ARMINO4 default. */
+  own?: boolean;
 }
 /** Defaults of migration 77 (used until it runs, or when the row cannot be read). */
 export const DEFAULT_ROUGH_RATES: RoughRates = { perKwpLow: 50_000, perKwpHigh: 70_000, perBatteryKwhLow: 9_000, perBatteryKwhHigh: 14_000 };
 
+/** The ARMINO4 default rates (billing_config, migration 77). */
 export async function roughRates(db: SupabaseClient): Promise<RoughRates> {
   const { data, error } = await db
     .from('billing_config')
@@ -76,4 +79,44 @@ export async function roughRates(db: SupabaseClient): Promise<RoughRates> {
     perBatteryKwhLow: Number(d.rough_php_per_battery_kwh_low),
     perBatteryKwhHigh: Number(d.rough_php_per_battery_kwh_high),
   };
+}
+
+/** companies.rough_rates (migration 78) to rates, or null when unset or unreadable. */
+export function ownRatesFromRow(v: unknown): RoughRates | null {
+  if (!v || typeof v !== 'object') return null;
+  const d = v as Record<string, unknown>;
+  const n = (k: string) => (typeof d[k] === 'number' ? (d[k] as number) : NaN);
+  const r = { perKwpLow: n('per_kwp_low'), perKwpHigh: n('per_kwp_high'), perBatteryKwhLow: n('per_battery_kwh_low'), perBatteryKwhHigh: n('per_battery_kwh_high') };
+  return Object.values(r).every(Number.isFinite) ? { ...r, own: true } : null;
+}
+
+export const ownRatesToRow = (r: RoughRates) => ({
+  per_kwp_low: r.perKwpLow,
+  per_kwp_high: r.perKwpHigh,
+  per_battery_kwh_low: r.perBatteryKwhLow,
+  per_battery_kwh_high: r.perBatteryKwhHigh,
+});
+
+/** Migration 78 (Billy 8 Dec 2026): the company's own rates, null when it uses the default (or before migration 78). */
+export async function companyRoughRates(db: SupabaseClient, companyId: string): Promise<RoughRates | null> {
+  const { data, error } = await db.from('companies').select('rough_rates').eq('id', companyId).maybeSingle();
+  if (error || !data) return null;
+  return ownRatesFromRow((data as Record<string, unknown>).rough_rates);
+}
+
+/** The rates the price range uses: the company's own when set, else the ARMINO4 default. */
+export async function effectiveRoughRates(db: SupabaseClient, companyId: string): Promise<RoughRates> {
+  const [own, def] = await Promise.all([companyRoughRates(db, companyId), roughRates(db)]);
+  return own ?? def;
+}
+
+/** Owner only (RLS). null = back to the ARMINO4 default. Returns false when the row was not updated. */
+export async function saveCompanyRoughRates(db: SupabaseClient, companyId: string, r: RoughRates | null): Promise<boolean> {
+  const { data, error } = await db
+    .from('companies')
+    .update({ rough_rates: r ? ownRatesToRow(r) : null })
+    .eq('id', companyId)
+    .select('id');
+  if (error) throw new Error(/rough_rates_check/.test(error.message) ? 'Each low rate must be at most its high rate, and the per kWp high rate above zero.' : error.message);
+  return (data ?? []).length > 0;
 }

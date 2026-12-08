@@ -36,7 +36,7 @@ import { JobCostScreen } from './screens/JobCostScreen';
 import { ExpensesScreen } from './screens/ExpensesScreen';
 import { getBilling, planActive, takeReturnFlag, trialBadge, type BillingStatus } from './cloud/billing';
 import { ensurePrices, resetPrices, applyClientPrices } from './cloud/prices';
-import { DEFAULT_ROUGH_RATES, openPriceList, priceListStatus, roughRates, type PriceListStatus, type RoughRates } from './cloud/price-list';
+import { DEFAULT_ROUGH_RATES, effectiveRoughRates, openPriceList, priceListStatus, type PriceListStatus, type RoughRates } from './cloud/price-list';
 import { PriceListLock } from './screens/PriceListLock';
 import { priceSourcesText } from './price-sources';
 import { SetupGuide } from './screens/SetupGuide';
@@ -197,9 +197,10 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   // them), and Sizing, Purchasing list and Quote show the size and a rough price range instead.
   const [priceList, setPriceList] = useState<{ clientId: string; status: PriceListStatus } | null>(null);
   const [rough, setRough] = useState<RoughRates>(DEFAULT_ROUGH_RATES);
+  // The company's own rates when the owner set them (Company tab, migration 78), else the ARMINO4 default.
   useEffect(() => {
-    if (cloud && loadsPrices) void roughRates(cloud.db).then(setRough);
-  }, [cloud?.db, loadsPrices]);
+    if (cloud && loadsPrices) void effectiveRoughRates(cloud.db, cloud.profile.companyId).then(setRough);
+  }, [cloud?.db, cloud?.profile.companyId, loadsPrices, tab === 'company']);
   /** Reads the client's status and puts its prices (or the company's own only) in use. */
   const loadPriceList = async (db: SupabaseClient, clientId: string): Promise<PriceListStatus | null> => {
     const status = await priceListStatus(db, clientId).catch(() => null);

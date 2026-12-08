@@ -45,7 +45,7 @@ export function PriceListLock({ options, status, rates, clientName, onOpen, goto
   };
   return (
     <section className="card price-lock">
-      <h2>{variant === 'card' ? 'Price range' : 'Purchasing list and prices are not open yet'}</h2>
+      <h2>{variant === 'card' ? 'Price range (estimate)' : 'Purchasing list and prices are not open yet'}</h2>
       <p>
         Free: the system size, safety checks and a rough price range for {clientName || 'this client'}. The itemised purchasing list (every item, quantity and
         supplier price) and the quote open together and count as 1 quote. After that, opening it again and issuing the quote for this client are free.
@@ -78,7 +78,8 @@ export function PriceListLock({ options, status, rates, clientName, onOpen, goto
         </div>
       )}
       <p className="small">
-        Rough range only, not a quote and not from supplier prices: {peso(rates.perKwpLow)}–{peso(rates.perKwpHigh)} per kWp of panels plus{' '}
+        Estimate only, not a quote and not from supplier prices. {rates.own ? "Your company's rates" : 'ARMINO4 default rates'} (owner can change them in
+        Company settings): {peso(rates.perKwpLow)}–{peso(rates.perKwpHigh)} per kWp of panels plus{' '}
         {peso(rates.perBatteryKwhLow)}–{peso(rates.perBatteryKwhHigh)} per kWh of battery, installed. Before opening, the options are sized without supplier
         prices, so the equipment picked for each option can change once the prices are in.
       </p>
