@@ -133,15 +133,16 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
             )}
             {status.monthCap != null && active && (
               <p className="small">
-                Solo includes {status.monthCap} quotes a month (fair use), counted when a quote's client PDF is made. Opening purchasing lists, DRAFT PDFs
-                and new versions for a client already quoted in the last {status.reissueFreeDays} days do not count. The count starts again on{' '}
-                {capResetText()}. Past {status.monthCap}, each quote uses an extra quote (₱150) or a prepaid quote.
+                Solo includes {status.monthCap} clients a month (fair use). A client counts once, when its purchasing list is first opened or its quote
+                is made, whichever comes first. Its quote, DRAFT PDFs and new versions in the next {status.reissueFreeDays} days are then free. The count
+                starts again on {capResetText()}. Past {status.monthCap}, a new client uses an extra quote (₱150) or a prepaid quote; until then it shows
+                only its system size.
               </p>
             )}
             {capLeft === 0 && status.credits === 0 && (
               <div className="banner warn">
-                You have used all {status.monthCap} Solo quotes this month. Buy extra quotes below (₱150 each), or wait until {capResetText()}. Team has no
-                monthly limit.
+                You have used all {status.monthCap} Solo quotes this month. New clients show only their system size until you buy extra quotes below (₱150
+                each) or until {capResetText()}. Clients already opened stay open. Team has no monthly limit.
               </div>
             )}
             {status.monthCap == null && (

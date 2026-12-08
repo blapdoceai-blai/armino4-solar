@@ -37,7 +37,7 @@ import { ExpensesScreen } from './screens/ExpensesScreen';
 import { getBilling, planActive, takeReturnFlag, trialBadge, type BillingStatus } from './cloud/billing';
 import { ensurePrices, resetPrices, applyClientPrices } from './cloud/prices';
 import { DEFAULT_ROUGH_RATES, effectiveRoughRates, openPriceList, priceListStatus, type PriceListStatus, type RoughRates } from './cloud/price-list';
-import { PriceListLock } from './screens/PriceListLock';
+import { PriceListLock, UpgradeCard } from './screens/PriceListLock';
 import { priceSourcesText } from './price-sources';
 import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
@@ -219,11 +219,16 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     }
     if (priceList?.clientId !== listClientId) void loadPriceList(cloud.db, listClientId);
   }, [cloud?.db, loadsPrices, listClientId]);
-  // Locked: signed in as owner / engineer / sales, no plan running, and this client's list is not open.
+  // Locked: signed in as owner / engineer / sales, no Team / Enterprise plan, and this client's list is not open
+  // (Solo counts each client once, like the trial: migration 80).
   const priceLocked =
     !!cloud &&
     loadsPrices &&
-    !(listClientId ? priceList?.clientId === listClientId && priceList.status.open : !!billing && planActive(billing));
+    !(listClientId ? priceList?.clientId === listClientId && priceList.status.open : !!billing && planActive(billing) && billing.plan !== 'solo');
+  const lockStatus0: PriceListStatus | null = listClientId && priceList?.clientId === listClientId ? priceList.status : null;
+  // Billy 8 Dec 2026: no quotes left (trial used or ended, no plan, no prepaid quote) and this client never opened:
+  // only the system size shows. Equipment, checks, drawings, purchasing list, prices and range stay hidden.
+  const quotesSpent = priceLocked && !!lockStatus0 && !lockStatus0.open && !lockStatus0.wouldCountAs;
   const lockStatus: PriceListStatus =
     listClientId && priceList?.clientId === listClientId
       ? priceList.status
@@ -330,7 +335,9 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (canEdit && !compute(p, compat).preliminary) await saveProjectState(p);
   };
   const lockCard = (variant: 'card' | 'screen') =>
-    p && c ? (
+    p && c && quotesSpent ? (
+      <UpgradeCard options={c.options} status={lockStatus} clientName={p.clientName} onSolo={!!billing && billing.plan === 'solo' && planActive(billing)} goto={(t) => setTab(t)} />
+    ) : p && c ? (
       <PriceListLock
         options={c.options}
         status={lockStatus}
@@ -413,6 +420,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     .filter((t) => t.id !== 'start' || tab === 'start' || showGuideTab(isOwner, steps, choices))
     // Job costing: costs and margins are internal (owner, engineer, sales); crew and clients never see it.
     .filter((t) => t.id !== 'jobcost' || canEdit)
+    // No quotes left and this client never opened: no quote amounts anywhere (Billy 8 Dec 2026).
+    .filter((t) => t.id !== 'jobcost' || !quotesSpent)
     .filter((t) => !isCrew || !PRICED_TABS.has(t.id));
 
   // A link from another screen (e.g. Quote) never opens a priced tab for crew.
@@ -629,6 +638,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               set={set}
               eq={c?.eq ?? equipment(p, compat)}
               compat={compat}
+              hideEquipment={quotesSpent}
               c={c}
               bills={cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
             />
@@ -653,8 +663,9 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           />
         )}
         {p && c && view === 'sizing' && !c.preliminary && !priceLocked && oldPricesCard('sizing')}
-        {p && c && view === 'sizing' && !c.preliminary && priceLocked && lockCard('card')}
-        {p && c && view === 'sizing' && (
+        {p && c && view === 'sizing' && !c.preliminary && priceLocked && !quotesSpent && lockCard('card')}
+        {p && c && view === 'sizing' && quotesSpent && lockCard('screen')}
+        {p && c && view === 'sizing' && !quotesSpent && (
           <SizingScreen
             p={p}
             c={c}
@@ -668,12 +679,13 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             showPrices={!isCrew && !priceLocked}
           />
         )}
-        {p && c && view === 'checks' && (v ? (
+        {p && c && view === 'checks' && quotesSpent && lockCard('screen')}
+        {p && c && view === 'checks' && !quotesSpent && (v ? (
             <ChecksScreen
               v={v}
               policy={policy}
               alternatives={c.eq.batteryAlternatives}
-              hidePrices={isCrew}
+              hidePrices={isCrew || priceLocked}
               recommendedBatteryId={c.eq.recBattery.id}
               useBattery={canEdit ? (id) => set((s) => ({ ...s, batteryId: id })) : undefined}
             />
@@ -685,7 +697,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {p && c && view === 'quote' && !priceLocked && v && oldPricesCard('quote')}
         {p && c && view === 'quote' && !priceLocked &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
-        {p && c && view === 'drawings' &&
+        {p && c && view === 'drawings' && quotesSpent && lockCard('screen')}
+        {p && c && view === 'drawings' && !quotesSpent &&
           (v ? (
             <DrawingsScreen
               p={p}

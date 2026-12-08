@@ -216,7 +216,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                     items={tier.panelRunnerUps.map((x) => ({
                       id: x.panel.id,
                       text: panelLabel(x.panel),
-                      price: x.unitPricePhp != null ? `${peso(x.unitPricePhp)} each` : 'price TBD',
+                      price: !showPrices ? '' : x.unitPricePhp != null ? `${peso(x.unitPricePhp)} each` : 'price TBD',
                     }))}
                     use={(id) => pick({ panelId: id })}
                     note={`for ${o.label} only`}
@@ -239,7 +239,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 <dd>
                   {o.inverter.model}
                   <RunnerUps
-                    items={(o.inverterRunnerUps ?? []).map((x) => ({ id: x.id, text: x.model, price: priceText(x.id) }))}
+                    items={(o.inverterRunnerUps ?? []).map((x) => ({ id: x.id, text: x.model, price: showPrices ? priceText(x.id) : '' }))}
                     use={(id) => pick({ inverterId: id })}
                     note={`for ${o.label} only`}
                   />
@@ -250,12 +250,12 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 <dd>
                   {o.batteryCount} × {o.battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}
                   <RunnerUps
-                    items={tier.batteryRunnerUps.map((x) => ({ id: x.id, text: x.model, price: priceText(x.id) }))}
+                    items={tier.batteryRunnerUps.map((x) => ({ id: x.id, text: x.model, price: showPrices ? priceText(x.id) : '' }))}
                     use={(id) => pick({ batteryId: id })}
                     note={`for ${o.label} only`}
                   />
                 </dd>
-                {v.extraBattery && (
+                {showPrices && v.extraBattery && (
                   <>
                     <dt>{ordinal(v.extraBattery.count)} battery</dt>
                     <dd>{extraBatteryText(v.extraBattery, o.label)}</dd>
@@ -274,8 +274,12 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                       : 'no battery'}
                   {o.brownout?.overInverter ? ` (over the ${o.inverter.acKw} kW backup output)` : ''}
                 </dd>
-                <dt>Equipment cost</dt>
-                <dd>{peso(v.bom.totalPhp)}{v.bom.unpricedLines.length ? ` + ${v.bom.unpricedLines.length} items bought elsewhere` : ''}</dd>
+                {showPrices && (
+                  <>
+                    <dt>Equipment cost</dt>
+                    <dd>{peso(v.bom.totalPhp)}{v.bom.unpricedLines.length ? ` + ${v.bom.unpricedLines.length} items bought elsewhere` : ''}</dd>
+                  </>
+                )}
                 <dt>Saving</dt>
                 <dd>
                   {peso(v.savings.monthlySavingPhp)}/month · covers {pct(v.savings.billCoverage)} of the bill
@@ -426,7 +430,7 @@ function RunnerUps({ items, use, note }: { items: { id: string; text: string; pr
       {items.map((x) => (
         <li key={x.id}>
           <span className="muted small">
-            {x.text} · {x.price}
+            {x.text}{x.price ? ` · ${x.price}` : ''}
           </span>{' '}
           <button className="link small" title={note ? `Use this one ${note}` : 'Use this one'} onClick={() => use(x.id)}>
             Use

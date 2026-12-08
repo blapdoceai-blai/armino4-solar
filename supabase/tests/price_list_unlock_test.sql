@@ -71,6 +71,7 @@ select public.t_expect((public.price_list_status('c0000000-0000-0000-0000-000000
 select public.t_expect((public.open_price_list('c0000000-0000-0000-0000-000000000001')->>'counted_as') = 'trial', 'opening client 1 counts as a trial quote');
 select public.t_expect((public.open_price_list('c0000000-0000-0000-0000-000000000001')->>'counted_as') = 'reissue', 'opening client 1 again is free');
 reset role;
+select set_config('request.jwt.claim.sub', '', false);
 select public.t_expect((select trial_used from public.company_billing where company_id = 'aaaaaaaa-0000-0000-0000-000000000000') = 1,
   '1 quote counted for two opens');
 select public.t_expect(public.claim_quote('aaaaaaaa-0000-0000-0000-000000000000', 'c0000000-0000-0000-0000-000000000001', gen_random_uuid(), false)->>'counted_as' = 'reissue'
@@ -92,6 +93,7 @@ select public.t_expect_error($q$select public.open_price_list('c0000000-0000-000
 select public.t_expect_error($q$select * from public.client_prices('c0000000-0000-0000-0000-000000000001')$q$, 'crew reading client prices');
 select public.t_expect((select count(*) from public.bom_lines) = 0, 'crew still read no purchasing list');
 reset role;
+select set_config('request.jwt.claim.sub', '', false);
 
 -- No quotes left: opening is refused with the paywall reason and nothing opens.
 update public.company_billing set trial_used = 3 where company_id = 'aaaaaaaa-0000-0000-0000-000000000000';
@@ -102,15 +104,17 @@ select public.t_expect((public.open_price_list('c0000000-0000-0000-0000-00000000
   'no quotes left: opening refused with the plan message');
 select public.t_expect((select count(*) from public.quotes) = 0, 'refused open leaves client 2 closed');
 reset role;
+select set_config('request.jwt.claim.sub', '', false);
 
--- Active plan: everything readable, opening counts nothing.
-update public.company_billing set plan = 'solo', plan_until = now() + interval '30 days' where company_id = 'aaaaaaaa-0000-0000-0000-000000000000';
+-- Team plan (no cap): everything readable, opening counts nothing. Solo: see solo_counts_per_client_test.
+update public.company_billing set plan = 'team', plan_until = now() + interval '30 days' where company_id = 'aaaaaaaa-0000-0000-0000-000000000000';
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000001', false);
 select public.t_expect(exists (select 1 from public.latest_prices where supplier_name = 'Shared Supplier') and (select count(*) from public.bom_lines) = 2 and (select count(*) from public.quotes) = 1,
   'plan: shared prices, every purchasing list and quote readable');
 select public.t_expect(public.open_price_list('c0000000-0000-0000-0000-000000000002')->>'counted_as' = 'plan', 'plan: opening says plan');
 reset role;
+select set_config('request.jwt.claim.sub', '', false);
 select public.t_expect((select count(*) from public.quote_usage where client_id = 'c0000000-0000-0000-0000-000000000002') = 0, 'plan: opening writes no usage row');
 
 -- Plan ended, 120 days later: client 1's saved list stays readable, live prices need a new open.
@@ -121,3 +125,4 @@ select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000001
 select public.t_expect((select count(*) from public.bom_lines) = 1, 'old opened client: saved purchasing list still readable');
 select public.t_expect_error($q$select * from public.client_prices('c0000000-0000-0000-0000-000000000001')$q$, 'old opened client: live prices after the re-issue window');
 reset role;
+select set_config('request.jwt.claim.sub', '', false);
