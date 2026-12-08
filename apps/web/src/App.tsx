@@ -67,6 +67,24 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'company', name: 'Company' },
 ];
 
+/** Sidebar sections (8 Dec 2026, Billy: tabs in a left sidebar, phone-friendly, like Drugstore Edition). */
+const GROUPS: { title: string | null; ids: Tab[] }[] = [
+  { title: null, ids: ['start', 'clients', 'sales'] },
+  { title: 'Design', ids: ['survey', 'setup', 'sizing', 'checks', 'drawings'] },
+  { title: 'Sell', ids: ['bom', 'quote'] },
+  { title: 'Build', ids: ['permits', 'install', 'expenses', 'jobcost'] },
+  { title: 'After the job', ids: ['aftersales'] },
+  { title: 'Business', ids: ['suppliers', 'billing', 'company', 'payments', 'installers'] },
+];
+const ROLE_NAME: Record<string, string> = { owner: 'Owner', engineer: 'Engineer', sales: 'Sales', crew: 'Crew', client: 'Client' };
+const initials = (name: string) =>
+  name
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((w) => w[0]!.toUpperCase())
+    .join('') || '?';
+
 export function App() {
   if (!supabase) return <Workspace />;
   const db = supabase;
@@ -87,7 +105,13 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   const [p, setP] = useState<ProjectState | null>(() => (cloud ? null : loadProject()));
   // Coming back from PayMongo (?billing=paid|cancelled) opens Plan & billing.
   const [billingReturn] = useState(() => (cloud ? takeReturnFlag() : null));
-  const [tab, setTab] = useState<Tab>(cloud ? (billingReturn ? 'billing' : 'clients') : 'sizing');
+  const [tab, setTabRaw] = useState<Tab>(cloud ? (billingReturn ? 'billing' : 'clients') : 'sizing');
+  // Phone: the sidebar is a slide-in menu; picking a page closes it.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const setTab = (t: Tab) => {
+    setTabRaw(t);
+    setMenuOpen(false);
+  };
   // Free trial days left, shown in the header (re-read when Plan & billing or Quote is opened).
   const [billing, setBilling] = useState<BillingStatus | null>(null);
   const billingTab = tab === 'billing' || tab === 'quote';
@@ -335,13 +359,78 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   }, [view, reloadBills]);
 
   return (
-    <div className="app">
+    <div className={`shell${menuOpen ? ' menu-open' : ''}`}>
+      <aside className="sidebar no-print" aria-label="Main menu">
+        <div className="sb-brand">
+          <img className="app-logo" src="/icons/app-logo-96.png" width={36} height={36} alt="" />
+          <div>
+            <strong>ARMINO4</strong>
+            <span>Solar Edition</span>
+          </div>
+          <button type="button" className="sb-close" aria-label="Close menu" onClick={() => setMenuOpen(false)}>
+            ✕
+          </button>
+        </div>
+        <button type="button" className="sb-project" title="Open or switch client" disabled={!cloud} onClick={() => setTab('clients')}>
+          {cloud?.profile.logoUrl && <img className="sb-company-logo" src={cloud.profile.logoUrl} alt="" />}
+          <span>
+            <strong>{p ? p.clientName || 'Untitled project' : 'Open a client'}</strong>
+            <small>{cloud ? cloud.profile.companyName : 'Local preview'}</small>
+          </span>
+          {cloud && <span aria-hidden="true">⇄</span>}
+        </button>
+        <nav className="sb-nav" role="tablist" aria-orientation="vertical">
+          {GROUPS.map((g) => {
+            const items = tabs.filter((t) => g.ids.includes(t.id));
+            if (!items.length) return null;
+            return (
+              <div key={g.title ?? 'main'} className="sb-group">
+                {g.title && <div className="sb-title">{g.title}</div>}
+                {items.map((t) => (
+                  <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+                    {t.name}
+                    {t.id === 'checks' && v?.blocked ? <span className="dot fail" aria-label="red checks" /> : null}
+                  </button>
+                ))}
+              </div>
+            );
+          })}
+          {/* A tab not placed in a group still shows. */}
+          {tabs
+            .filter((t) => !GROUPS.some((g) => g.ids.includes(t.id)))
+            .map((t) => (
+              <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+                {t.name}
+              </button>
+            ))}
+        </nav>
+        <div className="sb-display">
+          <ThemeSwitch />
+        </div>
+        {cloud && (
+          <div className="sb-user">
+            <span className="sb-avatar" aria-hidden="true">
+              {initials(cloud.profile.fullName ?? cloud.profile.companyName)}
+            </span>
+            <span className="sb-user-name">
+              <strong>{cloud.profile.fullName ?? 'Me'}</strong>
+              <small>{ROLE_NAME[cloud.profile.role] ?? cloud.profile.role}</small>
+            </span>
+            <button type="button" className="ghost small" onClick={cloud.signOut}>
+              Sign out
+            </button>
+          </div>
+        )}
+      </aside>
+      {menuOpen && <div className="sb-overlay no-print" onClick={() => setMenuOpen(false)} />}
+      <div className="app">
       <header>
         <div className="header-brand">
-          <img className="app-logo" src="/icons/app-logo-96.png" width={40} height={40} alt="ARMINO4 Solar Edition" />
-          {cloud?.profile.logoUrl && <img className="header-logo" src={cloud.profile.logoUrl} alt="" />}
+          <button type="button" className="sb-toggle no-print" aria-label="Open menu" onClick={() => setMenuOpen(true)}>
+            ☰
+          </button>
           <div>
-          <h1>ARMINO4 Solar Edition</h1>
+          <h1>{TABS.find((t) => t.id === view)?.name ?? ''}</h1>
           <span className="muted">
             {cloud ? `${cloud.profile.companyName} · ` : ''}
             {p ? p.clientName || 'Untitled project' : 'Open or create a client'}
@@ -398,12 +487,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               client={p?.cloud ? { id: p.cloud.clientId, name: p.clientName || 'this client', unsaved: dirty } : null}
             />
           )}
-          <ThemeSwitch />
-          {cloud ? (
-            <button className="ghost small" onClick={cloud.signOut}>
-              Sign out
-            </button>
-          ) : (
+          {!cloud && (
             <button
               className="ghost small"
               onClick={() => {
@@ -425,14 +509,6 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           </button>
         </div>
       )}
-      <nav role="tablist">
-        {tabs.map((t) => (
-          <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-            {t.name}
-            {t.id === 'checks' && v?.blocked ? <span className="dot fail" aria-label="red checks" /> : null}
-          </button>
-        ))}
-      </nav>
       <main>
         {view === 'start' && cloud && steps && (
           <SetupGuide
@@ -637,6 +713,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
         </span>
       </footer>
+      </div>
     </div>
   );
 }

@@ -695,3 +695,60 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .expenses .exp-chips, .expenses .exp-legend { font-size: 13px; color: var(--text); }
 .expenses .exp-badge { font-size: 12px; }
 .expenses .exp-axis { font-size: 12px; }
+
+/* Sidebar layout (8 Dec 2026, Billy: tabs in a left sidebar, phone-friendly). Desktop: fixed column on
+   the left. Phone / small tablet (< 900 px): hidden, opened with the ☰ button as a slide-in menu. */
+.shell { display: flex; min-height: 100vh; }
+.shell > .app { flex: 1; min-width: 0; }
+.sidebar {
+  width: 250px; flex: none; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+  display: flex; flex-direction: column; gap: 10px; padding: 14px 10px;
+  background: #0f3d4a; color: #fff; z-index: 40;
+}
+.sidebar .sb-brand { display: flex; align-items: center; gap: 10px; padding: 0 4px; }
+.sidebar .sb-brand strong { display: block; font-size: 17px; letter-spacing: 0.02em; }
+.sidebar .sb-brand span { display: block; font-size: 13px; color: #d7e6ea; }
+.sidebar .sb-close { display: none; margin-left: auto; background: none; border: 0; color: #fff; font-size: 20px; padding: 4px 8px; }
+.sidebar .sb-project {
+  display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+  background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.25); color: #fff; border-radius: 8px; padding: 9px 10px;
+}
+.sidebar .sb-project > span:nth-of-type(1) { flex: 1; min-width: 0; }
+.sidebar .sb-project strong { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar .sb-project small { color: #d7e6ea; margin: 0; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar .sb-company-logo { height: 26px; max-width: 48px; object-fit: contain; background: #fff; border-radius: 4px; padding: 2px; }
+.sidebar .sb-nav { display: flex; flex-direction: column; gap: 2px; margin: 0; border: 0; overflow: visible; flex: 1; }
+.sidebar .sb-group { display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.sidebar .sb-title { font-size: 12px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b9d3da; padding: 8px 10px 2px; }
+.sidebar .sb-nav button {
+  text-align: left; width: 100%; background: none; border: 0; border-left: 4px solid transparent; border-radius: 6px;
+  color: #fff; font-size: 16px; font-weight: 500; padding: 9px 10px; white-space: normal;
+}
+.sidebar .sb-nav button:hover { background: rgba(255, 255, 255, 0.1); }
+.sidebar .sb-nav button.active { background: #fff; color: #0f3d4a; font-weight: 700; border-left-color: #f2bd2c; }
+.sidebar .sb-user { display: flex; align-items: center; gap: 8px; border-top: 1px solid rgba(255, 255, 255, 0.2); padding: 10px 4px 0; }
+.sidebar .sb-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #f2bd2c; color: #0f3d4a; font-weight: 700; display: flex; align-items: center; justify-content: center; }
+.sidebar .sb-user-name { flex: 1; min-width: 0; }
+.sidebar .sb-user-name strong { display: block; font-size: 15px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sidebar .sb-user-name small { color: #d7e6ea; margin: 0; }
+.sidebar .sb-user button { color: #fff; border-color: rgba(255, 255, 255, 0.4); background: none; }
+.sb-toggle { display: none; font-size: 22px; line-height: 1; padding: 6px 10px; }
+.sb-overlay { display: none; }
+@media screen and (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .sidebar { background: #0b2a33; } }
+@media screen { :root[data-theme="dark"] .sidebar { background: #0b2a33; } }
+
+@media (max-width: 899px) {
+  .sidebar { position: fixed; left: 0; top: 0; bottom: 0; height: 100%; width: min(300px, 86vw); transform: translateX(-105%); transition: transform 0.2s ease; box-shadow: 4px 0 18px rgba(0, 0, 0, 0.3); }
+  .shell.menu-open .sidebar { transform: none; }
+  .sidebar .sb-close { display: block; }
+  .sb-toggle { display: inline-block; }
+  .sb-overlay { display: block; position: fixed; inset: 0; background: rgba(0, 0, 0, 0.45); z-index: 30; }
+  .shell > .app { padding: 10px; }
+  header h1 { font-size: 18px; }
+}
+@media print { .sidebar, .sb-overlay, .sb-toggle { display: none !important; } .shell { display: block; } }
+.sidebar .sb-display { display: flex; flex-wrap: wrap; gap: 6px; }
+.sidebar .sb-display .seg { background: rgba(255, 255, 255, 0.08); border-color: rgba(255, 255, 255, 0.3); }
+.sidebar .sb-display .seg button { color: #fff; background: none; border-color: rgba(255, 255, 255, 0.3); font-size: 14px; }
+.sidebar .sb-display .seg button[aria-pressed="true"] { background: #fff; color: #0f3d4a; }
+.sidebar .sb-project:disabled { cursor: default; opacity: 1; }
