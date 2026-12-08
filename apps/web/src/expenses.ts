@@ -170,14 +170,31 @@ const toDay = (iso: string) => Date.UTC(+iso.slice(0, 4), +iso.slice(5, 7) - 1, 
 export const daysBetween = (a: string, b: string) => Math.round((toDay(b) - toDay(a)) / DAY);
 
 /** Share of the planned period that has passed (0–1), or null without planned dates. */
+/**
+ * Day of the schedule (1 = planned start) from which the pace means something: 7 days in and a quarter of
+ * the schedule gone, or the planned finish if sooner (8 Dec 2026: day 1 projected ₱1.49M over budget,
+ * because solar materials are bought up front).
+ */
+export function readyDay(plan: Plan | null): number | null {
+  if (!plan?.startDate || !plan.finishDate) return null;
+  const total = daysBetween(plan.startDate, plan.finishDate) + 1;
+  return Math.min(total, Math.max(7, Math.ceil(total * 0.25)));
+}
+
+const addDays = (iso: string, n: number) => new Date(toDay(iso) + n * DAY).toISOString().slice(0, 10);
+
 export function timeShare(plan: Plan | null, today: string): number | null {
   if (!plan?.startDate || !plan.finishDate) return null;
   const total = daysBetween(plan.startDate, plan.finishDate) + 1;
   const gone = daysBetween(plan.startDate, today) + 1;
+  if (gone < (readyDay(plan) ?? 0)) return null; // too early to judge the pace
   return Math.min(1, Math.max(0, gone / total));
 }
 
 export interface Forecast {
+  /** Too early in the schedule to project: only `text`, `spentPhp`, `days` and `fromDate` mean anything. */
+  early?: boolean;
+  fromDate?: string;
   projectedPhp: number;
   /** projected − budget: negative = under budget. */
   overPhp: number;
@@ -195,6 +212,19 @@ export function forecast(spentPhp: number, budgetPhp: number, plan: Plan | null,
   const total = daysBetween(plan.startDate, plan.finishDate) + 1;
   const gone = Math.min(total, daysBetween(plan.startDate, today) + 1);
   if (gone <= 0) return null;
+  const ready = readyDay(plan) ?? total;
+  if (gone < ready) {
+    const fromDate = addDays(plan.startDate, ready - 1);
+    return {
+      early: true,
+      fromDate,
+      projectedPhp: 0,
+      overPhp: 0,
+      spentPhp: round2(spentPhp),
+      days: gone,
+      text: `Too early to forecast: the first days of a job carry the big purchases. The forecast starts on ${fromDate}.`,
+    };
+  }
   const projected = round2((spentPhp / gone) * total);
   const over = round2(projected - budgetPhp);
   const peso = (x: number) => `₱${Math.abs(x).toLocaleString('en-PH', { maximumFractionDigits: 0 })}`;

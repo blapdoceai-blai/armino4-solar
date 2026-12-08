@@ -120,6 +120,17 @@ describe('forecast', () => {
     expect(forecast(1000, 1, plan, '2026-11-20')).toBeNull();
     expect(forecast(0, 1, plan, '2026-12-10')).toBeNull();
   });
+  it('too early in the schedule: no projection, no pace warnings', () => {
+    const f = forecast(27880, 350991, plan, '2026-12-01')!; // day 1 of 30
+    expect(f.early).toBe(true);
+    expect(f.fromDate).toBe('2026-12-08'); // 30 days: max(7, 8) = day 8
+    expect(f.text).toMatch(/Too early/);
+    expect(timeShare(plan, '2026-12-01')).toBeNull();
+    expect(forecast(27880, 350991, plan, '2026-12-08')!.early).toBeUndefined();
+    const short = { startDate: '2026-12-01', finishDate: '2026-12-04' }; // 4-day job: ready on its last day
+    expect(forecast(1000, 5000, short, '2026-12-03')!.early).toBe(true);
+    expect(forecast(1000, 5000, short, '2026-12-04')!.early).toBeUndefined();
+  });
   it('time share', () => {
     expect(timeShare(plan, '2026-12-15')).toBe(0.5);
     expect(timeShare(plan, '2027-01-15')).toBe(1);
