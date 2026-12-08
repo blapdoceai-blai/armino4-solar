@@ -13,6 +13,7 @@
     <script>
       // Colour mode chosen on this device (Light / Dark / Auto), applied before the page draws. See src/theme.ts.
       try { var t = localStorage.getItem('armino4-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
+      try { var z = localStorage.getItem('armino4-text'); document.documentElement.setAttribute('data-text', z === 'normal' || z === 'xlarge' ? z : 'large'); } catch (e) { document.documentElement.setAttribute('data-text', 'large'); }
     </script>
     <!-- ARMINO4 Solar Edition app logo (platform brand; each installer's own logo is on their quotes). -->
     <link rel="icon" href="/favicon.ico" sizes="any" />

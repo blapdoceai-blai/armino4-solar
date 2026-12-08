@@ -39,3 +39,30 @@ export function saveTheme(choice: ThemeChoice): void {
   }
   applyTheme(choice);
 }
+
+// Text size (8 Dec 2026, Billy: larger, clearer text for older eyes), remembered on this device.
+export type TextSize = 'normal' | 'large' | 'xlarge';
+export const TEXT_KEY = 'armino4-text';
+export const TEXT_SIZES: TextSize[] = ['normal', 'large', 'xlarge'];
+
+export function parseTextSize(raw: string | null | undefined): TextSize {
+  return raw === 'normal' || raw === 'xlarge' ? raw : 'large';
+}
+
+export function readTextSize(): TextSize {
+  try {
+    return parseTextSize(localStorage.getItem(TEXT_KEY));
+  } catch {
+    return 'large';
+  }
+}
+
+/** Sets data-text on <html>; styles.css scales the page for 'large' and 'xlarge'. */
+export function saveTextSize(size: TextSize): void {
+  try {
+    localStorage.setItem(TEXT_KEY, size);
+  } catch {
+    // Blocked storage: applies until the page is closed.
+  }
+  document.documentElement.setAttribute('data-text', size);
+}
