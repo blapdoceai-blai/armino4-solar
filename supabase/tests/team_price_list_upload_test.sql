@@ -24,6 +24,8 @@ grant execute on function public.t_expect_error(text, text), public.t_expect(boo
 select public.t_expect(true, 'migration 61 applies twice without errors');
 
 insert into public.companies (id, name) values ('aaaaaaaa-0000-0000-0000-000000000000', 'Installer A Corp');
+-- Migration 77: prices, purchasing lists and quotes need an open list or a plan; these companies have a plan.
+update public.company_billing set plan = 'enterprise', plan_until = null;
 update public.companies set max_users = null;
 insert into auth.users (id, email, email_confirmed_at) values
   ('a0000000-0000-0000-0000-000000000001', 'owner@a.ph', now()),

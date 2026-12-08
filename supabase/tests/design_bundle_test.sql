@@ -22,6 +22,8 @@ select public.t_expect((select price_php from public.latest_prices p join public
 
 -- fixtures (as postgres)
 insert into public.companies (id, name) values ('aaaaaaaa-0000-0000-0000-000000000000', 'Installer A'), ('bbbbbbbb-0000-0000-0000-000000000000', 'Installer B');
+-- Migration 77: prices, purchasing lists and quotes need an open list or a plan; these companies have a plan.
+update public.company_billing set plan = 'enterprise', plan_until = null;
 insert into auth.users (id) values ('a0000000-0000-0000-0000-000000000002'), ('a0000000-0000-0000-0000-000000000003'), ('b0000000-0000-0000-0000-000000000001');
 insert into public.profiles (user_id, company_id, role) values
   ('a0000000-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', 'sales'),
