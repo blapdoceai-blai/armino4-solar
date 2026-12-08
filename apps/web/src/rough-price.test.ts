@@ -15,3 +15,16 @@ describe('rough price range (migration 77)', () => {
     expect(roughRange(0, 16, DEFAULT_ROUGH_RATES)).toBeNull();
   });
 });
+
+describe('company rates (migration 78)', () => {
+  it('reads a full row, refuses a partial one, and writes it back', async () => {
+    const { ownRatesFromRow, ownRatesToRow } = await import('./cloud/price-list');
+    const row = { per_kwp_low: 45000, per_kwp_high: 65000, per_battery_kwh_low: 8000, per_battery_kwh_high: 12000 };
+    const r = ownRatesFromRow(row)!;
+    expect(r).toEqual({ perKwpLow: 45000, perKwpHigh: 65000, perBatteryKwhLow: 8000, perBatteryKwhHigh: 12000, own: true });
+    expect(ownRatesToRow(r)).toEqual(row);
+    expect(ownRatesFromRow({ per_kwp_low: 1 })).toBeNull();
+    expect(ownRatesFromRow(null)).toBeNull();
+    expect(roughRange(10, 16, r)).toEqual({ low: 570_000, high: 850_000 });
+  });
+});
