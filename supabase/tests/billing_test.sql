@@ -89,7 +89,7 @@ select set_config('request.jwt.claim.sub', 'c0000000-0000-0000-0000-000000000002
 do $$ begin
   if (select count(*) from public.company_billing) <> 1 then raise exception 'FAIL sales sees own billing row only'; end if;
   if (select count(*) from public.billing_payments) <> 0 then raise exception 'FAIL sales cannot see payments'; end if;
-  if (select count(*) from public.billing_products where active) <> 6 then raise exception 'FAIL 6 products on sale (Team since migration 33)'; end if;
+  if (select count(*) from public.billing_products where active) <> 7 then raise exception 'FAIL 7 products on sale (Team since migration 33, Solo extra quote since 79)'; end if;
   begin
     update public.company_billing set quote_credits = 999;
     raise exception 'FAIL browser updated credits';

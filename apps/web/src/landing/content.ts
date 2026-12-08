@@ -56,7 +56,7 @@ export const PLANS: Plan[] = [
     price: '₱1,990',
     per: ' / month',
     alt: 'or ₱19,900 for 12 months (2 months free)',
-    points: ['Unlimited quotes', '1 user', 'Proposal links, drawings, permits, after-sales'],
+    points: ['30 quotes a month, extra quotes ₱150', '1 user', 'Proposal links, drawings, permits, after-sales'],
     cta: 'Start free, then Solo',
     featured: true,
   },

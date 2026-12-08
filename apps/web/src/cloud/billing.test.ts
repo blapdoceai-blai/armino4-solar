@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowanceText, quotesLeft, trialBadge, trialDaysLeft, trialLeft, type BillingStatus } from './billing';
+import { allowanceText, buyable, capResetText, manilaMonthStart, monthLeft, quotesLeft, trialBadge, trialDaysLeft, trialLeft, type BillingStatus } from './billing';
 
 const now = new Date('2026-12-06T04:00:00Z'); // 12 noon in Manila
 const trial = (over: Partial<BillingStatus> = {}): BillingStatus => ({
@@ -44,5 +44,44 @@ describe('30-day free trial (migration 67)', () => {
     expect(trialBadge(trial({ plan: 'solo', planUntil: '2027-01-01T00:00:00Z' }), now)).toBeNull();
     expect(trialBadge(trial({ trialUntil: null }), now)).toBeNull();
     expect(allowanceText(trial({ trialUntil: null }), now)).toBe('2 free trial quotes left.');
+  });
+});
+
+describe('Solo fair-use cap (migration 79)', () => {
+  const solo = (over: Partial<BillingStatus> = {}): BillingStatus =>
+    trial({ plan: 'solo', planUntil: '2027-01-06T04:00:00Z', trialUsed: 3, monthCap: 30, monthUsed: 12, ...over });
+
+  it('shows how many of the 30 are used this month', () => {
+    expect(allowanceText(solo(), now)).toBe('Solo plan until Jan 6, 2027: 12 of 30 quotes used this month.');
+    expect(monthLeft(solo(), now)).toBe(18);
+    expect(quotesLeft(solo(), now)).toBe(18);
+  });
+
+  it('at the cap: extra quotes, or the reset date', () => {
+    expect(allowanceText(solo({ monthUsed: 30 }), now)).toBe(
+      'Solo plan until Jan 6, 2027: 30 of 30 quotes used this month. Buy extra quotes (₱150 each) or wait until January 1.',
+    );
+    expect(quotesLeft(solo({ monthUsed: 30 }), now)).toBe(0);
+    expect(allowanceText(solo({ monthUsed: 30, credits: 2 }), now)).toBe('Solo plan until Jan 6, 2027: 30 of 30 quotes used this month. 2 extra quotes left.');
+    expect(quotesLeft(solo({ monthUsed: 30, credits: 2 }), now)).toBe(2);
+  });
+
+  it('Team and Solo before migration 79 stay unlimited', () => {
+    expect(quotesLeft(solo({ plan: 'team', monthCap: null }), now)).toBeNull();
+    expect(allowanceText(solo({ monthCap: undefined }), now)).toBe('Solo plan, unlimited quotes until Jan 6, 2027.');
+  });
+
+  it('month start and reset are Manila time', () => {
+    expect(manilaMonthStart(new Date('2026-12-31T17:00:00Z'))).toBe('2026-12-31T16:00:00.000Z'); // Jan 1, 1 AM Manila
+    expect(manilaMonthStart(now)).toBe('2026-11-30T16:00:00.000Z');
+    expect(capResetText(now)).toBe('January 1');
+  });
+
+  it('the ₱150 extra quote is offered only on a running Solo plan', () => {
+    const extra = { code: 'quote_extra_solo', name: '1 extra quote (Solo)', kind: 'quotes', plan: null, quotes: 1, months: null, pricePhp: 150, note: null, forPlan: 'solo' } as const;
+    const pack = { ...extra, code: 'quote_1', pricePhp: 250, forPlan: null };
+    expect(buyable([extra, pack], solo(), now).map((p) => p.code)).toEqual(['quote_extra_solo', 'quote_1']);
+    expect(buyable([extra, pack], trial(), now).map((p) => p.code)).toEqual(['quote_1']);
+    expect(buyable([extra, pack], solo({ planUntil: '2026-12-01T00:00:00Z' }), now).map((p) => p.code)).toEqual(['quote_1']);
   });
 });
