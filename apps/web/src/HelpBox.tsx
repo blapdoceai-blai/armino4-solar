@@ -45,7 +45,7 @@ export const INSTALLER_ANSWERS: QuickAnswer[] = [
   },
   {
     q: 'When does a quote count, and how many do I get?',
-    a: 'Free trial: 3 quotes in 30 days, and a quote counts when you open a client\'s purchasing list and prices. Solo: 30 quotes a month, the same way (a client counts once, when its purchasing list is first opened or its quote is made); past 30, buy extra quotes at ₱150 each (Plan & billing) or wait for the 1st of the month. When no quotes are left, a new client shows only its system size until you upgrade or buy a quote. Team has no monthly limit. New versions for a client quoted in the last 90 days are always free. The bill, sizing, safety checks and the rough price range never count.',
+    a: 'Free trial: 3 quotes in 30 days, and a quote counts when you open a client\'s purchasing list and prices. The free trial starts again 2 months after it ends, and you can buy single quotes at ₱250 any time. Solo: 30 quotes a month, the same way (a client counts once, when its purchasing list is first opened or its quote is made); past 30, buy extra quotes at ₱150 each (Plan & billing) or wait for the 1st of the month. When no quotes are left, a new client shows only its system size until you upgrade or buy a quote. Team has no monthly limit. New versions for a client quoted in the last 90 days are always free. The bill, sizing, safety checks and the rough price range never count.',
   },
   {
     q: "Why can't my crew see prices?",

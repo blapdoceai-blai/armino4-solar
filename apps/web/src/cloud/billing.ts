@@ -17,6 +17,8 @@ export interface BillingStatus {
   trialUntil: string | null;
   /** Trial length for new sign-ups (billing_config.trial_days). */
   trialDays: number;
+  /** A new free trial starts this many days after the last one ended (migration 81); 0 or missing = never. */
+  trialRestartDays?: number;
   reissueFreeDays: number;
   /** Solo fair-use cap per calendar month (migration 79); null on other plans or before it. */
   monthCap?: number | null;
@@ -74,6 +76,12 @@ export function trialDaysLeft(s: BillingStatus, now = new Date()): number | null
   return ms <= 0 ? 0 : Math.ceil(ms / 86_400_000);
 }
 
+/** When a trial company's next free trial starts (trial end + trialRestartDays), or null. */
+export function trialRestartsOn(s: BillingStatus): string | null {
+  if (s.plan !== 'trial' || !s.trialUntil || !s.trialRestartDays) return null;
+  return new Date(new Date(s.trialUntil).getTime() + s.trialRestartDays * 86_400_000).toISOString();
+}
+
 /** Free trial quotes still usable: none once the trial has ended. */
 export const trialLeft = (s: BillingStatus, now = new Date()) => (trialEnded(s, now) ? 0 : Math.max(0, s.trialQuotes - s.trialUsed));
 
@@ -117,6 +125,9 @@ export function allowanceText(s: BillingStatus, now = new Date()): string {
   if (s.credits > 0) parts.push(`${s.credits} prepaid quote${s.credits === 1 ? '' : 's'}`);
   let ended = s.plan !== 'trial' && s.planUntil ? `Your ${planName(s.plan)} plan ended ${day(s.planUntil)}. ` : '';
   if (s.plan === 'trial' && s.trialUntil && trialEnded(s, now)) ended = `Your free trial ended ${day(s.trialUntil)}. `;
+  const restarts = trialRestartsOn(s);
+  if (!parts.length && restarts)
+    return `${ended}No quotes left. Buy quotes (₱250 each) or choose a plan under Plan & billing. Your free trial starts again on ${day(restarts)}.`;
   if (!parts.length) return `${ended}No quotes left. Choose a plan or buy quotes under Plan & billing.`;
   const days = t > 0 ? trialDaysLeft(s, now) : null;
   const clock = days != null && s.trialUntil ? ` Free trial: ${days} day${days === 1 ? '' : 's'} left (ends ${day(s.trialUntil)}).` : '';
@@ -130,7 +141,8 @@ export function allowanceText(s: BillingStatus, now = new Date()): string {
 export function trialBadge(s: BillingStatus, now = new Date()): { text: string; urgent: boolean } | null {
   if (s.plan !== 'trial' || !s.trialUntil) return null;
   const days = trialDaysLeft(s, now) ?? 0;
-  if (days === 0) return { text: 'Free trial ended', urgent: true };
+  const restarts = trialRestartsOn(s);
+  if (days === 0) return { text: restarts ? `Free trial ended · starts again ${day(restarts)}` : 'Free trial ended', urgent: true };
   return { text: `Free trial · ${days} day${days === 1 ? '' : 's'} left`, urgent: days <= 7 };
 }
 
@@ -141,6 +153,12 @@ export const perQuote = (p: Product) => (p.kind === 'quotes' && p.quotes ? Math.
 
 /** Before migration 67 trial_until and trial_days are missing: read the old columns only. */
 export async function getBilling(db: SupabaseClient, companyId: string): Promise<BillingStatus> {
+  // Migration 81: start a new free trial if one is due (2 months after the last ended). Missing before it.
+  try {
+    await db.rpc('refresh_my_trial');
+  } catch {
+    /* before migration 81 */
+  }
   const read = (withTrialEnd: boolean) =>
     Promise.all([
       db
@@ -166,6 +184,9 @@ export async function getBilling(db: SupabaseClient, companyId: string): Promise
     trialDays: (cd?.trial_days as number) ?? 30,
     reissueFreeDays: (cd?.reissue_free_days as number) ?? 90,
   };
+  const restart = await db.from('billing_config').select('trial_restart_days').maybeSingle();
+  const rd = (restart.data as Record<string, unknown> | null)?.trial_restart_days;
+  if (!restart.error && typeof rd === 'number') status.trialRestartDays = rd;
   // Solo fair-use cap (migration 79): the cap and this month's plan quotes. Missing before migration 79.
   if (status.plan === 'solo') {
     const [capRow, used] = await Promise.all([
