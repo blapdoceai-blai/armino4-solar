@@ -60,8 +60,9 @@ const short = (x: number) => (Math.abs(x) >= 1e6 ? `₱${round2(x / 1e6)}M` : Ma
 
 /**
  * Solar Construction Expenses Tracker (doc 09 Rev C): each project has its own budget per discipline;
- * every scanned receipt item is deducted from its discipline's budget. Crew scan and see their own
- * receipts; the budget, dashboard and suppliers are for the owner, engineers and sales.
+ * every scanned receipt item is deducted from its discipline's budget. Only the company owner sees the
+ * budget, dashboard, suppliers and everyone's receipts (migration 75); engineers, sales and crew scan and
+ * see only the receipts they entered. `canEdit` = the user is the owner.
  */
 export function ExpensesScreen({
   db,
@@ -103,7 +104,11 @@ export function ExpensesScreen({
         <div className="row-between">
           <div>
             <h2>Expenses · {clientName || 'this project'}</h2>
-            <span className="muted small">Scan receipts; each item is deducted from its discipline's budget. Each project has its own budget.</span>
+            <span className="muted small">
+              {canEdit
+                ? "Scan receipts; each item is deducted from its discipline's budget. Each project has its own budget. Only you (the owner) see the budget."
+                : 'Scan receipts for this project. You see the receipts you entered; the budget is for the owner.'}
+            </span>
           </div>
         </div>
         <div className="seg exp-nav" role="tablist">
