@@ -602,7 +602,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             companyId={cloud.profile.companyId}
             clientId={p.cloud.clientId}
             clientName={p.clientName}
-            canEdit={canEdit}
+            canEdit={cloud.profile.role === 'owner'}
             userName={cloud.profile.fullName ?? ''}
           />
         )}
