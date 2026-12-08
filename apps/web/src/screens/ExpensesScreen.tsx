@@ -186,7 +186,11 @@ function Dashboard({ data, summary, openLog }: Common & { summary: SummaryRow[];
 
       <section className="card">
         <h3 className="exp-h">Cost-to-complete forecast</h3>
-        {f ? (
+        {f?.early ? (
+          <p className="muted">
+            {f.text} So far {peso2(f.spentPhp)} spent in {f.days} day{f.days === 1 ? '' : 's'}.
+          </p>
+        ) : f ? (
           <>
             <div className="row exp-forecast">
               <div>
