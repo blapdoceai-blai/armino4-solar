@@ -51,7 +51,7 @@ Deno.serve(async (req) => {
     db.from('companies').select('region').eq('id', profile.company_id).maybeSingle(),
     db.from('surfaces').select('id, name, type, direction, orientation_factor, max_panels, panels_per_row').eq('site_id', r.siteId),
     db.from('catalog_items').select('id, company_id, type, brand, model, engine_key, specs, avoid'),
-    db.from('latest_prices').select('catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description, min_qty, supplier_island, supplier_regions, supplier_nationwide'),
+    loadPrices(db, r.clientId),
     db.from('compatibility').select('inverter_id, battery_id'),
   ]);
   const loadErr = client.error ?? company.error ?? surfaces.error ?? items.error ?? prices.error ?? compatibility.error;
@@ -64,7 +64,7 @@ Deno.serve(async (req) => {
     jobRegion: client.data.region ?? company.data?.region ?? null,
     surfaces: surfaces.data ?? [],
     items: items.data ?? [],
-    prices: prices.data ?? [],
+    prices: (prices.data ?? []) as DbRows['prices'],
     compatibility: compatibility.data ?? [],
   };
   const bundle = designBundle(r, rows);
@@ -84,3 +84,18 @@ Deno.serve(async (req) => {
     options: bundle.designs.map((d) => ({ option_label: d.option_label, checks: d.checks })),
   });
 });
+
+const PRICE_COLUMNS =
+  'catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description, min_qty, supplier_island, supplier_regions, supplier_nationwide';
+
+/**
+ * Prices for this client (migration 77, 8 Dec 2026). Without a plan, the shared supplier prices come only
+ * through client_prices(), once the client's purchasing list is open (1 quote). Before that the design is
+ * saved with the company's own typed-in prices only, so the stored purchasing list carries no shared price.
+ * With a plan latest_prices already holds everything. Before migration 77 the RPC is missing: latest_prices.
+ */
+async function loadPrices(db: ReturnType<typeof createClient>, clientId: string) {
+  const viaClient = await db.rpc('client_prices', { p_client: clientId });
+  if (!viaClient.error) return viaClient;
+  return await db.from('latest_prices').select(PRICE_COLUMNS);
+}

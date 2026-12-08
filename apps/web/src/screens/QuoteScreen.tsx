@@ -390,7 +390,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             <button className="link" onClick={() => goto('billing')}>
               Plan &amp; billing
             </button>
-            {quotesLeft(billing) === 0 && ' DRAFT PDFs and new versions for a client you already quoted stay free.'}
+            {quotesLeft(billing) === 0 && ' New versions for this client stay free: its purchasing list is already open.'}
           </p>
         )}
         {err && <div className="banner fail">{err}</div>}

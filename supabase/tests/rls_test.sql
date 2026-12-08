@@ -24,6 +24,8 @@ delete from public.supplier_prices; delete from public.catalog_items; delete fro
 insert into public.companies (id, name) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'Installer A'),
   ('bbbbbbbb-0000-0000-0000-000000000000', 'Installer B');
+-- Migration 77: prices, purchasing lists and quotes need an open list or a plan; these companies have a plan.
+update public.company_billing set plan = 'enterprise', plan_until = null;
 insert into auth.users (id) values
   ('a0000000-0000-0000-0000-000000000001'), -- owner A
   ('a0000000-0000-0000-0000-000000000002'), -- sales A

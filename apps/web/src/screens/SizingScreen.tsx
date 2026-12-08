@@ -293,7 +293,9 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 <dt>Payback</dt>
                 <dd>
                   {/* An unpriced panel, inverter or battery makes the cost (and payback) far too low: don't show it (2026-11-30). */}
-                  {mainUnpriced(v.bom.lines).length
+                  {!showPrices
+                    ? 'Shown once the purchasing list is opened'
+                    : mainUnpriced(v.bom.lines).length
                     ? `Needs prices for ${mainUnpriced(v.bom.lines).join(', ')}`
                     : Number.isFinite(v.savings.paybackYears)
                       ? `${num(v.savings.paybackYears)} years on equipment`

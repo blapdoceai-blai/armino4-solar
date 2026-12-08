@@ -30,6 +30,8 @@ select public.t_expect(true, 'migration 62 applies twice without errors');
 insert into public.companies (id, name, region) values
   ('aaaaaaaa-0000-0000-0000-000000000000', 'Cebu Installer', 'VII'),
   ('bbbbbbbb-0000-0000-0000-000000000000', 'Manila Installer', 'NCR');
+-- Migration 77: prices, purchasing lists and quotes need an open list or a plan; these companies have a plan.
+update public.company_billing set plan = 'enterprise', plan_until = null;
 insert into auth.users (id) values
   ('a0000000-0000-0000-0000-000000000001'), ('a0000000-0000-0000-0000-000000000004'),
   ('b0000000-0000-0000-0000-000000000001'), ('5a000000-0000-0000-0000-000000000001'), ('ad000000-0000-0000-0000-000000000001');

@@ -34,8 +34,10 @@ import { SuppliersScreen } from './screens/SuppliersScreen';
 import { SalesScreen } from './screens/SalesScreen';
 import { JobCostScreen } from './screens/JobCostScreen';
 import { ExpensesScreen } from './screens/ExpensesScreen';
-import { getBilling, takeReturnFlag, trialBadge, type BillingStatus } from './cloud/billing';
-import { ensurePrices, resetPrices } from './cloud/prices';
+import { getBilling, planActive, takeReturnFlag, trialBadge, type BillingStatus } from './cloud/billing';
+import { ensurePrices, resetPrices, applyClientPrices } from './cloud/prices';
+import { DEFAULT_ROUGH_RATES, openPriceList, priceListStatus, roughRates, type PriceListStatus, type RoughRates } from './cloud/price-list';
+import { PriceListLock } from './screens/PriceListLock';
 import { priceSourcesText } from './price-sources';
 import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
@@ -190,6 +192,42 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (import.meta.env.DEV) void import('./dev-prices').then((m) => (m.loadDevPrices(), setPricesTick((t) => t + 1)));
   }, [cloud?.db, loadsPrices]);
 
+  // Migration 77 (Billy 8 Dec 2026): the itemised purchasing list and prices of a client count as 1 quote.
+  // Until the list is opened the browser has no shared supplier prices for the client (the database refuses
+  // them), and Sizing, Purchasing list and Quote show the size and a rough price range instead.
+  const [priceList, setPriceList] = useState<{ clientId: string; status: PriceListStatus } | null>(null);
+  const [rough, setRough] = useState<RoughRates>(DEFAULT_ROUGH_RATES);
+  useEffect(() => {
+    if (cloud && loadsPrices) void roughRates(cloud.db).then(setRough);
+  }, [cloud?.db, loadsPrices]);
+  /** Reads the client's status and puts its prices (or the company's own only) in use. */
+  const loadPriceList = async (db: SupabaseClient, clientId: string): Promise<PriceListStatus | null> => {
+    const status = await priceListStatus(db, clientId).catch(() => null);
+    if (status) setPriceList({ clientId, status });
+    await applyClientPrices(db, clientId, !!status?.open).catch(() => false);
+    setPricesTick((t) => t + 1);
+    return status;
+  };
+  const listClientId = p?.cloud?.clientId ?? null;
+  useEffect(() => {
+    if (!cloud || !loadsPrices) return;
+    if (!listClientId) {
+      setPriceList(null);
+      void applyClientPrices(cloud.db, null, false).then(() => setPricesTick((t) => t + 1));
+      return;
+    }
+    if (priceList?.clientId !== listClientId) void loadPriceList(cloud.db, listClientId);
+  }, [cloud?.db, loadsPrices, listClientId]);
+  // Locked: signed in as owner / engineer / sales, no plan running, and this client's list is not open.
+  const priceLocked =
+    !!cloud &&
+    loadsPrices &&
+    !(listClientId ? priceList?.clientId === listClientId && priceList.status.open : !!billing && planActive(billing));
+  const lockStatus: PriceListStatus =
+    listClientId && priceList?.clientId === listClientId
+      ? priceList.status
+      : { open: false, planActive: false, wouldCountAs: null, reason: listClientId ? 'Checking your quotes…' : 'Save the client first.', trialLeft: null, credits: null };
+
   const c = useMemo(() => (p ? compute(p, compat) : null), [p, compat, pricesTick]);
   const v = c && p ? (c.options.find((o) => o.option.label === p.selectedOption) ?? c.options[0]) : undefined;
 
@@ -236,7 +274,10 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     setOpening(clientId);
     try {
       // Prices first: opening compares the saved equipment with today's recommendation, which uses them.
-      if (loadsPrices) await ensurePrices(cloud.db);
+      if (loadsPrices) {
+        await ensurePrices(cloud.db);
+        await loadPriceList(cloud.db, clientId);
+      }
       const fromDb = await openClient(cloud.db, clientId, { crew: isCrew });
       const draft = loadCloudDraft(clientId);
       const { useDraft, dropped } = draftChoice(draft, fromDb.cloud!.savedInputs);
@@ -277,6 +318,28 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       setSaveState({ kind: 'error', message: (e as Error).message });
     }
   };
+
+  /** Opens this client's purchasing list (1 quote), loads its prices and saves the design so the stored list is priced. */
+  const openList = async () => {
+    if (!cloud || !p?.cloud) return;
+    const st = await openPriceList(cloud.db, p.cloud.clientId);
+    if (!st.open) throw new Error(st.reason ?? 'No quotes left. Choose a plan or buy quotes under Plan & billing.');
+    await loadPriceList(cloud.db, p.cloud.clientId);
+    if (billingDb && billingCompany) void getBilling(billingDb, billingCompany).then(setBilling).catch(() => undefined);
+    if (canEdit && !compute(p, compat).preliminary) await saveProjectState(p);
+  };
+  const lockCard = (variant: 'card' | 'screen') =>
+    p && c ? (
+      <PriceListLock
+        options={c.options}
+        status={lockStatus}
+        rates={rough}
+        clientName={p.clientName}
+        onOpen={canEdit && p.cloud ? openList : undefined}
+        goto={(t) => setTab(t)}
+        variant={variant}
+      />
+    ) : null;
 
   /**
    * Billy 2026-12-01: after new datasheets and prices arrive, redo a client's design in one tap.
@@ -588,7 +651,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             }}
           />
         )}
-        {p && c && view === 'sizing' && !c.preliminary && oldPricesCard('sizing')}
+        {p && c && view === 'sizing' && !c.preliminary && !priceLocked && oldPricesCard('sizing')}
+        {p && c && view === 'sizing' && !c.preliminary && priceLocked && lockCard('card')}
         {p && c && view === 'sizing' && (
           <SizingScreen
             p={p}
@@ -600,7 +664,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             bills={cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
             canEdit={canEdit}
             cloud={cloud && !isCrew ? { db: cloud.db, companyId: cloud.profile.companyId } : undefined}
-            showPrices={!isCrew}
+            showPrices={!isCrew && !priceLocked}
           />
         )}
         {p && c && view === 'checks' && (v ? (
@@ -613,10 +677,12 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               useBattery={canEdit ? (id) => set((s) => ({ ...s, batteryId: id })) : undefined}
             />
           ) : <Empty error={c.error} />)}
-        {p && c && view === 'bom' && v && oldPricesCard('bom')}
-        {p && c && view === 'bom' && (v ? <BomScreen v={v} set={set} goto={setTab} clientName={p.clientName} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} oldIds={oldPriceIds(oldPrices, v.option.label)} /> : <Empty error={c.error} />)}
-        {p && c && view === 'quote' && v && oldPricesCard('quote')}
-        {p && c && view === 'quote' &&
+        {p && c && view === 'bom' && priceLocked && lockCard('screen')}
+        {p && c && view === 'bom' && !priceLocked && v && oldPricesCard('bom')}
+        {p && c && view === 'bom' && !priceLocked && (v ? <BomScreen v={v} set={set} goto={setTab} clientName={p.clientName} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} oldIds={oldPriceIds(oldPrices, v.option.label)} /> : <Empty error={c.error} />)}
+        {p && c && view === 'quote' && priceLocked && lockCard('screen')}
+        {p && c && view === 'quote' && !priceLocked && v && oldPricesCard('quote')}
+        {p && c && view === 'quote' && !priceLocked &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
         {p && c && view === 'drawings' &&
           (v ? (

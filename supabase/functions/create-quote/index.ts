@@ -5,6 +5,7 @@
 // client copy with the total only (<quote_id>-client.pdf, 6 Dec 2026), and records the quote
 // with a snapshot of the prices used. Each issued quote is counted against the company's plan,
 // free trial or prepaid quotes (claim_quote, migration 31); DRAFT PDFs and re-issues to the same client are free.
+// Since migration 77 a quote is counted when the client's purchasing list is opened, so a quote needs that first.
 // A design with an un-overridden red check gets a DRAFT PDF;
 // the database refuses to mark such a quote as sent.
 // SUPABASE_URL, SUPABASE_ANON_KEY and SUPABASE_SERVICE_ROLE_KEY are provided by Supabase.
@@ -52,6 +53,13 @@ Deno.serve(async (req) => {
   const { data: sel, error: selErr } = await db.from('designs').select('id, client_id, site_id').eq('id', r.designId).maybeSingle();
   if (selErr) return json({ error: selErr.message }, 500);
   if (!sel) return json({ error: 'Design not found. Save the design again.' }, 404);
+
+  // Migration 77 (8 Dec 2026): any quote, DRAFT included, needs this client's purchasing list opened first
+  // (opening counts the quote; issuing it afterwards is a free re-issue). Before migration 77 the check is skipped.
+  const listOpen = await admin.rpc('price_list_live', { p_company: profile.company_id, p_client: sel.client_id });
+  if (!listOpen.error && listOpen.data !== true) {
+    return json({ error: 'Open the purchasing list for this client first. It uses 1 quote, and the quote for this client is then free.', locked: true }, 402);
+  }
 
   const designCols = 'id, option_label, assumptions, results, inverter_id, battery_id, battery_count';
   let siblings = db.from('designs').select(designCols).eq('client_id', sel.client_id).neq('status', 'archived');

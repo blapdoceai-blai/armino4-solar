@@ -69,6 +69,10 @@ async function all<T>(db: SupabaseClient, table: string, columns: string): Promi
 const PRICE_COLUMNS = 'catalog_item_id, price_php, price_date, valid_until, supplier_name, company_id, description, min_qty';
 
 let loading: Promise<number> | null = null;
+/** What the sign-in load returned: kept so a client's prices can be swapped in and out (migration 77). */
+let baseItems: ItemRow[] = [];
+let baseRows: PriceRow[] = [];
+let clientShown: string | null = null;
 
 /**
  * Loads the prices once per sign-in and hands them to the app. Resolves to the number of prices
@@ -85,6 +89,9 @@ export function ensurePrices(db: SupabaseClient): Promise<number> {
     ]);
     // Supplier products whose datasheets were read (migration 50) join the equipment lists.
     addCatalogSpecs(items.map((i) => ({ type: i.type ?? '', engine_key: i.engine_key, specs: i.specs })));
+    baseItems = items;
+    baseRows = prices;
+    clientShown = null;
     const offers = offersFromRows(prices, items);
     setOffers(offers);
     return offers.length;
@@ -97,5 +104,31 @@ export function ensurePrices(db: SupabaseClient): Promise<number> {
 
 export function resetPrices(): void {
   loading = null;
+  baseItems = [];
+  baseRows = [];
+  clientShown = null;
   setOffers([]);
+}
+
+/**
+ * Migration 77 (8 Dec 2026): without a plan, the shared supplier prices reach the browser only for a client
+ * whose purchasing list is open (public.client_prices). Locked clients, and no client, use the sign-in load
+ * (with a plan: every price; without: only the company's own typed-in prices). Resolves to true when this
+ * client's prices are in use. Call after ensurePrices.
+ */
+export async function applyClientPrices(db: SupabaseClient, clientId: string | null, open: boolean): Promise<boolean> {
+  if (loading) await loading;
+  if (clientId && open) {
+    const { data, error } = await db.rpc('client_prices', { p_client: clientId });
+    if (!error) {
+      clientShown = clientId;
+      setOffers(offersFromRows((data ?? []) as PriceRow[], baseItems));
+      return true;
+    }
+  }
+  if (clientShown !== null) {
+    clientShown = null;
+    setOffers(offersFromRows(baseRows, baseItems));
+  }
+  return false;
 }
