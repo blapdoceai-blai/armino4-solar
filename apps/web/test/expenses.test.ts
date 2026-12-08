@@ -17,6 +17,7 @@ import {
   filterItems,
   supplierSummary,
   toCsv,
+  budgetFromQuote,
 } from '../src/expenses';
 
 // The 10 defaults of migration 74 (keywords trimmed to what the tests need).
@@ -183,5 +184,50 @@ describe('line items log and suppliers', () => {
   });
   it('CSV quotes commas and defuses formulas', () => {
     expect(toCsv([['a,b', 1, null], ['=SUM(A1)', 'x"y', 2]])).toBe('"a,b",1,\r\n"\'=SUM(A1)","x""y",2');
+  });
+});
+
+describe('budget from the approved quotation', () => {
+  const snap = {
+    lines: [
+      { description: 'TCL 615 W solar panel', section: 'panels', qty: 24, unitPricePhp: 6000 },
+      { description: 'Aluminium rail 4.2 m', section: 'mounting', qty: 10, unitPricePhp: 1000 },
+      { description: 'DC MCB 2P 32A', section: 'protection', qty: 2, unitPricePhp: 500 },
+      { description: 'Rooftop junction thing', section: 'mounting', qty: 1, unitPricePhp: 300 },
+      { description: 'Unpriced item', section: 'other', qty: 1, unitPricePhp: null },
+    ],
+    totals: {
+      turnkey: {
+        costLines: [
+          { key: 'materials', label: 'Materials', amountPhp: 156300 },
+          { key: 'labor', label: 'Installation labour', amountPhp: 40000 },
+          { key: 'hauling', label: 'Hauling', amountPhp: 3000 },
+          { key: 'lguPermit', label: 'LGU permit', amountPhp: 5000 },
+          { key: 'contingency', label: 'Contingency 5%', amountPhp: 10000 },
+        ],
+      },
+    },
+  };
+  it('puts each quote line in its discipline and adds up to the quoted cost', () => {
+    const r = budgetFromQuote(snap, D, new Map());
+    expect(r.byDiscipline.eq).toBe(144000);
+    expect(r.byDiscipline.acc).toBe(10300); // rail by keyword, the unknown mounting line by its section
+    expect(r.byDiscipline.parts).toBe(1000 + 1000); // the MCB line by its section, plus the materials not itemized
+    expect(r.byDiscipline.labor).toBe(40000);
+    expect(r.byDiscipline.scaf).toBe(3000);
+    expect(r.byDiscipline.misc).toBe(5000);
+    expect(r.byDiscipline.cont).toBe(10000);
+    expect(r.totalPhp).toBe(156300 + 40000 + 3000 + 5000 + 10000);
+  });
+  it('a remembered item wins, and an old-style quote uses its totals', () => {
+    const r = budgetFromQuote(
+      { lines: [{ description: 'Rooftop junction thing', qty: 1, unitPricePhp: 300 }], totals: { equipmentPhp: 300, laborPhp: 100, permitsPhp: 50, contingencyPhp: 20 } },
+      D,
+      new Map([['rooftop junction thing', 'parts']]),
+    );
+    expect(r.byDiscipline).toEqual({ parts: 300, labor: 100, misc: 50, cont: 20 });
+  });
+  it('no snapshot gives nothing', () => {
+    expect(budgetFromQuote(null, D, new Map()).totalPhp).toBe(0);
   });
 });

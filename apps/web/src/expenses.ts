@@ -57,6 +57,17 @@ export interface Receipt {
 export interface Plan {
   startDate: string | null;
   finishDate: string | null;
+  /** Approved contract amount typed by the owner (used only when no quote is approved or signed). */
+  contractPhp?: number | null;
+}
+
+/** The most the project's budget may add up to (migration 76). */
+export interface BudgetCap {
+  capPhp: number | null;
+  source: 'signed' | 'approved' | 'manual' | 'none';
+  quoteNo: string | null;
+  setAt: string | null;
+  quoteId: string | null;
 }
 
 /** Same rule as public.expense_item_key in migration 74: lower case, runs of other characters → one space. */
@@ -350,4 +361,100 @@ export function toCsv(rows: (string | number | null)[][]): string {
     return /[",\r\n]/.test(t) || /^[=+\-@]/.test(t) ? `"${t.replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"` : t;
   };
   return rows.map((r) => r.map(cell).join(',')).join('\r\n');
+}
+
+// ---------------------------------------------------------------- budget from the approved quotation
+/** The installer-only price record of a quote (quotes.price_snapshot): supplier-cost lines and cost totals. */
+export interface QuoteSnapshot {
+  lines?: { description?: string; section?: string; qty?: number; unitPricePhp?: number | null }[];
+  totals?: {
+    equipmentPhp?: number;
+    laborPhp?: number;
+    permitsPhp?: number;
+    contingencyPhp?: number;
+    turnkey?: { costLines?: { key: string; label: string; amountPhp: number }[] };
+  };
+}
+
+export interface QuoteBudgetLine {
+  label: string;
+  amountPhp: number;
+  disciplineId: string;
+}
+
+/** BOM section → discipline name pattern, when the line's own words match no keyword. */
+const SECTION_DISC: Record<string, RegExp> = {
+  panels: /equip/i,
+  inverter: /equip/i,
+  battery: /equip/i,
+  mounting: /access/i,
+  dc: /part/i,
+  protection: /part/i,
+  ac: /part/i,
+  earthing: /part/i,
+};
+/** Turnkey cost line → discipline name pattern. 'materials' is replaced by the itemized lines. */
+const COST_DISC: Record<string, RegExp> = {
+  extraBos: /part/i,
+  labor: LABOR,
+  mobilization: LABOR,
+  hauling: /scaffold/i,
+  structures: /construction/i,
+  peePlans: /misc/i,
+  lguPermit: /misc/i,
+  meralcoNm: /misc/i,
+  firstYearMaintenance: /contingen/i,
+  warrantyReserve: /contingen/i,
+  contingency: /contingen/i,
+};
+
+/**
+ * Splits an approved quotation's COST into the disciplines (8 Dec 2026, Billy: "what is written in the
+ * quotation should be the same amount in the expenses"). Each priced material line goes where a receipt
+ * with the same words would go; labour, hauling, permits and contingency go to their disciplines.
+ * Overhead, profit and VAT are not costs, so they stay out: the budget ends below the selling price.
+ */
+export function budgetFromQuote(
+  snap: QuoteSnapshot | null | undefined,
+  disciplines: Discipline[],
+  learned: Map<string, string>,
+): { lines: QuoteBudgetLine[]; byDiscipline: Record<string, number>; totalPhp: number } {
+  const active = disciplines.filter((d) => d.active);
+  const misc = active.find((d) => FALLBACK.test(d.name)) ?? active[0];
+  const find = (re: RegExp | undefined) => (re && active.find((d) => re.test(d.name))) || misc;
+  const lines: QuoteBudgetLine[] = [];
+  const add = (label: string, amount: number | undefined | null, disciplineId: string | undefined) => {
+    const a = round2(Number(amount) || 0);
+    if (a > 0 && disciplineId) lines.push({ label, amountPhp: a, disciplineId });
+  };
+
+  let itemized = 0;
+  for (const l of snap?.lines ?? []) {
+    if (l.unitPricePhp == null || !l.qty) continue;
+    const amount = round2(l.qty * l.unitPricePhp);
+    itemized += amount;
+    const desc = l.description ?? 'Material';
+    const a = assignDiscipline(desc, disciplines, learned);
+    const id = a.by === 'fallback' ? find(SECTION_DISC[l.section ?? ''])?.id : a.disciplineId ?? undefined;
+    add(desc, amount, id);
+  }
+  itemized = round2(itemized);
+
+  const cost = snap?.totals?.turnkey?.costLines;
+  if (cost?.length) {
+    for (const c of cost) {
+      if (c.key === 'materials') add('Materials not itemized in the quote', c.amountPhp - itemized, find(/part/i)?.id);
+      else add(c.label, c.amountPhp, find(COST_DISC[c.key])?.id);
+    }
+  } else if (snap?.totals) {
+    const t = snap.totals;
+    add('Materials not itemized in the quote', (t.equipmentPhp ?? 0) - itemized, find(/part/i)?.id);
+    add('Labour', t.laborPhp, find(LABOR)?.id);
+    add('Permits', t.permitsPhp, misc?.id);
+    add('Contingency', t.contingencyPhp, find(/contingen/i)?.id);
+  }
+
+  const byDiscipline: Record<string, number> = {};
+  for (const l of lines) byDiscipline[l.disciplineId] = round2((byDiscipline[l.disciplineId] ?? 0) + l.amountPhp);
+  return { lines, byDiscipline, totalPhp: round2(lines.reduce((s, l) => s + l.amountPhp, 0)) };
 }

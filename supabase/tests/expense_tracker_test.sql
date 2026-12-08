@@ -41,6 +41,9 @@ insert into public.clients (id, company_id, name) values
   ('c0000000-0000-0000-0000-000000000002', 'aaaaaaaa-0000-0000-0000-000000000000', 'Project 2'),
   ('c0000000-0000-0000-0000-00000000000b', 'bbbbbbbb-0000-0000-0000-000000000000', 'Other company');
 
+-- Migration 76 caps budgets at the approved quotation: give Project 1 a typed contract amount.
+insert into public.expense_plans (client_id, company_id, contract_php)
+  values ('c0000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 1000000);
 set role authenticated;
 -- ---------------------------------------------------------------- owner A
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000001', false);
@@ -75,7 +78,8 @@ select public.t_expect((select remaining_php from public.expense_summary('c00000
 select public.t_expect((select client_id from public.expense_items limit 1) = 'c0000000-0000-0000-0000-000000000001',
   'items take the project of their receipt');
 
-insert into public.expense_plans (client_id, start_date, finish_date) values ('c0000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-31');
+insert into public.expense_plans (client_id, start_date, finish_date) values ('c0000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-31')
+  on conflict (client_id) do update set start_date = excluded.start_date, finish_date = excluded.finish_date;
 select public.t_expect((select count(*) from public.expense_plans) = 1, 'owner sets the planned dates');
 
 -- Moving an item remembers its text.
