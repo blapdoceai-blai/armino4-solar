@@ -752,3 +752,36 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .sidebar .sb-display .seg button { color: #fff; background: none; border-color: rgba(255, 255, 255, 0.3); font-size: 14px; }
 .sidebar .sb-display .seg button[aria-pressed="true"] { background: #fff; color: #0f3d4a; }
 .sidebar .sb-project:disabled { cursor: default; opacity: 1; }
+
+/* Compact phone layout (8 Dec 2026, Billy: on his phone only ~2 cards fit; make more visible).
+   Phones ignore the A+ zoom (A++ adds a little), text and spacing are tighter, and stat cards sit two
+   per row. Contrast stays high. */
+@media screen and (max-width: 640px) {
+  :root[data-text="large"] body { zoom: 1; }
+  :root[data-text="xlarge"] body { zoom: 1.1; }
+  body { font-size: 14px; line-height: 1.4; }
+  h1 { font-size: 17px; }
+  h2 { font-size: 15px; }
+  h3 { font-size: 14px; }
+  .shell > .app { padding: 6px 8px; }
+  header { gap: 6px; }
+  header .header-brand { gap: 8px; min-width: 0; flex: 1 1 100%; }
+  header .header-brand > div { min-width: 0; }
+  header .header-brand .muted { display: block; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  header .row { gap: 6px; }
+  .sb-toggle { font-size: 18px; padding: 4px 8px; }
+  .ask-button { padding: 4px 8px; font-size: 13px; }
+  main { margin-top: 8px; }
+  .card { padding: 10px; border-radius: 8px; }
+  .stack { gap: 8px; }
+  .banner { padding: 8px 10px; }
+  small, label, dt, .small { font-size: 12.5px; }
+  input, select, textarea { padding: 6px 8px; }
+  button { padding: 6px 10px; }
+  .facts, .grid3, .grid4, .setup-steps, .pp-stages, .revise-now, .sales .kpis, .sales .pipeline, .expenses .exp-kpis {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px;
+  }
+  .fact strong, .sales .kpis strong { font-size: 17px; }
+  .expenses .exp-tile strong { font-size: 17px; }
+  .sales .kpis > * { padding: 8px 10px; }
+}
