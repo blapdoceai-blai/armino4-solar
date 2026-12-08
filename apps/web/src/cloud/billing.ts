@@ -18,6 +18,10 @@ export interface BillingStatus {
   /** Trial length for new sign-ups (billing_config.trial_days). */
   trialDays: number;
   reissueFreeDays: number;
+  /** Solo fair-use cap per calendar month (migration 79); null on other plans or before it. */
+  monthCap?: number | null;
+  /** Plan quotes used this calendar month (Manila). */
+  monthUsed?: number;
 }
 
 export interface Product {
@@ -29,6 +33,8 @@ export interface Product {
   months: number | null;
   pricePhp: number;
   note: string | null;
+  /** Sold only while this plan runs (migration 79: the ₱150 Solo extra quote). */
+  forPlan?: PlanCode | null;
 }
 
 export interface Payment {
@@ -71,9 +77,26 @@ export function trialDaysLeft(s: BillingStatus, now = new Date()): number | null
 /** Free trial quotes still usable: none once the trial has ended. */
 export const trialLeft = (s: BillingStatus, now = new Date()) => (trialEnded(s, now) ? 0 : Math.max(0, s.trialQuotes - s.trialUsed));
 
+/** Solo quotes left this month under the fair-use cap, or null when there is no cap (migration 79). */
+export function monthLeft(s: BillingStatus, now = new Date()): number | null {
+  if (!planActive(s, now) || s.monthCap == null) return null;
+  return Math.max(0, s.monthCap - (s.monthUsed ?? 0));
+}
+
+/** The 1st of next month, e.g. "January 1" (when the Solo cap resets, Manila time). */
+export function capResetText(now = new Date()): string {
+  const m = new Date(now.getTime() + 8 * 3600_000); // Manila
+  const next = new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1));
+  return next.toLocaleDateString('en-PH', { month: 'long', day: 'numeric', timeZone: 'UTC' });
+}
+
 /** Quotes the company can still issue to new clients, or null for unlimited. */
 export function quotesLeft(s: BillingStatus, now = new Date()): number | null {
-  return planActive(s, now) ? null : trialLeft(s, now) + s.credits;
+  if (planActive(s, now)) {
+    const m = monthLeft(s, now);
+    return m == null ? null : m + trialLeft(s, now) + s.credits;
+  }
+  return trialLeft(s, now) + s.credits;
 }
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
@@ -81,7 +104,12 @@ const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'n
 /** One line for the top of the Quote and billing screens. */
 export function allowanceText(s: BillingStatus, now = new Date()): string {
   if (planActive(s, now)) {
-    return s.planUntil ? `${planName(s.plan)} plan, unlimited quotes until ${day(s.planUntil)}.` : `${planName(s.plan)} plan, unlimited quotes.`;
+    const until = s.planUntil ? ` until ${day(s.planUntil)}` : '';
+    if (s.monthCap == null) return `${planName(s.plan)} plan, unlimited quotes${until}.`;
+    const used = Math.min(s.monthUsed ?? 0, s.monthCap);
+    const extra = s.credits > 0 ? ` ${s.credits} extra quote${s.credits === 1 ? '' : 's'} left.` : '';
+    const atCap = used >= s.monthCap && s.credits === 0 ? ` Buy extra quotes (₱150 each) or wait until ${capResetText(now)}.` : '';
+    return `${planName(s.plan)} plan${until}: ${used} of ${s.monthCap} quotes used this month.${extra}${atCap}`;
   }
   const parts: string[] = [];
   const t = trialLeft(s, now);
@@ -128,7 +156,7 @@ export async function getBilling(db: SupabaseClient, companyId: string): Promise
   if (cfg.error) throw new Error(cfg.error.message);
   const bd = (b.data ?? null) as Record<string, unknown> | null;
   const cd = (cfg.data ?? null) as Record<string, unknown> | null;
-  return {
+  const status: BillingStatus = {
     plan: ((bd?.plan as string) ?? 'trial') as PlanCode,
     planUntil: (bd?.plan_until as string | null) ?? null,
     credits: (bd?.quote_credits as number) ?? 0,
@@ -138,17 +166,46 @@ export async function getBilling(db: SupabaseClient, companyId: string): Promise
     trialDays: (cd?.trial_days as number) ?? 30,
     reissueFreeDays: (cd?.reissue_free_days as number) ?? 90,
   };
+  // Solo fair-use cap (migration 79): the cap and this month's plan quotes. Missing before migration 79.
+  if (status.plan === 'solo') {
+    const [capRow, used] = await Promise.all([
+      db.from('billing_config').select('solo_quotes_per_month').maybeSingle(),
+      db.from('quote_usage').select('id', { count: 'exact', head: true }).eq('company_id', companyId).eq('counted_as', 'plan').gte('created_at', manilaMonthStart()),
+    ]);
+    const cap = (capRow.data as Record<string, unknown> | null)?.solo_quotes_per_month;
+    if (!capRow.error && typeof cap === 'number') {
+      status.monthCap = cap;
+      status.monthUsed = used.count ?? 0;
+    }
+  }
+  return status;
+}
+
+/** 12:00 AM on the 1st of this month in Manila, as an ISO time (UTC). */
+export function manilaMonthStart(now = new Date()): string {
+  const m = new Date(now.getTime() + 8 * 3600_000);
+  return new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth(), 1) - 8 * 3600_000).toISOString();
 }
 
 export async function listProducts(db: SupabaseClient): Promise<Product[]> {
-  const { data, error } = await db
-    .from('billing_products')
-    .select('code, name, kind, plan, quotes, months, price_php, note')
-    .eq('active', true)
-    .order('sort_order');
+  const read = (withForPlan: boolean) =>
+    db
+      .from('billing_products')
+      .select(withForPlan ? 'code, name, kind, plan, quotes, months, price_php, note, for_plan' : 'code, name, kind, plan, quotes, months, price_php, note')
+      .eq('active', true)
+      .order('sort_order');
+  let { data, error } = await read(true);
+  // Before migration 79 there is no for_plan column.
+  if (error && /for_plan/.test(error.message)) ({ data, error } = await read(false));
   if (error) throw new Error(error.message);
-  return (data ?? []).map((r) => ({ ...r, pricePhp: Number(r.price_php) }) as Product);
+  return ((data ?? []) as unknown as Record<string, unknown>[]).map(
+    (r) => ({ ...r, pricePhp: Number(r.price_php), forPlan: (r.for_plan as PlanCode | null | undefined) ?? null }) as unknown as Product,
+  );
 }
+
+/** Products this company can buy now: a for_plan product (the ₱150 Solo extra quote) only while that plan runs. */
+export const buyable = (products: Product[], s: BillingStatus | null, now = new Date()): Product[] =>
+  products.filter((p) => !p.forPlan || (!!s && s.plan === p.forPlan && planActive(s, now)));
 
 /** Owners only (RLS); others get an empty list. */
 export async function listPayments(db: SupabaseClient): Promise<Payment[]> {

@@ -3,6 +3,9 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { peso } from '../format';
 import {
   allowanceText,
+  buyable,
+  capResetText,
+  monthLeft,
   getBilling,
   listPayments,
   listProducts,
@@ -94,7 +97,8 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
 
   const nameOf = (code: string) => products.find((p) => p.code === code)?.name ?? code;
   const plans = products.filter((p) => p.kind === 'plan');
-  const packs = products.filter((p) => p.kind === 'quotes');
+  const packs = buyable(products, status).filter((p) => p.kind === 'quotes');
+  const capLeft = status ? monthLeft(status) : null;
   const active = status ? planActive(status) : false;
   const chosen = manualFor ? products.find((p) => p.code === manualFor) : undefined;
   const reference = paymentReference(companyId);
@@ -127,18 +131,36 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
                 your clients, designs and opened purchasing lists stay, and prepaid quotes still work. To invite colleagues, choose Team.
               </p>
             )}
+            {status.monthCap != null && active && (
+              <p className="small">
+                Solo includes {status.monthCap} quotes a month (fair use), counted when a quote's client PDF is made. Opening purchasing lists, DRAFT PDFs
+                and new versions for a client already quoted in the last {status.reissueFreeDays} days do not count. The count starts again on{' '}
+                {capResetText()}. Past {status.monthCap}, each quote uses an extra quote (₱150) or a prepaid quote.
+              </p>
+            )}
+            {capLeft === 0 && status.credits === 0 && (
+              <div className="banner warn">
+                You have used all {status.monthCap} Solo quotes this month. Buy extra quotes below (₱150 each), or wait until {capResetText()}. Team has no
+                monthly limit.
+              </div>
+            )}
+            {status.monthCap == null && (
             <p className="small">
               A quote counts when you open a client's purchasing list and prices (items, quantities and supplier prices). Opening it again, and making the
               quote and its DRAFT PDFs for that client within {status.reissueFreeDays} days (for example after a price change), are then free. The bill,
               system size, safety checks and a rough price range are always free.
             </p>
+            )}
           </>
         )}
       </section>
 
       <section className="card">
         <h2>Plans</h2>
-        <p className="muted small">Unlimited designs and quotes, your company name on every quote, and the supplier price lists. Prices include VAT.</p>
+        <p className="small">
+          Unlimited designs, your company name on every quote, and the supplier price lists. Solo includes 30 quotes a month (extra quotes ₱150 each);
+          Team has no monthly quote limit. Prices include VAT.
+        </p>
         <div className="billing-grid">
           {plans.map((p) => (
             <Offer key={p.code} p={p} busy={busy} isOwner={isOwner} buy={buy} online={online} picked={manualFor === p.code}
@@ -155,7 +177,7 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
 
       <section className="card">
         <h2>Pay per quote</h2>
-        <p className="muted small">For a few quotes a month. Prepaid quotes do not expire.</p>
+        <p className="small">For a few quotes a month, or extra quotes on Solo. Prepaid quotes do not expire.</p>
         <div className="billing-grid">
           {packs.map((p) => (
             <Offer key={p.code} p={p} busy={busy} isOwner={isOwner} buy={buy} online={online} picked={manualFor === p.code} price={peso(p.pricePhp)}

@@ -44,6 +44,10 @@ export const INSTALLER_ANSWERS: QuickAnswer[] = [
     a: "From the supplier price lists on the Suppliers tab. Each price shows its supplier and date, and the page footer lists every price list used. You can invite your own suppliers or add your dealer prices.",
   },
   {
+    q: 'When does a quote count, and how many do I get?',
+    a: 'Free trial: 3 quotes in 30 days, and a quote counts when you open a client\'s purchasing list and prices. Solo: 30 quotes a month, counted when the client PDF is made; past 30, buy extra quotes at ₱150 each (Plan & billing) or wait for the 1st of the month. Team has no monthly limit. New versions for a client quoted in the last 90 days are always free. The bill, sizing, safety checks and the rough price range never count.',
+  },
+  {
     q: "Why can't my crew see prices?",
     a: 'On purpose: crew accounts see the client, design, drawings and installation work, but never supplier costs, quotes or prices. Owners, engineers and sales see everything.',
   },
