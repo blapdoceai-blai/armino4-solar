@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { SUPPLIER_FILE_MAX_BYTES, SUPPLIER_FILES_BUCKET, type CatalogType } from './suppliers';
 import { uploadFile } from './storageUpload';
+import { isSupplierForm, parseSupplierForm, type FormLine, type SupplierFormResult } from './supplierForm';
 
 export interface PriceListLine {
   text: string;
@@ -19,6 +20,8 @@ export interface PriceListLine {
   minQty: number | null;
   /** The listed product this line is for, or null when it isn't listed yet. */
   match: { id: string; type: CatalogType; name: string; status: string } | null;
+  /** Set when the line came from the ARMINO4 supplier price form: its datasheet values and notes. */
+  form?: FormLine;
 }
 
 export interface PriceListResult {
@@ -27,6 +30,8 @@ export interface PriceListResult {
   priceDate: string | null;
   notes: string[];
   lines: PriceListLine[];
+  /** Set when the file was the ARMINO4 supplier price form (read cell by cell, no AI read). */
+  form?: Pick<SupplierFormResult, 'formId' | 'supplier' | 'validUntil'>;
 }
 
 const EXCEL = /\.(xlsx|xlsm)$/i;
@@ -91,18 +96,39 @@ const texts = (xml: string) => [...xml.matchAll(/<t(?:\s[^>]*)?>([\s\S]*?)<\/t>/
 const colIndex = (ref: string) => [...(ref.match(/^[A-Z]+/)?.[0] ?? 'A')].reduce((n, ch) => n * 26 + ch.charCodeAt(0) - 64, 0) - 1;
 const csvCell = (s: string) => (/[",\n\r]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
 
-/** Every sheet of an .xlsx as CSV text (sheet name as a heading), empty rows left out. */
-export async function xlsxToCsv(buf: ArrayBuffer): Promise<string> {
-  const files = await unzip(buf, (n) => n === 'xl/sharedStrings.xml' || n === 'xl/workbook.xml' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n));
+/** One sheet of an .xlsx: its name and its non-empty rows (row number from 1, cells by column from A). */
+export interface XlsxSheet {
+  name: string;
+  rows: { n: number; cells: string[] }[];
+}
+
+/** Every sheet of an .xlsx, in workbook order, empty rows left out. Cell values as stored (numbers unformatted). */
+export async function xlsxSheets(buf: ArrayBuffer): Promise<XlsxSheet[]> {
+  const files = await unzip(
+    buf,
+    (n) => n === 'xl/sharedStrings.xml' || n === 'xl/workbook.xml' || n === 'xl/_rels/workbook.xml.rels' || /^xl\/worksheets\/sheet\d+\.xml$/.test(n),
+  );
   const shared = [...(files.get('xl/sharedStrings.xml') ?? '').matchAll(/<si>([\s\S]*?)<\/si>/g)].map((m) => texts(m[1]!));
-  const names = [...(files.get('xl/workbook.xml') ?? '').matchAll(/<sheet\s[^>]*name="([^"]*)"/g)].map((m) => unescapeXml(m[1]!));
-  const sheets = [...files.keys()].filter((n) => n.startsWith('xl/worksheets/')).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
-  const parts: string[] = [];
-  sheets.forEach((n, i) => {
-    const rows: string[] = [];
-    for (const row of files.get(n)!.matchAll(/<row[^>]*>([\s\S]*?)<\/row>/g)) {
+  const tags = [...(files.get('xl/workbook.xml') ?? '').matchAll(/<sheet\s[^>]*>/g)].map((m) => m[0]);
+  const names = tags.map((t) => unescapeXml(t.match(/\bname="([^"]*)"/)?.[1] ?? ''));
+  // Sheet file of each tab from the workbook relationships (Excel doesn't always number files in tab order).
+  const rels = new Map(
+    [...(files.get('xl/_rels/workbook.xml.rels') ?? '').matchAll(/<Relationship\s[^>]*>/g)].map((m) => [
+      m[0].match(/\bId="([^"]*)"/)?.[1] ?? '',
+      (m[0].match(/\bTarget="([^"]*)"/)?.[1] ?? '').replace(/^\/?(xl\/)?/, 'xl/'),
+    ]),
+  );
+  const byRel = tags.map((t) => rels.get(t.match(/\br:id="([^"]*)"/)?.[1] ?? '') ?? '');
+  const numbered = [...files.keys()].filter((n) => n.startsWith('xl/worksheets/')).sort((a, b) => Number(a.match(/\d+/)![0]) - Number(b.match(/\d+/)![0]));
+  const sheets = byRel.length && byRel.every((p) => files.has(p)) ? byRel : numbered;
+  return sheets.map((n, i) => {
+    const rows: XlsxSheet['rows'] = [];
+    let next = 1;
+    for (const row of files.get(n)!.matchAll(/<row([^>]*)>([\s\S]*?)<\/row>/g)) {
+      const rn = Number(row[1]!.match(/\br="(\d+)"/)?.[1] ?? next);
+      next = rn + 1;
       const cells: string[] = [];
-      for (const c of row[1]!.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
+      for (const c of row[2]!.matchAll(/<c\s([^>]*?)(?:\/>|>([\s\S]*?)<\/c>)/g)) {
         const attrs = c[1]!;
         const body = c[2] ?? '';
         const ref = attrs.match(/\br="([A-Z]+)\d+"/)?.[1] ?? '';
@@ -113,10 +139,17 @@ export async function xlsxToCsv(buf: ArrayBuffer): Promise<string> {
         while (cells.length < at) cells.push('');
         cells[at] = value.trim();
       }
-      if (cells.some(Boolean)) rows.push(cells.map(csvCell).join(','));
+      if (cells.some(Boolean)) rows.push({ n: rn, cells });
     }
-    if (rows.length) parts.push(`# Sheet: ${names[i] ?? `Sheet ${i + 1}`}\n${rows.join('\n')}`);
+    return { name: names[i] ?? `Sheet ${i + 1}`, rows };
   });
+}
+
+/** Every sheet of an .xlsx as CSV text (sheet name as a heading), empty rows left out. */
+export async function xlsxToCsv(buf: ArrayBuffer): Promise<string> {
+  const parts = (await xlsxSheets(buf))
+    .filter((s) => s.rows.length)
+    .map((s) => `# Sheet: ${s.name}\n${s.rows.map((r) => r.cells.map(csvCell).join(',')).join('\n')}`);
   if (!parts.length) throw new Error('This Excel file has no rows.');
   return parts.join('\n\n');
 }
@@ -135,7 +168,10 @@ export async function readPriceListFile(db: SupabaseClient, folder: string, file
   let name = base;
   let type = /\.csv$/i.test(file.name) ? 'text/csv' : file.type;
   if (EXCEL.test(file.name)) {
-    body = new Blob([await xlsxToCsv(await file.arrayBuffer())], { type: 'text/csv' });
+    const buf = await file.arrayBuffer();
+    const sheets = await xlsxSheets(buf);
+    if (isSupplierForm(sheets)) return readSupplierForm(db, parseSupplierForm(sheets));
+    body = new Blob([await xlsxToCsv(buf)], { type: 'text/csv' });
     name = base.replace(EXCEL, '.csv');
     type = 'text/csv';
   }
@@ -155,4 +191,37 @@ export async function readPriceListFile(db: SupabaseClient, folder: string, file
     if (msg.includes('Failed to send') || msg.includes('non-2xx')) msg = 'The reader is not available right now. Try again later.';
   }
   throw new Error(msg);
+}
+
+/**
+ * The ARMINO4 supplier price form: already read cell by cell, so only the matching to listed products is asked
+ * of the database (match_price_list, migration 60). Nothing is saved yet.
+ */
+export async function readSupplierForm(db: SupabaseClient, f: SupplierFormResult): Promise<PriceListResult> {
+  const { data, error } = f.lines.length
+    ? await db.rpc('match_price_list', { p_lines: f.lines.map((l) => ({ brand: l.brand, model: l.model })) })
+    : { data: [], error: null };
+  if (error) throw new Error(error.message);
+  const matches = new Map(((data ?? []) as { idx: number; id: string; type: CatalogType; name: string; status: string }[]).map((m) => [m.idx, m]));
+  return {
+    supplierName: f.supplier.name,
+    priceDate: f.priceDate,
+    notes: f.notes,
+    form: { formId: f.formId, supplier: f.supplier, validUntil: f.validUntil },
+    lines: f.lines.map((l, i) => {
+      const m = matches.get(i + 1);
+      return {
+        text: `${l.where}: ${l.brand} ${l.model}`.trim(),
+        category: l.category,
+        brand: l.brand,
+        model: l.model,
+        price: l.price,
+        unit: 'pc',
+        vatIncluded: l.vatIncluded,
+        minQty: l.minQty,
+        match: m ? { id: m.id, type: m.type, name: m.name, status: m.status } : null,
+        form: l,
+      };
+    }),
+  };
 }
