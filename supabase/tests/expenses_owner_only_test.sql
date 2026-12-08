@@ -32,12 +32,16 @@ insert into public.profiles (user_id, company_id, role) values
 insert into public.clients (id, company_id, name) values
   ('c0000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 'Project 1');
 
+-- Migration 76 caps budgets at the approved quotation: give Project 1 a typed contract amount.
+insert into public.expense_plans (client_id, company_id, contract_php)
+  values ('c0000000-0000-0000-0000-000000000001', 'aaaaaaaa-0000-0000-0000-000000000000', 1000000);
 set role authenticated;
 select set_config('request.jwt.claim.sub', 'a0000000-0000-0000-0000-000000000001', false);
 select count(*) from public.ensure_expense_disciplines();
 insert into public.expense_budgets (client_id, discipline_id, budget_php)
 select 'c0000000-0000-0000-0000-000000000001', id, 1000 from public.expense_disciplines where name = 'Parts';
-insert into public.expense_plans (client_id, start_date, finish_date) values ('c0000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-31');
+insert into public.expense_plans (client_id, start_date, finish_date) values ('c0000000-0000-0000-0000-000000000001', '2026-12-01', '2026-12-31')
+  on conflict (client_id) do update set start_date = excluded.start_date, finish_date = excluded.finish_date;
 insert into public.expense_receipts (id, client_id, supplier) values ('e0000000-0000-0000-0000-000000000001', 'c0000000-0000-0000-0000-000000000001', 'Owner shop');
 select public.t_expect((select count(*) from public.expense_summary('c0000000-0000-0000-0000-000000000001')) = 10, 'owner sees the budget summary');
 

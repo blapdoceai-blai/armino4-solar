@@ -1,6 +1,6 @@
 /** Solar Construction Expenses Tracker storage (migration 74). RLS: company only; budgets owner/engineer/sales; crew their own receipts. */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import type { AssignedBy, Discipline, ExpenseItem, Plan, Receipt, SummaryRow } from '../expenses';
+import type { AssignedBy, BudgetCap, Discipline, ExpenseItem, Plan, QuoteSnapshot, Receipt, SummaryRow } from '../expenses';
 import { uploadFile } from './storageUpload';
 
 export const NOT_SET_UP = 'The expenses tracker is not set up yet: run migration 74 (expense tracker) in the Supabase SQL Editor.';
@@ -56,6 +56,9 @@ export interface ExpenseData {
   /** Owner, engineer, sales only (null for crew). */
   summary: SummaryRow[] | null;
   plan: Plan | null;
+  /** Owner only: the approved quotation the budget may not exceed (migration 76), and its price record. */
+  cap: BudgetCap | null;
+  quote: QuoteSnapshot | null;
 }
 
 export async function loadExpenses(db: SupabaseClient, clientId: string, canEdit: boolean): Promise<ExpenseData> {
@@ -69,13 +72,26 @@ export async function loadExpenses(db: SupabaseClient, clientId: string, canEdit
   for (const x of [l, r, i]) if (x.error) throw fail(x.error);
   let summary: SummaryRow[] | null = null;
   let plan: Plan | null = null;
+  let cap: BudgetCap | null = null;
+  let quote: QuoteSnapshot | null = null;
   if (canEdit) {
-    const [sm, pl] = await Promise.all([
+    const [sm, pl, cp] = await Promise.all([
       db.rpc('expense_summary', { p_client: clientId }),
-      db.from('expense_plans').select('start_date, finish_date').eq('client_id', clientId).maybeSingle(),
+      db.from('expense_plans').select('*').eq('client_id', clientId).maybeSingle(),
+      db.rpc('expense_cap', { p_client: clientId }),
     ]);
     if (sm.error) throw fail(sm.error);
     if (pl.error) throw fail(pl.error);
+    if (cp.error && !/expense_cap/.test(cp.error.message)) throw fail(cp.error);
+    const c = (cp.data as Row[] | null)?.[0];
+    if (cp.error || !c) cap = null; // migration 76 not run yet: no cap shown
+    else {
+      cap = { capPhp: nn(c.cap_php), source: String(c.source) as BudgetCap['source'], quoteNo: s(c.ref), setAt: s(c.set_at), quoteId: s(c.quote_id) };
+      if (cap.quoteId) {
+        const q = await db.from('quotes').select('price_snapshot').eq('id', cap.quoteId).maybeSingle();
+        quote = (q.data?.price_snapshot as QuoteSnapshot | null) ?? null;
+      }
+    }
     summary = ((sm.data ?? []) as Row[]).map((x) => ({
       disciplineId: String(x.discipline_id),
       name: String(x.name),
@@ -83,7 +99,9 @@ export async function loadExpenses(db: SupabaseClient, clientId: string, canEdit
       budgetPhp: n(x.budget_php),
       spentPhp: n(x.spent_php),
     }));
-    plan = pl.data ? { startDate: s(pl.data.start_date), finishDate: s(pl.data.finish_date) } : { startDate: null, finishDate: null };
+    plan = pl.data
+      ? { startDate: s(pl.data.start_date), finishDate: s(pl.data.finish_date), contractPhp: nn((pl.data as Row).contract_php) }
+      : { startDate: null, finishDate: null, contractPhp: null };
   }
   return {
     disciplines: ((d.data ?? []) as Row[]).map(toDiscipline),
@@ -92,6 +110,8 @@ export async function loadExpenses(db: SupabaseClient, clientId: string, canEdit
     items: ((i.data ?? []) as Row[]).map(toItem),
     summary,
     plan,
+    cap,
+    quote,
   };
 }
 
@@ -250,9 +270,9 @@ export async function saveBudgets(db: SupabaseClient, clientId: string, budgets:
 }
 
 export async function savePlan(db: SupabaseClient, clientId: string, plan: Plan): Promise<void> {
-  const { error } = await db
-    .from('expense_plans')
-    .upsert({ client_id: clientId, start_date: plan.startDate || null, finish_date: plan.finishDate || null, updated_at: new Date().toISOString() }, { onConflict: 'client_id' });
+  const row: Row = { client_id: clientId, start_date: plan.startDate || null, finish_date: plan.finishDate || null, updated_at: new Date().toISOString() };
+  if (plan.contractPhp !== undefined) row.contract_php = plan.contractPhp;
+  const { error } = await db.from('expense_plans').upsert(row, { onConflict: 'client_id' });
   if (error) throw fail(error);
 }
 

@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   STATUS_TEXT,
   assignDiscipline,
+  budgetFromQuote,
   colorOf,
   cumulative,
   disciplineStatus,
@@ -1164,18 +1165,39 @@ function Suppliers({ data, viewItems }: Common & { viewItems: (supplier: string)
 function Budget({ db, data, reload, setErr, clientId, summary }: Common & { clientId: string; summary: SummaryRow[] }) {
   const [vals, setVals] = useState<Record<string, string>>(() => Object.fromEntries(summary.map((r) => [r.disciplineId, r.budgetPhp ? String(r.budgetPhp) : ''])));
   const [plan, setPlan] = useState({ start: data.plan?.startDate ?? '', finish: data.plan?.finishDate ?? '' });
+  const [contract, setContract] = useState(data.plan?.contractPhp != null ? String(data.plan.contractPhp) : '');
   const [busy, setBusy] = useState(false);
+  const [showLines, setShowLines] = useState(false);
   const total = round2(Object.values(vals).reduce((s, v) => s + (numOr(v) ?? 0), 0));
+  const cap = data.cap;
+  // A typed contract amount counts only when no quotation is approved or signed.
+  const typed = cap && (cap.source === 'none' || cap.source === 'manual');
+  const capPhp = !cap ? null : typed ? numOr(contract) : cap.capPhp;
+  const over = capPhp != null && total > capPhp + 0.005;
+  const needsCap = !!cap && capPhp == null && total > 0;
+  const fromQuote = useMemo(() => (data.quote ? budgetFromQuote(data.quote, data.disciplines, data.learned) : null), [data.quote, data.disciplines, data.learned]);
+  const fill = () => {
+    if (!fromQuote) return;
+    setVals(Object.fromEntries(summary.map((r) => [r.disciplineId, fromQuote.byDiscipline[r.disciplineId] ? String(fromQuote.byDiscipline[r.disciplineId]) : ''])));
+    setShowLines(true);
+  };
   const save = async () => {
     if (plan.start && plan.finish && plan.finish < plan.start) return setErr('The finish date is before the start date.');
+    if (over) return setErr(`The budget is more than the approved quotation by ${peso2(total - (capPhp ?? 0))}. Lower some disciplines.`);
+    if (needsCap) return setErr('Set the approved quotation first: approve this project\'s quote, or type the approved contract amount.');
     setBusy(true);
     try {
-      await saveBudgets(
-        db,
-        clientId,
-        summary.map((r) => ({ disciplineId: r.disciplineId, budgetPhp: numOr(vals[r.disciplineId] ?? '') ?? 0 })),
-      );
-      await savePlan(db, clientId, { startDate: plan.start || null, finishDate: plan.finish || null });
+      const budgets = summary.map((r) => ({ disciplineId: r.disciplineId, budgetPhp: numOr(vals[r.disciplineId] ?? '') ?? 0 }));
+      const p = { startDate: plan.start || null, finishDate: plan.finish || null, ...(typed ? { contractPhp: numOr(contract) } : {}) };
+      // Raise the contract before the budgets, lower it after them, so each save stays within the cap.
+      const lowering = typed && (numOr(contract) ?? 0) < (data.plan?.contractPhp ?? 0);
+      if (lowering) {
+        await saveBudgets(db, clientId, budgets);
+        await savePlan(db, clientId, p);
+      } else {
+        await savePlan(db, clientId, p);
+        await saveBudgets(db, clientId, budgets);
+      }
       setErr(null);
       reload();
     } catch (e) {
@@ -1184,10 +1206,69 @@ function Budget({ db, data, reload, setErr, clientId, summary }: Common & { clie
       setBusy(false);
     }
   };
+  const sourceText =
+    cap?.source === 'signed'
+      ? `Signed by the client online${cap.quoteNo ? ` (quote ${cap.quoteNo})` : ''}${cap.setAt ? `, ${cap.setAt.slice(0, 10)}` : ''}`
+      : cap?.source === 'approved'
+        ? `Approved quote${cap.quoteNo ? ` ${cap.quoteNo}` : ''}${cap.setAt ? `, ${cap.setAt.slice(0, 10)}` : ''}`
+        : null;
   return (
     <section className="card">
       <h3 className="exp-h">Project budget</h3>
-      <p className="muted">Enter this project's budget for each discipline. Every project has its own budget; changes are logged.</p>
+      <p className="muted">
+        Enter this project's budget for each discipline. The total can't be more than the approved quotation. Every project has its own budget; changes are logged.
+      </p>
+      {cap && (
+        <div className={`exp-cap ${over || needsCap ? 'exp-cap-over' : ''}`}>
+          <div>
+            <div className="muted">Approved quotation</div>
+            {typed ? (
+              <label>
+                <span className="muted">No approved quote in the app. Type the approved contract amount (₱):</span>
+                <input className="num" inputMode="decimal" value={contract} onChange={(e) => setContract(e.target.value)} placeholder="0" aria-label="Approved contract amount" />
+              </label>
+            ) : (
+              <>
+                <strong>{peso2(capPhp ?? 0)}</strong> <span className="muted">{sourceText}</span>
+              </>
+            )}
+          </div>
+          <div>
+            <div className="muted">Budget</div>
+            <strong>{peso2(total)}</strong>
+          </div>
+          <div>
+            <div className="muted">{over ? 'Over the quotation' : 'Not in the budget (overhead, profit, VAT)'}</div>
+            <strong className={over ? 'fail-text' : ''}>{capPhp == null ? '–' : peso2(Math.abs(capPhp - total))}</strong>
+          </div>
+          {fromQuote && fromQuote.totalPhp > 0 && (
+            <div>
+              <button type="button" onClick={fill}>
+                Fill from the quotation ({peso2(fromQuote.totalPhp)} cost)
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+      {showLines && fromQuote && (
+        <details open className="exp-quote-lines">
+          <summary>Where each quotation line went</summary>
+          <table className="sales-table">
+            <tbody>
+              {fromQuote.lines.map((l, i) => (
+                <tr key={i}>
+                  <td>{l.label}</td>
+                  <td>
+                    <Dot color={colorOf(discIndex(data.disciplines, l.disciplineId))} /> {discName(data.disciplines, l.disciplineId)}
+                  </td>
+                  <td className="num">{peso2(l.amountPhp)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+          <p className="muted">Change any amount above before saving. To send a line to another discipline every time, add its words to that discipline's keywords.</p>
+        </details>
+      )}
       <div className="table-wrap">
         <table className="sales-table">
           <thead>
@@ -1223,13 +1304,14 @@ function Budget({ db, data, reload, setErr, clientId, summary }: Common & { clie
             })}
             <tr>
               <th>Total project budget</th>
-              <th className="num">{peso2(total)}</th>
+              <th className={`num ${over ? 'fail-text' : ''}`}>{peso2(total)}</th>
               <th className="num">{peso2(summary.reduce((s, r) => s + r.spentPhp, 0))}</th>
               <th className="num">{peso2(total - summary.reduce((s, r) => s + r.spentPhp, 0))}</th>
             </tr>
           </tbody>
         </table>
       </div>
+      {over && <p className="fail-text">The budget is {peso2(total - (capPhp ?? 0))} more than the approved quotation. Lower some disciplines to save.</p>}
       <h4>Schedule (for the forecast)</h4>
       <div className="row">
         <label>
@@ -1241,7 +1323,7 @@ function Budget({ db, data, reload, setErr, clientId, summary }: Common & { clie
           <input type="date" value={plan.finish} onChange={(e) => setPlan({ ...plan, finish: e.target.value })} />
         </label>
       </div>
-      <button className="primary" disabled={busy} onClick={() => void save()}>
+      <button className="primary" disabled={busy || over || needsCap} onClick={() => void save()}>
         {busy ? 'Saving…' : 'Save budget'}
       </button>
     </section>
