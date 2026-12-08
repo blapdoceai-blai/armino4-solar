@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowanceText, buyable, capResetText, manilaMonthStart, monthLeft, quotesLeft, trialBadge, trialDaysLeft, trialLeft, type BillingStatus } from './billing';
+import { allowanceText, buyable, capResetText, manilaMonthStart, monthLeft, quotesLeft, trialBadge, trialDaysLeft, trialLeft, trialRestartsOn, type BillingStatus } from './billing';
 
 const now = new Date('2026-12-06T04:00:00Z'); // 12 noon in Manila
 const trial = (over: Partial<BillingStatus> = {}): BillingStatus => ({
@@ -83,5 +83,21 @@ describe('Solo fair-use cap (migration 79)', () => {
     expect(buyable([extra, pack], solo(), now).map((p) => p.code)).toEqual(['quote_extra_solo', 'quote_1']);
     expect(buyable([extra, pack], trial(), now).map((p) => p.code)).toEqual(['quote_1']);
     expect(buyable([extra, pack], solo({ planUntil: '2026-12-01T00:00:00Z' }), now).map((p) => p.code)).toEqual(['quote_1']);
+  });
+});
+
+describe('free trial restarts 2 months after it ends (migration 81)', () => {
+  it('names the restart date when nothing is left', () => {
+    const ended = trial({ trialUntil: '2026-12-01T04:00:00Z', trialRestartDays: 60 });
+    expect(trialRestartsOn(ended)).toBe('2027-01-30T04:00:00.000Z');
+    expect(allowanceText(ended, now)).toBe(
+      'Your free trial ended Dec 1, 2026. No quotes left. Buy quotes (₱250 each) or choose a plan under Plan & billing. Your free trial starts again on Jan 30, 2027.',
+    );
+    expect(trialBadge(ended, now)).toEqual({ text: 'Free trial ended · starts again Jan 30, 2027', urgent: true });
+  });
+
+  it('never restarts a paid plan or when switched off', () => {
+    expect(trialRestartsOn(trial({ plan: 'solo', trialRestartDays: 60 }))).toBeNull();
+    expect(trialRestartsOn(trial({ trialRestartDays: 0 }))).toBeNull();
   });
 });

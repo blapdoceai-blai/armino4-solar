@@ -255,7 +255,7 @@ export const TERMS: LegalDoc = {
       body: [
         {
           list: [
-            'Free trial: every feature for 30 days, with 3 client quotes and 1 user. No card is needed.',
+            'Free trial: every feature for 30 days, with 3 client quotes and 1 user. No card is needed. A company that has not bought a plan gets a new free trial 2 months after the last one ended.',
             'Pay per quote: ₱250 per quote, or 10 quotes for ₱1,990. Quote credits do not expire. Draft quotes are free, and a revised quote to the same client within 90 days does not use another credit.',
             'Monthly and yearly plans (such as Solo at ₱1,990 a month or ₱19,900 for 12 months, and Team at ₱4,990 a month) are paid in advance and do not renew automatically. When a paid period ends, you keep your data and can read it, and you pay again to keep making quotes.',
             'Prices shown on the pricing page and at checkout include any taxes that apply, unless stated otherwise. We may change prices for future purchases; a price change never affects a period or credits you already paid for.',

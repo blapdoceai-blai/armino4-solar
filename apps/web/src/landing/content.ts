@@ -85,7 +85,7 @@ export const FAQ = [
   },
   {
     q: 'What do I get on the free trial?',
-    a: 'Every feature for 30 days, with 3 client quotes and 1 user. No card needed. After 30 days, unused free quotes stop, but your clients and designs stay: choose a plan or buy quotes to carry on. To add colleagues, choose Team.',
+    a: 'Every feature for 30 days, with 3 client quotes and 1 user. No card needed. After 30 days, unused free quotes stop, but your clients and designs stay: buy quotes (₱250 each) or choose a plan to carry on. The free trial starts again 2 months after it ends. To add colleagues, choose Team.',
   },
   {
     q: 'What counts as a quote?',
