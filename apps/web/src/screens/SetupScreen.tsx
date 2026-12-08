@@ -20,6 +20,8 @@ interface Props {
   c: Computed | null;
   /** The client's saved electric bills (cloud only), to flag a hand-typed monthly use that no longer matches them. */
   bills?: BillSizing | null;
+  /** No quotes left and this client never opened (Billy 8 Dec 2026): no equipment models shown. */
+  hideEquipment?: boolean;
 }
 
 type NumKey = { [K in keyof Assumptions]-?: Assumptions[K] extends number ? K : never }[keyof Assumptions];
@@ -279,7 +281,7 @@ export function inverterSummary(c: Computed | null | undefined, _battery?: Equip
   return { short, reason: `${each}. Top pick = the smallest that fits; between two of the same size the better one: datasheet-checked, more grid-to-load pass-through, more battery current, more MPPTs; price only after that.` };
 }
 
-export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
+export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = false }: Props) {
   const a = p.assumptions;
   const du = utilityShort(a);
   const drift = billDrift(p, bills ?? null);
@@ -373,6 +375,12 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
 
       {fromAppliances && <LoadListCard p={p} set={set} />}
 
+      {hideEquipment ? (
+        <section className="card">
+          <h2>Equipment</h2>
+          <p>The equipment for each option shows once this client is opened with a plan or a prepaid quote (Plan &amp; billing).</p>
+        </section>
+      ) : (
       <section className="card">
         <div className="row-between">
           <h2>Equipment</h2>
@@ -459,6 +467,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
           {' '}Greyed-out models are on the supplier's price list but need their datasheet values before the app can check them.
         </small>
       </section>
+      )}
 
       {c && c.rec.length > 0 && (
         <section className="card">
@@ -468,7 +477,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
               <tr>
                 <th>Option</th>
                 <th>Panels</th>
-                <th>Panel model</th>
+                {!hideEquipment && <th>Panel model</th>}
                 <th>kWp</th>
                 <th>Batteries</th>
               </tr>
@@ -480,7 +489,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills }: Props) {
                     {r.label} ({pctText(r.targetOffset)})
                   </td>
                   <td>{r.panels}</td>
-                  <td>{panelLabel(eq.tiers[r.label].panel)}</td>
+                  {!hideEquipment && <td>{panelLabel(eq.tiers[r.label].panel)}</td>}
                   <td>{r.kWp.toFixed(2)}</td>
                   <td>{r.batteryCount}</td>
                 </tr>

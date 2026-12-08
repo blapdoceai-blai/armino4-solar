@@ -17,6 +17,7 @@ interface Props {
 }
 
 const COUNT_TEXT: Record<string, string> = {
+  plan: 'This uses 1 of your 30 Solo quotes this month. Its quote is then free.',
   trial: 'This uses 1 of your free trial quotes.',
   credit: 'This uses 1 of your prepaid quotes.',
   reissue: 'Free: this client was already opened or quoted.',
@@ -99,6 +100,55 @@ export function PriceListLock({ options, status, rates, clientName, onOpen, goto
         <p>Ask the owner, an engineer or sales to open the purchasing list for this client.</p>
       )}
       {err && <div className="banner fail">{err}</div>}
+    </section>
+  );
+}
+
+/**
+ * Billy 8 Dec 2026: once the free trial quotes are used (or the trial ended) and nothing is left, a client whose
+ * list was never opened shows only the system size. No equipment, safety-check details, drawings, purchasing
+ * list, prices or price range, so a quote cannot be typed by hand from the app.
+ */
+export function UpgradeCard({ options, status, clientName, onSolo = false, goto }: { options: OptionView[]; status: PriceListStatus; clientName: string; onSolo?: boolean; goto: (tab: 'billing') => void }) {
+  return (
+    <section className="card price-lock">
+      <h2>{onSolo ? 'Buy an extra quote to see the full design' : 'Upgrade to see the full design'}</h2>
+      <p>
+        {status.reason ?? 'Your free quotes are used up.'} For {clientName || 'this client'} you can still see the system size. The equipment, safety checks,
+        drawings, purchasing list, prices and quote open with a plan or a prepaid quote.
+      </p>
+      {options.length > 0 && (
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Option</th>
+                <th className="num">System size</th>
+                <th className="num">Battery</th>
+              </tr>
+            </thead>
+            <tbody>
+              {options.map((o) => (
+                <tr key={o.option.label}>
+                  <td>{o.option.label}</td>
+                  <td className="num">{num(o.option.production.kWp, 2)} kWp</td>
+                  <td className="num">{o.option.batteryKwh > 0 ? `${num(o.option.batteryKwh, 1)} kWh` : 'None'}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      <div className="row">
+        <button className="primary" onClick={() => goto('billing')}>
+          {onSolo ? 'Buy extra quotes' : 'Upgrade to Solo'}
+        </button>
+        <span>
+          {onSolo
+            ? 'Extra quotes are ₱150 each, or wait for the 1st of the month. Team has no monthly limit.'
+            : 'Solo: ₱1,990 a month, 30 quotes a month. Or buy 1 quote for this client under Plan & billing.'}
+        </span>
+      </div>
     </section>
   );
 }
