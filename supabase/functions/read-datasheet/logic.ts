@@ -101,7 +101,21 @@ export function seriesModels(product: { brand: string; model: string }, x: Datas
 /** What to do with a file sent without type, brand or model (datasheet intake, migration 58). */
 export type IntakeDecision =
   | { hold: false; type: DatasheetItemType; brand: string; models: string[]; types: DatasheetItemType[] }
-  | { hold: true; reason: string };
+  | { hold: true; reason: string; priceList?: { supplier: string } };
+
+/** Start of the held reason for a price list; the app looks for "price list" to offer "Read its prices". */
+export const PRICE_LIST_REASON = 'This is a price list, not a datasheet.';
+
+/** At most `max` characters, cut after the last whole sentence (never mid-word, as "listed onl"). */
+export function shortReason(text: string, max = 500): string {
+  const t = text.replace(/\s+/g, ' ').trim();
+  if (t.length <= max) return t;
+  const cut = t.slice(0, max - 1);
+  const end = Math.max(cut.lastIndexOf('. '), cut.lastIndexOf('! '), cut.lastIndexOf('? '));
+  if (end > max / 3) return cut.slice(0, end + 1);
+  const space = cut.lastIndexOf(' ');
+  return `${cut.slice(0, space > 0 ? space : cut.length)}…`;
+}
 
 /**
  * Add the models only when the reader is sure what the sheet is, the brand and the model codes; otherwise hold
@@ -110,7 +124,15 @@ export type IntakeDecision =
  */
 export function intakeDecision(x: DatasheetIdentity): IntakeDecision {
   const notes = (x.notes ?? []).map((n) => n.trim()).filter(Boolean).join(' ');
-  const why = (r: string) => ({ hold: true as const, reason: (notes ? `${r} ${notes}` : r).slice(0, 500) });
+  const why = (r: string) => ({ hold: true as const, reason: shortReason(notes ? `${r} ${notes}` : r) });
+  if (x.is_price_list) {
+    const supplier = (x.price_list_supplier ?? '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    return {
+      hold: true,
+      reason: shortReason(`${PRICE_LIST_REASON}${supplier ? ` It is from ${supplier}.` : ''} Press "Read its prices" to read its panel, inverter and battery prices for a supplier.`),
+      priceList: { supplier },
+    };
+  }
   const brand = (x.brand ?? '').replace(/\s+/g, ' ').trim();
   const seen = new Set<string>();
   const models: string[] = [];

@@ -103,7 +103,9 @@ saying what it is. Say what kind of product the sheet is for, the brand, and eve
 Never guess: if the kind, brand or a model code is not clearly printed, set sure to false and say why in notes.
 Only panels, inverters and batteries for solar systems count; anything else (cables, breakers, mounting, brochures
 without a technical table) is "other". One sheet may cover several kinds (e.g. an inverter and its matching battery):
-give each model its own kind.`;
+give each model its own kind.
+A supplier or distributor price list (lines of products with prices, no specification tables) is not a datasheet:
+set is_price_list to true, sheet_product to "other", and give the supplier's name in price_list_supplier.`;
 
 export interface DatasheetIdentifyRead {
   parsed: DatasheetIdentity;

@@ -36,6 +36,13 @@
       "example": "ABC Solar Trading"
     },
     {
+      "key": "address",
+      "label": "Address",
+      "kind": "text",
+      "required": false,
+      "example": "123 Rizal Ave., Quezon City"
+    },
+    {
       "key": "contact",
       "label": "Contact person",
       "kind": "text",

@@ -39,6 +39,8 @@ export interface FormLine {
   reading: DatasheetReading;
   /** Missing or impossible values, and values to double-check (engine rules, same as a datasheet read). */
   problems: SpecProblem[];
+  /** The form had its datasheet columns taken out: a new model is added from its datasheet, not the form. */
+  shortForm?: boolean;
   /** For the price note: warranty years, PH warranty support and contact, remarks. */
   priceNote: string;
   /** For the ARMINO4 team's product review: compatible batteries, PH warranty, remarks. */
@@ -47,7 +49,7 @@ export interface FormLine {
 
 export interface SupplierFormResult {
   formId: string;
-  supplier: { name: string; contact: string; phone: string; email: string; notes: string };
+  supplier: { name: string; address: string; contact: string; phone: string; email: string; notes: string };
   priceDate: string | null;
   validUntil: string | null;
   lines: FormLine[];
@@ -146,8 +148,14 @@ export function parseSupplierForm(sheets: XlsxSheet[]): SupplierFormResult {
       const c = cols.find((x) => norm(headerText(x)) === norm(h) || norm(x.label) === norm(h));
       if (c && !at.has(c.key)) at.set(c.key, i);
     });
-    const lost = cols.filter((c) => c.required && !at.has(c.key)).map((c) => c.label);
-    if (lost.length) notes.push(`${def.name} tab: column${lost.length > 1 ? 's' : ''} not found: ${lost.join(', ')}.`);
+    const lost = cols.filter((c) => c.required && !at.has(c.key));
+    // A short form (Billy, 9 Dec 2026): datasheet columns taken out, the values come from each model's datasheet.
+    const PRICE_KEYS = new Set(['brand', 'model', ...(FORM.priceColumns as Column[]).map((c) => c.key)]);
+    const lostPrice = lost.filter((c) => PRICE_KEYS.has(c.key)).map((c) => c.label);
+    if (lostPrice.length) notes.push(`${def.name} tab: column${lostPrice.length > 1 ? 's' : ''} not found: ${lostPrice.join(', ')}.`);
+    const shortForm = lost.length > lostPrice.length;
+    if (shortForm)
+      notes.push(`${def.name} tab has no datasheet columns: prices are read; a model not in the app yet is added from its datasheet (attach it on its row).`);
 
     for (const row of sheet.rows) {
       if (row.n <= header.n) continue;
@@ -225,9 +233,11 @@ export function parseSupplierForm(sheets: XlsxSheet[]): SupplierFormResult {
         };
         reading = r;
       }
-      // Engine rules (missing values, swapped columns, odd values), the same as for a datasheet read.
+      // Engine rules (missing values, swapped columns, odd values), the same as for a datasheet read. A short form
+      // has no datasheet values to check: they are read from the datasheet when a new model is added.
       const built = specFromReading(type, reading, { id: 'form', brand, model });
-      problems.push(...built.problems.filter((p) => !problems.some((q) => q.field === p.field && q.level === p.level)));
+      if (shortForm) problems.length = 0;
+      else problems.push(...built.problems.filter((p) => !problems.some((q) => q.field === p.field && q.level === p.level)));
       if (!brand) problems.push({ field: 'brand', level: 'missing', message: 'Brand is blank.' });
       if (!model) problems.push({ field: 'model', level: 'missing', message: 'Model code is blank.' });
 
@@ -257,6 +267,7 @@ export function parseSupplierForm(sheets: XlsxSheet[]): SupplierFormResult {
         stock: (({ 'In stock': 'in_stock', 'Low stock': 'low', 'On order': 'on_order', 'Out of stock': 'out_of_stock' }) as Record<string, Stock>)[stockName ?? ''] ?? 'in_stock',
         reading,
         problems,
+        shortForm,
         priceNote: noteBits.join(' · ').slice(0, 200),
         productNote: [
           'From the ARMINO4 supplier price form',
@@ -276,7 +287,7 @@ export function parseSupplierForm(sheets: XlsxSheet[]): SupplierFormResult {
   if (!lines.length) notes.push('No filled-in rows on the Panels, Inverters or Batteries tabs.');
   return {
     formId: SUPPLIER_FORM_ID,
-    supplier: { name: f.name ?? '', contact: f.contact ?? '', phone: f.phone ?? '', email: f.email ?? '', notes: f.notes ?? '' },
+    supplier: { name: f.name ?? '', address: f.address ?? '', contact: f.contact ?? '', phone: f.phone ?? '', email: f.email ?? '', notes: f.notes ?? '' },
     priceDate,
     validUntil,
     lines,

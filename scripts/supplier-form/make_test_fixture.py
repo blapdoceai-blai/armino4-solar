@@ -6,9 +6,12 @@ from openpyxl import load_workbook
 ROOT = Path(__file__).resolve().parents[2]
 wb = load_workbook(ROOT / "apps/web/public/ARMINO4_Supplier_Price_Form.xlsx")
 s = wb["Supplier"]
-s["B4"] = "Test Solar Trading"
-s["B8"] = datetime.date(2026, 12, 8)
-s["B9"] = datetime.date(2027, 1, 31)
+# By label in column A, so adding a supplier field doesn't shift the test values.
+row = {str(c.value).rstrip(" *"): c.row for c in s["A"] if c.value}
+s.cell(row["Company name"], 2, "Test Solar Trading")
+s.cell(row["Address"], 2, "123 Rizal Ave., Quezon City")
+s.cell(row["Price date"], 2, datetime.date(2026, 12, 8))
+s.cell(row["Prices valid until"], 2, datetime.date(2027, 1, 31))
 
 def fill(ws, row, values):
     heads = {ws.cell(row=4, column=c).value.rstrip(" *"): c for c in range(1, ws.max_column + 1)}
@@ -38,5 +41,18 @@ fill(b, 6, {"Brand": "Dyness", "Model code": "PowerBrick SC", "Nominal voltage (
             "Compatible inverter brands": "Deye; GoodWe", "Unit price per piece (₱)": 111000, "Price includes 12% VAT?": "Yes – includes 12% VAT",
             "PH warranty support": "No PH warranty support"})
 out = ROOT / "apps/web/test/fixtures/supplier-form-filled.xlsx"
+wb.save(out)
+print(f"Saved {out}")
+
+# Short form (Billy, 9 Dec 2026): the same rows with every datasheet column taken out; values come from datasheets.
+import json
+spec = json.loads((ROOT / "apps/web/src/cloud/supplier-form.json").read_text())
+keep = {"Brand", "Model code"} | {c["label"] for c in spec["priceColumns"]}
+for ws in (wb["Panels"], wb["Inverters"], wb["Batteries"]):
+    hdr = next(r for r in ws.iter_rows() if any(str(c.value or "").rstrip(" *") == "Brand" for c in r))
+    drop = [c.column for c in hdr if c.value and str(c.value) != "No." and not any(str(c.value).rstrip(" *").startswith(k) for k in keep)]
+    for col in sorted(drop, reverse=True):
+        ws.delete_cols(col)
+out = ROOT / "apps/web/test/fixtures/supplier-form-short.xlsx"
 wb.save(out)
 print(f"Saved {out}")

@@ -1,5 +1,5 @@
 // deno test supabase/functions/read-datasheet/logic_test.ts
-import { intakeDecision, modelKey, priceLines, priceListDate, readOutcome, seriesModels } from './logic.ts';
+import { PRICE_LIST_REASON, intakeDecision, modelKey, shortReason, priceLines, priceListDate, readOutcome, seriesModels } from './logic.ts';
 import type { PanelExtraction } from '../../../packages/datasheet-reader/src/schema.ts';
 
 function assert(cond: unknown, msg: string): asserts cond {
@@ -107,6 +107,8 @@ const deyeId = {
   models: ['SUN-7K-SG06LP1-EU-CM3', 'SUN-7.6K-SG06LP1-EU-CM3', 'SUN-7K-SG06 LP1-EU-CM3'].map((code) => ({ code, product: 'inverter' as const })),
   sure: true,
   notes: [],
+  is_price_list: false,
+  price_list_supplier: '',
 };
 
 Deno.test('a clear sheet adds each model once', () => {
@@ -133,6 +135,18 @@ Deno.test('an unclear or wrong sheet is held, never guessed', () => {
   assert(intakeDecision({ ...deyeId, models: [] }).hold, 'no models');
   const d = intakeDecision({ ...deyeId, sure: false, notes: ['Page 2 is cut off.'] });
   assert(d.hold && d.reason.includes('Page 2 is cut off.'), 'not sure, with the reason');
+});
+
+Deno.test('a price list is held with its supplier, to be read as a price list', () => {
+  const d = intakeDecision({ ...deyeId, sheet_product: 'other', is_price_list: true, price_list_supplier: ' Angel Solar  New Energy Corp. ' });
+  assert(d.hold && d.priceList?.supplier === 'Angel Solar New Energy Corp.' && d.reason.startsWith(PRICE_LIST_REASON) && /price list/i.test(d.reason), JSON.stringify(d));
+});
+
+Deno.test('a long reason is cut after a whole sentence, never mid-word', () => {
+  const long = 'This is not a datasheet. ' + 'Panels and batteries are listed only by brand and wattage. '.repeat(12);
+  const r = shortReason(long);
+  assert(r.length <= 500 && r.endsWith('.') && !r.endsWith('onl'), r);
+  assert(shortReason('x'.repeat(600)).length <= 500, 'no sentence: still capped');
 });
 
 const list = {
