@@ -23,6 +23,7 @@ describe('supplier price form', () => {
   it('reads a filled-in form: supplier, dates, prices and every datasheet value', async () => {
     const r = parseSupplierForm(await xlsxSheets(file('./fixtures/supplier-form-filled.xlsx')));
     expect(r.supplier.name).toBe('Test Solar Trading');
+    expect(r.supplier.address).toBe('123 Rizal Ave., Quezon City');
     expect(r.priceDate).toBe('2026-12-08');
     expect(r.validUntil).toBe('2027-01-31');
     expect(r.lines.map((l) => `${l.category} ${l.brand} ${l.model}`)).toEqual([

@@ -47,7 +47,7 @@ export interface FormLine {
 
 export interface SupplierFormResult {
   formId: string;
-  supplier: { name: string; contact: string; phone: string; email: string; notes: string };
+  supplier: { name: string; address: string; contact: string; phone: string; email: string; notes: string };
   priceDate: string | null;
   validUntil: string | null;
   lines: FormLine[];
@@ -276,7 +276,7 @@ export function parseSupplierForm(sheets: XlsxSheet[]): SupplierFormResult {
   if (!lines.length) notes.push('No filled-in rows on the Panels, Inverters or Batteries tabs.');
   return {
     formId: SUPPLIER_FORM_ID,
-    supplier: { name: f.name ?? '', contact: f.contact ?? '', phone: f.phone ?? '', email: f.email ?? '', notes: f.notes ?? '' },
+    supplier: { name: f.name ?? '', address: f.address ?? '', contact: f.contact ?? '', phone: f.phone ?? '', email: f.email ?? '', notes: f.notes ?? '' },
     priceDate,
     validUntil,
     lines,

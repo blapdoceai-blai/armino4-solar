@@ -6,9 +6,12 @@ from openpyxl import load_workbook
 ROOT = Path(__file__).resolve().parents[2]
 wb = load_workbook(ROOT / "apps/web/public/ARMINO4_Supplier_Price_Form.xlsx")
 s = wb["Supplier"]
-s["B4"] = "Test Solar Trading"
-s["B8"] = datetime.date(2026, 12, 8)
-s["B9"] = datetime.date(2027, 1, 31)
+# By label in column A, so adding a supplier field doesn't shift the test values.
+row = {str(c.value).rstrip(" *"): c.row for c in s["A"] if c.value}
+s.cell(row["Company name"], 2, "Test Solar Trading")
+s.cell(row["Address"], 2, "123 Rizal Ave., Quezon City")
+s.cell(row["Price date"], 2, datetime.date(2026, 12, 8))
+s.cell(row["Prices valid until"], 2, datetime.date(2027, 1, 31))
 
 def fill(ws, row, values):
     heads = {ws.cell(row=4, column=c).value.rstrip(" *"): c for c in range(1, ws.max_column + 1)}
