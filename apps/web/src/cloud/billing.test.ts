@@ -49,21 +49,21 @@ describe('30-day free trial (migration 67)', () => {
 
 describe('Solo fair-use cap (migration 79)', () => {
   const solo = (over: Partial<BillingStatus> = {}): BillingStatus =>
-    trial({ plan: 'solo', planUntil: '2027-01-06T04:00:00Z', trialUsed: 3, monthCap: 30, monthUsed: 12, ...over });
+    trial({ plan: 'solo', planUntil: '2027-01-06T04:00:00Z', trialUsed: 3, monthCap: 100, monthUsed: 12, ...over });
 
-  it('shows how many of the 30 are used this month', () => {
-    expect(allowanceText(solo(), now)).toBe('Solo plan until Jan 6, 2027: 12 of 30 quotes used this month.');
-    expect(monthLeft(solo(), now)).toBe(18);
-    expect(quotesLeft(solo(), now)).toBe(18);
+  it('shows how many of the 100 are used this month', () => {
+    expect(allowanceText(solo(), now)).toBe('Solo plan until Jan 6, 2027: 12 of 100 quotes used this month.');
+    expect(monthLeft(solo(), now)).toBe(88);
+    expect(quotesLeft(solo(), now)).toBe(88);
   });
 
   it('at the cap: extra quotes, or the reset date', () => {
-    expect(allowanceText(solo({ monthUsed: 30 }), now)).toBe(
-      'Solo plan until Jan 6, 2027: 30 of 30 quotes used this month. Buy extra quotes (₱150 each) or wait until January 1.',
+    expect(allowanceText(solo({ monthUsed: 100 }), now)).toBe(
+      'Solo plan until Jan 6, 2027: 100 of 100 quotes used this month. Buy extra quotes (₱150 each) or wait until January 1.',
     );
-    expect(quotesLeft(solo({ monthUsed: 30 }), now)).toBe(0);
-    expect(allowanceText(solo({ monthUsed: 30, credits: 2 }), now)).toBe('Solo plan until Jan 6, 2027: 30 of 30 quotes used this month. 2 extra quotes left.');
-    expect(quotesLeft(solo({ monthUsed: 30, credits: 2 }), now)).toBe(2);
+    expect(quotesLeft(solo({ monthUsed: 100 }), now)).toBe(0);
+    expect(allowanceText(solo({ monthUsed: 100, credits: 2 }), now)).toBe('Solo plan until Jan 6, 2027: 100 of 100 quotes used this month. 2 extra quotes left.');
+    expect(quotesLeft(solo({ monthUsed: 100, credits: 2 }), now)).toBe(2);
   });
 
   it('Team and Solo before migration 79 stay unlimited', () => {

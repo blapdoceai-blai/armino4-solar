@@ -3,6 +3,7 @@ import type { OptionView } from '../compute';
 import { num, peso } from '../format';
 import type { PriceListStatus, RoughRates } from '../cloud/price-list';
 import { roughRange } from '../rough-price';
+import { SOLO_QUOTES_PER_MONTH } from '../plan-limits';
 
 interface Props {
   options: OptionView[];
@@ -17,7 +18,7 @@ interface Props {
 }
 
 const COUNT_TEXT: Record<string, string> = {
-  plan: 'This uses 1 of your 30 Solo quotes this month. Its quote is then free.',
+  plan: `This uses 1 of your ${SOLO_QUOTES_PER_MONTH} Solo quotes this month. Its quote is then free.`,
   trial: 'This uses 1 of your free trial quotes.',
   credit: 'This uses 1 of your prepaid quotes.',
   reissue: 'Free: this client was already opened or quoted.',
@@ -146,7 +147,7 @@ export function UpgradeCard({ options, status, clientName, onSolo = false, goto 
         <span>
           {onSolo
             ? 'Extra quotes are ₱150 each, or wait for the 1st of the month. Team has no monthly limit.'
-            : 'Solo: ₱1,990 a month, 30 quotes a month. Or buy 1 quote for this client under Plan & billing.'}
+            : `Solo: ₱1,990 a month, ${SOLO_QUOTES_PER_MONTH} quotes a month. Or buy 1 quote for this client under Plan & billing.`}
         </span>
       </div>
     </section>
