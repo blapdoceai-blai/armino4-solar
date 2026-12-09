@@ -1,6 +1,7 @@
 // Words on the public landing page. Prices match billing_products (migration 31, approved 2026-12-02);
 // change both together.
 import { howToPayAnswer } from '../plan-payments';
+import { SOLO_QUOTES_PER_MONTH } from '../plan-limits';
 
 export const STEPS = [
   { title: 'Upload the electric bill', text: 'Take a photo of the bill from Meralco, any other utility or your electric cooperative. The app reads the kWh, the rate and the 12-month history, and you can correct any number.' },
@@ -56,7 +57,7 @@ export const PLANS: Plan[] = [
     price: '₱1,990',
     per: ' / month',
     alt: 'or ₱19,900 for 12 months (2 months free)',
-    points: ['30 quotes a month, extra quotes ₱150', '1 user', 'Proposal links, drawings, permits, after-sales'],
+    points: [`${SOLO_QUOTES_PER_MONTH} quotes a month, extra quotes ₱150`, '1 user', 'Proposal links, drawings, permits, after-sales'],
     cta: 'Start free, then Solo',
     featured: true,
   },

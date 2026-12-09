@@ -23,6 +23,7 @@ import {
   type Product,
 } from '../cloud/billing';
 import { MANUAL_PAYMENT, manualAccounts, paymentReference, PLAN_PAYMENTS } from '../plan-payments';
+import { SOLO_QUOTES_PER_MONTH } from '../plan-limits';
 
 export function BillingScreen({ db, companyId, isOwner, returned }: { db: SupabaseClient; companyId: string; isOwner: boolean; returned: 'paid' | 'cancelled' | null }) {
   const [status, setStatus] = useState<BillingStatus | null>(null);
@@ -159,7 +160,7 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
       <section className="card">
         <h2>Plans</h2>
         <p className="small">
-          Unlimited designs, your company name on every quote, and the supplier price lists. Solo includes 30 quotes a month (extra quotes ₱150 each);
+          Unlimited designs, your company name on every quote, and the supplier price lists. Solo includes {SOLO_QUOTES_PER_MONTH} quotes a month (extra quotes ₱150 each);
           Team has no monthly quote limit. Prices include VAT.
         </p>
         <div className="billing-grid">
