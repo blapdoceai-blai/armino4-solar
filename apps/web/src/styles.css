@@ -11,6 +11,7 @@
     --bg: #111418; --card: #1a1f25; --text: #f4f6f8; --muted: #c9d0da; --line: #3a434e;
     --accent: #4c9be8; --accent-ink: #0b1220; --pass: #4cc26b; --warn: #f0a83a; --fail: #ff6b6b;
     --pass-bg: #15291c; --warn-bg: #2e2412; --fail-bg: #331617;
+    --banner-text: #ffffff;
     color-scheme: dark;
   }
 }
@@ -19,6 +20,7 @@
     --bg: #111418; --card: #1a1f25; --text: #f4f6f8; --muted: #c9d0da; --line: #3a434e;
     --accent: #4c9be8; --accent-ink: #0b1220; --pass: #4cc26b; --warn: #f0a83a; --fail: #ff6b6b;
     --pass-bg: #15291c; --warn-bg: #2e2412; --fail-bg: #331617;
+    --banner-text: #ffffff;
     color-scheme: dark;
   }
 }
@@ -75,6 +77,13 @@ dd { margin: 0; }
 .pill.warn, .banner.warn, .note.warn { background: var(--warn-bg); color: var(--warn); }
 .pill.fail, .banner.fail { background: var(--fail-bg); color: var(--fail); }
 .banner { padding: 12px 14px; border-radius: 8px; font-weight: 500; }
+/* Dark theme: banner text is white for contrast (Billy, 9 Dec 2026: red on dark red was hard to read); the
+   status colour stays on the left edge. Light theme keeps coloured text. */
+.banner.pass { color: var(--banner-text, var(--pass)); border-left: 4px solid var(--pass); }
+.banner.warn { color: var(--banner-text, var(--warn)); border-left: 4px solid var(--warn); }
+.banner.fail { color: var(--banner-text, var(--fail)); border-left: 4px solid var(--fail); }
+.price-from-file { display: grid; gap: 10px; margin-top: 10px; }
+.held-reason { white-space: normal; overflow-wrap: anywhere; }
 .note { padding: 6px 10px; border-radius: 6px; font-size: 13px; }
 .note-action { margin-top: 6px; }
 .checks { list-style: none; margin: 0; padding: 0; }

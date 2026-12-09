@@ -218,6 +218,10 @@ export const IdentifySchema = z.object({
   sheet_product: z
     .enum(['panel', 'inverter', 'battery', 'other'])
     .describe('What the sheet is mainly for: a solar panel, a solar inverter (grid-tie or hybrid), a battery for a solar inverter, or other (not a datasheet, or another kind of product). A sheet with several kinds: the main one; each model says its own kind'),
+  is_price_list: z
+    .boolean()
+    .describe('True if the file is a supplier or distributor price list or price quotation (product lines with peso prices, often many brands) rather than a technical datasheet'),
+  price_list_supplier: z.string().describe('For a price list: the supplier or distributor company name as printed. Empty otherwise or if not printed'),
   brand: z.string().describe('The manufacturer brand as printed (e.g. "Deye", "JA Solar"). Empty if not printed'),
   models: z
     .array(

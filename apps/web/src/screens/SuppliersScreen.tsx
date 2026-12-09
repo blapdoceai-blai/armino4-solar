@@ -1,7 +1,7 @@
 import { SupplierAreaEditor } from '../SupplierAreaEditor';
 import { publicOrigin } from '../cloud/public-url';
 import { Fragment, useCallback, useEffect, useState } from 'react';
-import { PriceListUpload } from '../supplier/PriceListUpload';
+import { TeamPriceListUpload } from '../supplier/TeamPriceListUpload';
 import { DatasheetReviewList } from './DatasheetReview';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Profile } from '../cloud/api';
@@ -20,15 +20,11 @@ import {
   isPlatformAdmin,
   listSupplierInvites,
   revokeSupplierInvite,
-  supplierCatalog,
   supplierFileUrl,
   supplierInviteMessage,
   supplierLink,
-  teamSupplierPrices,
-  type CatalogEntry,
   type AdminSupplier,
   type InstallerSupplier,
-  type MyPrice,
   type PendingProduct,
   type SupplierInvite,
 } from '../cloud/suppliers';
@@ -285,40 +281,6 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
         </div>
       )}
     </section>
-  );
-}
-
-/** ARMINO4 team: upload a typed-in supplier's price list (same read and review as a supplier's own upload). */
-function TeamPriceListUpload({ db, supplier, onSaved }: { db: SupabaseClient; supplier: InstallerSupplier; onSaved: () => Promise<void> }) {
-  const [catalog, setCatalog] = useState<CatalogEntry[] | null>(null);
-  const [prices, setPrices] = useState<Map<string, MyPrice>>(new Map());
-  const [err, setErr] = useState<string | null>(null);
-  const reload = useCallback(async () => {
-    try {
-      const [c, p] = await Promise.all([supplierCatalog(db), teamSupplierPrices(db, supplier.id)]);
-      setCatalog(c);
-      setPrices(new Map(p.map((x) => [x.itemId, x])));
-    } catch (e) {
-      setErr((e as Error).message);
-    }
-  }, [db, supplier.id]);
-  useEffect(() => {
-    void reload();
-  }, [reload]);
-  if (err) return <div className="banner fail small">{/migration|team_supplier_prices/i.test(err) ? 'Paste migration 61 in the SQL Editor first.' : err}</div>;
-  if (!catalog) return <p className="muted small">Loading…</p>;
-  return (
-    <PriceListUpload
-      db={db}
-      team
-      supplier={supplier}
-      catalog={catalog}
-      prices={prices}
-      reload={async () => {
-        await reload();
-        await onSaved();
-      }}
-    />
   );
 }
 

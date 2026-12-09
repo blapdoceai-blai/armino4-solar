@@ -192,6 +192,12 @@ async function intake(db: Db, body: { datasheet_path?: unknown; supplier_id?: un
   const x = read.parsed;
   const d = intakeDecision(x);
   const tokens = { inTok: read.inputTokens, outTok: read.outputTokens };
+  if (d.hold && d.priceList) {
+    // A price list, not a datasheet: held with the supplier's name as its "brand"; the app offers to read its prices.
+    const { error } = await save('held', { type: 'other', brand: d.priceList.supplier, models: [], types: [], reason: d.reason, ...tokens });
+    if (error) return json({ error: error.message }, 400);
+    return json({ intake: { status: 'held', reason: d.reason, type: 'other', brand: d.priceList.supplier, models: [], products: [], price_list: true, supplier_name: d.priceList.supplier, path } });
+  }
   if (d.hold) {
     const { error } = await save('held', { type: x.sheet_product, brand: x.brand, models: x.models.slice(0, 40).map((m) => m.code), types: x.models.slice(0, 40).map((m) => m.product), reason: d.reason, ...tokens });
     if (error) return json({ error: error.message }, 400);

@@ -27,6 +27,7 @@ import {
   retryIntake,
   heldIntakes,
   dismissIntake,
+  isPriceListHold,
   type HeldIntake,
   type IntakeResult,
   type ReviewItem,
@@ -34,6 +35,11 @@ import {
 } from '../cloud/datasheets';
 import { SameDatasheetError, adminSuppliers, supplierFileUrl, type DuplicateProduct } from '../cloud/suppliers';
 import { SameFileNotice } from './DuplicateNotice';
+import { PRICE_LIST_ACCEPT } from '../cloud/priceListUpload';
+import { PriceListFromFile, type TeamSupplierOption } from '../supplier/TeamPriceListUpload';
+
+/** Excel or CSV: always a price list, never a datasheet. */
+const SPREADSHEET = /\.(xlsx|xlsm|csv)$/i;
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
 
@@ -159,9 +165,11 @@ export function DatasheetReviewList({
   useEffect(() => setOpen(openId ?? null), [openId]);
   // The team picks which supplier a product comes from.
   const [suppliers, setSuppliers] = useState<SupplierOption[]>([]);
+  const [suppliersKey, setSuppliersKey] = useState(0);
+  const suppliersChanged = useCallback(() => setSuppliersKey((k) => k + 1), []);
   useEffect(() => {
-    if (team) void adminSuppliers(db).then((rows) => setSuppliers(rows.map((x) => ({ id: x.id, name: x.name }))), () => setSuppliers([]));
-  }, [db, team]);
+    if (team) void adminSuppliers(db).then((rows) => setSuppliers(rows.map((x) => ({ id: x.id, name: x.name, registered: !!x.registeredAt }))), () => setSuppliers([]));
+  }, [db, team, suppliersKey]);
 
   // A series datasheet split into one product per model (migration 54): read each from its own column.
   const [series, setSeries] = useState<{ ok: boolean; text: string } | null>(null);
@@ -206,9 +214,9 @@ export function DatasheetReviewList({
       {err && <div className="banner fail">{err}</div>}
       {series && <div className={`banner ${series.ok ? 'pass' : 'fail'} small`}>{series.text}</div>}
       {team && !current && (
-        <TeamAddProduct db={db} suppliers={suppliers} onSeries={runSeries} onHeld={() => setHeldKey((k) => k + 1)} />
+        <TeamAddProduct db={db} suppliers={suppliers} onSeries={runSeries} onHeld={() => setHeldKey((k) => k + 1)} onSuppliersChanged={suppliersChanged} />
       )}
-      {(team || supplierId) && !current && <HeldDatasheets db={db} refreshKey={heldKey} onSeries={runSeries} />}
+      {(team || supplierId) && !current && <HeldDatasheets db={db} refreshKey={heldKey} onSeries={runSeries} teamSuppliers={team ? suppliers : undefined} onSuppliersChanged={suppliersChanged} />}
       {team && !current && items && items.some((x) => x.specsReview === 'unverified') && (
         <div className="row small">
           <button className="ghost small" disabled={autoBusy} onClick={() => void runAutoCheck()}>
@@ -637,11 +645,17 @@ function SpecReview({
 interface SupplierOption {
   id: string;
   name: string;
+  /** Has its own account (keeps its own price list). */
+  registered?: boolean;
 }
+
+const teamOptions = (xs: SupplierOption[]): TeamSupplierOption[] => xs.map((x) => ({ id: x.id, name: x.name, registered: !!x.registered }));
 
 /** What happened to a datasheet sent on its own, in one line. */
 export function intakeText(r: IntakeResult): string {
   if (r.status === 'added') return seriesSummary(r.products);
+  if (r.priceList)
+    return `This is a price list${r.supplierName ? ` from ${r.supplierName}` : ''}, not a datasheet, so no product was added. Upload it under “Upload your price list” on the Price list tab: every priced line is read there and matched to the products in the list.`;
   if (r.status === 'held') return `Held for a person to look at, nothing added: ${r.reason ?? 'the reader was not sure what this sheet is.'}`;
   return `The datasheet could not be read, nothing added: ${r.reason ?? 'unknown error'}`;
 }
@@ -655,11 +669,13 @@ function TeamAddProduct({
   suppliers,
   onSeries,
   onHeld,
+  onSuppliersChanged,
 }: {
   db: SupabaseClient;
   suppliers: SupplierOption[];
   onSeries: (series: SeriesModel[]) => Promise<void>;
   onHeld: () => void;
+  onSuppliersChanged: () => void;
 }) {
   const [supplier, setSupplier] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -667,9 +683,18 @@ function TeamAddProduct({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [sameFile, setSameFile] = useState<DuplicateProduct[] | null>(null);
+  // A price list put in here: read its prices instead (9 Dec 2026).
+  const [priceList, setPriceList] = useState<{ file: File; supplierName: string } | null>(null);
 
   const add = async (allowSameFile: boolean) => {
     if (!file) return;
+    if (SPREADSHEET.test(file.name)) {
+      // Excel or CSV is never a datasheet: straight to the price list read.
+      setPriceList({ file, supplierName: suppliers.find((x) => x.id === supplier)?.name ?? '' });
+      setFile(null);
+      setFileKey((k) => k + 1);
+      return;
+    }
     setBusy(true);
     setMsg(null);
     setSameFile(null);
@@ -678,6 +703,12 @@ function TeamAddProduct({
       const r = await intakeDatasheet(db, TEAM_FOLDER, file, { supplierId: supplier || null }, allowSameFile);
       setFile(null);
       setFileKey((k) => k + 1);
+      if (r.priceList) {
+        setMsg(null);
+        setPriceList({ file, supplierName: r.supplierName || (suppliers.find((x) => x.id === supplier)?.name ?? '') });
+        onHeld();
+        return;
+      }
       setMsg({ ok: r.status === 'added', text: intakeText(r) });
       if (r.status === 'added') void onSeries(r.products);
       else onHeld();
@@ -712,24 +743,36 @@ function TeamAddProduct({
           </select>
         </label>
         <label>
-          Datasheet (PDF or photo, up to 10 MB)
+          Datasheet (PDF or photo, up to 10 MB). A supplier's price list works too.
           <input
             key={fileKey}
             type="file"
-            accept="application/pdf,image/png,image/jpeg"
+            accept={`application/pdf,image/png,image/jpeg,${PRICE_LIST_ACCEPT}`}
             onChange={(e) => {
               setFile(e.target.files?.[0] ?? null);
               setSameFile(null);
               setMsg(null);
+              setPriceList(null);
             }}
           />
         </label>
       </div>
       {sameFile && <SameFileNotice products={sameFile} busy={busy} label="Read it anyway" onAddAnyway={() => void add(true)} />}
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
-      <button className="primary" disabled={busy || !file} onClick={() => void add(false)}>
-        {busy ? 'Reading the datasheet…' : 'Upload and read'}
-      </button>
+      {priceList ? (
+        <PriceListFromFile
+          db={db}
+          suppliers={teamOptions(suppliers)}
+          supplierName={priceList.supplierName}
+          file={priceList.file}
+          onClose={() => setPriceList(null)}
+          onSuppliersChanged={onSuppliersChanged}
+        />
+      ) : (
+        <button className="primary" disabled={busy || !file} onClick={() => void add(false)}>
+          {busy ? 'Reading the file…' : 'Upload and read'}
+        </button>
+      )}
     </details>
   );
 }
@@ -741,12 +784,18 @@ export function HeldDatasheets({
   db,
   refreshKey,
   onSeries,
+  teamSuppliers,
+  onSuppliersChanged,
 }: {
   db: SupabaseClient;
   refreshKey?: number;
   onSeries: (series: SeriesModel[]) => Promise<void>;
+  /** ARMINO4 team: suppliers to read a held price list for. Suppliers upload their own on the Price list tab. */
+  teamSuppliers?: SupplierOption[];
+  onSuppliersChanged?: () => void;
 }) {
   const [rows, setRows] = useState<HeldIntake[]>([]);
+  const [pricesFor, setPricesFor] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const load = useCallback(async () => {
@@ -795,8 +844,9 @@ export function HeldDatasheets({
   return (
     <div className="held-sheets">
       <h3>Datasheets on hold ({rows.length})</h3>
-      <p className="muted small">
+      <p className="small">
         The reader could not tell what these are for, so nothing was added. Open the file to see why. If it is the wrong file, remove it and upload the right one.
+        {teamSuppliers ? ' A price list can be read for its prices with “Read its prices”.' : ' A price list goes on your Price list tab instead.'}
       </p>
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
       <div className="table-wrap">
@@ -816,19 +866,39 @@ export function HeldDatasheets({
                     {h.datasheetPath.replace(/^[^/]*\/\d+-/, '')}
                   </button>
                   {h.supplierName && <div className="muted">{h.supplierName}</div>}
-                  {h.sheetProduct && (
-                    <div className="muted">
+                  {isPriceListHold(h) ? (
+                    <div>Looks like: a price list{h.brand ? ` from ${h.brand}` : ''}</div>
+                  ) : h.sheetProduct && (
+                    <div>
                       Looks like: {SHEET_NAMES[h.sheetProduct] ?? h.sheetProduct}
                       {h.brand ? `, ${h.brand}` : ''}
                       {h.models.length ? ` (${h.models.slice(0, 6).join(', ')}${h.models.length > 6 ? '…' : ''})` : ''}
                     </div>
                   )}
                 </td>
-                <td className="small">{h.reason}</td>
+                <td className="small held-reason">
+                  {h.reason}
+                  {pricesFor === h.id && teamSuppliers && (
+                    <PriceListFromFile
+                      db={db}
+                      suppliers={teamOptions(teamSuppliers)}
+                      supplierName={h.brand || h.supplierName || ''}
+                      path={h.datasheetPath}
+                      onClose={() => setPricesFor(null)}
+                      onSuppliersChanged={onSuppliersChanged}
+                    />
+                  )}
+                </td>
                 <td className="row">
-                  <button className="small" disabled={!!busy} onClick={() => void retry(h)}>
-                    {busy === h.id ? 'Reading…' : 'Read again'}
-                  </button>
+                  {teamSuppliers && isPriceListHold(h) ? (
+                    <button className="small" disabled={!!busy} onClick={() => setPricesFor(pricesFor === h.id ? null : h.id)}>
+                      {pricesFor === h.id ? 'Hide' : 'Read its prices'}
+                    </button>
+                  ) : (
+                    <button className="small" disabled={!!busy} onClick={() => void retry(h)}>
+                      {busy === h.id ? 'Reading…' : 'Read again'}
+                    </button>
+                  )}
                   <button className="link danger" disabled={!!busy} onClick={() => void remove(h)}>
                     Remove
                   </button>

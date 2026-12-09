@@ -557,6 +557,10 @@ function AddProduct({
     const r = await intakeDatasheet(db, supplier.id, file, { note }, allowSameFile);
     reset();
     const head = intakeText(r);
+    if (r.priceList) {
+      setMsg({ ok: false, text: head });
+      return;
+    }
     if (r.status !== 'added') {
       setMsg({ ok: false, text: `${head} It is listed under My products, where you can read it again or remove it and upload the right file.` });
       return;

@@ -309,7 +309,17 @@ export interface IntakeResult {
   models: string[];
   /** One per model: created, read (listed, not checked), kept (checked values kept), other (someone else's). */
   products: SeriesModel[];
+  /** The file is a supplier price list, not a datasheet: offer to read its prices instead. */
+  priceList: boolean;
+  /** The supplier printed on the price list ('' if none). */
+  supplierName: string;
+  /** Where the file is in supplier-files. */
+  path: string | null;
 }
+
+/** A held file the reader says is a price list (also older holds whose reason says so). */
+export const isPriceListHold = (h: { reason: string | null; sheetProduct?: string | null }) =>
+  /\bprice ?list\b/i.test(h.reason ?? '') && (h.sheetProduct ?? 'other') === 'other';
 
 /**
  * Only the file: uploads the datasheet and lets the reader work out the kind of product, the brand and every
@@ -345,6 +355,9 @@ async function sendIntake(db: SupabaseClient, path: string, opts: { supplierId?:
       brand: (i.brand as string) ?? null,
       models: Array.isArray(i.models) ? (i.models as string[]) : [],
       products: Array.isArray(i.products) ? (i.products as SeriesModel[]) : [],
+      priceList: i.price_list === true || (i.status === 'held' && isPriceListHold({ reason: (i.reason as string) ?? null, sheetProduct: (i.type as string) ?? null })),
+      supplierName: typeof i.supplier_name === 'string' ? i.supplier_name : '',
+      path,
     };
   }
   // Nothing was recorded: the upload is not kept.

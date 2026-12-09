@@ -4,7 +4,7 @@
  * With `team`, the ARMINO4 team uploads a typed-in supplier's list from the installer Suppliers tab (migration 61):
  * same read and review, saved as that supplier's shared prices.
  */
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import {
   CATALOG_TYPES,
@@ -41,6 +41,7 @@ export function PriceListUpload({
   prices,
   reload,
   onAddDatasheet,
+  initialFile,
 }: {
   db: SupabaseClient;
   supplier: Pick<MySupplier, 'id' | 'name'>;
@@ -52,6 +53,8 @@ export function PriceListUpload({
   reload: () => Promise<void>;
   /** Opens "Add a product" for a panel, inverter or battery that isn't listed. */
   onAddDatasheet?: () => void;
+  /** A file already chosen elsewhere (a price list dropped into the datasheet upload): read it at once. */
+  initialFile?: File;
 }) {
   const [busy, setBusy] = useState<string | null>(null);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
@@ -107,9 +110,22 @@ export function PriceListUpload({
     }
   };
 
+  const started = useRef<File | null>(null);
+  useEffect(() => {
+    if (initialFile && started.current !== initialFile) {
+      started.current = initialFile;
+      void upload(initialFile);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialFile]);
+
   const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
-  const needVat = rows.some((r) => r.save && r.vat === '');
-  const toSave = rows.filter((r) => r.save && r.itemId);
+  // A price list dropped into the datasheet upload: panels, inverters and batteries first, the rest on request.
+  const [showOthers, setShowOthers] = useState(!initialFile);
+  const shown = (r: Row) => showOthers || MAJOR.includes(r.line.category);
+  const otherCount = rows.filter((r) => !MAJOR.includes(r.line.category)).length;
+  const toSave = rows.filter((r) => r.save && r.itemId && shown(r));
+  const needVat = rows.some((r) => r.save && shown(r) && r.vat === '');
 
   const addProduct = async (i: number) => {
     const r = rows[i]!;
@@ -238,6 +254,12 @@ export function PriceListUpload({
               </label>
             )}
           </div>
+          {otherCount > 0 && (
+            <label className="small row">
+              <input type="checkbox" checked={showOthers} onChange={(e) => setShowOthers(e.target.checked)} />
+              Also show the {otherCount} other lines (mounting, cables, breakers and the rest)
+            </label>
+          )}
           <div className="table-wrap">
             <table className="bom supplier-prices">
               <thead>
@@ -252,6 +274,7 @@ export function PriceListUpload({
               </thead>
               <tbody>
                 {rows.map((r, i) => {
+                  if (!shown(r)) return null;
                   const old = r.itemId ? prices.get(r.itemId) : undefined;
                   const options = byType.get(r.line.category) ?? [];
                   const major = MAJOR.includes(r.line.category);
