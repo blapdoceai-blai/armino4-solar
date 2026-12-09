@@ -43,3 +43,16 @@ fill(b, 6, {"Brand": "Dyness", "Model code": "PowerBrick SC", "Nominal voltage (
 out = ROOT / "apps/web/test/fixtures/supplier-form-filled.xlsx"
 wb.save(out)
 print(f"Saved {out}")
+
+# Short form (Billy, 9 Dec 2026): the same rows with every datasheet column taken out; values come from datasheets.
+import json
+spec = json.loads((ROOT / "apps/web/src/cloud/supplier-form.json").read_text())
+keep = {"Brand", "Model code"} | {c["label"] for c in spec["priceColumns"]}
+for ws in (wb["Panels"], wb["Inverters"], wb["Batteries"]):
+    hdr = next(r for r in ws.iter_rows() if any(str(c.value or "").rstrip(" *") == "Brand" for c in r))
+    drop = [c.column for c in hdr if c.value and str(c.value) != "No." and not any(str(c.value).rstrip(" *").startswith(k) for k in keep)]
+    for col in sorted(drop, reverse=True):
+        ws.delete_cols(col)
+out = ROOT / "apps/web/test/fixtures/supplier-form-short.xlsx"
+wb.save(out)
+print(f"Saved {out}")

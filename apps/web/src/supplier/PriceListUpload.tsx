@@ -21,6 +21,14 @@ import {
 } from '../cloud/suppliers';
 import { PRICE_LIST_ACCEPT, priceListFolder, readPriceListFile, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
 import { addProductFromForm, blockingProblems } from '../cloud/supplierForm';
+import { TEAM_FOLDER, intakeDatasheet, readSeries } from '../cloud/datasheets';
+
+/** Model code without brand, spaces or punctuation, to find the price line's model among a datasheet's models. */
+const codeKey = (brand: string, model: string) => {
+  const b = brand.toLowerCase().replace(/[^a-z0-9]/g, '');
+  const k = model.toLowerCase().replace(/[^a-z0-9]/g, '');
+  return b && k.startsWith(b) && k.length > b.length ? k.slice(b.length) : k;
+};
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MAJOR: CatalogType[] = ['panel', 'inverter', 'battery'];
@@ -154,6 +162,47 @@ export function PriceListUpload({
       await reload();
       set(i, { itemId: id, save: true });
       setMsg({ ok: true, text: `${r.line.brand} ${r.line.model} added with the form's values. The ARMINO4 team checks them against the datasheet before designs rely on them.` });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  /**
+   * A panel, inverter or battery on the list that isn't in the app (a short price form, or any price list): its
+   * datasheet is read automatically, the same as "Add products from a datasheet", and the price line is linked
+   * to the new product. Values stay "not checked" until the ARMINO4 team checks them.
+   */
+  const addFromDatasheet = async (i: number, file: File) => {
+    const r = rows[i]!;
+    setBusy(`add${i}`);
+    setMsg({ ok: true, text: `Reading the datasheet for ${r.line.brand} ${r.line.model}… (about a minute)` });
+    try {
+      const res = await intakeDatasheet(db, team ? TEAM_FOLDER : supplier.id, file, {
+        supplierId: team ? supplier.id : null,
+        note: `From the price list: ${r.line.text}`.slice(0, 300),
+      });
+      if (res.status !== 'added' || !res.products.length) {
+        setMsg({
+          ok: false,
+          text: res.priceList
+            ? 'That file is a price list, not a datasheet. Attach the product datasheet.'
+            : `The datasheet was not added: ${res.reason ?? 'the reader was not sure what it is.'} Check it is the right file.`,
+        });
+        return;
+      }
+      const want = codeKey(r.line.brand, r.line.model);
+      const hit = res.products.find((p) => codeKey(r.line.brand, p.model) === want) ?? (res.products.length === 1 ? res.products[0]! : null);
+      await readSeries(db, res.products);
+      await reload();
+      if (hit) set(i, { itemId: hit.id, save: true });
+      setMsg({
+        ok: !!hit,
+        text: hit
+          ? `${hit.model} added from its datasheet and linked to this price. Its values show "not checked" until the ARMINO4 team checks them.`
+          : `The datasheet added ${res.products.map((p) => p.model).join(', ')}, but none is exactly ${r.line.model}: pick the right one in the Product column.`,
+      });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
     } finally {
@@ -313,8 +362,16 @@ export function PriceListUpload({
                         </select>
                         {!r.itemId &&
                           (major && r.line.form ? (
-                            blockingProblems(r.line.form).length ? (
-                              <div className="danger">Fix the values in red in the form, then upload it again.</div>
+                            r.line.form.shortForm || blockingProblems(r.line.form).length ? (
+                              <label className="small">
+                                {busy === `add${i}` ? 'Reading the datasheet…' : 'Not in the app yet: attach its datasheet (PDF or photo) and its values are read from it'}
+                                <input
+                                  type="file"
+                                  accept="application/pdf,image/png,image/jpeg"
+                                  disabled={!!busy}
+                                  onChange={(e) => e.target.files?.[0] && void addFromDatasheet(i, e.target.files[0])}
+                                />
+                              </label>
                             ) : (
                               <label className="small">
                                 {busy === `add${i}` ? 'Adding…' : "Add with the form's values: attach its datasheet (PDF or photo)"}
@@ -327,16 +384,15 @@ export function PriceListUpload({
                               </label>
                             )
                           ) : major ? (
-                            <div>
-                              {onAddDatasheet ? (
-                                <button className="link" onClick={onAddDatasheet}>
-                                  Add its datasheet
-                                </button>
-                              ) : (
-                                <span>Add its datasheet under “Datasheet specs to check”, then upload the list again.</span>
-                              )}{' '}
-                              <span className="muted">(panels, inverters and batteries need it for the safety checks)</span>
-                            </div>
+                            <label className="small">
+                              {busy === `add${i}` ? 'Reading the datasheet…' : 'Not in the app yet: attach its datasheet (PDF or photo) and it is read and added'}
+                              <input
+                                type="file"
+                                accept="application/pdf,image/png,image/jpeg"
+                                disabled={!!busy}
+                                onChange={(e) => e.target.files?.[0] && void addFromDatasheet(i, e.target.files[0])}
+                              />
+                            </label>
                           ) : team ? (
                             <div className="muted">Pick the product above, or leave it out.</div>
                           ) : (

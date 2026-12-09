@@ -83,4 +83,14 @@ describe('supplier price form', () => {
     expect(formDate('12/8/2026')).toBe('2026-12-08');
     expect(formDate('soon')).toBeNull();
   });
+
+  it('a short form (datasheet columns taken out) still gives prices; new models come from their datasheets', async () => {
+    const r = parseSupplierForm(await xlsxSheets(file('./fixtures/supplier-form-short.xlsx')));
+    expect(r.lines.map((l) => `${l.category} ${l.brand} ${l.model} ${l.price}`)).toContain('battery Dyness PowerBrick SC 111000');
+    expect(r.lines.every((l) => l.shortForm && l.price > 0)).toBe(true);
+    // No complaints about blank datasheet values: those come from the datasheet.
+    expect(r.lines.flatMap((l) => l.problems).every((p) => ['price', 'vat', 'phWarranty'].includes(p.field))).toBe(true);
+    expect(r.notes.some((n) => n.includes('not found'))).toBe(false);
+    expect(r.notes.some((n) => n.includes('no datasheet columns'))).toBe(true);
+  });
 });
