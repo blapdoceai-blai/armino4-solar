@@ -1,13 +1,15 @@
 /**
  * Next-step guide for one client (Billy, 10 Dec 2026: "after Add this bill, what's next? We need to guide the new user").
+ * It ends at the purchasing list (Billy, 10 Dec 2026): making the quote is the installer's final decision after
+ * everything is reviewed and accepted, so the guide never pushes anyone into it.
  * The company setup has its own guide (Get started tab, onboarding.ts); this one walks a client's design from
  * bill to proposal link. Every "done" comes from the client's own data, except two things the app can't see
  * in the database (looked at Sizing, looked at the checks), which are kept on this device.
  */
 
-export type ClientStepId = 'usage' | 'roof' | 'save' | 'option' | 'checks' | 'list' | 'quote' | 'send';
+export type ClientStepId = 'usage' | 'roof' | 'save' | 'option' | 'checks' | 'list';
 /** The page a step's button opens (a subset of App's tabs). */
-export type StepTab = 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'billing';
+export type StepTab = 'setup' | 'sizing' | 'checks' | 'bom' | 'billing';
 
 export interface ClientFacts {
   /** Bills added, appliance list made or monthly kWh typed. */
@@ -25,10 +27,6 @@ export interface ClientFacts {
   listOpen: boolean;
   /** No quotes left on the plan and this client's list was never opened. */
   quotesSpent: boolean;
-  /** A quote PDF was made (not a draft). */
-  quoteMade: boolean;
-  /** A proposal link was made and not withdrawn. */
-  linkSent: boolean;
 }
 
 /** Kept on this device per client: what the app can't tell from the database. */
@@ -52,8 +50,7 @@ export interface ClientStep {
 }
 
 export function clientSteps(f: ClientFacts, seen: ClientSeen): ClientStep[] {
-  const quoted = f.quoteMade || f.linkSent;
-  const optionDone = !!seen.option || !!seen.checks || f.listOpen || quoted;
+  const optionDone = !!seen.option || !!seen.checks || f.listOpen;
   return [
     {
       id: 'usage',
@@ -91,7 +88,7 @@ export function clientSteps(f: ClientFacts, seen: ClientSeen): ClientStep[] {
       id: 'checks',
       title: 'Check safety',
       hint: 'Every check must be green or reviewed before you quote: string voltage, inverter limits and battery fit.',
-      done: !f.blocked && (!!seen.checks || f.listOpen || quoted),
+      done: !f.blocked && (!!seen.checks || f.listOpen),
       stuck: f.blocked ? `${f.selectedOption} has red checks. Open them to see why, or pick another option.` : undefined,
       action: { kind: 'go', tab: 'checks' },
       button: f.blocked ? 'See the red checks' : 'Open the safety checks',
@@ -104,22 +101,6 @@ export function clientSteps(f: ClientFacts, seen: ClientSeen): ClientStep[] {
       stuck: f.quotesSpent && !f.listOpen ? 'No quotes left. Choose a plan or buy a quote to price this client.' : undefined,
       action: f.quotesSpent && !f.listOpen ? { kind: 'go', tab: 'billing' } : { kind: 'go', tab: 'bom' },
       button: f.quotesSpent && !f.listOpen ? 'Plan & billing' : 'Open the purchasing list',
-    },
-    {
-      id: 'quote',
-      title: 'Make the quote',
-      hint: 'Check the labour, permits and payment terms, then tap Make PDF quote for a PDF with your logo.',
-      done: quoted,
-      action: { kind: 'go', tab: 'quote', anchor: 'step-quote' },
-      button: 'Make the quote',
-    },
-    {
-      id: 'send',
-      title: 'Send the proposal link',
-      hint: 'Tap Make link and send it by Messenger, Viber or email: the client compares the options, signs and pays the deposit from their phone.',
-      done: f.linkSent,
-      action: { kind: 'go', tab: 'quote', anchor: 'step-send' },
-      button: 'Send the proposal link',
     },
   ];
 }

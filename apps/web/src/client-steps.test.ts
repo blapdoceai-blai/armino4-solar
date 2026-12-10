@@ -10,8 +10,6 @@ const fresh: ClientFacts = {
   selectedOption: 'Best',
   listOpen: false,
   quotesSpent: false,
-  quoteMade: false,
-  linkSent: false,
 };
 
 const next = (f: Partial<ClientFacts>, seen = {}) => nextStep(clientSteps({ ...fresh, ...f }, seen));
@@ -30,14 +28,13 @@ describe('client next-step guide', () => {
     expect(next({ hasUsage: true, hasSurfaces: true, everSaved: true })?.button).toBe('Save the changes');
   });
 
-  it('then option, checks, list, quote and link', () => {
+  it('then option, checks and the purchasing list, and stops there (the quote is the user\'s own final call)', () => {
     const base = { hasUsage: true, hasSurfaces: true, saved: true, everSaved: true };
     expect(next(base)?.id).toBe('option');
     expect(next(base, { option: true })?.id).toBe('checks');
     expect(next(base, { option: true, checks: true })?.id).toBe('list');
-    expect(next({ ...base, listOpen: true }, { option: true, checks: true })?.id).toBe('quote');
-    expect(next({ ...base, listOpen: true, quoteMade: true })?.id).toBe('send');
-    expect(next({ ...base, listOpen: true, quoteMade: true, linkSent: true })).toBeNull();
+    expect(next({ ...base, listOpen: true }, { option: true, checks: true })).toBeNull();
+    expect(clientSteps({ ...fresh, ...base }, {}).map((s) => s.id)).not.toContain('quote');
   });
 
   it('red checks stop the guide at the checks step with a plain reason', () => {
@@ -53,8 +50,8 @@ describe('client next-step guide', () => {
     expect(s?.action).toEqual({ kind: 'go', tab: 'billing' });
   });
 
-  it('a client quoted on another device counts the earlier steps as done', () => {
-    const steps = clientSteps({ ...fresh, hasUsage: true, hasSurfaces: true, saved: true, listOpen: true, quoteMade: true }, {});
-    expect(steps.filter((s) => s.done).map((s) => s.id)).toEqual(['usage', 'roof', 'save', 'option', 'checks', 'list', 'quote']);
+  it('an opened list counts the option and checks as done', () => {
+    const steps = clientSteps({ ...fresh, hasUsage: true, hasSurfaces: true, saved: true, listOpen: true }, {});
+    expect(steps.filter((s) => s.done).map((s) => s.id)).toEqual(['usage', 'roof', 'save', 'option', 'checks', 'list']);
   });
 });
