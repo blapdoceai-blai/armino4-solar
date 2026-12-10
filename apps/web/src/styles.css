@@ -186,7 +186,7 @@ td small.note { display: block; }
 .option-price.incomplete { color: var(--warn); font-size: 0.75em; font-weight: 500; }
 .line-price { margin-top: 2px; }
 .line-price.incomplete strong { color: var(--warn); font-weight: 500; }
-.price-switch { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; }
+.price-switch { display: flex; justify-content: flex-end; align-items: center; gap: 0.6rem; margin-bottom: -0.25rem; }
 @media print { .price-switch { display: none; } }
 tr.needs-price td { background: var(--warn-bg); }
 tr.needs-price input[data-price-item] { outline: 2px solid var(--warn); }
