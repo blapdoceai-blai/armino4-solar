@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { allowanceText, buyable, capResetText, manilaMonthStart, monthLeft, quotesLeft, trialBadge, trialDaysLeft, trialLeft, trialRestartsOn, type BillingStatus } from './billing';
+import { allowanceText, buyable, capResetText, manilaMonthStart, monthLeft, quotesLeft, trialBadge, trialDaysLeft, trialLeft, trialRestartsOn, trialClientsText, type BillingStatus } from './billing';
 
 const now = new Date('2026-12-06T04:00:00Z'); // 12 noon in Manila
 const trial = (over: Partial<BillingStatus> = {}): BillingStatus => ({
@@ -99,5 +99,18 @@ describe('free trial restarts 2 months after it ends (migration 81)', () => {
   it('never restarts a paid plan or when switched off', () => {
     expect(trialRestartsOn(trial({ plan: 'solo', trialRestartDays: 60 }))).toBeNull();
     expect(trialRestartsOn(trial({ trialRestartDays: 0 }))).toBeNull();
+  });
+});
+
+describe('free trial clients (migration 88)', () => {
+  it('counts clients while there is room', () => {
+    expect(trialClientsText({ limit: 3, added: 2, room: 1, trialQuotes: 3 })).toBe('Free trial: 2 of 3 clients added.');
+  });
+  it('names Solo, Team and the ₱250 quote when the 3 are used', () => {
+    const t = trialClientsText({ limit: 3, added: 3, room: 0, trialQuotes: 3 });
+    expect(t).toContain('includes 3 clients');
+    expect(t).toContain('Solo');
+    expect(t).toContain('Team');
+    expect(t).toContain('₱250');
   });
 });

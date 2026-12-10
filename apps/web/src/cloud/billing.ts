@@ -360,3 +360,24 @@ export function takeReturnFlag(loc: Location = window.location, hist: History = 
   hist.replaceState(null, '', `${loc.pathname}${rest ? `?${rest}` : ''}${loc.hash}`);
   return v;
 }
+
+/** Free-trial client allowance (migration 88): 3 clients, plus one per prepaid quote. Null on a paid plan or before migration 88. */
+export interface TrialClients {
+  limit: number;
+  added: number;
+  room: number;
+  trialQuotes: number;
+}
+
+export async function getTrialClients(db: SupabaseClient): Promise<TrialClients | null> {
+  const r = await db.rpc('my_trial_clients');
+  if (r.error || !r.data) return null;
+  const d = r.data as Record<string, unknown>;
+  return { limit: Number(d.limit ?? 0), added: Number(d.added ?? 0), room: Number(d.room ?? 0), trialQuotes: Number(d.trial_quotes ?? d.limit ?? 3) };
+}
+
+/** Line under "New client" on the free trial, e.g. "Free trial: 2 of 3 clients added." */
+export function trialClientsText(t: TrialClients): string {
+  if (t.room > 0) return `Free trial: ${Math.min(t.added, t.limit)} of ${t.limit} clients added.`;
+  return `Your free trial includes ${t.trialQuotes} clients, and you have added them. To add another client, choose Solo (₱1,990 a month) or Team (₱4,990 a month), or buy a quote (₱250), under Plan & billing.`;
+}

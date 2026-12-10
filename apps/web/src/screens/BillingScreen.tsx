@@ -128,8 +128,10 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
             </p>
             {status.plan === 'trial' && !active && (
               <More>
-                The free trial is {status.trialDays} days from sign-up, with {status.trialQuotes} client quotes and 1 user. When it ends, unused free quotes stop;
-                your clients, designs and opened purchasing lists stay, and prepaid quotes still work. To invite colleagues, choose Team.
+                The free trial is {status.trialDays} days from sign-up, for {status.trialQuotes} clients (one quote each) and 1 user, with 1 DRAFT quote PDF a
+                day. To add another client, choose Solo or Team, or buy a quote (₱250): each prepaid quote opens one more client and lifts the draft limit.
+                When the trial ends, unused free quotes stop; your clients, designs and opened purchasing lists stay, and prepaid quotes still work. To invite
+                colleagues, choose Team.
               </More>
             )}
             {status.monthCap != null && active && (

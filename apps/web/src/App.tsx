@@ -667,7 +667,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           {badge && (
             <button
               className={`ghost small trial-chip${badge.urgent ? ' urgent' : ''}`}
-              title="30-day free trial: 3 client quotes, 1 user. Open Plan & billing to choose a plan."
+              title="30-day free trial: 3 clients, 1 user, 1 draft quote a day. Open Plan & billing to choose a plan."
               onClick={() => setTab('billing')}
             >
               {badge.text}
@@ -741,7 +741,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {view === 'clients' && cloud && (
           <>
             {opening && <p className="muted">Opening…</p>}
-            <ClientsScreen db={cloud.db} currentId={p?.cloud?.clientId} open={open} canEdit={canEdit} />
+            <ClientsScreen db={cloud.db} currentId={p?.cloud?.clientId} open={open} canEdit={canEdit} goto={(t) => setTab(t)} />
           </>
         )}
         {view === 'payments' && cloud && armino4Team && <PaymentsScreen db={cloud.db} />}
