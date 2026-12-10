@@ -880,3 +880,21 @@ div.fold-head .fold-toggle { color: var(--heading, var(--accent)); font-weight: 
 .banner.warn div.fold-head .fold-toggle { color: var(--warn); }
 @media print { .fold-hint, .fold-toggle .more-arrow { display: none; } }
 .old-prices div.fold-head { margin: 0; } .old-prices .fold-toggle { min-height: 36px; padding: 2px 0; }
+
+/* Equipment monitor (ARMINO4 team, 10 Dec 2026): phone first, one card per item */
+.equipment-monitor .kpis { grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.equipment-monitor .eq-kpi { text-align: left; background: transparent; color: inherit; font: inherit; cursor: pointer; }
+.equipment-monitor .eq-kpi:hover { border-color: var(--accent); }
+.eq-filters { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.eq-filters input[type='search'] { grid-column: 1 / -1; }
+.eq-list { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 10px; }
+.eq-item { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 4px; }
+.eq-head { align-items: flex-start; gap: 8px; }
+.eq-head strong { overflow-wrap: anywhere; }
+.eq-facts { display: grid; grid-template-columns: max-content 1fr; gap: 2px 10px; margin: 6px 0 2px; }
+.eq-facts dt { color: var(--muted); font-size: 13px; }
+.eq-facts dd { margin: 0; overflow-wrap: anywhere; }
+.eq-needs { color: var(--warn); }
+.eq-upload { position: relative; align-self: flex-start; display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; margin-top: 4px; }
+.eq-upload.disabled { opacity: 0.6; cursor: default; }
+.eq-upload input[type='file'] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
