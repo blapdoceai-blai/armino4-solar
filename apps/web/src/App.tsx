@@ -28,6 +28,7 @@ import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { PaymentsScreen } from './screens/PaymentsScreen';
 import { InstallersScreen } from './screens/InstallersScreen';
+import { EquipmentScreen } from './screens/EquipmentScreen';
 import { touchLastSeen } from './cloud/installers';
 import { isTeam } from './cloud/feedback';
 import { SuppliersScreen } from './screens/SuppliersScreen';
@@ -45,9 +46,9 @@ import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type Loc
 import { NextStepBar } from './screens/NextStepBar';
 import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
 
-type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
+type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'equipment' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
-const PRICED_TABS = new Set<Tab>(['setup', 'sizing', 'bom', 'quote', 'suppliers', 'jobcost', 'sales']);
+const PRICED_TABS = new Set<Tab>(['setup', 'sizing', 'bom', 'quote', 'suppliers', 'jobcost', 'sales', 'equipment']);
 const TABS: { id: Tab; name: string }[] = [
   { id: 'start', name: 'Get started' },
   { id: 'clients', name: 'Clients' },
@@ -68,6 +69,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'billing', name: 'Plan & billing' },
   { id: 'payments', name: 'Payments' },
   { id: 'installers', name: 'Installers' },
+  { id: 'equipment', name: 'Equipment monitor' },
   { id: 'company', name: 'Company' },
 ];
 
@@ -78,7 +80,7 @@ const GROUPS: { title: string | null; ids: Tab[] }[] = [
   { title: 'Sell', ids: ['bom', 'quote'] },
   { title: 'Build', ids: ['permits', 'install', 'expenses', 'jobcost'] },
   { title: 'After the job', ids: ['aftersales'] },
-  { title: 'Business', ids: ['suppliers', 'billing', 'company', 'payments', 'installers'] },
+  { title: 'Business', ids: ['suppliers', 'billing', 'company', 'payments', 'installers', 'equipment'] },
 ];
 const ROLE_NAME: Record<string, string> = { owner: 'Owner', engineer: 'Engineer', sales: 'Sales', crew: 'Crew', client: 'Client' };
 const initials = (name: string) =>
@@ -442,7 +444,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       };
 
   const cloudOnly = (id: Tab) => id === 'survey' || id === 'permits' || id === 'install' || id === 'aftersales' || id === 'jobcost' || id === 'expenses';
-  const always = (id: Tab) => id === 'start' || id === 'clients' || id === 'company' || id === 'billing' || id === 'payments' || id === 'installers' || id === 'suppliers' || id === 'sales';
+  const always = (id: Tab) => id === 'start' || id === 'clients' || id === 'company' || id === 'billing' || id === 'payments' || id === 'installers' || id === 'equipment' || id === 'suppliers' || id === 'sales';
   // Sales dashboard: owners and sales only (the server refuses everyone else too).
   const canSeeSales = !!cloud && ['owner', 'sales'].includes(cloud.profile.role);
   const tabs = TABS.filter((t) => (cloud ? !cloudOnly(t.id) || !!p?.cloud : !always(t.id) && !cloudOnly(t.id)))
@@ -452,6 +454,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     .filter((t) => t.id !== 'payments' || armino4Team)
     // Installers: the ARMINO4 team only, counts per installer company (no client details).
     .filter((t) => t.id !== 'installers' || armino4Team)
+    // Equipment: the ARMINO4 team only (Billy, 10 Dec 2026), every shared panel/inverter/battery, hidden ones too.
+    .filter((t) => t.id !== 'equipment' || armino4Team)
     .filter((t) => t.id !== 'start' || tab === 'start' || showGuideTab(isOwner, steps, choices))
     // Job costing: costs and margins are internal (owner, engineer, sales); crew and clients never see it.
     .filter((t) => t.id !== 'jobcost' || canEdit)
@@ -742,6 +746,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         )}
         {view === 'payments' && cloud && armino4Team && <PaymentsScreen db={cloud.db} />}
         {view === 'installers' && cloud && armino4Team && <InstallersScreen db={cloud.db} />}
+        {view === 'equipment' && cloud && armino4Team && <EquipmentScreen db={cloud.db} />}
         {view === 'billing' && cloud && (
           <BillingScreen db={cloud.db} companyId={cloud.profile.companyId} isOwner={cloud.profile.role === 'owner'} returned={billingReturn} />
         )}
