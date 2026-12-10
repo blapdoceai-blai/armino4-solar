@@ -280,7 +280,7 @@ export function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: S
         <Num label="Markup on equipment" value={d.markup} onChange={(v) => setD({ ...d, markup: v })} unit="%" step={0.5} disabled={!isOwner} />
         <Num label="Contingency" value={d.contingency} onChange={(v) => setD({ ...d, contingency: v })} unit="%" step={0.5} disabled={!isOwner} />
         <Num label="Quote valid for" value={d.validity} onChange={(v) => setD({ ...d, validity: v })} unit="days" disabled={!isOwner} />
-        <Num label="Warn when a supplier price is older than" value={d.oldDays} onChange={(v) => setD({ ...d, oldDays: v })} unit="days" disabled={!isOwner} />
+        <Num label="Hide supplier prices older than" value={d.oldDays} onChange={(v) => setD({ ...d, oldDays: v })} unit="days" disabled={!isOwner} />
       </div>
       <div className="grid2">
         <Field

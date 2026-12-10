@@ -86,12 +86,16 @@ export function ensurePrices(db: SupabaseClient): Promise<number> {
       all<PriceRow>(db, 'latest_prices', `${PRICE_COLUMNS}, supplier_island, supplier_regions, supplier_nationwide`).catch(() =>
         all<PriceRow>(db, 'latest_prices', PRICE_COLUMNS),
       ),
-      // Hidden products (migration 83 no datasheet, 84 no price); before it the RPC is missing and nothing is hidden.
+      // Hidden products (migration 83 no datasheet, 84 no price, 87 only old prices); before 83 the RPC is missing and nothing is hidden.
       db.rpc('retired_catalog_keys').then((r) => (r.error ? [] : ((r.data ?? []) as unknown[]).filter((k): k is string => typeof k === 'string'))),
     ]);
     removeRetired(retired);
-    // Supplier products whose datasheets were read (migration 50) join the equipment lists.
-    addCatalogSpecs(items.map((i) => ({ type: i.type ?? '', engine_key: i.engine_key, specs: i.specs })));
+    // Supplier products whose datasheets were read (migration 50) join the equipment lists, except the hidden ones
+    // (migration 87: products whose every price is older than the company's limit are still readable, not shown).
+    const hidden = new Set(retired);
+    addCatalogSpecs(
+      items.filter((i) => !i.engine_key || !hidden.has(i.engine_key)).map((i) => ({ type: i.type ?? '', engine_key: i.engine_key, specs: i.specs })),
+    );
     baseItems = items;
     baseRows = prices;
     clientShown = null;
