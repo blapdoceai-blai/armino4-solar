@@ -879,3 +879,4 @@ input:disabled, select:disabled, textarea:disabled, input[readonly], textarea[re
 div.fold-head .fold-toggle { color: var(--heading, var(--accent)); font-weight: 600; }
 .banner.warn div.fold-head .fold-toggle { color: var(--warn); }
 @media print { .fold-hint, .fold-toggle .more-arrow { display: none; } }
+.old-prices div.fold-head { margin: 0; } .old-prices .fold-toggle { min-height: 36px; padding: 2px 0; }
