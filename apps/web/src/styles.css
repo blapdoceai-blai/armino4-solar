@@ -184,6 +184,8 @@ td small.note { display: block; }
 .option-price { white-space: nowrap; }
 .option-price-vat { font-size: 0.6em; font-weight: 500; color: var(--muted); }
 .option-price.incomplete { color: var(--warn); font-size: 0.75em; font-weight: 500; }
+.line-price { margin-top: 2px; }
+.line-price.incomplete strong { color: var(--warn); font-weight: 500; }
 tr.needs-price td { background: var(--warn-bg); }
 tr.needs-price input[data-price-item] { outline: 2px solid var(--warn); }
 .add-price { margin: 4px 0; }

@@ -213,11 +213,12 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 <dt>Panels</dt>
                 <dd>
                   {o.production.panels} × {panelLabel(o.panel)} = {num(o.production.kWp, 2)} kWp
+                  {showPrices && <LinePrice line={mainLine(v.bom.lines, 'panels', o.panel.id)} />}
                   <RunnerUps
                     items={tier.panelRunnerUps.map((x) => ({
                       id: x.panel.id,
                       text: panelLabel(x.panel),
-                      price: !showPrices ? '' : x.unitPricePhp != null ? `${peso(x.unitPricePhp)} each` : 'price TBD',
+                      price: !showPrices ? '' : x.unitPricePhp != null ? `${peso(x.unitPricePhp)} each` : 'no price',
                     }))}
                     use={(id) => pick({ panelId: id })}
                     note={`for ${o.label} only`}
@@ -239,6 +240,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 <dt>Inverter</dt>
                 <dd>
                   {o.inverter.model}
+                  {showPrices && <LinePrice line={mainLine(v.bom.lines, 'inverter', o.inverter.id)} />}
                   <RunnerUps
                     items={(o.inverterRunnerUps ?? []).map((x) => ({ id: x.id, text: x.model, price: showPrices ? priceText(x.id) : '' }))}
                     use={(id) => pick({ inverterId: id })}
@@ -250,8 +252,9 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 <dt>Battery</dt>
                 <dd>
                   {o.batteryCount} × {o.battery.model} = {num(o.batteryKwh, 1)} kWh{!o.batteryFillsOnAverageDay && o.batteryCount > 0 ? ' (won’t fill on an average day)' : ''}
+                  {showPrices && o.batteryCount > 0 && <LinePrice line={mainLine(v.bom.lines, 'battery', o.battery.id)} />}
                   <RunnerUps
-                    items={tier.batteryRunnerUps.map((x) => ({ id: x.id, text: x.model, price: showPrices ? priceText(x.id) : '' }))}
+                    items={tier.batteryRunnerUps.map((x) => ({ id: x.id, text: x.model, price: showPrices ? priceText(x.id, o.batteryCount > 1) : '' }))}
                     use={(id) => pick({ batteryId: id })}
                     note={`for ${o.label} only`}
                   />
@@ -415,10 +418,40 @@ function hasPicks(p: ProjectState, label?: OptionLabel): boolean {
   return xs.some((x) => !!(x && (x.panelId || x.batteryId || x.inverterId)));
 }
 
-const priceText = (id: string) => {
+const priceText = (id: string, each = false) => {
   const x = priceOf(id);
-  return x != null ? peso(x) : 'price TBD';
+  return x != null ? `${peso(x)}${each ? ' each' : ''}` : 'no price';
 };
+
+type PriceLine = { itemId: string; section: string; qty: number; unitPricePhp: number | null; supplier: string | null; priceDate?: string };
+
+/** The purchasing-list line for an option's panels, inverter or battery (the same price the quote uses). */
+export function mainLine<L extends PriceLine>(lines: L[], section: 'panels' | 'inverter' | 'battery', id: string): L | undefined {
+  const xs = lines.filter((l) => l.section === section && l.qty > 0);
+  return xs.find((l) => l.itemId === id) ?? xs[0];
+}
+
+/** "₱6,050 each = ₱102,850" (or "₱85,000" for one), or "no price" (Billy 2026-12-10). */
+export function linePriceText(line?: PriceLine): string {
+  if (!line || line.unitPricePhp == null) return 'no price';
+  if (line.qty === 1) return peso(line.unitPricePhp);
+  return `${peso(line.unitPricePhp)} each = ${peso(line.unitPricePhp * line.qty)}`;
+}
+
+const shortDate = (d: string) =>
+  new Date(`${d.slice(0, 10)}T00:00:00Z`).toLocaleDateString('en-PH', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+
+/** The ₱ amount after the panels, inverter or battery line on an option card, with supplier and price date. */
+function LinePrice({ line }: { line?: PriceLine }) {
+  const priced = line?.unitPricePhp != null;
+  const from = priced && (line!.supplier || line!.priceDate) ? [line!.supplier, line!.priceDate ? shortDate(line!.priceDate) : null].filter(Boolean).join(', ') : '';
+  return (
+    <div className={`line-price${priced ? '' : ' incomplete'}`}>
+      <strong>{linePriceText(line)}</strong>
+      {from && <span className="muted small"> · {from}</span>}
+    </div>
+  );
+}
 
 /**
  * The 2nd and 3rd recommendation under a line, by the same best-first rule (Billy 2026-12-01).
