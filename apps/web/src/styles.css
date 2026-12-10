@@ -2,6 +2,7 @@
   --bg: #f6f7f9; --card: #fff; --text: #0b0d10; --muted: #3b4250; --line: #d5dae1;
   --accent: #0a5fb4; --accent-ink: #fff; --pass: #146c2e; --warn: #8f5600; --fail: #b3261e;
   --pass-bg: #e8f5ec; --warn-bg: #fff4e0; --fail-bg: #fdecec;
+  --heading: #0a5fb4; --heading-line: #9cc3ea;
   color-scheme: light;
 }
 /* Dark colours: when the device is dark and the user didn't pick Light, or when the user picked Dark
@@ -11,6 +12,7 @@
     --bg: #111418; --card: #1a1f25; --text: #f4f6f8; --muted: #c9d0da; --line: #3a434e;
     --accent: #4c9be8; --accent-ink: #0b1220; --pass: #4cc26b; --warn: #f0a83a; --fail: #ff6b6b;
     --pass-bg: #15291c; --warn-bg: #2e2412; --fail-bg: #331617;
+    --heading: #7cc0ff; --heading-line: #2f5a85;
     color-scheme: dark;
   }
 }
@@ -19,6 +21,7 @@
     --bg: #111418; --card: #1a1f25; --text: #f4f6f8; --muted: #c9d0da; --line: #3a434e;
     --accent: #4c9be8; --accent-ink: #0b1220; --pass: #4cc26b; --warn: #f0a83a; --fail: #ff6b6b;
     --pass-bg: #15291c; --warn-bg: #2e2412; --fail-bg: #331617;
+    --heading: #7cc0ff; --heading-line: #2f5a85;
     color-scheme: dark;
   }
 }
@@ -839,3 +842,9 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .more-body { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; padding: 2px 0 6px; }
 .more-body p { margin: 4px 0; }
 @media print { .more-toggle { display: none; } }
+
+/* Section titles in their own colour (Billy, 2026-12-10): Client, Equipment, Assumptions, Step 1 ...
+   stand out from labels and values so each section is easy to find on a phone. Installer + supplier apps only. */
+.app h2, .app h3 { color: var(--heading); }
+.app .card h2 { padding-bottom: 6px; border-bottom: 2px solid var(--heading-line); margin-bottom: 12px; }
+@media print { .app h2, .app h3 { color: #000; } .app .card h2 { border-bottom-color: #999; } }
