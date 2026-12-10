@@ -146,7 +146,35 @@ export function retakePrompts(e: ScanExtraction | null | undefined): string[] {
 export const MAX_BILL_FILES = 4;
 
 /** Uploads 1–4 photos (or a PDF) of one bill and has the server read them. Photos should go through preparePhoto first. */
-export async function readBill(db: SupabaseClient, companyId: string, clientId: string, files: File[]): Promise<ReadResult> {
+/** A step of readBill, for the status line under the button. */
+export type ReadStep = { kind: 'upload'; index: number; count: number; kb: number } | { kind: 'read' };
+
+/** How long one photo may take to send, and the reader to answer, before the installer is told what happened. */
+export const UPLOAD_TIMEOUT_MS = 90_000;
+export const READ_TIMEOUT_MS = 150_000;
+
+export const UPLOAD_STUCK_MESSAGE =
+  'The photo did not finish sending in 90 seconds, so nothing was read or charged. Check the signal (Wi-Fi or mobile data) and tap Read bill again. ' +
+  'If you opened this page from Messenger or Facebook, open it in Chrome or Safari instead: their built-in browser can stop photo uploads.';
+export const READ_STUCK_MESSAGE =
+  'The bill reader did not answer (weak signal, or it took over 2½ minutes). Tap Read bill again; if it keeps happening, type the months below by hand.';
+
+/** Rejects with `message` when `p` has not settled after `ms`. */
+export function withTimeout<T>(p: Promise<T>, ms: number, message: string): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const t = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(message)), ms);
+  });
+  return Promise.race([p, t]).finally(() => clearTimeout(timer));
+}
+
+export async function readBill(
+  db: SupabaseClient,
+  companyId: string,
+  clientId: string,
+  files: File[],
+  opts: { onStep?: (s: ReadStep) => void; uploadTimeoutMs?: number; readTimeoutMs?: number } = {},
+): Promise<ReadResult> {
   if (!files.length) throw new Error('Choose the bill photos first.');
   if (files.length > MAX_BILL_FILES) throw new Error('Use up to 4 photos of one bill.');
   const stamp = Date.now();
@@ -156,12 +184,21 @@ export async function readBill(db: SupabaseClient, companyId: string, clientId: 
     if (!ext) throw new Error(`${f.name}: use JPG, PNG, WEBP, GIF or PDF.`);
     if (f.size > 10 * 1024 * 1024) throw new Error(`${f.name} is larger than 10 MB.`);
     const path = `${companyId}/${clientId}/${stamp}-${i + 1}.${ext}`;
-    const { error } = await uploadFile(db, 'bill-images', path, f, f.type);
+    opts.onStep?.({ kind: 'upload', index: i + 1, count: files.length, kb: Math.round(f.size / 1024) });
+    const { error } = await withTimeout(uploadFile(db, 'bill-images', path, f, f.type), opts.uploadTimeoutMs ?? UPLOAD_TIMEOUT_MS, UPLOAD_STUCK_MESSAGE);
     if (error) throw new Error(`Upload failed: ${error.message}`);
     paths.push(path);
   }
-  const { data, error } = await db.functions.invoke('parse-bill', { body: { client_id: clientId, image_paths: paths } });
+  opts.onStep?.({ kind: 'read' });
+  const readMs = opts.readTimeoutMs ?? READ_TIMEOUT_MS;
+  const { data, error } = await withTimeout(
+    db.functions.invoke('parse-bill', { body: { client_id: clientId, image_paths: paths }, timeout: readMs }),
+    readMs + 1_000,
+    READ_STUCK_MESSAGE,
+  );
   if (error) {
+    // No answer at all (dropped connection or the time limit above): there is no response to read.
+    if ((error as { name?: string }).name === 'FunctionsFetchError') throw new Error(READ_STUCK_MESSAGE);
     let body: { error?: string; manual_entry?: boolean } | null = null;
     try {
       body = await (error as { context?: Response }).context?.json();
