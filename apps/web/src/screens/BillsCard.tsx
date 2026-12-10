@@ -18,7 +18,9 @@ import {
   readBill,
   updateBill,
   type ReadResult,
+  type ReadStep,
 } from '../cloud/bills';
+import { inAppBrowser, openInChromeHref } from '../in-app-browser';
 import type { BillsState } from '../cloud/use-bills';
 import { num } from '../format';
 import { isMeralco, OTHER_UTILITY_ID, utilityAssumptions, utilityFromBill, utilityMatches, utilityShort } from '@armino4/solar-engine';
@@ -150,11 +152,49 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
     camera.current?.click();
   };
 
+  /** What the reader is doing now, with a seconds counter, so a slow upload never looks like a dead button. */
+  const [step, setStep] = useState<{ s: ReadStep; at: number } | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (!step) return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [step]);
+  const status = useRef<HTMLParagraphElement>(null);
+  const stepText = (() => {
+    if (!step) return null;
+    const secs = Math.max(0, Math.round((now - step.at) / 1000));
+    if (step.s.kind === 'upload')
+      return `Sending photo ${step.s.index} of ${step.s.count} (${step.s.kb} KB)… ${secs} s`;
+    return `Reading the bill… ${secs} s (usually about 20 seconds)`;
+  })();
+
+  const ua = typeof navigator === 'undefined' ? '' : navigator.userAgent;
+  const iab = inAppBrowser(ua);
+  const chromeHref = iab && typeof window !== 'undefined' ? openInChromeHref(ua, window.location.href) : null;
+
   const read = () =>
-    run('Reading the bill… this takes about 20 seconds.', async () => {
+    run('Starting…', async () => {
       setNotes([]);
       setScan(null);
-      const r = await readBill(db, companyId, clientId, photos.map((x) => x.file));
+      setStep(null);
+      // Show the status line even when the button sits near the bottom of a phone screen.
+      requestAnimationFrame(() => status.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
+      let r: ReadResult;
+      try {
+        r = await readBill(
+          db,
+          companyId,
+          clientId,
+          photos.map((x) => x.file),
+          { onStep: (s) => { setStep({ s, at: Date.now() }); setNow(Date.now()); } },
+        );
+      } catch (e) {
+        console.error('Read bill failed', e);
+        throw e;
+      } finally {
+        setStep(null);
+      }
       setScan(r);
       const old = r.manual ? null : oldBillWarning(r.months);
       if (r.manual) setNotes([`${r.manual} Retake the photo, or enter the months below by hand.`]);
@@ -231,6 +271,18 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
               Choose photos or PDF
             </button>
           </div>
+          {iab && (
+            <div className="banner warn small">
+              You opened this page inside {iab}. Its built-in browser can take the photo but then fail to send it. For bill reading, open the page in{' '}
+              {/Android/i.test(ua) ? 'Chrome' : 'Safari'}: tap the ⋮ or ⋯ menu at the top and choose "Open in browser"
+              {chromeHref ? (
+                <>
+                  , or <a href={chromeHref}>open it in Chrome</a>
+                </>
+              ) : null}
+              . Sign in there with the same email.
+            </div>
+          )}
           <small className="muted">
             Lay the bill flat in good light and fill the screen with one page. Page 1 is enough: it has this month's kWh, the amount and the 12-month
             chart. Add page 2 if you like (up to {MAX_BILL_FILES} photos).
@@ -294,7 +346,11 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
           fix any number, then Confirm.
         </p>
       )}
-      {busy && <p className="muted small">{busy}</p>}
+      {busy && (
+        <p ref={status} className="muted small" role="status" aria-live="polite">
+          {stepText ?? busy}
+        </p>
+      )}
       {err && <div className="banner fail">{err}</div>}
       {notes.length > 0 && (
         <ul className="note warn bill-notes">
