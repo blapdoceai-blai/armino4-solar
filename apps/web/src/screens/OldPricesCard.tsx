@@ -1,5 +1,6 @@
 import { peso } from '../format';
 import { ageText, headline, shortDay, type OldPrice } from '../old-prices';
+import { Fold } from '../More';
 
 /**
  * "Old supplier prices" warning on Sizing, Purchasing list and Quote (Billy 2026-12-04). Shows every
@@ -18,7 +19,6 @@ export function OldPricesCard({
   where: 'sizing' | 'bom' | 'quote';
 }) {
   if (!old.length) return null;
-  const many = old.length > 4;
   const list = (
     <ul className="old-price-list">
       {old.map((o) => (
@@ -45,14 +45,8 @@ export function OldPricesCard({
       <p className="small">
         The {where === 'quote' ? 'quote' : 'totals'} may be too low if these suppliers have raised their prices. Check them before you send a quote.
       </p>
-      {many ? (
-        <details>
-          <summary>Show the {old.length} items</summary>
-          {list}
-        </details>
-      ) : (
-        list
-      )}
+      <Fold as="div" title={`The ${old.length} item${old.length === 1 ? '' : 's'} and how to fix`}>
+        {list}
       <div className="small old-price-fix">
         <strong>How to fix:</strong>
         <ol>
@@ -80,6 +74,7 @@ export function OldPricesCard({
           </li>
         </ol>
       </div>
+      </Fold>
     </section>
   );
 }
