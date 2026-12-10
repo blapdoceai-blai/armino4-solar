@@ -1,4 +1,4 @@
-import { FEATURES, FAQ, PLANS, STEPS } from './content';
+import { ALSO, FEATURES, FAQ, PLANS, STEPS } from './content';
 import { payLaterLine } from '../plan-payments';
 import { inPageLink } from './route';
 import './landing.css';
@@ -40,17 +40,17 @@ export function Landing() {
           <div className="lp-wrap lp-hero-grid">
             <div>
               <p className="lp-eyebrow">For Philippine solar installers</p>
-              <h1>From electric bill to signed quote, in one app.</h1>
+              <h1>Every solar job, from the electric bill to commissioning, in one app.</h1>
               <p className="lp-lead">
-                Read the bill, size the system, run the safety checks, price it from your suppliers and send a quote your client can sign on their phone. Then track
-                permits, installation and after-sales in the same place.
+                Scan the bill, get the recommended panels, inverter and battery, and send the final quote. Then run permits, net metering, material costs, job
+                costing, installation, commissioning and after-sales in the same place.
               </p>
               <div className="lp-cta-row">
                 <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup" onClick={inPageLink}>
                   Start free: 30 days, 3 quotes on us
                 </a>
-                <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#how">
-                  See how it works
+                <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#features">
+                  See what it does
                 </a>
               </div>
               <p className="lp-fine">{payLaterLine()}</p>
@@ -77,10 +77,37 @@ export function Landing() {
           </div>
         </section>
 
+        <section id="features" className="lp-section lp-alt">
+          <div className="lp-wrap">
+            <h2>What the app does</h2>
+            <p className="lp-sub">Every tool for a solar job, in the order you use them. Each one takes its numbers from the one before, so nothing is typed twice.</p>
+            <ol className="lp-features lp-features-num">
+              {FEATURES.map((f, i) => (
+                <li key={f.title} className="lp-feature">
+                  <div className="lp-feature-head">
+                    <span className="lp-icon" aria-hidden="true">
+                      {f.icon}
+                    </span>
+                    <span className="lp-feature-n">{i + 1}</span>
+                  </div>
+                  <h3>{f.title}</h3>
+                  <p>{f.text}</p>
+                </li>
+              ))}
+            </ol>
+            <p className="lp-also-h">Also in every plan</p>
+            <ul className="lp-also">
+              {ALSO.map((x) => (
+                <li key={x}>{x}</li>
+              ))}
+            </ul>
+          </div>
+        </section>
+
         <section id="how" className="lp-section">
           <div className="lp-wrap">
             <h2>How a job runs</h2>
-            <p className="lp-sub">Every step uses the numbers from the step before. Nothing to retype between spreadsheets.</p>
+            <p className="lp-sub">One client, one record, from the first bill to the handover. No spreadsheets to copy between.</p>
             <ol className="lp-steps">
               {STEPS.map((s, i) => (
                 <li key={s.title}>
@@ -95,25 +122,8 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="features" className="lp-section lp-alt">
-          <div className="lp-wrap">
-            <h2>Everything after the site visit</h2>
-            <p className="lp-sub">Built with a licensed engineer for how solar jobs are actually sold and installed in the Philippines.</p>
-            <div className="lp-features">
-              {FEATURES.map((f) => (
-                <article key={f.title} className="lp-feature">
-                  <span className="lp-icon" aria-hidden="true">
-                    {f.icon}
-                  </span>
-                  <h3>{f.title}</h3>
-                  <p>{f.text}</p>
-                </article>
-              ))}
-            </div>
-          </div>
-        </section>
 
-        <section className="lp-section">
+        <section className="lp-section lp-alt">
           <div className="lp-wrap lp-split">
             <div>
               <h2>Safety checks on every design</h2>
@@ -129,7 +139,7 @@ export function Landing() {
           </div>
         </section>
 
-        <section className="lp-section lp-alt">
+        <section className="lp-section">
           <div className="lp-wrap lp-split lp-split-rev">
             <div>
               <h2>A purchasing list you can send to the supplier</h2>
@@ -145,7 +155,7 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="pricing" className="lp-section">
+        <section id="pricing" className="lp-section lp-alt">
           <div className="lp-wrap">
             <h2>Plans</h2>
             <p className="lp-sub">Start with 3 free quotes. Then pay per quote, or take a plan when you quote every week. You see the prices in the app under Plan &amp; billing after you sign up.</p>
@@ -172,7 +182,7 @@ export function Landing() {
           </div>
         </section>
 
-        <section id="faq" className="lp-section lp-alt">
+        <section id="faq" className="lp-section">
           <div className="lp-wrap lp-narrow">
             <h2>Questions</h2>
             {FAQ.map((f) => (
