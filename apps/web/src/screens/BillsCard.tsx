@@ -39,7 +39,7 @@ interface Props {
   /** The client's bills, loaded once in App and shared with Sizing. */
   billsState: BillsState;
   /**
-   * Set by the card: adds a bill month that was typed but not added (Add month not tapped) and
+   * Set by the card: adds a bill month that was typed but not added (Add this bill not tapped) and
    * returns the client's bills afterwards, or null when the add row is empty. App calls it on Save.
    */
   pendingBill?: MutableRefObject<(() => Promise<Bill[] | null>) | null>;
@@ -89,6 +89,8 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
   const [m, setM] = useState({ month: '', kwh: '', php: '' });
   const [rateText, setRateText] = useState('');
   const typed = useRef(m);
+  /** Something is typed in the add row but not added yet: the button lights up so nobody leaves it. */
+  const rowTyped = !!(m.month || m.kwh.trim() || m.php.trim());
   typed.current = m;
   useEffect(() => {
     if (!pendingBill) return;
@@ -439,23 +441,34 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
       )}
 
       {canEdit && (
-        <div className="row bill-add">
-          <input type="month" aria-label="Bill month" value={m.month} onChange={(e) => setM({ ...m, month: e.target.value })} />
-          <input inputMode="decimal" placeholder="kWh" aria-label="New bill kWh" value={m.kwh} onChange={(e) => setM({ ...m, kwh: e.target.value })} />
-          <input inputMode="decimal" placeholder="Amount ₱" aria-label="New bill amount" value={m.php} onChange={(e) => setM({ ...m, php: e.target.value })} />
-          <button
-            className="ghost small"
-            disabled={ro}
-            onClick={() =>
-              run('Saving…', async () => {
-                await addBill(db, clientId, m.month, m.kwh ? parseNum(m.kwh) : null, m.php ? parseNum(m.php) : null);
-                setM({ month: '', kwh: '', php: '' });
-              })
-            }
-          >
-            Add month
-          </button>
-        </div>
+        <>
+          <p className="small bill-add-help">
+            <strong>Type a bill by hand:</strong> pick the bill month, type the kWh used and the amount in ₱, then tap <strong>Add this bill</strong>. Do it once for
+            each month you have.
+          </p>
+          <div className="row bill-add">
+            <input type="month" aria-label="Bill month" value={m.month} onChange={(e) => setM({ ...m, month: e.target.value })} />
+            <input inputMode="decimal" placeholder="kWh used" aria-label="New bill kWh" value={m.kwh} onChange={(e) => setM({ ...m, kwh: e.target.value })} />
+            <input inputMode="decimal" placeholder="Amount ₱" aria-label="New bill amount" value={m.php} onChange={(e) => setM({ ...m, php: e.target.value })} />
+            <button
+              className={rowTyped ? 'primary small bill-add-now' : 'ghost small'}
+              disabled={ro}
+              onClick={() =>
+                run('Saving…', async () => {
+                  await addBill(db, clientId, m.month, m.kwh ? parseNum(m.kwh) : null, m.php ? parseNum(m.php) : null);
+                  setM({ month: '', kwh: '', php: '' });
+                })
+              }
+            >
+              Add this bill
+            </button>
+          </div>
+          {rowTyped && (
+            <p className="small warn-text bill-add-pending" role="status">
+              Not added yet. Tap <strong>Add this bill</strong> so this month is kept.
+            </p>
+          )}
+        </>
       )}
 
       {avg && (

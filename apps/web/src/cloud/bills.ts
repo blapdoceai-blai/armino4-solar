@@ -330,7 +330,7 @@ export function latestRate(bills: Bill[]): { rate: number; month: string } | nul
 }
 
 /**
- * Billy 2026-12-10: a bill month typed into the add row but never added ("Add month" not tapped)
+ * Billy 2026-12-10: a bill month typed into the add row but never added ("Add this bill" not tapped)
  * left the client with no bills and 0 kWh, and Save showed the server's raw "monthly_kwh must be a
  * positive number". Save now adds that row itself. Returns what to add, null when the row is empty,
  * or a plain-words reason when it is only half filled in.
@@ -353,7 +353,7 @@ export function typedBillRow(
 export function noUsageMessage(usageSource: string | undefined): string {
   return usageSource === 'appliances'
     ? 'The appliance list adds up to 0 kWh a month. Add the appliances the house uses in the Appliance list, or switch "Monthly use from" back to Bills, then Save again.'
-    : 'This client has no monthly electricity use yet, so there is nothing to size the system from. Under Electric bills, type a month, its kWh and the amount, and tap Add month (or scan a bill), or type the "Average monthly use" in the Client card below. Then Save again.';
+    : 'This client has no monthly electricity use yet, so there is nothing to size the system from. Under Electric bills, type a month, its kWh and the amount, and tap Add this bill (or scan a bill), or type the "Average monthly use" in the Client card below. Then Save again.';
 }
 
 /** The server's validation messages in plain words; anything else is returned unchanged. */

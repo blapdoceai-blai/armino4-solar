@@ -7,7 +7,7 @@ const parse = (s: string) => {
 };
 
 describe('typedBillRow (Save adds a typed but un-added bill month)', () => {
-  it('returns the row Billy typed without tapping Add month', () => {
+  it('returns the row Billy typed without tapping Add this bill', () => {
     expect(typedBillRow({ month: '2026-11', kwh: '101', php: '1650' }, parse)).toEqual({ month: '2026-11', kwh: 101, amountPhp: 1650 });
   });
   it('is null when nothing is typed', () => {
@@ -31,7 +31,7 @@ describe('plain save errors', () => {
   it('replaces the raw server message', () => {
     const m = plainSaveError('monthly_kwh must be a positive number', 'bill');
     expect(m).not.toContain('monthly_kwh');
-    expect(m).toContain('Add month');
+    expect(m).toContain('Add this bill');
   });
   it('points to the appliance list when sizing from appliances', () => {
     expect(noUsageMessage('appliances')).toContain('Appliance list');
