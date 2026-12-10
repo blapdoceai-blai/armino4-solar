@@ -255,7 +255,7 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
   const ro = !canEdit || !!busy;
 
   return (
-    <section className="card">
+    <section className="card" id="step-bills">
       <div className="row-between">
         <h2>Electric bills{isMeralco(p.assumptions) ? ' (Meralco)' : ` (${du})`}</h2>
         {unconfirmed > 0 && canEdit && (
@@ -499,6 +499,7 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
             )}
           </span>
           <button
+            id="step-use"
             className={drift.kwh ? 'primary small' : 'ghost small'}
             disabled={!canEdit || !sizing || (!drift.kwh && !drift.rate && p.assumptions.usageSource !== 'appliances')}
             onClick={() => sizing && set((s) => applyBillsToSizing(s, sizing))}

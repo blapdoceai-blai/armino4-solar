@@ -3,6 +3,8 @@ import { nextStep, type ClientStep } from '../client-steps';
 
 interface Props {
   steps: ClientStep[];
+  /** Shown before the step count, e.g. 'This page' for the steps of one tab. */
+  label?: string;
   /** The page on screen, to word the button when the user is already there. */
   view: string;
   selectedOption: string;
@@ -15,7 +17,7 @@ interface Props {
  * The "what do I do next" bar for one client (Billy, 10 Dec 2026). Sits at the bottom of the screen on
  * phones and at the bottom of the page on computers: which step, one plain sentence, one big button.
  */
-export function NextStepBar({ steps, view, selectedOption, busy, run, hide }: Props) {
+export function NextStepBar({ steps, label, view, selectedOption, busy, run, hide }: Props) {
   const [open, setOpen] = useState(false);
   const step = nextStep(steps);
   const num = step ? steps.indexOf(step) + 1 : steps.length;
@@ -29,7 +31,7 @@ export function NextStepBar({ steps, view, selectedOption, busy, run, hide }: Pr
     <section className={`next-step no-print${open ? ' open' : ''}${step?.stuck ? ' stuck' : ''}`} aria-label="Next step for this client">
       <div className="ns-head">
         <button type="button" className="ns-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="ns-count">{step ? `Step ${num} of ${steps.length}` : 'Ready for review'}</span>
+          <span className="ns-count">{step ? `${label ? `${label} · ` : ''}Step ${num} of ${steps.length}` : 'Ready for review'}</span>
           <span className="ns-dots" aria-hidden="true">
             {steps.map((s) => (
               <i key={s.id} className={s.done ? 'done' : s === step ? 'now' : ''} />
