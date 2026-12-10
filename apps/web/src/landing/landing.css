@@ -68,6 +68,12 @@
 .lp-feature h3 { font-size: 16px; margin: 8px 0 4px; }
 .lp-feature p { margin: 0; color: var(--lp-muted); font-size: 15px; }
 .lp-icon { font-size: 22px; line-height: 1; }
+.lp-features-num { list-style: none; padding: 0; margin: 0; }
+.lp-feature-head { display: flex; align-items: center; justify-content: space-between; }
+.lp-feature-n { font-size: 12px; font-weight: 700; color: var(--lp-muted); border: 1px solid var(--lp-line); border-radius: 999px; min-width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; }
+.lp-also-h { margin: 24px 0 8px; font-weight: 700; font-size: 14px; }
+.lp-also { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.lp-also li { font-size: 13px; border: 1px solid var(--lp-line); border-radius: 999px; padding: 6px 12px; background: #fff; color: var(--lp-ink); }
 
 .lp-split { display: grid; gap: 24px; align-items: center; }
 .lp-split p { color: var(--lp-muted); }

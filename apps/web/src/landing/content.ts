@@ -2,27 +2,32 @@
 import { howToPayAnswer } from '../plan-payments';
 
 export const STEPS = [
-  { title: 'Upload the electric bill', text: 'Take a photo of the bill from Meralco, any other utility or your electric cooperative. The app reads the kWh, the rate and the 12-month history, and you can correct any number.' },
-  { title: 'Add the roof', text: 'Enter each roof, wall or carport surface with its size, tilt and direction. The app fits panels and strings them.' },
-  { title: 'Get four options', text: 'Good, Better and Best systems with savings, payback and brownout backup hours, plus a Near-zero bill option that leaves only the utility’s fixed charges when the roof fits it. Each passes the safety checks.' },
-  { title: 'Send the quote', text: 'A quote PDF with your logo, or a link the client opens on their phone, signs and pays the deposit on.' },
-  { title: 'Install and hand over', text: 'Permits, net metering with Meralco or your local utility, the install checklist, commissioning tests, warranties and a portal for your client.' },
+  { title: 'Scan the bill', text: 'Take a photo of the Meralco, utility or cooperative bill. The app reads the kWh, the rate and the monthly history.' },
+  { title: 'Design and quote', text: 'Add the roof, get Good, Better and Best systems with the recommended equipment, and send the final quote.' },
+  { title: 'Permits and net metering', text: 'Print the drawing set for your PEE and track the permit, CFEI and net-metering papers.' },
+  { title: 'Buy and build', text: 'Buy from the purchasing list, scan every receipt against the budget and follow the installation checklists.' },
+  { title: 'Commission and hand over', text: 'Test each string against the design, file the report, and hand the client their warranties and portal.' },
 ];
 
+/** What the app does, in the owner's order (Dec 10 2026), one card per tool. Each must match something real in the app. */
 export const FEATURES = [
-  { icon: '🧾', title: 'Bill reading', text: 'Photo of the Meralco, utility or cooperative bill to monthly kWh and rate, with every assumption shown and editable.' },
-  { icon: '📐', title: 'Sizing from the bill', text: 'Panel count, inverter and battery sized to the bill and the roof, with MPPT strings worked out for you.' },
-  { icon: '✅', title: 'Safety checks', text: 'Cold Voc, MPPT window, current per MPPT, DC/AC ratio, phase, battery voltage and compatibility.' },
-  { icon: '🔋', title: 'Equipment picks', text: 'Recommends the best panel, inverter and battery from your catalog, Tier 1 first. Override any pick.' },
-  { icon: '📦', title: 'Purchasing list', text: 'Every item from panels to MC4s, priced from supplier lists or your own prices, plus a no-price list for the crew.' },
-  { icon: '📄', title: 'Quote PDF', text: 'Your logo, up to four options, savings, payback, financing and ways to pay, on A4.' },
-  { icon: '✍️', title: 'Proposal link', text: 'Your client compares options on their phone, signs on screen and pays the deposit by GCash, Maya or card.' },
-  { icon: '📑', title: 'Permit drawings', text: 'Single-line, string wiring, battery, earthing and layout sheets, ready for your PEE to review and seal.' },
-  { icon: '🏛️', title: 'Permits and net metering', text: 'Track the electrical permit, CFEI and the net-metering application with Meralco or the local utility for each client.' },
-  { icon: '🛠️', title: 'Installation', text: 'Schedule, stage checklists, site photos and string tests compared against the design, with an A4 report.' },
-  { icon: '🛡️', title: 'After-sales', text: 'Warranties from the commissioning date, maintenance visits and service tickets in one record.' },
-  { icon: '📱', title: 'Client portal', text: 'Each client gets a link to their system, warranties and maintenance, and can report a problem with photos.' },
+  { icon: '🧾', title: 'Scan the electric bill', text: 'Snap the Meralco, utility or co-op bill. The app reads the kWh, rate and history, and you can correct any number.' },
+  { icon: '🔆', title: 'Recommended panel, inverter and battery', text: 'Sized to the bill and the roof, strings worked out, and every safety check passed before you can quote.' },
+  { icon: '📄', title: 'Final quotation', text: 'Good, Better and Best options with your logo, savings, payback and payment terms. Clients sign and pay the deposit on their phone.' },
+  { icon: '📐', title: 'Complete permit drawings', text: 'Layout, string wiring, battery, single-line, earthing and load schedule sheets, ready for your PEE to sign and seal.' },
+  { icon: '🏛️', title: 'Permits', text: 'A checklist per client for the LGU electrical and building permits and the CFEI, with every paper and file in one place.' },
+  { icon: '🧮', title: 'Material expense monitoring', text: 'Scan each receipt on site. Every item is logged by supplier and taken off the project budget.' },
+  { icon: '📊', title: 'Budget vs actual dashboard', text: 'See spend against budget for each job, spend by discipline and the cost to complete.' },
+  { icon: '💼', title: 'Job costing', text: 'Record actual costs, extras and discounts per job and close it with the real profit next to the quoted one.' },
+  { icon: '🛠️', title: 'Installation and guides', text: 'Schedule the crew, then follow step-by-step checklists for each stage, from delivery to tie-in, with site photos.' },
+  { icon: '🔌', title: 'Net metering', text: 'The Meralco or local utility net-metering papers filled from the design, and each step tracked to approval.' },
+  { icon: '🏪', title: 'Supplier prices and equipment', text: 'Dated PH supplier price lists and datasheets in one catalog, with alerts when a price goes up or down.' },
+  { icon: '✅', title: 'Commissioning', text: 'String, insulation and earth tests checked against the design, with an A4 report for the engineer’s CoC.' },
+  { icon: '🛡️', title: 'After-sales', text: 'Warranties counted from commissioning, maintenance visits, service tickets and a client portal for problem reports.' },
 ];
+
+/** Smaller things that come with every plan, shown as one line of chips under the grid. */
+export const ALSO = ['Safety checks on every design', 'Proposal link with e-signature', 'Brownout backup hours', 'Financing options', 'Sales dashboard', 'Team roles'];
 
 // Plan prices are not shown on the public page (owner's decision, Dec 10 2026): installers see them
 // inside the app under Plan & billing. Keep the ₱ amounts out of these cards.
