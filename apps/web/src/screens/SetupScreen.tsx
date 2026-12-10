@@ -9,7 +9,7 @@ import { NumberField } from '../NumberField';
 import { RegionSelect } from '../RegionSelect';
 import { UtilityPicker } from '../UtilityPicker';
 import { num, peso, peso2, wiringText } from '../format';
-import { More } from '../More';
+import { Fold, More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -68,6 +68,7 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
   }
   return (
     <div className="stack">
+      <Fold title="Panels each option needs vs what fits">
       <table className="fit">
         <thead>
           <tr>
@@ -92,7 +93,8 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
           })}
         </tbody>
       </table>
-      <h3>Hours of sun to fill the battery to 100%</h3>
+      </Fold>
+      <Fold title="Hours of sun to fill the battery to 100%">
       <table className="fit">
         <thead>
           <tr>
@@ -127,6 +129,7 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
         From the battery's low cutoff to full, after the house's daytime use. A full-sun day gives about {num(c.options[0]?.option.assumptions.peakSunHours ?? 4.5, 1)} sun
         hours; "not full" shows how far it gets by sunset. Cloudy and rainy outputs are typical values, editable under Assumptions.
       </More>
+      </Fold>
 
       <h3>How the panels are grouped and wired</h3>
       {uniqueBy(c.options, (v) => JSON.stringify(v.option.strings)).map((v) => (
@@ -187,8 +190,7 @@ function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState;
     );
   }
   return (
-    <>
-      <h3>Where these panels work best</h3>
+    <Fold title="Where these panels work best">
       <table className="fit">
         <thead>
           <tr>
@@ -223,7 +225,7 @@ function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState;
         needs more panels there. These output factors are editable on each surface below. Step 2 shows what the client's actual surfaces can produce.
         {Number.isFinite(invMax) ? ` * More than the ${invMax} panels one inverter can take: it would need a second inverter.` : ''}
       </More>
-    </>
+    </Fold>
   );
 }
 
@@ -473,6 +475,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
       {c && c.rec.length > 0 && (
         <section className="card">
           <h2>Step 1 · Panels the bill needs</h2>
+          <Fold title="Panels per option" as="div">
           <table className="fit">
             <thead>
               <tr>
@@ -502,6 +505,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
             every panel. Next, enter the roof, walls or carport the client really has: the final panel count is what fits there, and that count is used in sizing.
             {c.rec.some((r) => r.cappedByInverter) ? ' Some options hit the inverter’s PV limit before reaching the target.' : ''}
           </More>
+          </Fold>
           <FacingGuide c={c} p={p} panelW={eq.panel.watts} maxPvKwp={suitable[0]?.maxPvKwp} />
         </section>
       )}
@@ -577,6 +581,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
 
       <section className="card">
         <h2>Assumptions</h2>
+        <Fold title="Rate, sun hours, derating and the other inputs" as="div">
         <More>
           Every number in the app comes from these. Rate dated {a.rateDate}; look it up again each month.
           {fromAppliances ? ' The night share comes from the appliance list while usage is from appliances.' : ''}
@@ -602,6 +607,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
             <input value={a.rateDate} onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, rateDate: e.target.value } }))} />
           </label>
         </div>
+        </Fold>
         <h3>Surplus solar</h3>
         <div className="grid3">
           <label>
