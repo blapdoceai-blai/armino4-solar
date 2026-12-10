@@ -786,3 +786,41 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
   .expenses .exp-tile strong { font-size: 17px; }
   .sales .kpis > * { padding: 8px 10px; }
 }
+
+/* Next-step guide per client (10 Dec 2026): pinned to the bottom of the screen, one big button. */
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.next-step {
+  position: sticky; bottom: 0; z-index: 20; margin-top: 16px;
+  background: var(--card); border: 2px solid var(--accent); border-radius: 12px 12px 0 0;
+  padding: 10px 14px calc(12px + env(safe-area-inset-bottom)); box-shadow: 0 -6px 18px rgba(0, 0, 0, .18);
+  max-height: 85vh; overflow-y: auto;
+}
+.next-step.stuck { border-color: var(--fail); }
+.next-step .ns-toggle { display: flex; align-items: center; gap: 10px; width: 100%; border: 0; background: none; padding: 2px 0 6px; color: var(--muted); font-size: 14px; text-align: left; }
+.next-step .ns-count { font-weight: 700; color: var(--accent); white-space: nowrap; }
+.next-step.stuck .ns-count { color: var(--fail); }
+.next-step .ns-dots { display: flex; gap: 4px; flex: 1; min-width: 0; }
+.next-step .ns-dots i { flex: 1; max-width: 28px; height: 6px; border-radius: 3px; background: var(--line); }
+.next-step .ns-dots i.done { background: var(--pass); }
+.next-step .ns-dots i.now { background: var(--accent); }
+.next-step.stuck .ns-dots i.now { background: var(--fail); }
+.next-step .ns-more { white-space: nowrap; text-decoration: underline; }
+.next-step .ns-title { font-size: 19px; margin: 2px 0 4px; }
+.next-step .ns-hint, .next-step .ns-stuck { margin: 0 0 10px; font-size: 15px; }
+.next-step .ns-stuck { color: var(--fail); font-weight: 600; }
+.next-step .ns-go { display: block; width: 100%; padding: 13px 16px; font-size: 17px; font-weight: 700; border-radius: 10px; }
+.next-step .ns-list { list-style: none; margin: 4px 0 10px; padding: 0; display: grid; gap: 4px; }
+.next-step .ns-list button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 9px 10px; font-size: 15px; border-radius: 8px; }
+.next-step .ns-list li.done button { color: var(--muted); }
+.next-step .ns-list li.now button { border-color: var(--accent); font-weight: 700; }
+.next-step .ns-mark { flex: none; width: 26px; height: 26px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center; font-size: 13px; font-weight: 700; border: 2px solid var(--line); }
+.next-step .ns-list li.done .ns-mark { background: var(--pass); border-color: var(--pass); color: var(--card); }
+.next-step .ns-list li.now .ns-mark { border-color: var(--accent); color: var(--accent); }
+.next-step .ns-list li.ns-hide { padding: 6px 2px 0; }
+.next-step .ns-list li.ns-hide button { border: 0; padding: 0; width: auto; font-size: 14px; }
+.ns-show { margin-top: 12px; }
+/* The part of the page a step's button points to lights up for a moment. */
+.step-flash { animation: step-flash 2.4s ease-out; }
+@keyframes step-flash { 0%, 40% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
+@media (min-width: 801px) { .next-step { border-radius: 12px; bottom: 12px; } .next-step .ns-go { display: inline-block; width: auto; min-width: 280px; } }
+@media print { .next-step, .ns-show { display: none !important; } }

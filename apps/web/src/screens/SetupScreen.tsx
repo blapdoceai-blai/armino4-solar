@@ -505,7 +505,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
         </section>
       )}
 
-      <section className="card">
+      <section className="card" id="step-roof">
         <div className="row-between">
           <h2>Step 2 · Roof, wall and carport surfaces</h2>
           <button
