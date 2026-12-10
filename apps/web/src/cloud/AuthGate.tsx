@@ -7,7 +7,7 @@ import { Landing } from '../landing/Landing';
 import { authPage, inPageLink } from '../landing/route';
 import { mySupplier, pendingSupplierToken, rememberSupplierToken, supplierToken, type MySupplier } from './suppliers';
 import { SupplierApp, SupplierRegister } from '../supplier/SupplierApp';
-import { signUpAgreement } from '../legal/agreement';
+import { emailTypoSuggestion, signUpAndSignIn } from './signup';
 
 /** Sign-in, then (first time) start a company. Renders children with the signed-in profile. */
 export function AuthGate({ db, children }: { db: SupabaseClient; children: (profile: Profile, signOut: () => void, refresh: () => Promise<void>) => ReactNode }) {
@@ -15,7 +15,7 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
   const [profile, setProfile] = useState<Profile | null | undefined>(undefined);
   const [supplier, setSupplier] = useState<MySupplier | null>(null);
   const [err, setErr] = useState<string | null>(null);
-  // A supplier link (/supplier/<token>) is kept across sign-up: the confirmation email opens the home page.
+  // A supplier link (/supplier/<token>) is kept across sign-up (and the email link, if Supabase still sends one).
   const [supToken, setSupToken] = useState<string | null>(() => {
     const t = supplierToken(window.location.pathname);
     if (t) rememberSupplierToken(t);
@@ -60,7 +60,7 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
   if (!session) {
     const page = authPage(window.location.pathname);
     if (supplierToken(window.location.pathname))
-      return <SignIn db={db} initialMode="up" intro="Create an account for your supply company (free), or sign in if you already have one. After you confirm your email and sign in, this invite opens again." />;
+      return <SignIn db={db} initialMode="up" intro="Create an account for your supply company (free), or sign in if you already have one. After you create the account, this invite opens again." />;
     return page ? <SignIn key={page} db={db} initialMode={page === 'signup' ? 'up' : 'in'} /> : <Landing />;
   }
   // Signed in from /signin or /signup: show the workspace at / so a reload stays in the app.
@@ -123,11 +123,27 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
   const submit = async () => {
     setBusy(true);
     setMsg(null);
-    const r = mode === 'in' ? await db.auth.signInWithPassword({ email, password }) : await db.auth.signUp({ email, password, options: { data: signUpAgreement(new Date()) } });
+    if (mode === 'in') {
+      const r = await db.auth.signInWithPassword({ email: email.trim(), password });
+      setBusy(false);
+      if (r.error)
+        setMsg({
+          ok: false,
+          text: /not confirmed/i.test(r.error.message) ? 'Open the email we sent you and tap its link once, then tap Sign in again.' : r.error.message,
+        });
+      return;
+    }
+    // Create account signs the user in straight away (AuthGate sees the new session and opens the app).
+    const r = await signUpAndSignIn(db, email, password);
     setBusy(false);
-    if (r.error) setMsg({ ok: false, text: r.error.message });
-    else if (mode === 'up' && !r.data.session) setMsg({ ok: true, text: 'Check your email to confirm the account, then sign in.' });
+    if (r.kind === 'error') setMsg({ ok: false, text: r.message });
+    else if (r.kind === 'needs-email-link') {
+      // Keep the typed email and password in the Sign in form, so after the email link it's one tap.
+      setMode('in');
+      setMsg({ ok: true, text: 'Account created. Open the email we sent you and tap its link once, then tap Sign in below.' });
+    }
   };
+  const typo = mode === 'up' ? emailTypoSuggestion(email) : null;
   return (
     <div className="auth card">
       <div className="pp-theme">
@@ -142,6 +158,15 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
         Email
         <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </label>
+      {typo && (
+        <p className="small">
+          Did you mean{' '}
+          <button className="link" onClick={() => setEmail(typo)}>
+            {typo}
+          </button>
+          ? Reminders and receipts go to this email.
+        </p>
+      )}
       <label>
         Password
         <input type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />

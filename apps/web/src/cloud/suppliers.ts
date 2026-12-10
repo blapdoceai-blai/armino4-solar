@@ -44,7 +44,7 @@ export function supplierToken(pathname: string): string | null {
 
 export const supplierLink = (origin: string, token: string) => `${origin.replace(/\/+$/, '')}/supplier/${token}`;
 
-/** Keeps the link's token across sign-up (the confirmation email lands on the home page). */
+/** Keeps the link's token across sign-up (and the email link, if one is still sent, lands on the home page). */
 export function rememberSupplierToken(token: string | null): void {
   try {
     if (token) localStorage.setItem(PENDING_KEY, token);
