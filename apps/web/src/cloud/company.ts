@@ -205,7 +205,7 @@ export function inviteMessage(i: { email: string; role: Role }, company: string,
     `You're invited to join ${company} on ARMINO4 Solar Edition as ${roleName(i.role).toLowerCase()}.\n` +
     `1. Open ${appUrl}\n` +
     `2. Choose "Create an account" and sign up with ${i.email} (the invite only works with this email).\n` +
-    `3. Confirm your email, sign in, and tap Join ${company}.\n` +
+    `3. Tap Join ${company}.\n` +
     `The invite is good for 14 days.`
   );
 }
