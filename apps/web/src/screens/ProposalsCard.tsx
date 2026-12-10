@@ -19,6 +19,7 @@ import {
   type ProposalRow,
 } from '../cloud/proposals';
 import { statusLine } from '../proposal/view';
+import { More } from '../More';
 
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
 const peso = (x: number) => '₱' + Math.round(x).toLocaleString('en-PH');
@@ -119,10 +120,10 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
   return (
     <section className="card">
       <h2>Online proposal link</h2>
-      <p className="muted small">
+      <More>
         The client opens the link on a phone, sees what the electric bill would cost against owning the system, the savings before and after net metering and a day with the system, compares Good, Better and Best at the quoted prices, accepts one, signs on screen and pays the deposit. No
         sign-in for the client. Prices are frozen as quoted; the link ends on the quote's valid-until date.
-      </p>
+      </More>
 
       {canEdit && (
         <div className="row">
@@ -150,9 +151,9 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
         </div>
       )}
       {canEdit && (
-        <p className="muted small">
+        <More>
           A quote with a payment schedule (turnkey pricing) asks the client for its payment 1 (deposit at signing), the same amount the quote shows; the % is used only for quotes without one.
-        </p>
+        </More>
       )}
       {canEdit && <ProposalPageSettingsForm db={db} companyId={companyId} isOwner={isOwner} value={page} onChange={setPage} />}
       {made && (
@@ -329,11 +330,11 @@ function DepositSettings({
           </div>
         )}
         <div>
-          <p className="muted small">
+          <More>
             Online deposits go straight to your own PayMongo account (GCash, Maya, QR Ph, card; PayMongo charges its fee per payment). In PayMongo open
             Developers → API keys and paste the secret key. Start with the test key (sk_test_…) and switch to the live key when your account is activated.
             The key is stored on the server only; nobody can read it back.
-          </p>
+          </More>
           {pay?.connected && (
             <p className="small">
               {pay.webhook ? (

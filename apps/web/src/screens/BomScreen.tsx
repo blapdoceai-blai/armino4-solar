@@ -5,6 +5,7 @@ import type { OptionView } from '../compute';
 import { peso, peso2 } from '../format';
 import type { ProjectState } from '../state';
 import { printMaterialsList, printPricedMaterialsList } from '../materials-list';
+import { More } from '../More';
 
 interface Props {
   v: OptionView;
@@ -122,7 +123,7 @@ export function BomScreen({ v, set, goto, clientName, companyName, logoUrl, oldI
             <strong>{v.bom.unpricedLines.length} items</strong>
           </div>
         </div>
-        <small className="muted">Every quantity and price can be changed. Prices carry their supplier and date; lines you changed are tagged “edited”. Set a quantity to 0 to drop a line.</small>
+        <More>Every quantity and price can be changed. Prices carry their supplier and date; lines you changed are tagged “edited”. Set a quantity to 0 to drop a line.</More>
       </section>
 
       {SECTIONS.map((sec) => {

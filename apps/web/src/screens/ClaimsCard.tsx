@@ -40,6 +40,7 @@ import {
 import { installerSuppliers, type InstallerSupplier } from '../cloud/suppliers';
 import { printHtml } from '../print';
 import { serialByKey } from '../cloud/serial';
+import { More } from '../More';
 
 interface Props {
   db: SupabaseClient;
@@ -171,10 +172,10 @@ export function ClaimsCard(props: Props) {
           </button>
         )}
       </div>
-      <small>
+      <More>
         Log the failed part with its serial, symptoms and photos, then file it with the supplier you bought it from or with the brand. Suppliers on the app answer
         here; for anyone else, print the claim form or copy the message. {open.length ? `${open.length} open.` : ''}
-      </small>
+      </More>
       {err && <div className="banner fail">{err}</div>}
       {al.length > 0 && (
         <ul className="aftersales-alerts">
@@ -374,7 +375,7 @@ function NewClaim({
           <label>
             Supplier
             <SupplierPick value={d.supplierId} suppliers={suppliers} onChange={(id) => set({ supplierId: id })} />
-            {s && <small>{s.registered ? 'They see this claim in their app once you file it (not the client’s name or address).' : 'Not on the app: print the form or copy the message to send.'}</small>}
+            {s && <More>{s.registered ? 'They see this claim in their app once you file it (not the client’s name or address).' : 'Not on the app: print the form or copy the message to send.'}</More>}
           </label>
         ) : (
           <label>

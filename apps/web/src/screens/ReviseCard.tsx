@@ -12,6 +12,7 @@ import { paybackYears } from '@armino4/solar-engine';
 import { peso } from '../format';
 import { NumberField } from '../NumberField';
 import type { QuoteRow } from '../cloud/api';
+import { More } from '../More';
 
 export interface ReviseRow {
   label: string;
@@ -56,7 +57,7 @@ export function ReviseCard(p: Props) {
   return (
     <section className="card revise">
       <h2>Client says the price is too high?</h2>
-      <p className="muted small">
+      <More>
         {last ? (
           <>
             Change what the client asked for below, then make the PDF again: it becomes <strong>Rev {nextRev}</strong>
@@ -66,7 +67,7 @@ export function ReviseCard(p: Props) {
         ) : (
           'The honest ways to bring the price down. After you send a quote, making the PDF again issues Rev 2 and a new proposal link replaces the old one.'
         )}
-      </p>
+      </More>
       {last && (
         <div className="revise-now">
           <div>
@@ -172,10 +173,10 @@ export function ReviseCard(p: Props) {
           </p>
         </div>
       ) : (
-        <p className="muted small">
+        <More>
           You are set as non-VAT: there is no VAT line on this quote already ({Math.round((p.pricing.percentageTaxPct ?? 0) * 1000) / 10}% percentage tax is built
           into the price).
-        </p>
+        </More>
       )}
       <div className="grid4">
         <label>

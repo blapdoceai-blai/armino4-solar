@@ -15,6 +15,7 @@ import { FinancingCard } from './FinancingCard';
 import { NumberField } from '../NumberField';
 import { clientQuoteTerms, manilaToday, optionQuoteRows, useCompanyQuoteRates } from '../option-prices';
 import { hasLaborRates, hasPermitRates, laborBasis, NO_RATES, permitsBasis, priceSources, RECOMMENDED_RATES, type CompanyRates } from '../quote-terms';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -245,9 +246,9 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             </p>
           )}
         </div>
-        <p className="muted small">
+        <More>
           Markup applies to equipment only; contingency applies to equipment, markup, labour and permits. The client sees equipment and markup as one line.
-        </p>
+        </More>
         </>
         )}
       </section>
@@ -328,11 +329,11 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             price). Payback here is on the client price.
           </p>
         )}
-        <p className="muted small">
+        <More>
           {p.assumptions.exportMode === 'net-metering'
             ? `Savings include the net-metering credit for exported surplus at ₱${p.assumptions.exportCreditPhpPerKwh.toFixed(2)}/kWh (${p.assumptions.exportCreditDate}). The quote says so and adds a "Net-metering credit" line. Change it under Project & assumptions.`
             : 'Savings assume zero export (no net metering). Switch to net metering under Project & assumptions if the client will apply for it.'}
-        </p>
+        </More>
       </section>
 
       {turnkey && sel?.totals.turnkey && eff.pricing && (
@@ -348,7 +349,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
 
       <section className="card">
         <h2>Warranties and notes</h2>
-        <p className="muted small">Leave a warranty blank to print "Per manufacturer's warranty". Only write terms you have from the supplier's warranty card.</p>
+        <More>Leave a warranty blank to print "Per manufacturer's warranty". Only write terms you have from the supplier's warranty card.</More>
         <div className="grid2">
           <label>
             Solar panels
@@ -413,10 +414,10 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
             )}
           </div>
         )}
-        <p className="muted small">The server prices the saved design from its purchasing list, so the PDF matches what was saved, with the prices kept as of today.</p>
-        <p className="muted small">
+        <More>The server prices the saved design from its purchasing list, so the PDF matches what was saved, with the prices kept as of today.</More>
+        <More>
           Each quote comes in two copies. <b>Client copy</b>: send this one; it describes everything included (equipment, wiring, labour, permits, net metering) with the total price only, so no single line can be shopped around. <b>Detailed copy</b>: the amount of each line, for your office and the permit papers.
-        </p>
+        </More>
 
         {quotes.length > 0 && (
           <div className="table-wrap">
@@ -541,14 +542,14 @@ export function RatesCard({
         <Num label="Permits: % of equipment" value={Math.round(r.permitsPct * 1000) / 10} onChange={(v) => setR({ ...r, permitsPct: Math.min(100, v) / 100 })} unit="%" step={0.5} />
         <Num label="Permits: fixed amount" value={r.permitsPhp} onChange={(v) => setR({ ...r, permitsPhp: v })} unit="₱" step={1000} />
       </div>
-      <p className="muted small">
+      <More>
         Use a percent, an amount, or both; set the others to 0. Labour = % of the option's equipment cost + per kWp × its kWp + the fixed fee (mobilisation,
         inverter and battery setup, testing). Permits = % of equipment + the fixed amount. Both round up to ₱100, prefill every quote for your company, and
         stay editable on each quote.
         {notSet ? ' Shown: the app recommendation (labour 10%, permits 4%). Change it and save to make it yours.' : ''}
         {rates.updatedOn ? ` Last set ${rates.updatedOn}.` : ' Not set yet.'}
         {!cloud.isOwner && ' Only the owner can change them.'}
-      </p>
+      </More>
       {msg && <p className="small">{msg}</p>}
     </section>
   );

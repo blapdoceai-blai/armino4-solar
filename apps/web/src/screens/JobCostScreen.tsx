@@ -24,6 +24,7 @@ import {
   type EntryInput,
 } from '../cloud/job-costing';
 import { peso } from '../format';
+import { More } from '../More';
 
 const pctText = (x: number | null) => (x == null ? '–' : `${Math.round(x * 1000) / 10}%`);
 const diff = (x: number | null) => (x == null ? '–' : x === 0 ? '₱0' : `${x > 0 ? '+' : '−'}${peso(Math.abs(x))}`);
@@ -151,10 +152,10 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
       <div className="stack sales job-cost">
         <section className="card">
           <h2>Job costing</h2>
-          <p className="muted">
+          <More>
             Record what this job really costs (materials bought, labour, permits, transport, extras) and see it against the quoted cost and the real margin. Only the owner,
             engineers and sales see this tab; crew and the client never do.
-          </p>
+          </More>
           {err && <div className="banner fail">{err}</div>}
           {quotes.length === 0 ? (
             <p className="muted">Make a quote for {clientName || 'this client'} first: the quoted costs are the budget to compare with.</p>
@@ -163,7 +164,7 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
               Start job costing
             </button>
           )}
-          <p className="muted small">The budget comes from the signed option if the client signed online, else the quote marked Approved, else the latest quote sent. You can pick another quote later.</p>
+          <More>The budget comes from the signed option if the client signed online, else the quote marked Approved, else the latest quote sent. You can pick another quote later.</More>
         </section>
       </div>
     );
@@ -249,10 +250,10 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
           </table>
         </div>
         {baseline.quoted && (
-          <p className="muted small">
+          <More>
             Quoted margin = markup {peso(baseline.quoted.markupPhp)} + contingency {peso(baseline.quoted.contingencyPhp)}. Contingency is set aside for surprises, so costs outside the
             quote (transport, rentals) come out of it first. Plus means over the quote.
-          </p>
+          </More>
         )}
       </section>
 
@@ -266,7 +267,7 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
               </button>
             )}
           </div>
-          <p className="muted">From the purchasing list of quote {baseline.quoteNo}. Press Bought to record what an item really cost; several purchases for one item add up.</p>
+          <More>From the purchasing list of quote {baseline.quoteNo}. Press Bought to record what an item really cost; several purchases for one item add up.</More>
           <div className="table-wrap">
             <table className="sales-table job-lines">
               <thead>

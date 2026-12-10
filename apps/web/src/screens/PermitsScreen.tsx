@@ -29,6 +29,7 @@ import {
 import { printHtml } from '../print';
 import { serialByKey } from '../cloud/serial';
 import { NetMeteringCard } from './NetMeteringCard';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -216,10 +217,10 @@ export function PermitsScreen({ p, c, v, set, goto, companyName, logoUrl, cloud 
             <span className="muted">from Project & assumptions</span>
           </div>
         </div>
-        <small>
+        <More>
           Steps follow doc 05, Meralco’s net-metering and zero-export pages, JMC No. 001 s. 2026 and the DOE advisory of 30 Mar 2026, checked on{' '}
           {PERMIT_RULES_CHECKED}. Rules change: confirm with the LGU and {du} for each job. Deadlines count Monday to Friday; holidays push them later.
-        </small>
+        </More>
       </section>
 
       <section className="card">

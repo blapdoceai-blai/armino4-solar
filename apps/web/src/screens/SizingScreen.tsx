@@ -8,6 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { focusBomPrice } from '../bom-focus';
 import { clientQuoteTerms, optionQuoteRows, useCompanyQuoteRates, type OptionQuoteRow } from '../option-prices';
 import { applyBillsToSizing, billDrift, monthsAgo, OLD_BILL_MONTHS, type BillSizing } from '../cloud/bills';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -93,11 +94,11 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
 
       {redesign && (
         <section className="card row-between">
-          <p className="muted small">
+          <More>
             New datasheets and price lists change what the app recommends. Redesign picks each option's equipment from today's catalog
             (Good the cheapest compatible, Better the 2nd pick, Best the top pick), runs the sizing and safety checks again{p.cloud ? ', and saves' : ''}.
             {p.panelId || p.batteryId || p.inverterId || hasPicks(p) ? ' Your own equipment picks are replaced.' : ''}
-          </p>
+          </More>
           <button className="primary small" disabled={busy} onClick={redesign}>
             {busy ? 'Saving…' : 'Redesign with latest equipment'}
           </button>
@@ -192,13 +193,13 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 )}
               </p>
               {o.label === 'Near-zero' ? (
-                <p className="muted">
+                <More>
                   Target: only {du}'s fixed charges left ({peso2(nz?.fixedChargesPhp ?? 0)}/month, {nz?.fixedChargesDate}), with the battery for the night +{' '}
                   {a.brownoutReserveKwh} kWh brownout reserve.{' '}
                   {a.exportMode === 'net-metering'
                     ? 'Sized over the year: net-metering credits from the sunny months cover the rainy ones.'
                     : 'Sized on a rainy-season day (sun 20% lower), zero export.'}
-                </p>
+                </More>
               ) : (
                 <p className="muted">Target {pct(o.targetOffset)} of the bill{o.label === 'Best' ? ` + ${a.brownoutReserveKwh} kWh brownout reserve` : ''}</p>
               )}
@@ -330,14 +331,14 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
       </div>
       <BrownoutCard p={p} c={c} set={set} />
 
-      <small className="muted">
+      <More>
         Saving = energy used straight from the panels plus what the battery shifts to the night, times the rate
         {p.assumptions.exportMode === 'net-metering'
           ? `, plus the net-metering credit for exported surplus at ₱${p.assumptions.exportCreditPhpPerKwh.toFixed(2)}/kWh (${p.assumptions.exportCreditDate})`
           : ' (zero export, no net metering)'}
         . Payback here is on
         equipment cost only; labour, permits and markup come in the quote.
-      </small>
+      </More>
     </div>
   );
 }

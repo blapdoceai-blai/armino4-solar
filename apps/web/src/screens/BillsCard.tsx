@@ -25,6 +25,7 @@ import type { BillsState } from '../cloud/use-bills';
 import { num } from '../format';
 import { isMeralco, OTHER_UTILITY_ID, utilityAssumptions, utilityFromBill, utilityMatches, utilityShort } from '@armino4/solar-engine';
 import type { ProjectState } from '../state';
+import { More } from '../More';
 
 interface Props {
   db: SupabaseClient;
@@ -283,10 +284,10 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
               . Sign in there with the same email.
             </div>
           )}
-          <small className="muted">
+          <More>
             Lay the bill flat in good light and fill the screen with one page. Page 1 is enough: it has this month's kWh, the amount and the 12-month
             chart. Add page 2 if you like (up to {MAX_BILL_FILES} photos).
-          </small>
+          </More>
 
           {photos.length > 0 && (
             <>

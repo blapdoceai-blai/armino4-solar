@@ -22,6 +22,7 @@ import { getCompany } from '../cloud/company';
 import { loadNetMeteringForm, saveNetMeteringForm } from '../cloud/net-metering';
 import { openPermitDoc, sha256, uploadPermitFile, type PermitDoc } from '../cloud/permits';
 import { printHtml } from '../print';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -178,11 +179,11 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
       </div>
       {err && <div className="banner fail">{err}</div>}
       {otherDu}
-      <small>
+      <More>
         Fills Meralco’s Net Metering Application Form for Solar PV Systems ({MERALCO_NM_FORMS[0].version}) from this client and the {v.option.label} design:{' '}
         {sys.panel.count} × {sys.panel.brand} {sys.panel.model} = {sys.panel.kWp} kWp, {sys.inverter.brand} {sys.inverter.model} {sys.inverter.totalAcKw} kW
         {sys.battery ? `, ${sys.battery.totalKwh} kWh battery` : ''}. Meralco’s own form must still be used: copy sheet NM-2 onto it.
-      </small>
+      </More>
       {lastPack && (
         <p>
           Filed:{' '}
@@ -312,7 +313,7 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
               </button>
             </div>
           )}
-          <small>
+          <More>
             Meralco requirements read on {MERALCO_NM_CHECKED} from{' '}
             <a href={MERALCO_NM_SOURCE} target="_blank" rel="noreferrer">
               Meralco’s net-metering page
@@ -327,7 +328,7 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
               </span>
             ))}
             . Where doc 05 asks for more, the pack lists both.
-          </small>
+          </More>
         </>
       )}
     </section>

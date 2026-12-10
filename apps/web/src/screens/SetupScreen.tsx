@@ -9,6 +9,7 @@ import { NumberField } from '../NumberField';
 import { RegionSelect } from '../RegionSelect';
 import { UtilityPicker } from '../UtilityPicker';
 import { num, peso, peso2, wiringText } from '../format';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -122,10 +123,10 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
           })}
         </tbody>
       </table>
-      <small>
+      <More>
         From the battery's low cutoff to full, after the house's daytime use. A full-sun day gives about {num(c.options[0]?.option.assumptions.peakSunHours ?? 4.5, 1)} sun
         hours; "not full" shows how far it gets by sunset. Cloudy and rainy outputs are typical values, editable under Assumptions.
-      </small>
+      </More>
 
       <h3>How the panels are grouped and wired</h3>
       {uniqueBy(c.options, (v) => JSON.stringify(v.option.strings)).map((v) => (
@@ -145,7 +146,7 @@ function FitSummary({ c, surfaces }: { c: Computed; surfaces: Surface[] }) {
           </ul>
         </div>
       ))}
-      <small>One group (string) per inverter input, equal lengths on each MPPT, and only panels facing the same way share an MPPT.</small>
+      <More>One group (string) per inverter input, equal lengths on each MPPT, and only panels facing the same way share an MPPT.</More>
       {skippedLines(c.options.map((v) => v.option), surfaces).map((t) => (
         <p key={t} className="note warn">
           {t}
@@ -217,11 +218,11 @@ function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState;
           ))}
         </tbody>
       </table>
-      <small>
+      <More>
         Put the panels on a roof or carport for the full harvest. The same panel on a west or east wall makes about half, and on a north wall about a third, so the bill
         needs more panels there. These output factors are editable on each surface below. Step 2 shows what the client's actual surfaces can produce.
         {Number.isFinite(invMax) ? ` * More than the ${invMax} panels one inverter can take: it would need a second inverter.` : ''}
-      </small>
+      </More>
     </>
   );
 }
@@ -319,7 +320,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
                 onChange={(v) => set((s) => ({ ...s, region: v }))}
                 blank={p.companyRegion ? `Same as the company (${regionOf(p.companyRegion)?.name ?? p.companyRegion})` : 'Not set (every supplier counts)'}
               />
-              <small>Prices come from suppliers that deliver here. Another region's price is used only when no local supplier has the item, and it is marked "add shipping".</small>
+              <More>Prices come from suppliers that deliver here. Another region's price is used only when no local supplier has the item, and it is marked "add shipping".</More>
             </label>
           )}
           <UtilityPicker a={a} region={jobRegion(p)} onChange={(patch) => set((s) => ({ ...s, assumptions: { ...s.assumptions, ...patch } }))} />
@@ -408,7 +409,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
               ))}
               {waiting('panel')}
             </select>
-            {eq.panelReason ? <small className="reason">Why: {eq.panelReason}</small> : null}
+            {eq.panelReason ? <More label="Why this one?" className="reason">{eq.panelReason}</More> : null}
           </label>
           <label>
             Battery unit
@@ -424,7 +425,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
               ))}
               {waiting('battery')}
             </select>
-            {eq.batteryAuto ? <small className="reason">Why: {batteryWhy(eq.recBattery, batteryFit(eq.recBattery, invWithCompat, p.supplyPhase))}</small> : null}
+            {eq.batteryAuto ? <More label="Why this one?" className="reason">{batteryWhy(eq.recBattery, batteryFit(eq.recBattery, invWithCompat, p.supplyPhase))}</More> : null}
           </label>
           <label>
             Inverter
@@ -438,7 +439,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
               ))}
               {waiting('inverter')}
             </select>
-            {!chosenInv && invSummary ? <small className="reason">Why: {invSummary.reason}</small> : null}
+            {!chosenInv && invSummary ? <More label="Why this one?" className="reason">{invSummary.reason}</More> : null}
           </label>
         </div>
         {unpricedBatteries(c).length > 0 && (
@@ -453,7 +454,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
             {p.supplyPhase}-phase supply and a {eq.battery.nominalV} V battery. The safety checks will fail until you change it.
           </div>
         ) : null}
-        <small>
+        <More>
           The app recommends the best equipment, not the cheapest; price only decides between equals. Panels: Tier 1 brands with PH warranty support,
           that fit the roof, then the most power on this roof, then the least power lost in the heat. Batteries: the best fit with the inverter, a model a
           supplier sells, a known brand, then the longest life (cycles × depth of discharge), the longest warranty, and outdoor-rated (IP65). Inverters:
@@ -465,7 +466,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
           {eq.batteryAuto ? '' : ` Battery: you chose ${eq.battery.model} instead of the recommended ${eq.recBattery.model}.`}
           {p.inverterId && chosenInv ? ` Inverter: every option uses ${chosenInv.model}.` : ''}
           {' '}Greyed-out models are on the supplier's price list but need their datasheet values before the app can check them.
-        </small>
+        </More>
       </section>
       )}
 
@@ -496,11 +497,11 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
               ))}
             </tbody>
           </table>
-          <small>
+          <More>
             From {Math.round(p.monthlyKwh).toLocaleString('en-PH')} kWh a month with each option's own panel, assuming a south-facing or flat roof with room for
             every panel. Next, enter the roof, walls or carport the client really has: the final panel count is what fits there, and that count is used in sizing.
             {c.rec.some((r) => r.cappedByInverter) ? ' Some options hit the inverter’s PV limit before reaching the target.' : ''}
-          </small>
+          </More>
           <FacingGuide c={c} p={p} panelW={eq.panel.watts} maxPvKwp={suitable[0]?.maxPvKwp} />
         </section>
       )}
@@ -570,16 +571,16 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
             </div>
           ))}
         </div>
-        <small>Phase 1 uses the panel count that fits each surface. Walls facing west or east produce about 50% of a roof panel; north walls about 30%.</small>
+        <More>Phase 1 uses the panel count that fits each surface. Walls facing west or east produce about 50% of a roof panel; north walls about 30%.</More>
         {c && c.rec.length > 0 && <FitSummary c={c} surfaces={p.surfaces} />}
       </section>
 
       <section className="card">
         <h2>Assumptions</h2>
-        <p className="muted">
+        <More>
           Every number in the app comes from these. Rate dated {a.rateDate}; look it up again each month.
           {fromAppliances ? ' The night share comes from the appliance list while usage is from appliances.' : ''}
-        </p>
+        </More>
         <div className="grid3">
           {ASSUMPTION_FIELDS.map((f) => (
             <label key={f.key}>
@@ -657,17 +658,17 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
             />
           </label>
         </div>
-        <small>
+        <More>
           {isMeralco(a)
             ? 'Meralco fixed charges stay on every bill while the house is connected (Nov 2026: metering ₱6.00 + supply ₱17.00 per month, plus VAT).'
             : `${du} fixed charges (metering, supply or customer charge) stay on every bill while the house is connected. Until you read them off the client's bill, Meralco's Nov 2026 figure is used as an estimate.`}{' '}
           The Near-zero bill option is sized so only these remain; check the amount against the client's own bill.
-        </small>
-        <small>
+        </More>
+        <More>
           {a.exportMode === 'net-metering'
             ? `Net metering: what the house and battery can't use goes to ${du} and is credited at ₱${a.exportCreditPhpPerKwh.toFixed(2)}/kWh (${du}'s generation charge, dated ${a.exportCreditDate}), not the full ₱${a.ratePhpPerKwh.toFixed(2)} rate. Credits only reduce the bill. The client needs ${du}'s net-metering approval and a bidirectional meter (systems up to 100 kW, ERC rules for every utility and cooperative).`
             : `Zero export: the surplus the battery can’t store is wasted and earns nothing. Switch to net metering if the client will apply for it with ${du}.`}
-        </small>
+        </More>
         <small>
           Effective yield {num(a.peakSunHours * a.derating, 2)} kWh per kWp per day ({a.peakSunHours} h × {Math.round(a.derating * 100)}%).
         </small>

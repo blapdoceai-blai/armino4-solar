@@ -11,6 +11,7 @@ import {
   type ProposalRequestRow,
   type ServiceTermsRow,
 } from '../cloud/proposals';
+import { More } from '../More';
 
 /** Doc 08 §2 / engine DEFAULT_PROPOSAL_SETTINGS. */
 export const DEFAULT_PAGE_SETTINGS: ProposalPageSettings = {
@@ -82,7 +83,7 @@ export function ProposalPageSettingsForm({
     <details className="pp-settings">
       <summary>Client page numbers (bill, net metering, financing)</summary>
       {!ready && <div className="banner warn">Paste migration48_proposal_page.sql in Supabase to keep company defaults and service terms. The link still works with the defaults below.</div>}
-      <p className="small muted">The client sees every one of these in the assumptions list. Fixed charges: read them off the client's electric bill.</p>
+      <More>The client sees every one of these in the assumptions list. Fixed charges: read them off the client's electric bill.</More>
       <div className="row">
         {num('Fixed charges', value.fixedChargesPhp, (x) => set('fixedChargesPhp', x), { unit: '₱/month' })}
         {num('Rate rise', Math.round(value.escalation * 1000) / 10, (x) => set('escalation', x / 100), { step: 0.5, unit: '%/yr' })}
@@ -109,7 +110,7 @@ export function ProposalPageSettingsForm({
           <span>Show the price of each line (Inverter, Battery, Net metering…) to the client</span>
         </label>
       </div>
-      <p className="small muted">Off (the default): the client sees each option's total price, the payments and a description of everything included, but no amount per line.</p>
+      <More>Off (the default): the client sees each option's total price, the payments and a description of everything included, but no amount per line.</More>
       <div className="row">
         <label className="pp-check">
           <input type="checkbox" checked={!!fin} onChange={(e) => set('financing', e.target.checked ? (DEFAULT_PAGE_SETTINGS.financing ?? null) : null)} />

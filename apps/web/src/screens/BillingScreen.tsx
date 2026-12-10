@@ -23,6 +23,7 @@ import {
   type Product,
 } from '../cloud/billing';
 import { MANUAL_PAYMENT, manualAccounts, paymentReference, PLAN_PAYMENTS } from '../plan-payments';
+import { More } from '../More';
 
 export function BillingScreen({ db, companyId, isOwner, returned }: { db: SupabaseClient; companyId: string; isOwner: boolean; returned: 'paid' | 'cancelled' | null }) {
   const [status, setStatus] = useState<BillingStatus | null>(null);
@@ -126,10 +127,10 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
               <strong>{active ? planName(status.plan) : status.plan === 'trial' ? 'Free trial' : 'No active plan'}</strong> · {allowanceText(status)}
             </p>
             {status.plan === 'trial' && !active && (
-              <p className="muted small">
+              <More>
                 The free trial is {status.trialDays} days from sign-up, with {status.trialQuotes} client quotes and 1 user. When it ends, unused free quotes stop;
                 your clients, designs and opened purchasing lists stay, and prepaid quotes still work. To invite colleagues, choose Team.
-              </p>
+              </More>
             )}
             {status.monthCap != null && active && (
               <p className="small">
@@ -170,10 +171,10 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
               action={active && status?.plan === p.plan ? 'Add time' : 'Choose'} />
           ))}
         </div>
-        <p className="muted small">
+        <More>
           Solo is for 1 user and Team for 3. Each extra Team user is ₱1,290 a month: ask ARMINO4 to add them. For more users, Enterprise is quoted
           separately.
-        </p>
+        </More>
       </section>
 
       <section className="card">
@@ -189,10 +190,10 @@ export function BillingScreen({ db, companyId, isOwner, returned }: { db: Supaba
 
       {!isOwner && <p className="muted">Only the company owner can pay. Ask them to open Plan &amp; billing.</p>}
       {isOwner && online && (
-        <p className="muted small">Pay with GCash, Maya, QR Ph (any banking app) or card on PayMongo's secure page. PayMongo emails the receipt.</p>
+        <More>Pay with GCash, Maya, QR Ph (any banking app) or card on PayMongo's secure page. PayMongo emails the receipt.</More>
       )}
       {isOwner && !online && !chosen && (
-        <p className="muted small">Pay by GCash or bank transfer: choose a plan or quote pack above to see where to send it. We turn it on once we see the payment.</p>
+        <More>Pay by GCash or bank transfer: choose a plan or quote pack above to see where to send it. We turn it on once we see the payment.</More>
       )}
       {isOwner && !online && chosen && <ManualPayment db={db} product={chosen} reference={reference} close={() => setManualFor(null)} sent={() => { setManualFor(null); setSentNote(true); refresh(); }} />}
 

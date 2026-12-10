@@ -39,6 +39,7 @@ import {
 import { STATUS_LABEL as PERMIT_STATUS_LABEL, type PermitStatus } from '../permits';
 import { printHtml } from '../print';
 import { serialByKey } from '../cloud/serial';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -398,10 +399,10 @@ export function InstallationScreen({ p, c, v, goto, companyName, cloud }: Props)
         <section className="card">
           <h3>As-built notes</h3>
           <AsBuilt value={job.asBuiltNotes ?? ''} canWork={canWork} save={(asBuiltNotes) => updateJob({ asBuiltNotes })} />
-          <small>
+          <More>
             Anything built differently from the permit drawings: moved panels, longer cable runs, other breakers, a second earth rod. The engineer updates the as-built
             single-line diagram for the CFEI from these.
-          </small>
+          </More>
         </section>
       )}
       <p className="muted">
@@ -677,10 +678,10 @@ function Commissioning({ tests, readings, job, canWork, saveRow, copyConditions,
   return (
     <div className="install-tests">
       <h4>String tests</h4>
-      <small>
+      <More>
         With the DC isolators OFF. Enter the module temperature (back of the panel) and the irradiance so the app can work out what each string should read. Insulation:
         test + and − to earth at {iso.testV} V DC, at least {iso.minMOhm} MΩ.
-      </small>
+      </More>
       {tests.length === 0 && <p className="muted">This design has no strings yet.</p>}
       {tests.map((t) => (
         <ReadingRow

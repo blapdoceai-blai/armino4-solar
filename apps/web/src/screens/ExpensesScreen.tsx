@@ -42,6 +42,7 @@ import {
   type ReadResult,
 } from '../cloud/expenses';
 import { peso, peso2 } from '../format';
+import { More } from '../More';
 
 type View = 'dashboard' | 'scan' | 'manual' | 'log' | 'suppliers' | 'budget' | 'disciplines';
 const VIEWS: { id: View; name: string; editorOnly: boolean }[] = [
@@ -203,9 +204,9 @@ function Dashboard({ data, summary, openLog }: Common & { summary: SummaryRow[];
               </div>
             </div>
             <p className={f.overPhp > 0 ? 'fail-text' : 'pass-text'}>{f.text}</p>
-            <p className="muted small">
+            <More>
               Based on {peso2(f.spentPhp)} spent over {f.days} day{f.days === 1 ? '' : 's'} since the planned start. A projection, not a guarantee: treat it as an early signal.
-            </p>
+            </More>
           </>
         ) : (
           <p className="muted">Set the planned start and finish dates on the Budget page and scan a receipt to see the forecast.</p>
@@ -563,7 +564,7 @@ function ScanReceipt(props: Common & { companyId: string; clientId: string; user
   return (
     <section className="card">
       <h3 className="exp-h">Scan receipt</h3>
-      <p className="muted">Take a photo of the receipt (up to 4 photos or one PDF). The app reads every item and puts it under its discipline; you check, then save.</p>
+      <More>Take a photo of the receipt (up to 4 photos or one PDF). The app reads every item and puts it under its discipline; you check, then save.</More>
       <input type="file" accept="image/*,application/pdf" capture="environment" multiple onChange={(e) => setFiles([...(e.target.files ?? [])])} />
       {files.length > 0 && <p className="small">{files.map((f) => f.name).join(', ')}</p>}
       <div className="row">
@@ -571,9 +572,9 @@ function ScanReceipt(props: Common & { companyId: string; clientId: string; user
           {busy ? 'Reading the receipt…' : 'Scan and read'}
         </button>
       </div>
-      <p className="muted small">
+      <More>
         {data.disciplines.length} disciplines · items are matched by remembered items first, then keywords, then the reader's suggestion.
-      </p>
+      </More>
     </section>
   );
 }
@@ -1219,9 +1220,9 @@ function Budget({ db, data, reload, setErr, clientId, summary }: Common & { clie
   return (
     <section className="card">
       <h3 className="exp-h">Project budget</h3>
-      <p className="muted">
+      <More>
         Enter this project's budget for each discipline. The total can't be more than the approved quotation. Every project has its own budget; changes are logged.
-      </p>
+      </More>
       {cap && (
         <div className={`exp-cap ${over || needsCap ? 'exp-cap-over' : ''}`}>
           <div>
@@ -1270,7 +1271,7 @@ function Budget({ db, data, reload, setErr, clientId, summary }: Common & { clie
               ))}
             </tbody>
           </table>
-          <p className="muted">Change any amount above before saving. To send a line to another discipline every time, add its words to that discipline's keywords.</p>
+          <More>Change any amount above before saving. To send a line to another discipline every time, add its words to that discipline's keywords.</More>
         </details>
       )}
       <div className="table-wrap">
@@ -1365,9 +1366,9 @@ function Disciplines({ db, data, reload, setErr }: Common) {
   return (
     <section className="card">
       <h3 className="exp-h">Disciplines</h3>
-      <p className="muted">
+      <More>
         Your list is a guide: rename, add, hide or reorder. Keywords put receipt items here automatically; when you move an item, the app remembers it. A discipline with items can be hidden but not removed.
-      </p>
+      </More>
       <div className="table-wrap">
         <table className="sales-table exp-lines">
           <thead>

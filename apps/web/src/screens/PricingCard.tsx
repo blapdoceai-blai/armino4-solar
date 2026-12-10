@@ -9,6 +9,7 @@ import { DEFAULT_PRICING, MOBILIZATION_TIERS, clientPricing, type MobilizationTi
 import { peso, peso2 } from '../format';
 import { NumberField } from '../NumberField';
 import { savePricingDefaults } from '../cloud/api';
+import { More } from '../More';
 
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
 const pc = (x: number) => Math.round(x * 10000) / 100; // fraction → % with 2 decimals
@@ -242,11 +243,11 @@ export function PricingDefaultsCard({
           </button>
         )}
       </div>
-      <p className="muted small">
+      <More>
         Materials are your cost. The quote adds these costs, then overhead, then your margin (price before VAT = (cost + overhead) ÷ (1 − margin)), then VAT. Clients see
         only the selling price split into Inverter, Battery, Net metering, Mobilization, Solar &amp; installation and VAT.
         {start.set ? (start.updatedOn ? ` Last set ${start.updatedOn}.` : '') : ' Shown: starting placeholders, not market prices. Change them and save to make them yours.'}
-      </p>
+      </More>
       <PricingFields p={p} set={setP} disabled={!isOwner} />
       <p className="muted small">
         <button className="link" disabled={!isOwner} onClick={() => setP(DEFAULT_PRICING)}>

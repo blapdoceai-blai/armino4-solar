@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { peso } from '../format';
 import { listInstallers, setCompanyTest } from '../cloud/installers';
 import { followUps, installerTotals, planState, planText, sortInstallers, type InstallerRow } from '../installers';
+import { More } from '../More';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
 const lastUse = (iso: string | null) =>
@@ -50,10 +51,10 @@ export function InstallersScreen({ db }: { db: SupabaseClient }) {
         <div className="row-between">
           <div>
             <h2>Installers</h2>
-            <p className="muted small">
+            <More>
               Every installer company on ARMINO4 Solar: plan, quotes, users, when they last used the app, and payments. Counts only. Their clients' names, bills and prices stay private to
               them.
-            </p>
+            </More>
           </div>
           <div className="row">
             <label className="row">

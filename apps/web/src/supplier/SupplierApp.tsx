@@ -37,6 +37,7 @@ import { HelpBox, SUPPLIER_ANSWERS } from '../HelpBox';
 import { PriceListUpload } from './PriceListUpload';
 import { DatasheetReviewList, intakeText } from '../screens/DatasheetReview';
 import { intakeDatasheet, readSeries, seriesReadText, seriesToRead, type SeriesModel } from '../cloud/datasheets';
+import { More } from '../More';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blank: SupplierDetails = { name: '', address: '', contact: '', phone: '', email: '', tin: '', website: '', fullName: '' };
@@ -235,10 +236,10 @@ export function SupplierApp({ db, supplier, signOut, refresh }: { db: SupabaseCl
           <>
             <section className="card">
               <h2>Where you deliver</h2>
-              <p className="muted small">
+              <More>
                 Installers' quotes take prices from suppliers that serve the job's region. A job outside your area uses your price only when no local
                 supplier has the item. Now: {areaText(area ?? undefined)}.
-              </p>
+              </More>
               {area !== undefined && <SupplierAreaEditor db={db} supplierId={supplier.id} area={area ?? undefined} onSaved={loadArea} />}
             </section>
             <CompanyCard db={db} supplier={supplier} refresh={refresh} />
@@ -304,10 +305,10 @@ function PriceList({
           {count} priced{expired ? ` · ${expired} past valid-until` : ''}
         </span>
       </div>
-      <p className="muted small">
+      <More>
         Upload your price list below, or type your price, say if it includes VAT, and save each line. Installers' quotes include VAT, so a price without VAT gets 12% added. Out-of-stock items are
         not picked for quotes. Can't find a product? Use “Add a product”.
-      </p>
+      </More>
       <div className="row supplier-filters">
         <label>
           Prices for
@@ -600,12 +601,12 @@ function AddProduct({
   return (
     <section className="card">
       <h2>Add a product</h2>
-      <p className="muted small">
+      <More>
         For a product that isn't in the price list yet. Our team checks it first. For panels, inverters and batteries just upload the datasheet: we work out the
         brand and every model on it and read the values, because every design runs safety checks on the real voltages and currents. You then check them. If we
         can't tell what the sheet is, it is held for our team instead of guessing. Brands we don't know yet are flagged to installers until their Philippine
         warranty support is confirmed.
-      </p>
+      </More>
       <div className="supplier-fields">
         <label>
           What are you adding?
@@ -695,7 +696,7 @@ function CompanyCard({ db, supplier, refresh }: { db: SupabaseClient; supplier: 
       <DetailsFields d={d} set={setD} disabled={busy} />
       <h3>Installers linked to you</h3>
       <p className="small">{supplier.linked.map((l) => l.name).join(', ') || 'None yet'}</p>
-      <p className="muted small">Another installer can send you their own link; open it while signed in to link them too. You can then give them a dealer price.</p>
+      <More>Another installer can send you their own link; open it while signed in to link them too. You can then give them a dealer price.</More>
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
       <button
         className="primary"

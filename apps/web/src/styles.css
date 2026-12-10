@@ -824,3 +824,18 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 @keyframes step-flash { 0%, 40% { box-shadow: 0 0 0 4px var(--accent); } 100% { box-shadow: 0 0 0 0 transparent; } }
 @media (min-width: 801px) { .next-step { border-radius: 12px; bottom: 12px; } .next-step .ns-go { display: inline-block; width: auto; min-width: 280px; } }
 @media print { .next-step, .ns-show { display: none !important; } }
+
+/* Folded help text (More.tsx, 2026-12-10): closed by default, arrow to show/hide. */
+.more { display: block; margin-top: 2px; }
+.more-toggle {
+  display: inline-flex; align-items: center; gap: 6px;
+  background: none; border: 0; padding: 6px 0; min-height: 32px;
+  color: var(--muted); font: inherit; font-size: 13px; font-weight: 600;
+  cursor: pointer; text-align: left; width: auto;
+}
+.more-toggle:hover, .more-toggle[aria-expanded='true'] { color: var(--accent, inherit); }
+.more-toggle:focus-visible { outline: 2px solid var(--accent, currentColor); outline-offset: 2px; border-radius: 4px; }
+.more-arrow { display: inline-block; width: 1em; font-size: 14px; }
+.more-body { display: block; color: var(--muted); font-size: 13px; line-height: 1.45; padding: 2px 0 6px; }
+.more-body p { margin: 4px 0; }
+@media print { .more-toggle { display: none; } }

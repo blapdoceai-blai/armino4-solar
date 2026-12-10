@@ -21,6 +21,7 @@ import {
 } from '../cloud/suppliers';
 import { PRICE_LIST_ACCEPT, priceListFolder, readPriceListFile, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
 import { addProductFromForm, blockingProblems } from '../cloud/supplierForm';
+import { More } from '../More';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MAJOR: CatalogType[] = ['panel', 'inverter', 'battery'];
@@ -187,11 +188,11 @@ export function PriceListUpload({
   return (
     <div className="price-upload">
       <h3>{team ? `Upload ${supplier.name}'s price list` : 'Upload your price list'}</h3>
-      <p className="muted small">
+      <More>
         {team
           ? "Their newest price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show the old and new prices. Nothing changes until you press Save. Every installer's next quotes use the saved prices."
           : 'Your usual price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show your old and new prices. Nothing changes until you press Save.'}
-      </p>
+      </More>
       <p className="small">
         <a href="/ARMINO4_Supplier_Price_Form.xlsx" download>
           Download the ARMINO4 supplier price form (Excel)

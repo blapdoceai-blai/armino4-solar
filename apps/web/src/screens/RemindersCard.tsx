@@ -19,6 +19,7 @@ import {
   type LogRow,
   type ReminderSettings,
 } from '../cloud/reminders';
+import { More } from '../More';
 
 const peso = (n: number | null) => (n == null ? '' : `₱${Math.round(n).toLocaleString('en-PH')}`);
 const when = (iso: string) => new Date(iso).toLocaleString('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -115,11 +116,11 @@ export function RemindersCard({ db, profile }: { db: SupabaseClient; profile: Pr
           </button>
         )}
       </div>
-      <p className="muted small">
+      <More>
         One email each morning listing what to follow up: maintenance due within {s.maintenanceDays} days or overdue, quotes expiring within {s.quoteDays}{' '}
         days (or expired in the last week) that are not signed, permits past their legal deadline, and service tickets that are urgent or open a week. Nothing due, no
         email. Test clients are left out.
-      </p>
+      </More>
 
       {check('Send daily reminders', s.enabled, (v) => set({ enabled: v }))}
 
@@ -174,7 +175,7 @@ export function RemindersCard({ db, profile }: { db: SupabaseClient; profile: Pr
         <label>
           Webhook for Messenger, Viber or Telegram (optional)
           <input value={s.webhookUrl} disabled={!isOwner} onChange={(e) => set({ webhookUrl: e.target.value })} placeholder="https://your-n8n/webhook/reminders" maxLength={500} />
-          <small>The same list is posted here as JSON (with a ready-to-send “text”), e.g. an n8n workflow that forwards it to your Messenger page or a Viber group.</small>
+          <More>The same list is posted here as JSON (with a ready-to-send “text”), e.g. an n8n workflow that forwards it to your Messenger page or a Viber group.</More>
         </label>
       </div>
       {problem && <div className="banner warn">{problem}</div>}

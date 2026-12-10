@@ -3,6 +3,7 @@ import { APPLIANCE_PRESETS, applianceFromPreset, applianceKwh, DEFAULT_LOAD_ALLO
 import { num, peso, pct } from '../format';
 import { NumberField } from '../NumberField';
 import type { ProjectState } from '../state';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -45,10 +46,10 @@ export function LoadListCard({ p, set }: Props) {
           {num(s.dailyKwh, 1)} kWh/day · {num(s.monthlyKwh, 0)} kWh/month · about {peso(s.monthlyPhp)}/month
         </span>
       </div>
-      <p className="muted small">
+      <More>
         For a new house with no bills yet. List what the client will use and when: day is 6 am to 6 pm, night is 6 pm to 6 am. Watts and hours start at typical Philippine values;
         change them to the client's own (the nameplate or the store's spec sheet). Tick "Brownout" for what stays on during a brownout.
-      </p>
+      </More>
 
       <div className="table-wrap">
         <table className="fit load-list">
@@ -181,11 +182,11 @@ export function LoadListCard({ p, set }: Props) {
         <p className="note warn">The list uses no energy yet, so the app keeps the monthly use typed above.</p>
       )}
       {s.biggest.length > 0 && <p className="small">Biggest users: {s.biggest.map((r) => `${r.name} ${pct(r.share)}`).join(', ')}.</p>}
-      <small className="muted">
+      <More>
         kWh/day = watts × qty × (day + night hours) × use %. The total adds {pct(a.loadAllowance ?? DEFAULT_LOAD_ALLOWANCE)} for things not listed (standby, chargers, small
         appliances), then × {a.daysPerMonth} days. Use an average month: aircons run longer in April and May. This monthly kWh and night share drive the sizing; the ticked brownout
         appliances are the backup load checked against the inverter and batteries. Compare with the first bills after move-in.
-      </small>
+      </More>
     </section>
   );
 }

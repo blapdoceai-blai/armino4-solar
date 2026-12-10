@@ -34,6 +34,7 @@ import {
 } from '../cloud/datasheets';
 import { SameDatasheetError, adminSuppliers, supplierFileUrl, type DuplicateProduct } from '../cloud/suppliers';
 import { SameFileNotice } from './DuplicateNotice';
+import { More } from '../More';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
 
@@ -694,11 +695,11 @@ function TeamAddProduct({
   return (
     <details className="spec-add">
       <summary>Add products from a datasheet</summary>
-      <p className="muted small">
+      <More>
         Pick who sells it and upload the datasheet. The reader works out if it is a panel, inverter or battery, the brand and every model on the sheet, adds
         one product per model for every installer and reads its values. Models already in the list are not added again. If the reader is not sure, the file
         is held below for you instead of guessing. Designs show the “specs not checked” warning until you check the values here.
-      </p>
+      </More>
       <div className="supplier-fields">
         <label>
           Supplier (who sells it)
@@ -795,9 +796,9 @@ export function HeldDatasheets({
   return (
     <div className="held-sheets">
       <h3>Datasheets on hold ({rows.length})</h3>
-      <p className="muted small">
+      <More>
         The reader could not tell what these are for, so nothing was added. Open the file to see why. If it is the wrong file, remove it and upload the right one.
-      </p>
+      </More>
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
       <div className="table-wrap">
         <table className="bom">
