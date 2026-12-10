@@ -199,8 +199,8 @@ export function addCatalogSpecs(rows: { type: string; engine_key: string | null;
 }
 
 /**
- * Products the ARMINO4 team hid (catalog_items.status 'retired', migration 83: no datasheet). They leave the
- * built-in lists after sign-in; uploading the datasheet brings them back. Returns how many were removed.
+ * Products the ARMINO4 team hid (status 'retired', migration 83: no datasheet; hidden_no_price, migration 84). They leave the
+ * built-in lists after sign-in; a datasheet upload or a price brings them back. Returns how many were removed.
  */
 export function removeRetired(keys: string[]): number {
   const hidden = new Set(keys);
