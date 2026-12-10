@@ -31,6 +31,7 @@ import {
   type SupplierAreaInfo,
 } from '../cloud/suppliers';
 import { SupplierAreaEditor } from '../SupplierAreaEditor';
+import { ListedCheck } from '../screens/ListedCheck';
 import { SameFileNotice, SameModelNotice, useSameModel } from '../screens/DuplicateNotice';
 import { SupplierClaims } from './SupplierClaims';
 import { HelpBox, SUPPLIER_ANSWERS } from '../HelpBox';
@@ -543,6 +544,9 @@ function AddProduct({
   const fromSheet = kind === 'datasheet';
   const same = useSameModel(db, fromSheet ? '' : brand, fromSheet ? '' : model);
   const [sameFile, setSameFile] = useState<DuplicateProduct[] | null>(null);
+  // Panels, inverters and batteries: "is it already listed?" first; the upload opens only when it is not.
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const showFile = !fromSheet || uploadOpen;
 
   const reset = () => {
     setBrand('');
@@ -598,6 +602,28 @@ function AddProduct({
     }
   };
 
+  const fileFields = (
+    <>
+      <label>
+        Datasheet (PDF or photo, up to 10 MB){fromSheet ? ', required' : ', optional'}
+        <input
+          key={fileKey}
+          type="file"
+          accept="application/pdf,image/png,image/jpeg"
+          onChange={(e) => {
+            setFile(e.target.files?.[0] ?? null);
+            setSameFile(null);
+            setMsg(null);
+          }}
+        />
+      </label>
+      <label>
+        Note for our team (optional)
+        <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. PH distributor, 12-year warranty" />
+      </label>
+    </>
+  );
+
   return (
     <section className="card">
       <h2>Add a product</h2>
@@ -637,24 +663,12 @@ function AddProduct({
             </label>
           </>
         )}
-        <label>
-          Datasheet (PDF or photo, up to 10 MB){fromSheet ? ', required' : ', optional'}
-          <input
-            key={fileKey}
-            type="file"
-            accept="application/pdf,image/png,image/jpeg"
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setSameFile(null);
-              setMsg(null);
-            }}
-          />
-        </label>
-        <label>
-          Note for our team (optional)
-          <input value={note} maxLength={300} onChange={(e) => setNote(e.target.value)} placeholder="e.g. PH distributor, 12-year warranty" />
-        </label>
+        {!fromSheet && fileFields}
       </div>
+      {fromSheet && (
+        <ListedCheck db={db} team={false} uploadOpen={uploadOpen} onUpload={() => setUploadOpen(true)} onAddPrice={onAddPrice} />
+      )}
+      {fromSheet && uploadOpen && <div className="supplier-fields">{fileFields}</div>}
       {same && (
         <SameModelNotice
           same={same}
@@ -674,13 +688,15 @@ function AddProduct({
           ))}
         </p>
       )}
-      <button
-        className="primary"
-        disabled={busy || (fromSheet ? !file : !!same || brand.trim().length < 2 || model.trim().length < 2)}
-        onClick={() => void send(false)}
-      >
-        {busy && fromSheet ? 'Reading the datasheet…' : fromSheet ? 'Upload and read' : 'Send for review'}
-      </button>
+      {showFile && (
+        <button
+          className="primary"
+          disabled={busy || (fromSheet ? !file : !!same || brand.trim().length < 2 || model.trim().length < 2)}
+          onClick={() => void send(false)}
+        >
+          {busy && fromSheet ? 'Reading the datasheet…' : fromSheet ? 'Upload and read' : 'Send for review'}
+        </button>
+      )}
     </section>
   );
 }

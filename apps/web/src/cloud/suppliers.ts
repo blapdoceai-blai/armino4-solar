@@ -6,6 +6,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ISLAND_GROUPS, type IslandGroup } from '@armino4/solar-engine';
 import { uploadFile } from './storageUpload';
+import { listedQueryTokens, listedRow, type ListedProduct } from '../listed-check';
 
 export const SUPPLIER_FILES_BUCKET = 'supplier-files';
 export const SUPPLIER_FILE_MAX_BYTES = 10 * 1024 * 1024;
@@ -602,4 +603,12 @@ export function areaText(a: SupplierAreaInfo | undefined): string {
       ? `${island}: ${a.regions.length ? a.regions.join(', ') : 'whole island group'}`
       : 'Area not set';
   return a.cities.trim() ? `${base} · ${a.cities.trim()}` : base;
+}
+
+/** "Is it already listed?" before a datasheet upload (migration 86). Empty when nothing useful was typed. */
+export async function checkListed(db: SupabaseClient, query: string): Promise<ListedProduct[]> {
+  const tokens = listedQueryTokens(query);
+  if (!tokens.length) return [];
+  const rows = await rpc<Record<string, unknown>[]>(db, 'check_listed_equipment', { p_tokens: tokens });
+  return (rows ?? []).map(listedRow);
 }
