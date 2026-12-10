@@ -23,7 +23,7 @@ import { SurveyScreen } from './screens/SurveyScreen';
 import { AfterSalesScreen } from './screens/AfterSalesScreen';
 import { BillsCard } from './screens/BillsCard';
 import { useBills } from './cloud/use-bills';
-import { billSizing } from './cloud/bills';
+import { applyBillsToSizing, billSizing, noUsageMessage, plainSaveError, type Bill } from './cloud/bills';
 import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { PaymentsScreen } from './screens/PaymentsScreen';
@@ -273,6 +273,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   const canEdit = !cloud || ['owner', 'engineer', 'sales'].includes(cloud.profile.role);
   // One copy of the client's bills for the bills card and Sizing (Enan Dela Rosa, Dec 3 2026: the two drifted apart).
   const billsState = useBills(cloud?.db ?? null, p?.cloud?.clientId ?? null);
+  // Billy 2026-12-10: Save adds a bill month that was typed but not added (BillsCard fills this in).
+  const pendingBill = useRef<(() => Promise<Bill[] | null>) | null>(null);
   // Billy 2026-12-02: crew never see supplier costs or prices (the database refuses them too, migration 44).
   const isCrew = !!cloud && cloud.profile.role === 'crew';
   const isEngineer = !cloud || ['owner', 'engineer'].includes(cloud.profile.role);
@@ -308,8 +310,31 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
 
   const save = () => (p ? saveProjectState(p) : Promise.resolve());
 
-  const saveProjectState = async (p: ProjectState) => {
+  const saveProjectState = async (p0: ProjectState) => {
     if (!cloud) return;
+    let p = p0;
+    // Billy 2026-12-10: a typed but un-added bill month, and no monthly use, gave the server's raw
+    // "monthly_kwh must be a positive number". Add the typed month, size from the bills when nothing
+    // else gives the monthly use, and otherwise say in plain words what to fill in.
+    try {
+      const added = pendingBill.current ? await pendingBill.current() : null;
+      const bills = added ?? billsState.bills;
+      if (!(p.monthlyKwh > 0) && p.assumptions.usageSource !== 'appliances') {
+        const fromBills = billSizing(bills, p.assumptions.ratePhpPerKwh, billsState.months);
+        if (fromBills && fromBills.kwh > 0) {
+          p = applyBillsToSizing(p, fromBills);
+          const applied = p;
+          setP((s) => (s ? applyBillsToSizing(s, fromBills) : applied));
+        }
+      }
+    } catch (e) {
+      setSaveState({ kind: 'error', message: (e as Error).message });
+      return;
+    }
+    if (!(p.monthlyKwh > 0)) {
+      setSaveState({ kind: 'error', message: noUsageMessage(p.assumptions.usageSource) });
+      return;
+    }
     if (compute(p, compat).preliminary) {
       setSaveState({ kind: 'error', message: "Add the client's roof, wall or carport surfaces before saving. Until then the design is only the bill's recommendation." });
       return;
@@ -323,7 +348,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       setP((s) => (s ? { ...s, cloud: { ...link, savedInputs: inputsKey(s) }, overrides: fresh.overrides } : s));
       setSaveState({ kind: 'idle' });
     } catch (e) {
-      setSaveState({ kind: 'error', message: (e as Error).message });
+      setSaveState({ kind: 'error', message: plainSaveError((e as Error).message, p.assumptions.usageSource) });
     }
   };
 
@@ -699,7 +724,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {p && c && view === 'setup' && (
           <div className="stack">
             {cloud && p.cloud && (
-              <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} billsState={billsState} />
+              <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} billsState={billsState} pendingBill={pendingBill} />
             )}
             <SetupScreen
               p={p}
