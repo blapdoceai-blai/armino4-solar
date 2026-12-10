@@ -199,6 +199,24 @@ export function addCatalogSpecs(rows: { type: string; engine_key: string | null;
 }
 
 /**
+ * Products the ARMINO4 team hid (catalog_items.status 'retired', migration 82: no datasheet). They leave the
+ * built-in lists after sign-in; uploading the datasheet brings them back. Returns how many were removed.
+ */
+export function removeRetired(keys: string[]): number {
+  const hidden = new Set(keys);
+  let removed = 0;
+  for (const list of [PANELS, INVERTERS, BATTERIES] as { id: string }[][]) {
+    for (let i = list.length - 1; i >= 0; i--) {
+      if (hidden.has(list[i]!.id)) {
+        list.splice(i, 1);
+        removed++;
+      }
+    }
+  }
+  return removed;
+}
+
+/**
  * On the supplier's price list but without datasheet values in the app yet, so the safety checks
  * cannot run on them. Shown greyed out in the pickers until their datasheets are added.
  */

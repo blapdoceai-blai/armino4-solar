@@ -7,7 +7,7 @@
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { PriceEntry, SupplierArea } from '@armino4/solar-engine';
-import { addCatalogSpecs, setOffers } from '../state';
+import { addCatalogSpecs, removeRetired, setOffers } from '../state';
 
 export interface PriceRow {
   catalog_item_id: string;
@@ -80,13 +80,16 @@ let clientShown: string | null = null;
  */
 export function ensurePrices(db: SupabaseClient): Promise<number> {
   loading ??= (async () => {
-    const [items, prices] = await Promise.all([
+    const [items, prices, retired] = await Promise.all([
       all<ItemRow>(db, 'catalog_items', 'id, engine_key, brand, model, type, specs'),
       // Supplier areas (migration 62); before it, the prices without them (every supplier counts).
       all<PriceRow>(db, 'latest_prices', `${PRICE_COLUMNS}, supplier_island, supplier_regions, supplier_nationwide`).catch(() =>
         all<PriceRow>(db, 'latest_prices', PRICE_COLUMNS),
       ),
+      // Hidden products (migration 82, no datasheet); before it the RPC is missing and nothing is hidden.
+      db.rpc('retired_catalog_keys').then((r) => (r.error ? [] : ((r.data ?? []) as unknown[]).filter((k): k is string => typeof k === 'string'))),
     ]);
+    removeRetired(retired);
     // Supplier products whose datasheets were read (migration 50) join the equipment lists.
     addCatalogSpecs(items.map((i) => ({ type: i.type ?? '', engine_key: i.engine_key, specs: i.specs })));
     baseItems = items;
