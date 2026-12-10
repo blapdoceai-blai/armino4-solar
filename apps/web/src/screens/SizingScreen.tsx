@@ -52,14 +52,6 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
   const roofFull = (o: (typeof c.options)[number]['option']) => roofSpace > 0 && o.production.panels >= roofSpace;
   return (
     <div className="stack">
-      {canSeePrices && (
-        <div className="price-switch">
-          {pricesHidden && <span className="muted small">Prices hidden for showing to the client</span>}
-          <button className="small" aria-pressed={pricesHidden} onClick={() => setPricesHidden(!pricesHidden)}>
-            {pricesHidden ? 'Show prices' : 'Hide prices'}
-          </button>
-        </div>
-      )}
       <section className="card">
         <h2>Household use</h2>
         <div className="facts">
@@ -124,6 +116,14 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
         </div>
       )}
 
+      {canSeePrices && (
+        <div className="price-switch">
+          {pricesHidden && <span className="muted small">Prices hidden for showing to the client</span>}
+          <button className="small" aria-pressed={pricesHidden} onClick={() => setPricesHidden(!pricesHidden)}>
+            {pricesHidden ? 'Show prices' : 'Hide prices'}
+          </button>
+        </div>
+      )}
       {/* An option that comes out the same as another (e.g. Best = Better when the roof is full) shows once. */}
       <div className="options">
         {c.options.map((v) => {
