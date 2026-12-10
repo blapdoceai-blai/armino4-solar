@@ -3,6 +3,7 @@ import type { Computed } from '../compute';
 import { num, pct } from '../format';
 import { NumberField } from '../NumberField';
 import type { ProjectState } from '../state';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -43,7 +44,7 @@ export function BrownoutCard({ p, c, set }: Props) {
           untick "Brownout" there.
         </p>
       ) : (
-        <p className="muted small">Tick what the client wants running during a brownout. Watts and hours are typical Philippine values; change them to the client's own.</p>
+        <More>Tick what the client wants running during a brownout. Watts and hours are typical Philippine values; change them to the client's own.</More>
       )}
 
       {!fromList && (
@@ -148,11 +149,11 @@ export function BrownoutCard({ p, c, set }: Props) {
       ) : (
         <p className="note warn">No loads ticked. The backup checks use the flat backup load under Assumptions ({a.backupLoadKw} kW).</p>
       )}
-      <small className="muted">
+      <More>
         From a full battery: battery kWh × {pct(a.batteryDoD)} usable × {pct(eff)} battery-to-AC, divided by the ticked loads. The quote, proposal and option cards
         show only "all running" (every ticked load on at once, rounded down), the worst case. Typical use (kWh/day ÷ 24) is for your own judgement. "From 6 pm" starts from the battery's charge at sunset on an average day. Only the battery is counted; daytime sun adds more. The ticked total is
         also the backup load checked against the inverter and batteries.
-      </small>
+      </More>
     </section>
   );
 }

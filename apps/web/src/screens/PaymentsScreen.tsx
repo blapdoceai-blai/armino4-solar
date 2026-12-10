@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { peso } from '../format';
 import { confirmManualPayment, listManualPayments, methodName, planName, rejectManualPayment, type ManualPaymentRow } from '../cloud/billing';
 import { paymentReference } from '../plan-payments';
+import { More } from '../More';
 
 const when = (iso: string) =>
   new Date(iso).toLocaleString('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
@@ -58,10 +59,10 @@ export function PaymentsScreen({ db }: { db: SupabaseClient }) {
       {err && <div className="banner fail">{err}</div>}
       <section className="card">
         <h2>Payments to confirm</h2>
-        <p className="muted small">
+        <More>
           Installers who paid by GCash or bank transfer and pressed I've paid. Find the reference number in your GCash or bank history, check the amount, then
           press Confirm received. The plan or quotes turn on right away.
-        </p>
+        </More>
         {!rows ? (
           <p className="muted">Loading…</p>
         ) : waiting.length === 0 ? (

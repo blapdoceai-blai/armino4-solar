@@ -54,6 +54,7 @@ import { serialByKey } from '../cloud/serial';
 import type { PortalSummary } from '../portal/view';
 import { PortalCard } from './PortalCard';
 import { ClaimsCard } from './ClaimsCard';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -317,10 +318,10 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
             )}
           </div>
         </div>
-        <small>
+        <More>
           Suggested from the quote’s warranty text, else the datasheets (checked {WARRANTY_SOURCES_CHECKED}). Check them against the warranty cards and add the serial
           numbers from the delivery.
-        </small>
+        </More>
         <div className="aftersales-list">
           {warranties.map((w) => (
             <WarrantyCard
@@ -340,7 +341,7 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
 
       <section className="card">
         <h3>Maintenance plan</h3>
-        <small>Next due = last visit (or commissioning) plus the interval. Change how often a task repeats for dusty sites, coastal sites or the client’s budget.</small>
+        <More>Next due = last visit (or commissioning) plus the interval. Change how often a task repeats for dusty sites, coastal sites or the client’s budget.</More>
         <div className="aftersales-list">
           {tv.map((t) => (
             <TaskCard
@@ -421,10 +422,10 @@ export function AfterSalesScreen({ p, c, v, goto, companyName, cloud }: Props) {
         fromTicket={claimFrom}
         clearFromTicket={() => setClaimFrom(null)}
       />
-      <p className="muted">
+      <More>
         Maintenance plan for Philippine conditions (dust, typhoon season June to November, hot roofs). Warranty terms are the maker’s warranty card; the years here are
         reminders, not a guarantee.
-      </p>
+      </More>
     </div>
   );
 }

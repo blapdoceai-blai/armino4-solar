@@ -4,6 +4,7 @@ import type { OptionView } from '../compute';
 import type { Equipment } from '../equipment';
 import { peso } from '../format';
 import type { Override } from '../state';
+import { More } from '../More';
 
 export interface OverridePolicy {
   /** null = allowed; otherwise why the override button is disabled. */
@@ -118,7 +119,7 @@ function OverrideBox({ existing, okey, policy }: { existing?: Override; okey: st
   const ok = by.trim().length >= 2 && reason.trim().length >= 10;
   return (
     <div className="override form">
-      <small className="muted">Only a licensed engineer (PEE) may override a red check. The name and reason are kept with the design and will be shown on the quote.</small>
+      <More>Only a licensed engineer (PEE) may override a red check. The name and reason are kept with the design and will be shown on the quote.</More>
       <input
         placeholder="Engineer name and PRC no."
         value={by}

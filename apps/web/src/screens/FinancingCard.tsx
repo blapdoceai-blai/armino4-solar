@@ -1,5 +1,6 @@
 import { DEFAULT_FINANCING_PLANS, FINANCING_AS_OF, financingRows, type FinancingPlan } from '@armino4/solar-engine';
 import { peso } from '../format';
+import { More } from '../More';
 
 interface Props {
   plans: FinancingPlan[] | undefined;
@@ -45,9 +46,9 @@ export function FinancingCard({ plans, onChange, options, selected }: Props) {
           )}
         </div>
       </div>
-      <p className="muted small">
+      <More>
         Monthly payment per option next to its electric bill saving. A green number means the saving pays the whole instalment. Ticked plans print on the PDF quote.
-      </p>
+      </More>
       <div className="table-wrap">
         <table className="quotes">
           <thead>
@@ -164,10 +165,10 @@ export function FinancingCard({ plans, onChange, options, selected }: Props) {
             </li>
           ))}
       </ul>
-      <p className="muted small">
+      <More>
         "Per year" is a bank loan on the declining balance (housing and equity loans). "Per month add-on" is the flat rate PH personal loans and card instalments quote:
         payment = amount × (1 ÷ months + rate). Bank fees are added to the amount financed. Banks set the final rate on approval; the PDF says so.
-      </p>
+      </More>
     </section>
   );
 }

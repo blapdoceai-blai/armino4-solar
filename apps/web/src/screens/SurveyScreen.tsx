@@ -34,6 +34,7 @@ import {
   type SurveyRecord,
   type SurveySurface,
 } from '../survey';
+import { More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -318,9 +319,9 @@ export function SurveyScreen({ p, set, panel, goto, companyName, cloud }: Props)
 
       <section className="card">
         <h2>Roofs, walls and carports</h2>
-        <p className="muted">
+        <More>
           Measure each surface as a rectangle with a tape. <strong>Length</strong> runs along the eave (along the wall or carport beam); <strong>depth</strong> runs from eave to ridge on the roof itself (a wall's height). Panels that fit are for {panelLabel(panel)} ({panel.lengthMm} × {panel.widthMm} mm) with 20 mm gaps.
-        </p>
+        </More>
         <div className="stack">
           {r.surfaces.map((s, i) => (
             <SurfaceCard
@@ -457,7 +458,7 @@ export function SurveyScreen({ p, set, panel, goto, companyName, cloud }: Props)
 
       <section className="card">
         <h2>Cable runs</h2>
-        <p className="muted">One way, in metres, along the route the cable will take. They go to the permit drawings for the voltage drop check (E-7).</p>
+        <More>One way, in metres, along the route the cable will take. They go to the permit drawings for the voltage drop check (E-7).</More>
         <div className="survey-fields">
           <label>
             Roof to inverter (PV)

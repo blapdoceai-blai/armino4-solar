@@ -7,6 +7,7 @@ import { allSettled, doneCount, firstOpen, settled, type LocalChoices, type Step
 import { DefaultsCard, DetailsCard, LogoCard, TeamCard } from './CompanyScreen';
 import { PricingDefaultsCard } from './PricingCard';
 import { InviteCard, SupplierList } from './SuppliersScreen';
+import { More } from '../More';
 
 interface Props {
   db: SupabaseClient;
@@ -53,9 +54,9 @@ export function SetupGuide({ db, profile, steps, choices, setChoices, refresh, r
         <div className="row-between">
           <div>
             <h2>Set up {profile.companyName}</h2>
-            <p className="muted small">
+            <More>
               About 10 minutes. Each step saves on its own, so you can stop and come back. {allowance ?? 'The free trial is 30 days, with 3 client quotes.'}
-            </p>
+            </More>
           </div>
           <span className={`pill ${allSettled(steps) ? 'pass' : ''}`}>
             {n} of {steps.length} done
@@ -138,10 +139,10 @@ function StepBody({ step, db, profile, refresh, reload, open }: { step: StepId }
           )}
           <InviteCard db={db} company={profile.companyName} onChange={reload} />
           <SupplierList db={db} />
-          <p className="muted small">
+          <More>
             An invited supplier signs up, uploads its own price list (PDF, photo or Excel) and keeps it current; you see their dealer prices only for your
             company. No supplier of your own yet? Skip this step: quotes then use the shared list above, and every line shows whose price it is and its date.
-          </p>
+          </More>
         </div>
       );
     case 'team':
@@ -174,10 +175,10 @@ function PricesStep({ db, companyId, isOwner, reload }: { db: SupabaseClient; co
         }}
       />
       <DefaultsCard db={db} companyId={companyId} rates={rates} isOwner={isOwner} onSaved={setRates} />
-      <p className="muted small">
+      <More>
         Not sure of your numbers yet? Pick VAT-registered or non-VAT to match your BIR registration, save the pricing as it is, and adjust it after your
         first few quotes. Every quote also stays editable on its own, and a client who says the price is too high can get a revised quote from the Quote tab.
-      </p>
+      </More>
     </div>
   );
 }

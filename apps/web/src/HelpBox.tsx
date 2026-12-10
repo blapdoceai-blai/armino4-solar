@@ -19,6 +19,7 @@ import {
   type FeedbackStatus,
   type OpenClientRef,
 } from './cloud/feedback';
+import { More } from './More';
 
 export interface QuickAnswer {
   q: string;
@@ -257,12 +258,12 @@ function Chat({
     <div className="stack chat">
       {turns.length === 0 && (
         <>
-          <p className="muted">
+          <More>
             Ask how to do something in the app, in English or Tagalog. You get an answer right away, and the ARMINO4 team reads every question too.{' '}
             {client
               ? 'With a client open, it can also read that client\'s last saved design and safety checks, e.g. "Why is my string check red?"'
               : 'Open a client first to ask about its design, e.g. "Why is my string check red?"'}
-          </p>
+          </More>
           {answers.length > 0 && (
             <div className="help-answers">
               <h3>Common questions</h3>
@@ -329,7 +330,7 @@ function Chat({
             </button>
           )}
         </div>
-        <small>Answers come from the ARMINO4 app guide (and the open client's saved design) and can be wrong; the team checks them. 10 instant answers a day per person.</small>
+        <More>Answers come from the ARMINO4 app guide (and the open client's saved design) and can be wrong; the team checks them. 10 instant answers a day per person.</More>
       </div>
       <div ref={endRef} />
     </div>

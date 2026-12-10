@@ -34,6 +34,7 @@ import type { CompanyRates } from '../quote-terms';
 import { RatesCard } from './QuoteScreen';
 import { NumberField } from '../NumberField';
 import { RemindersCard } from './RemindersCard';
+import { More } from '../More';
 
 interface Props {
   db: SupabaseClient;
@@ -148,7 +149,7 @@ export function DetailsCard({ db, profile, isOwner, refresh }: { db: SupabaseCli
         <label>
           Region
           <RegionSelect value={c.region} onChange={(v) => setC({ ...c, region: v })} disabled={!isOwner} blank="Not set" />
-          <small>Where you install. New clients use it unless you set the job site region; prices come from suppliers that deliver there.</small>
+          <More>Where you install. New clients use it unless you set the job site region; prices come from suppliers that deliver there.</More>
         </label>
         <Field label="TIN" value={c.tin} onChange={set('tin')} disabled={!isOwner} max={30} placeholder="000-000-000-000" hint="Printed on quotes. Blank leaves it off." />
       </div>
@@ -212,7 +213,7 @@ export function LogoCard({ db, company, isOwner, refresh }: { db: SupabaseClient
           </div>
         )}
       </div>
-      <p className="muted small">PNG or JPG, up to 1 MB. A wide logo on a white or clear background prints best (about 600 × 200 pixels). Quotes made before a change keep their old PDF.</p>
+      <More>PNG or JPG, up to 1 MB. A wide logo on a white or clear background prints best (about 600 × 200 pixels). Quotes made before a change keep their old PDF.</More>
       {busy && <p className="muted small">Uploading…</p>}
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
     </section>
@@ -302,12 +303,12 @@ export function DefaultsCard({ db, companyId, rates, isOwner, onSaved }: { db: S
           />
         </label>
       </div>
-      <p className="muted small">
+      <More>
         The app default is {Math.round(DEFAULT_TERMS.markupPct * 100)}% markup, {Math.round(DEFAULT_TERMS.contingencyPct * 100)}% contingency and{' '}
         {DEFAULT_TERMS.validityDays} days. Every quote stays editable; “Use company defaults” on the Quote tab brings these back. Sizing, the Purchasing list
         and the Quote tab warn your team (never the client) when an item's supplier price is older than {DEFAULT_OLD_PRICE_DAYS} days unless you set another
         limit here ({MIN_OLD_PRICE_DAYS} to {MAX_OLD_PRICE_DAYS} days).
-      </p>
+      </More>
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
     </section>
   );

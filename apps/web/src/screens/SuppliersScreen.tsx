@@ -32,6 +32,7 @@ import {
   type PendingProduct,
   type SupplierInvite,
 } from '../cloud/suppliers';
+import { More } from '../More';
 
 const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
@@ -103,11 +104,11 @@ export function InviteCard({ db, company, onChange }: { db: SupabaseClient; comp
   return (
     <section className="card">
       <h2>Invite a supplier</h2>
-      <p className="muted small">
+      <More>
         Send your supplier a link. They register their company for free and keep their own price list, stock and validity up to date, so your purchasing list
         and quotes use their latest prices. They can also give you a dealer price that only your company sees. Suppliers never see your clients, designs or
         quotes.
-      </p>
+      </More>
       <div className="row invite-row">
         <label>
           Which supplier is this for? (only you see this)
@@ -190,11 +191,11 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
   return (
     <section className="card">
       <h2>Suppliers</h2>
-      <p className="muted small">
+      <More>
         Quotes use the cheapest current price per item from these suppliers (VAT included), with the supplier shown on each line. Out-of-stock prices are left
         out. Your dealer prices count only for your company. Each job uses the suppliers that deliver to its region; another region's price is used only
         when no local supplier has the item, and the purchasing list says "add shipping".
-      </p>
+      </More>
       {err && <div className="banner fail">{err}</div>}
       {!rows && !err && <p className="muted">Loading…</p>}
       {rows && rows.length === 0 && <p className="muted">No suppliers yet.</p>}
@@ -362,10 +363,10 @@ function AdminCard({ db }: { db: SupabaseClient }) {
   return (
     <section className="card">
       <h2>ARMINO4 team review</h2>
-      <p className="muted small">
+      <More>
         Only the ARMINO4 team sees this. A registered supplier's prices reach only the installers who invited it until you list it here. Check the company
         (name, TIN, contact) first, and hide an old typed-in list once its supplier keeps its own.
-      </p>
+      </More>
       <h3>Suppliers</h3>
       <div className="table-wrap">
         <table className="bom suppliers-table">
@@ -441,7 +442,7 @@ function AdminCard({ db }: { db: SupabaseClient }) {
             </button>
           </div>
           {(p.type === 'panel' || p.type === 'inverter' || p.type === 'battery') && (
-            <small className="muted">Approving lets installers see it. Designs can use it once its datasheet specs are read, with a warning until they are checked below.</small>
+            <More>Approving lets installers see it. Designs can use it once its datasheet specs are read, with a warning until they are checked below.</More>
           )}
         </div>
       ))}

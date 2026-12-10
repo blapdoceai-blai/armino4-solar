@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { closedTotals, marginRow, type MarginRow } from '../job-costing';
 import { loadJobMargins } from '../cloud/job-costing';
 import { peso } from '../format';
+import { More } from '../More';
 
 const pctText = (x: number | null) => (x == null ? '–' : `${Math.round(x * 1000) / 10}%`);
 
@@ -50,10 +51,10 @@ export function JobMarginsCard({
   return (
     <section className="card job-cost">
       <h2>Job margins: quoted vs actual</h2>
-      <p className="muted">
+      <More>
         From the Job costing tab of each client. Closed jobs are final; open jobs show the costs recorded so far. Margin = contract price (with extras and discounts) minus what the
         job really cost.
-      </p>
+      </More>
       {rows.length === 0 ? (
         <p className="muted">No jobs tracked yet. Open a signed client and use the Job costing tab to record what the job costs.</p>
       ) : (

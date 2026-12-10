@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { CLAIM_STATUS_LABEL, COVER_TEXT, OUTCOME_LABEL, PART_LABEL, SUPPLIER_STATUSES, coverOf, isOpenClaim, type ClaimStatus } from '../claims';
 import { claimFileUrls, supplierClaims, supplierUpdateClaim, supplierUploadClaimFile, type SupplierClaim } from '../cloud/claims';
 import { manilaToday, type MySupplier } from '../cloud/suppliers';
+import { More } from '../More';
 
 /**
  * Warranty claims installers filed with this supplier (migration 46). The supplier sees the failed
@@ -36,10 +37,10 @@ export function SupplierClaims({ db, supplier, onCount }: { db: SupabaseClient; 
           {(claims ?? []).filter(isOpenClaim).length} open{waiting ? ` · ${waiting} new` : ''}
         </span>
       </div>
-      <p className="muted small">
+      <More>
         Claims installers filed with {supplier.name}. Answer each one: set the step, your case or RMA number, the courier and tracking, and the replacement serial.
         The installer sees your answer at once. You see the product and the fault, not the installer's client.
-      </p>
+      </More>
       <label className="row">
         <input type="checkbox" checked={showClosed} onChange={(e) => setShowClosed(e.target.checked)} /> Show closed and rejected claims
       </label>

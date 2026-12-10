@@ -3,6 +3,7 @@ import { publicOrigin } from '../cloud/public-url';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { createPortalLink, loadPortalLink, monitoringLink, updatePortalLink, type PortalLink, type PortalPatch } from '../cloud/portal';
 import { portalUrl, sameSummary, type PortalSummary } from '../portal/view';
+import { More } from '../More';
 
 interface Props {
   db: SupabaseClient;
@@ -95,10 +96,10 @@ export function PortalCard({ db, clientId, clientName, canEdit, summary }: Props
         <h3>Client portal</h3>
         {link && <span className={`pill ${link.enabled ? 'pass' : ''}`}>{link.enabled ? 'Link on' : 'Paused'}</span>}
       </div>
-      <small>
+      <More>
         A private page for {clientName || 'the client'}: system, warranties, maintenance dates, the monitoring app and a "Report a problem" form with photos. No sign-in; anyone
         with the link can open it.
-      </small>
+      </More>
       {err && <div className="banner fail">{err}</div>}
 
       {!link ? (
