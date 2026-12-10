@@ -43,7 +43,7 @@ import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 import { NextStepBar } from './screens/NextStepBar';
-import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
+import { clientSteps, nextStep, readSeen, roofStatus, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
 
 type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
@@ -338,6 +338,15 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       setSaveState({ kind: 'error', message: noUsageMessage(p.assumptions.usageSource) });
       return;
     }
+    // Step 2 is required (Billy 2026-12-10): a new client saves only with a real surface (its facing picked).
+    // Clients saved before keep saving while they have surfaces; the Required badge still shows.
+    const roof = roofStatus(p.surfaces);
+    const savedBefore = !!p.cloud && Object.keys(p.cloud.designIds).length > 0;
+    if (!roof.done && (!p.surfaces.length || !savedBefore)) {
+      setSaveState({ kind: 'error', message: roof.message ?? 'Add the roof first.' });
+      showAnchor('setup', 'step-roof');
+      return;
+    }
     if (compute(p, compat).preliminary) {
       setSaveState({ kind: 'error', message: "Add the client's roof, wall or carport surfaces before saving. Until then the design is only the bill's recommendation." });
       return;
@@ -483,7 +492,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       ? clientSteps(
           {
             hasUsage: p.monthlyKwh > 0 || billsState.bills.length > 0,
-            hasSurfaces: p.surfaces.length > 0 && !c.preliminary,
+            hasSurfaces: roofStatus(p.surfaces).done && !c.preliminary,
             saved: everSaved && !dirty,
             everSaved,
             blocked: !!v?.blocked,
@@ -501,7 +510,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     p && c && guideClientId
       ? setupTabSteps({
           hasBills: billsState.bills.length > 0 || fromAppliances,
-          hasSurfaces: p.surfaces.length > 0 && !c.preliminary,
+          hasSurfaces: roofStatus(p.surfaces).done && !c.preliminary,
+          surfaceUnpicked: roofStatus(p.surfaces).unpicked.length > 0,
           usedForSizing: fromAppliances ? p.monthlyKwh > 0 : !!tabBills && p.monthlyKwh > 0 && !billDrift(p, tabBills).kwh,
           saved: everSaved && !dirty,
           everSaved,
@@ -514,6 +524,19 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (view === 'checks' && guideClientId && everSaved && !dirty && v && !v.blocked && !seen.checks) setSeen({ option: true, checks: true });
   }, [view, guideClientId, everSaved, dirty, v?.blocked]);
   const GUIDE_VIEWS: Tab[] = ['setup', 'survey', 'sizing', 'checks', 'bom', 'drawings'];
+  /** Opens a page, scrolls to the part with this id and lights it up for a moment. */
+  function showAnchor(t: Tab, anchor?: string) {
+    setTab(t);
+    window.setTimeout(() => {
+      const el = anchor ? document.getElementById(anchor) : null;
+      if (!el) return window.scrollTo({ top: 0, behavior: 'smooth' });
+      // A single button goes to the middle of the screen, above the guide bar; a card starts at the top.
+      el.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight < 120 ? 'center' : 'start' });
+      el.classList.remove('step-flash');
+      void el.offsetWidth;
+      el.classList.add('step-flash');
+    }, 80);
+  }
   /** Opens the page of a step, scrolls to the part it is about and lights it up for a moment. */
   const runStep = (step: ClientStep, opts?: { pickedHere?: boolean }) => {
     const a = step.action;
@@ -526,16 +549,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       window.scrollTo({ top: 0 });
       return;
     }
-    setTab(a.tab);
-    window.setTimeout(() => {
-      const el = a.anchor ? document.getElementById(a.anchor) : null;
-      if (!el) return window.scrollTo({ top: 0, behavior: 'smooth' });
-      // A single button goes to the middle of the screen, above the guide bar; a card starts at the top.
-      el.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight < 120 ? 'center' : 'start' });
-      el.classList.remove('step-flash');
-      void el.offsetWidth;
-      el.classList.add('step-flash');
-    }, 80);
+    showAnchor(a.tab, a.anchor);
   };
   const guideBar =
     guideSteps && GUIDE_VIEWS.includes(view) ? (

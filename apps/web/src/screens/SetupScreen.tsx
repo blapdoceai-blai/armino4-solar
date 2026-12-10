@@ -10,6 +10,8 @@ import { RegionSelect } from '../RegionSelect';
 import { UtilityPicker } from '../UtilityPicker';
 import { num, peso, peso2, wiringText } from '../format';
 import { Fold, More } from '../More';
+import { roofStatus } from '../client-steps';
+import { RequiredPill } from './RequiredPill';
 
 interface Props {
   p: ProjectState;
@@ -289,6 +291,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
   const du = utilityShort(a);
   const drift = billDrift(p, bills ?? null);
   const fromAppliances = a.usageSource === 'appliances';
+  const roof = roofStatus(p.surfaces);
   const invWithCompat = withCompatibility(INVERTERS, compat);
   const suitable = suitableInverters(invWithCompat, p.supplyPhase, eq.battery);
   const chosenInv = INVERTERS.find((x) => x.id === p.inverterId);
@@ -512,7 +515,9 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
 
       <section className="card" id="step-roof">
         <div className="row-between">
-          <h2>Step 2 · Roof, wall and carport surfaces</h2>
+          <h2>
+            Step 2 · Roof, wall and carport surfaces <RequiredPill done={roof.done} />
+          </h2>
           <button
             className="ghost"
             onClick={() =>
@@ -525,6 +530,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
             + Add surface
           </button>
         </div>
+        {!roof.done && <p className="required-note">{roof.message}</p>}
         <div className="surfaces">
           {p.surfaces.map((s) => (
             <div className="surface" key={s.id}>
@@ -543,8 +549,8 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
                   ))}
                 </select>
               </label>
-              <label>
-                Faces
+              <label className={s.direction === 'unknown' ? 'needs-pick' : undefined}>
+                Faces{s.direction === 'unknown' ? ' · pick one' : ''}
                 <select
                   value={s.direction}
                   onChange={(e) => {
@@ -553,7 +559,9 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
                   }}
                 >
                   {DIRECTIONS.map((d) => (
-                    <option key={d}>{d}</option>
+                    <option key={d} value={d}>
+                      {d === 'unknown' ? '— pick one —' : d}
+                    </option>
                   ))}
                 </select>
               </label>

@@ -1,3 +1,4 @@
+import { RequiredPill } from './RequiredPill';
 import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { preparePhoto } from '../bill-photo';
@@ -257,7 +258,10 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
   return (
     <section className="card" id="step-bills">
       <div className="row-between">
-        <h2>Electric bills{isMeralco(p.assumptions) ? ' (Meralco)' : ` (${du})`}</h2>
+        <h2>
+          Electric bills{isMeralco(p.assumptions) ? ' (Meralco)' : ` (${du})`}{' '}
+          <RequiredPill done={bills.length > 0 || p.assumptions.usageSource === 'appliances'} />
+        </h2>
         {unconfirmed > 0 && canEdit && (
           <button className="ghost small" disabled={ro} onClick={() => run('Confirming…', () => confirmAll(db, clientId))}>
             Confirm all {unconfirmed}
