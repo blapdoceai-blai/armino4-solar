@@ -18,7 +18,6 @@ interface Props {
 export function NextStepBar({ steps, view, selectedOption, busy, run, hide }: Props) {
   const [open, setOpen] = useState(false);
   const step = nextStep(steps);
-  const doneCount = steps.filter((s) => s.done).length;
   const num = step ? steps.indexOf(step) + 1 : steps.length;
 
   // On Sizing the option step is: tap Select on a card, then go on to the checks with that option.
@@ -30,13 +29,16 @@ export function NextStepBar({ steps, view, selectedOption, busy, run, hide }: Pr
     <section className={`next-step no-print${open ? ' open' : ''}${step?.stuck ? ' stuck' : ''}`} aria-label="Next step for this client">
       <div className="ns-head">
         <button type="button" className="ns-toggle" aria-expanded={open} onClick={() => setOpen(!open)}>
-          <span className="ns-count">{step ? `Step ${num} of ${steps.length}` : 'All steps done'}</span>
+          <span className="ns-count">{step ? `Step ${num} of ${steps.length}` : 'Ready for review'}</span>
           <span className="ns-dots" aria-hidden="true">
             {steps.map((s) => (
               <i key={s.id} className={s.done ? 'done' : s === step ? 'now' : ''} />
             ))}
           </span>
-          <span className="ns-more">{open ? 'Hide steps ▾' : 'All steps ▴'}</span>
+          <span className="ns-more">{open ? 'Less ▾' : 'All steps ▴'}</span>
+        </button>
+        <button type="button" className="ns-close" aria-label="Hide the guide for this client" title="Hide the guide for this client" onClick={hide}>
+          ✕
         </button>
       </div>
       {open && (
@@ -60,11 +62,6 @@ export function NextStepBar({ steps, view, selectedOption, busy, run, hide }: Pr
               </button>
             </li>
           ))}
-          <li className="ns-hide">
-            <button type="button" className="link" onClick={hide}>
-              Hide this guide for this client
-            </button>
-          </li>
         </ol>
       )}
       {step ? (
@@ -77,7 +74,11 @@ export function NextStepBar({ steps, view, selectedOption, busy, run, hide }: Pr
         </>
       ) : (
         <p className="ns-hint">
-          Quote made and proposal link sent ({doneCount} of {steps.length}). Next come permits and installation, in the menu under Build.
+          The design is ready for review. Go over the purchasing list, prices and terms with the client. Make the quote on the Quote page only when you
+          both agree: it is final.{' '}
+          <button type="button" className="link" onClick={hide}>
+            Hide the guide
+          </button>
         </p>
       )}
     </section>

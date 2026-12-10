@@ -44,7 +44,6 @@ import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 import { NextStepBar } from './screens/NextStepBar';
 import { clientSteps, readSeen, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
-import { useClientProgress } from './cloud/use-client-progress';
 
 type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
@@ -434,7 +433,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (view === 'sizing' || view === 'setup') reloadBills();
   }, [view, reloadBills]);
 
-  // Next-step guide for this client (Billy, 10 Dec 2026): bill → roof → save → option → checks → list → quote → link.
+  // Next-step guide for this client (Billy, 10 Dec 2026): bill → roof → save → option → checks → purchasing list.
+  // It stops there and stays off the Quote page: making the quote is the user's own final decision.
   const guideClientId = cloud && p?.cloud && canEdit ? p.cloud.clientId : null;
   const [seen, setSeenState] = useState<ClientSeen>({});
   useEffect(() => setSeenState(guideClientId ? readSeen(guideClientId) : {}), [guideClientId]);
@@ -444,7 +444,6 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     writeSeen(guideClientId, next);
     setSeenState(next);
   };
-  const progress = useClientProgress(cloud?.db ?? null, guideClientId, view);
   const everSaved = !!p?.cloud && Object.keys(p.cloud.designIds).length > 0;
   const clientGuide =
     p && c && guideClientId
@@ -458,8 +457,6 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             selectedOption: p.selectedOption,
             listOpen: !priceLocked,
             quotesSpent,
-            quoteMade: progress.quoteMade,
-            linkSent: progress.linkSent,
           },
           seen,
         )
@@ -468,7 +465,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   useEffect(() => {
     if (view === 'checks' && guideClientId && everSaved && !dirty && v && !v.blocked && !seen.checks) setSeen({ option: true, checks: true });
   }, [view, guideClientId, everSaved, dirty, v?.blocked]);
-  const GUIDE_VIEWS: Tab[] = ['setup', 'survey', 'sizing', 'checks', 'bom', 'quote', 'drawings'];
+  const GUIDE_VIEWS: Tab[] = ['setup', 'survey', 'sizing', 'checks', 'bom', 'drawings'];
   /** Opens the page of a step, scrolls to the part it is about and lights it up for a moment. */
   const runStep = (step: ClientStep, opts?: { pickedHere?: boolean }) => {
     const a = step.action;

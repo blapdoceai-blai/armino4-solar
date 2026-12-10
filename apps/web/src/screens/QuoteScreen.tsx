@@ -10,7 +10,6 @@ import { clientPdfPath, createQuote, listQuotes, quotePdfUrl, recentPricePerKwp,
 import { PricingFields, TurnkeyPanel } from './PricingCard';
 import { allowanceText, getBilling, quotesLeft, type BillingStatus } from '../cloud/billing';
 import { ProposalsCard } from './ProposalsCard';
-import { QUOTES_CHANGED } from '../cloud/use-client-progress';
 import { ReviseCard } from './ReviseCard';
 import { FinancingCard } from './FinancingCard';
 import { NumberField } from '../NumberField';
@@ -77,11 +76,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const refresh = useCallback(() => {
     if (cloud && clientId)
       listQuotes(cloud.db, clientId)
-        .then((q) => {
-          setQuotes(q);
-          // The next-step guide re-reads whether a quote and a proposal link exist.
-          window.dispatchEvent(new Event(QUOTES_CHANGED));
-        })
+        .then(setQuotes)
         .catch((e: Error) => setErr(e.message));
   }, [cloud?.db, clientId]);
   useEffect(refresh, [refresh]);
@@ -378,7 +373,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
         </label>
       </section>
 
-      <section className="card" id="step-quote">
+      <section className="card">
         <div className="row-between">
           <h2>PDF quote · {p.selectedOption}</h2>
           <button className="primary" disabled={!!blockedReason || busy} onClick={make}>
@@ -490,9 +485,7 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
       {cloud && clientId && <PriceAlertsCard key={quotes.map((q) => q.id + q.status).join()} db={cloud.db} clientId={clientId} canEdit={cloud.canEdit} />}
 
       {cloud && clientId && (
-        <div id="step-send">
         <ProposalsCard db={cloud.db} clientId={clientId} companyId={cloud.companyId} quotes={quotes} canEdit={cloud.canEdit} isOwner={cloud.isOwner} onChanged={refresh} />
-        </div>
       )}
     </div>
   );
