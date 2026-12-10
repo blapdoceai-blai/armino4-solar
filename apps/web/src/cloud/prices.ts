@@ -86,7 +86,7 @@ export function ensurePrices(db: SupabaseClient): Promise<number> {
       all<PriceRow>(db, 'latest_prices', `${PRICE_COLUMNS}, supplier_island, supplier_regions, supplier_nationwide`).catch(() =>
         all<PriceRow>(db, 'latest_prices', PRICE_COLUMNS),
       ),
-      // Hidden products (migration 83, no datasheet); before it the RPC is missing and nothing is hidden.
+      // Hidden products (migration 83 no datasheet, 84 no price); before it the RPC is missing and nothing is hidden.
       db.rpc('retired_catalog_keys').then((r) => (r.error ? [] : ((r.data ?? []) as unknown[]).filter((k): k is string => typeof k === 'string'))),
     ]);
     removeRetired(retired);
