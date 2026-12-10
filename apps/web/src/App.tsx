@@ -42,6 +42,9 @@ import { priceSourcesText } from './price-sources';
 import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
+import { NextStepBar } from './screens/NextStepBar';
+import { clientSteps, readSeen, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
+import { useClientProgress } from './cloud/use-client-progress';
 
 type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
@@ -431,6 +434,74 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (view === 'sizing' || view === 'setup') reloadBills();
   }, [view, reloadBills]);
 
+  // Next-step guide for this client (Billy, 10 Dec 2026): bill → roof → save → option → checks → list → quote → link.
+  const guideClientId = cloud && p?.cloud && canEdit ? p.cloud.clientId : null;
+  const [seen, setSeenState] = useState<ClientSeen>({});
+  useEffect(() => setSeenState(guideClientId ? readSeen(guideClientId) : {}), [guideClientId]);
+  const setSeen = (patch: ClientSeen) => {
+    if (!guideClientId) return;
+    const next = { ...readSeen(guideClientId), ...patch };
+    writeSeen(guideClientId, next);
+    setSeenState(next);
+  };
+  const progress = useClientProgress(cloud?.db ?? null, guideClientId, view);
+  const everSaved = !!p?.cloud && Object.keys(p.cloud.designIds).length > 0;
+  const clientGuide =
+    p && c && guideClientId
+      ? clientSteps(
+          {
+            hasUsage: p.monthlyKwh > 0 || billsState.bills.length > 0,
+            hasSurfaces: p.surfaces.length > 0 && !c.preliminary,
+            saved: everSaved && !dirty,
+            everSaved,
+            blocked: !!v?.blocked,
+            selectedOption: p.selectedOption,
+            listOpen: !priceLocked,
+            quotesSpent,
+            quoteMade: progress.quoteMade,
+            linkSent: progress.linkSent,
+          },
+          seen,
+        )
+      : null;
+  // Looking at green checks for a saved design counts as checked.
+  useEffect(() => {
+    if (view === 'checks' && guideClientId && everSaved && !dirty && v && !v.blocked && !seen.checks) setSeen({ option: true, checks: true });
+  }, [view, guideClientId, everSaved, dirty, v?.blocked]);
+  const GUIDE_VIEWS: Tab[] = ['setup', 'survey', 'sizing', 'checks', 'bom', 'quote', 'drawings'];
+  /** Opens the page of a step, scrolls to the part it is about and lights it up for a moment. */
+  const runStep = (step: ClientStep, opts?: { pickedHere?: boolean }) => {
+    const a = step.action;
+    if (a.kind === 'save') return void save();
+    if (a.kind === 'pick') {
+      if (opts?.pickedHere) {
+        setSeen({ option: true });
+        setTab('checks');
+      } else setTab('sizing');
+      window.scrollTo({ top: 0 });
+      return;
+    }
+    setTab(a.tab);
+    window.setTimeout(() => {
+      const el = a.anchor ? document.getElementById(a.anchor) : null;
+      if (!el) return window.scrollTo({ top: 0, behavior: 'smooth' });
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      el.classList.remove('step-flash');
+      void el.offsetWidth;
+      el.classList.add('step-flash');
+    }, 80);
+  };
+  const guideBar =
+    clientGuide && GUIDE_VIEWS.includes(view) ? (
+      seen.hidden ? (
+        <button type="button" className="link ns-show no-print" onClick={() => setSeen({ hidden: false })}>
+          Show the step-by-step guide
+        </button>
+      ) : (
+        <NextStepBar steps={clientGuide} view={view} selectedOption={p!.selectedOption} busy={saveState.kind === 'saving'} run={runStep} hide={() => setSeen({ hidden: true })} />
+      )
+    ) : null;
+
   return (
     <div className={`shell${menuOpen ? ' menu-open' : ''}`}>
       <aside className="sidebar no-print" aria-label="Main menu">
@@ -783,6 +854,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           ) : (
             <Empty error={c.error} />
           ))}
+        {guideBar}
       </main>
       <footer className="muted">
         {cloud
