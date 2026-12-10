@@ -266,6 +266,7 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
       </div>
       {canEdit && (
         <div className="bill-scan">
+          <h3 className="bill-way">📷 Scan a bill with camera or upload</h3>
           <input
             ref={camera}
             type="file"
@@ -443,8 +444,9 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
 
       {canEdit && (
         <>
+          <h3 className="bill-way bill-way-type">⌨️ Type a bill by hand</h3>
           <p className="small bill-add-help">
-            <strong>Type a bill by hand:</strong> pick the bill month, type the kWh used and the amount in ₱, then tap <strong>Add this bill</strong>. Do it once for
+            Pick the bill month, type the kWh used and the amount in ₱, then tap <strong>Add this bill</strong>. Do it once for
             each month you have.
           </p>
           <div className="row bill-add">

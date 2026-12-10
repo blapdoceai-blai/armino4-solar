@@ -919,3 +919,7 @@ div.fold-head .fold-toggle { color: var(--heading, var(--accent)); font-weight: 
 .listed-list .listed-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
 .listed-list .listed-next { margin: 4px 0 0; }
 .listed-list button { margin-top: 6px; }
+
+/* The two ways to enter a bill (Billy, 2026-12-10): clear subheadings, one level under the card title. */
+h3.bill-way { font-size: 17px; margin: 14px 0 8px; display: flex; align-items: center; gap: 8px; }
+h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
