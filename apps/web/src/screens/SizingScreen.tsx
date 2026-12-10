@@ -9,6 +9,7 @@ import { focusBomPrice } from '../bom-focus';
 import { clientQuoteTerms, optionQuoteRows, useCompanyQuoteRates, type OptionQuoteRow } from '../option-prices';
 import { applyBillsToSizing, billDrift, monthsAgo, OLD_BILL_MONTHS, type BillSizing } from '../cloud/bills';
 import { More } from '../More';
+import { useHiddenPrices } from '../hide-prices';
 
 interface Props {
   p: ProjectState;
@@ -27,7 +28,10 @@ interface Props {
   showPrices?: boolean;
 }
 
-export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit = true, cloud, showPrices = !!cloud }: Props) {
+export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit = true, cloud, showPrices: canSeePrices = !!cloud }: Props) {
+  // Billy 2026-12-10: hide the amounts when showing or sending this screen to a client (remembered per device).
+  const [pricesHidden, setPricesHidden] = useHiddenPrices();
+  const showPrices = canSeePrices && !pricesHidden;
   const a = p.assumptions;
   const du = utilityShort(a);
   // The full quote price per option, worked out the same way as the Quote tab and PDF (Billy 2026-12-06).
@@ -48,6 +52,14 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
   const roofFull = (o: (typeof c.options)[number]['option']) => roofSpace > 0 && o.production.panels >= roofSpace;
   return (
     <div className="stack">
+      {canSeePrices && (
+        <div className="price-switch">
+          {pricesHidden && <span className="muted small">Prices hidden for showing to the client</span>}
+          <button className="small" aria-pressed={pricesHidden} onClick={() => setPricesHidden(!pricesHidden)}>
+            {pricesHidden ? 'Show prices' : 'Hide prices'}
+          </button>
+        </div>
+      )}
       <section className="card">
         <h2>Household use</h2>
         <div className="facts">
@@ -259,7 +271,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                     note={`for ${o.label} only`}
                   />
                 </dd>
-                {showPrices && v.extraBattery && (
+                {canSeePrices && v.extraBattery && (
                   <>
                     <dt>{ordinal(v.extraBattery.count)} battery</dt>
                     <dd>{extraBatteryText(v.extraBattery, o.label)}</dd>
@@ -301,7 +313,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 <dt>Payback</dt>
                 <dd>
                   {/* An unpriced panel, inverter or battery makes the cost (and payback) far too low: don't show it (2026-11-30). */}
-                  {!showPrices
+                  {!canSeePrices
                     ? 'Shown once the purchasing list is opened'
                     : mainUnpriced(v.bom.lines).length
                     ? `Needs prices for ${mainUnpriced(v.bom.lines).join(', ')}`
