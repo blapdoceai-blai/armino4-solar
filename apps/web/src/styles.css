@@ -898,3 +898,15 @@ div.fold-head .fold-toggle { color: var(--heading, var(--accent)); font-weight: 
 .eq-upload { position: relative; align-self: flex-start; display: inline-block; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; cursor: pointer; margin-top: 4px; }
 .eq-upload.disabled { opacity: 0.6; cursor: default; }
 .eq-upload input[type='file'] { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+
+/* "Is it already listed?" before a datasheet upload (migration 86) */
+.listed-check { margin: 4px 0 12px; }
+.listed-check .listed-ask { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.listed-check .listed-ask input { flex: 1 1 14em; min-width: 0; }
+.listed-check .banner { margin: 10px 0 8px; }
+.listed-list { list-style: none; padding: 0; margin: 0 0 8px; display: grid; gap: 8px; }
+.listed-list li { border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; background: var(--card); }
+.listed-list .listed-name { font-weight: 600; overflow-wrap: anywhere; }
+.listed-list .listed-facts { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.listed-list .listed-next { margin: 4px 0 0; }
+.listed-list button { margin-top: 6px; }

@@ -34,6 +34,7 @@ import {
 } from '../cloud/datasheets';
 import { SameDatasheetError, adminSuppliers, supplierFileUrl, type DuplicateProduct } from '../cloud/suppliers';
 import { SameFileNotice } from './DuplicateNotice';
+import { ListedCheck } from './ListedCheck';
 import { More } from '../More';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
@@ -668,6 +669,8 @@ function TeamAddProduct({
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [sameFile, setSameFile] = useState<DuplicateProduct[] | null>(null);
+  // Step 1 asks "is it already listed?"; the upload opens only when it is not (or to bring a hidden one back).
+  const [uploadOpen, setUploadOpen] = useState(false);
 
   const add = async (allowSameFile: boolean) => {
     if (!file) return;
@@ -700,37 +703,45 @@ function TeamAddProduct({
         one product per model for every installer and reads its values. Models already in the list are not added again. If the reader is not sure, the file
         is held below for you instead of guessing. Designs show the “specs not checked” warning until you check the values here.
       </More>
-      <div className="supplier-fields">
-        <label>
-          Supplier (who sells it)
-          <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
-            <option value="">Not set</option>
-            {suppliers.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Datasheet (PDF or photo, up to 10 MB)
-          <input
-            key={fileKey}
-            type="file"
-            accept="application/pdf,image/png,image/jpeg"
-            onChange={(e) => {
-              setFile(e.target.files?.[0] ?? null);
-              setSameFile(null);
-              setMsg(null);
-            }}
-          />
-        </label>
-      </div>
-      {sameFile && <SameFileNotice products={sameFile} busy={busy} label="Read it anyway" onAddAnyway={() => void add(true)} />}
-      {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
-      <button className="primary" disabled={busy || !file} onClick={() => void add(false)}>
-        {busy ? 'Reading the datasheet…' : 'Upload and read'}
-      </button>
+      <ListedCheck db={db} team uploadOpen={uploadOpen} onUpload={() => setUploadOpen(true)} />
+      {uploadOpen && (
+        <>
+          <p className="small">
+            <strong>Step 2. Upload the datasheet.</strong>
+          </p>
+          <div className="supplier-fields">
+            <label>
+              Supplier (who sells it)
+              <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
+                <option value="">Not set</option>
+                {suppliers.map((x) => (
+                  <option key={x.id} value={x.id}>
+                    {x.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              Datasheet (PDF or photo, up to 10 MB)
+              <input
+                key={fileKey}
+                type="file"
+                accept="application/pdf,image/png,image/jpeg"
+                onChange={(e) => {
+                  setFile(e.target.files?.[0] ?? null);
+                  setSameFile(null);
+                  setMsg(null);
+                }}
+              />
+            </label>
+          </div>
+          {sameFile && <SameFileNotice products={sameFile} busy={busy} label="Read it anyway" onAddAnyway={() => void add(true)} />}
+          {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'} small`}>{msg.text}</div>}
+          <button className="primary" disabled={busy || !file} onClick={() => void add(false)}>
+            {busy ? 'Reading the datasheet…' : 'Upload and read'}
+          </button>
+        </>
+      )}
     </details>
   );
 }
