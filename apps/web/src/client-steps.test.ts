@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientSteps, nextStep, setupTabSteps, type ClientFacts } from './client-steps';
+import { clientSteps, nextStep, roofStatus, setupTabSteps, type ClientFacts } from './client-steps';
 
 const fresh: ClientFacts = {
   hasUsage: false,
@@ -70,5 +70,22 @@ describe('Project & assumptions tab guide (Billy, 10 Dec 2026)', () => {
   it('each step points at its control', () => {
     const s = setupTabSteps(tab);
     expect(s.map((x) => (x.action.kind === 'go' ? x.action.anchor : x.action.kind))).toEqual(['step-bills', 'step-roof', 'step-use', 'save']);
+  });
+});
+
+describe('Step 2 roof is required (Billy, 10 Dec 2026)', () => {
+  it('needs a surface', () => {
+    expect(roofStatus([]).done).toBe(false);
+    expect(roofStatus([]).message).toMatch(/Add the roof first/);
+  });
+  it('the untouched + Add surface default (faces unknown) does not count', () => {
+    const r = roofStatus([{ name: 'Surface 1', direction: 'unknown', maxPanels: 4 }]);
+    expect(r.done).toBe(false);
+    expect(r.unpicked).toEqual(['Surface 1']);
+    expect(r.message).toMatch(/Pick which way Surface 1 faces/);
+  });
+  it('counts once every surface has a facing', () => {
+    expect(roofStatus([{ name: 'Main roof', direction: 'S', maxPanels: 12 }, { name: 'Carport', direction: 'flat', maxPanels: 6 }]).done).toBe(true);
+    expect(roofStatus([{ name: 'Main roof', direction: 'S', maxPanels: 12 }, { name: 'Wall', direction: 'unknown', maxPanels: 2 }]).done).toBe(false);
   });
 });

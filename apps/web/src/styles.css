@@ -879,3 +879,9 @@ input:disabled, select:disabled, textarea:disabled, input[readonly], textarea[re
 div.fold-head .fold-toggle { color: var(--heading, var(--accent)); font-weight: 600; }
 .banner.warn div.fold-head .fold-toggle { color: var(--warn); }
 @media print { .fold-hint, .fold-toggle .more-arrow { display: none; } }
+
+/* Required cards (10 Dec 2026): Step 2 roof and the bills. */
+.req-pill { vertical-align: middle; margin-left: 6px; font-size: 12px; white-space: nowrap; }
+.required-note { margin: 8px 0; padding: 10px 12px; border-radius: 8px; background: var(--fail-bg); color: var(--fail); font-weight: 600; }
+label.needs-pick { color: var(--fail); font-weight: 600; }
+label.needs-pick select { border: 2px solid var(--fail); }

@@ -105,12 +105,35 @@ export function clientSteps(f: ClientFacts, seen: ClientSeen): ClientStep[] {
   ];
 }
 
+/** The fields of a surface this check reads (SurfaceInput has more). */
+interface SurfaceLike {
+  name: string;
+  direction: string;
+  maxPanels: number;
+}
+
+/**
+ * Step 2 is required (Billy, 10 Dec 2026). + Add surface fills in a name, 4 panels and "unknown" facing, which
+ * looks done though nobody entered anything. A surface counts once the user picked which way it faces.
+ */
+export function roofStatus(surfaces: SurfaceLike[]): { done: boolean; message: string | null; unpicked: string[] } {
+  const real = surfaces.filter((s) => s.maxPanels > 0);
+  if (!real.length)
+    return { done: false, unpicked: [], message: 'Add the roof first: under Step 2 tap + Add surface, pick which way it faces and type how many panels fit.' };
+  const unpicked = real.filter((s) => s.direction === 'unknown').map((s) => s.name || 'a surface');
+  if (unpicked.length)
+    return { done: false, unpicked, message: `Pick which way ${unpicked.join(' and ')} faces (the Faces box under Step 2), and check how many panels fit.` };
+  return { done: true, unpicked: [], message: null };
+}
+
 /** What the Project & assumptions tab needs (Billy, 10 Dec 2026). */
 export interface SetupTabFacts {
   /** At least one bill on file, or the appliance list is the source of the monthly use. */
   hasBills: boolean;
-  /** At least one roof, wall or carport surface. */
+  /** At least one roof, wall or carport surface, with its facing picked (roofStatus). */
   hasSurfaces: boolean;
+  /** A surface was added but its facing is still unpicked. */
+  surfaceUnpicked?: boolean;
   /** The monthly kWh used for sizing matches the bills (Use for sizing pressed), or the appliance list is used. */
   usedForSizing: boolean;
   /** Saved and nothing changed since. */
@@ -135,10 +158,10 @@ export function setupTabSteps(f: SetupTabFacts): ClientStep[] {
     {
       id: 'surfaces',
       title: 'Add the roof, wall or carport',
-      hint: 'Under Step 2, tap + Add surface: where panels go, which way it faces and how many panels fit.',
+      hint: 'Required. Under Step 2, tap + Add surface, pick which way it faces and type how many panels fit.',
       done: f.hasSurfaces,
       action: { kind: 'go', tab: 'setup', anchor: 'step-roof' },
-      button: 'Add a surface',
+      button: f.surfaceUnpicked ? 'Pick which way it faces' : 'Add a surface',
     },
     {
       id: 'use',
