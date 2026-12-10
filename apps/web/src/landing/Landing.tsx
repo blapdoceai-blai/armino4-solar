@@ -1,5 +1,6 @@
 import { FEATURES, FAQ, PLANS, STEPS } from './content';
 import { payLaterLine } from '../plan-payments';
+import { inPageLink } from './route';
 import './landing.css';
 
 /**
@@ -20,14 +21,14 @@ export function Landing() {
           </a>
           <nav className="lp-nav" aria-label="Page">
             <a href="#features">Features</a>
-            <a href="#pricing">Pricing</a>
+            <a href="#pricing">Plans</a>
             <a href="#faq">FAQ</a>
           </nav>
           <div className="lp-top-cta">
-            <a className="lp-btn lp-btn-ghost" href="/signin">
+            <a className="lp-btn lp-btn-ghost" href="/signin" onClick={inPageLink}>
               Sign in
             </a>
-            <a className="lp-btn lp-btn-primary lp-hide-xs" href="/signup">
+            <a className="lp-btn lp-btn-primary lp-hide-xs" href="/signup" onClick={inPageLink}>
               Start free
             </a>
           </div>
@@ -45,7 +46,7 @@ export function Landing() {
                 permits, installation and after-sales in the same place.
               </p>
               <div className="lp-cta-row">
-                <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup">
+                <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup" onClick={inPageLink}>
                   Start free: 30 days, 3 quotes on us
                 </a>
                 <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#how">
@@ -146,24 +147,20 @@ export function Landing() {
 
         <section id="pricing" className="lp-section">
           <div className="lp-wrap">
-            <h2>Simple pricing in pesos</h2>
-            <p className="lp-sub">Start with 3 free quotes. Then pay per quote, or take a plan when you quote every week.</p>
+            <h2>Plans</h2>
+            <p className="lp-sub">Start with 3 free quotes. Then pay per quote, or take a plan when you quote every week. You see the prices in the app under Plan &amp; billing after you sign up.</p>
             <div className="lp-plans">
               {PLANS.map((p) => (
                 <article key={p.name} className={`lp-plan${p.featured ? ' lp-plan-featured' : ''}`}>
                   {p.featured && <span className="lp-badge">Best for weekly quotes</span>}
                   <h3>{p.name}</h3>
-                  <p className="lp-price">
-                    {p.price}
-                    {p.per && <span>{p.per}</span>}
-                  </p>
                   <p className="lp-plan-alt">{p.alt}</p>
                   <ul>
                     {p.points.map((x) => (
                       <li key={x}>{x}</li>
                     ))}
                   </ul>
-                  <a className={`lp-btn ${p.featured ? 'lp-btn-primary' : 'lp-btn-ghost'} lp-btn-block`} href="/signup">
+                  <a className={`lp-btn ${p.featured ? 'lp-btn-primary' : 'lp-btn-ghost'} lp-btn-block`} href="/signup" onClick={inPageLink}>
                     {p.cta}
                   </a>
                 </article>
@@ -191,11 +188,11 @@ export function Landing() {
           <div className="lp-wrap lp-narrow lp-center">
             <h2>Send your next quote from ARMINO4</h2>
             <p className="lp-sub">Create an account, name your company, and try everything free for 30 days, including 3 client quotes.</p>
-            <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup">
+            <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup" onClick={inPageLink}>
               Start free trial
             </a>
             <p className="lp-fine">
-              Already have an account? <a href="/signin">Sign in</a>
+              Already have an account? <a href="/signin" onClick={inPageLink}>Sign in</a>
             </p>
             <p className="lp-fine">
               By creating an account you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.

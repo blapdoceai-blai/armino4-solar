@@ -4,7 +4,7 @@ import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getProfile, startCompany, type Profile } from './api';
 import { acceptInvite, myInvites, roleName, type MyInvite } from './company';
 import { Landing } from '../landing/Landing';
-import { authPage } from '../landing/route';
+import { authPage, inPageLink } from '../landing/route';
 import { mySupplier, pendingSupplierToken, rememberSupplierToken, supplierToken, type MySupplier } from './suppliers';
 import { SupplierApp, SupplierRegister } from '../supplier/SupplierApp';
 import { signUpAgreement } from '../legal/agreement';
@@ -21,6 +21,14 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
     if (t) rememberSupplierToken(t);
     return t ?? pendingSupplierToken();
   });
+
+  // Re-render when Sign in / Start free / About switch the page in place (see goTo).
+  const [, setPath] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
 
   useEffect(() => {
     db.auth.getSession().then(({ data }) => setSession(data.session));
@@ -53,7 +61,7 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
     const page = authPage(window.location.pathname);
     if (supplierToken(window.location.pathname))
       return <SignIn db={db} initialMode="up" intro="Create an account for your supply company (free), or sign in if you already have one. After you confirm your email and sign in, this invite opens again." />;
-    return page ? <SignIn db={db} initialMode={page === 'signup' ? 'up' : 'in'} /> : <Landing />;
+    return page ? <SignIn key={page} db={db} initialMode={page === 'signup' ? 'up' : 'in'} /> : <Landing />;
   }
   // Signed in from /signin or /signup: show the workspace at / so a reload stays in the app.
   if (authPage(window.location.pathname)) window.history.replaceState(null, '', '/' + window.location.search + window.location.hash);
@@ -162,7 +170,7 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
         {mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'}
       </button>
       {mode === 'up' && <small>Password: at least 8 characters.</small>}
-      <a className="small" href="/">
+      <a className="small" href="/" onClick={inPageLink}>
         About ARMINO4 Solar Edition
       </a>
     </div>

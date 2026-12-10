@@ -1,5 +1,4 @@
-// Words on the public landing page. Prices match billing_products (migration 31, approved 2026-12-02);
-// change both together.
+// Words on the public landing page. Plan prices live in billing_products and show only inside the app.
 import { howToPayAnswer } from '../plan-payments';
 
 export const STEPS = [
@@ -25,10 +24,10 @@ export const FEATURES = [
   { icon: '📱', title: 'Client portal', text: 'Each client gets a link to their system, warranties and maintenance, and can report a problem with photos.' },
 ];
 
+// Plan prices are not shown on the public page (owner's decision, Dec 10 2026): installers see them
+// inside the app under Plan & billing. Keep the ₱ amounts out of these cards.
 export interface Plan {
   name: string;
-  price: string;
-  per?: string;
   alt: string;
   points: string[];
   cta: string;
@@ -38,33 +37,26 @@ export interface Plan {
 export const PLANS: Plan[] = [
   {
     name: 'Free trial',
-    price: '₱0',
     alt: '30 days to try everything',
     points: ['Every feature for 30 days', '3 client quotes, 1 user', 'No card needed'],
     cta: 'Start free',
   },
   {
     name: 'Pay per quote',
-    price: '₱250',
-    per: ' / quote',
-    alt: 'or 10 quotes for ₱1,990',
-    points: ['For a few jobs a month', 'Credits do not expire', 'Re-issue to the same client free for 90 days'],
+    alt: 'For a few jobs a month',
+    points: ['Buy quotes one at a time or in a pack', 'Credits do not expire', 'Re-issue to the same client free for 90 days'],
     cta: 'Start free, buy later',
   },
   {
     name: 'Solo',
-    price: '₱1,990',
-    per: ' / month',
-    alt: 'or ₱19,900 for 12 months (2 months free)',
-    points: ['30 quotes a month, extra quotes ₱150', '1 user', 'Proposal links, drawings, permits, after-sales'],
+    alt: 'Monthly or yearly, 1 user',
+    points: ['30 quotes a month', '1 user', 'Proposal links, drawings, permits, after-sales'],
     cta: 'Start free, then Solo',
     featured: true,
   },
   {
     name: 'Team',
-    price: '₱4,990',
-    per: ' / month',
-    alt: 'up to 3 users',
+    alt: 'Monthly, up to 3 users',
     points: ['Unlimited quotes', 'Owner, engineer, sales and crew roles', 'One shared client list and price list'],
     cta: 'Start free, then Team',
   },
@@ -85,7 +77,7 @@ export const FAQ = [
   },
   {
     q: 'What do I get on the free trial?',
-    a: 'Every feature for 30 days, with 3 client quotes and 1 user. No card needed. After 30 days, unused free quotes stop, but your clients and designs stay: buy quotes (₱250 each) or choose a plan to carry on. The free trial starts again 2 months after it ends. To add colleagues, choose Team.',
+    a: 'Every feature for 30 days, with 3 client quotes and 1 user. No card needed. After 30 days, unused free quotes stop, but your clients and designs stay: buy quotes or choose a plan under Plan & billing to carry on. The free trial starts again 2 months after it ends. To add colleagues, choose Team.',
   },
   {
     q: 'What counts as a quote?',
