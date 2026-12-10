@@ -7,7 +7,7 @@
  * in the database (looked at Sizing, looked at the checks), which are kept on this device.
  */
 
-export type ClientStepId = 'usage' | 'roof' | 'save' | 'option' | 'checks' | 'list';
+export type ClientStepId = 'usage' | 'roof' | 'save' | 'option' | 'checks' | 'list' | 'bill' | 'surfaces' | 'use';
 /** The page a step's button opens (a subset of App's tabs). */
 export type StepTab = 'setup' | 'sizing' | 'checks' | 'bom' | 'billing';
 
@@ -101,6 +101,60 @@ export function clientSteps(f: ClientFacts, seen: ClientSeen): ClientStep[] {
       stuck: f.quotesSpent && !f.listOpen ? 'No quotes left. Choose a plan or buy a quote to price this client.' : undefined,
       action: f.quotesSpent && !f.listOpen ? { kind: 'go', tab: 'billing' } : { kind: 'go', tab: 'bom' },
       button: f.quotesSpent && !f.listOpen ? 'Plan & billing' : 'Open the purchasing list',
+    },
+  ];
+}
+
+/** What the Project & assumptions tab needs (Billy, 10 Dec 2026). */
+export interface SetupTabFacts {
+  /** At least one bill on file, or the appliance list is the source of the monthly use. */
+  hasBills: boolean;
+  /** At least one roof, wall or carport surface. */
+  hasSurfaces: boolean;
+  /** The monthly kWh used for sizing matches the bills (Use for sizing pressed), or the appliance list is used. */
+  usedForSizing: boolean;
+  /** Saved and nothing changed since. */
+  saved: boolean;
+  everSaved: boolean;
+}
+
+/**
+ * The guide while on Project & assumptions, in Billy's order (10 Dec 2026): 1 scan or choose the bill,
+ * 2 roof, wall and carport surfaces, 3 Use for sizing, 4 Save. A good Save then opens Sizing by itself.
+ */
+export function setupTabSteps(f: SetupTabFacts): ClientStep[] {
+  return [
+    {
+      id: 'bill',
+      title: 'Scan the electric bill',
+      hint: 'Tap Scan bill with camera, or Choose photos or PDF, then Read bill. No photo? Type the month, kWh and ₱ and tap Add this bill.',
+      done: f.hasBills,
+      action: { kind: 'go', tab: 'setup', anchor: 'step-bills' },
+      button: 'Scan the bill',
+    },
+    {
+      id: 'surfaces',
+      title: 'Add the roof, wall or carport',
+      hint: 'Under Step 2, tap + Add surface: where panels go, which way it faces and how many panels fit.',
+      done: f.hasSurfaces,
+      action: { kind: 'go', tab: 'setup', anchor: 'step-roof' },
+      button: 'Add a surface',
+    },
+    {
+      id: 'use',
+      title: 'Use the bills for sizing',
+      hint: 'Under the bills, tap Use for sizing so the design is sized from the bills’ average kWh and rate.',
+      done: f.usedForSizing,
+      action: { kind: 'go', tab: 'setup', anchor: 'step-use' },
+      button: 'Show Use for sizing',
+    },
+    {
+      id: 'save',
+      title: 'Save',
+      hint: 'Saving sizes the system and keeps it. Sizing opens by itself after a good save.',
+      done: f.saved,
+      action: { kind: 'save' },
+      button: f.everSaved ? 'Save the changes' : 'Save and go to Sizing',
     },
   ];
 }

@@ -23,7 +23,7 @@ import { SurveyScreen } from './screens/SurveyScreen';
 import { AfterSalesScreen } from './screens/AfterSalesScreen';
 import { BillsCard } from './screens/BillsCard';
 import { useBills } from './cloud/use-bills';
-import { applyBillsToSizing, billSizing, noUsageMessage, plainSaveError, type Bill } from './cloud/bills';
+import { applyBillsToSizing, billDrift, billSizing, noUsageMessage, plainSaveError, type Bill } from './cloud/bills';
 import { CompanyScreen } from './screens/CompanyScreen';
 import { BillingScreen } from './screens/BillingScreen';
 import { PaymentsScreen } from './screens/PaymentsScreen';
@@ -43,7 +43,7 @@ import { SetupGuide } from './screens/SetupGuide';
 import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 import { NextStepBar } from './screens/NextStepBar';
-import { clientSteps, readSeen, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
+import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
 
 type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
@@ -110,6 +110,9 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   // Coming back from PayMongo (?billing=paid|cancelled) opens Plan & billing.
   const [billingReturn] = useState(() => (cloud ? takeReturnFlag() : null));
   const [tab, setTabRaw] = useState<Tab>(cloud ? (billingReturn ? 'billing' : 'clients') : 'sizing');
+  // The tab on screen now, for code that finishes later (Save opens Sizing only if the user is still on Project & assumptions).
+  const tabRef = useRef(tab);
+  tabRef.current = tab;
   // Phone: the sidebar is a slide-in menu; picking a page closes it.
   const [menuOpen, setMenuOpen] = useState(false);
   const setTab = (t: Tab) => {
@@ -347,6 +350,11 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       const fresh = await openClient(cloud.db, link.clientId);
       setP((s) => (s ? { ...s, cloud: { ...link, savedInputs: inputsKey(s) }, overrides: fresh.overrides } : s));
       setSaveState({ kind: 'idle' });
+      // Billy 2026-12-10: a good Save on Project & assumptions opens Sizing by itself.
+      if (tabRef.current === 'setup') {
+        setTab('sizing');
+        window.scrollTo({ top: 0 });
+      }
     } catch (e) {
       setSaveState({ kind: 'error', message: plainSaveError((e as Error).message, p.assumptions.usageSource) });
     }
@@ -486,6 +494,21 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           seen,
         )
       : null;
+  // Project & assumptions has its own 4 steps (Billy, 10 Dec 2026): bill, surfaces, Use for sizing, Save.
+  const tabBills = p && cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null;
+  const fromAppliances = p?.assumptions.usageSource === 'appliances';
+  const setupGuide =
+    p && c && guideClientId
+      ? setupTabSteps({
+          hasBills: billsState.bills.length > 0 || fromAppliances,
+          hasSurfaces: p.surfaces.length > 0 && !c.preliminary,
+          usedForSizing: fromAppliances ? p.monthlyKwh > 0 : !!tabBills && p.monthlyKwh > 0 && !billDrift(p, tabBills).kwh,
+          saved: everSaved && !dirty,
+          everSaved,
+        })
+      : null;
+  // On that tab its own steps show until they are all done; then the client guide carries on.
+  const guideSteps = view === 'setup' && setupGuide && nextStep(setupGuide) ? setupGuide : clientGuide;
   // Looking at green checks for a saved design counts as checked.
   useEffect(() => {
     if (view === 'checks' && guideClientId && everSaved && !dirty && v && !v.blocked && !seen.checks) setSeen({ option: true, checks: true });
@@ -507,20 +530,21 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     window.setTimeout(() => {
       const el = a.anchor ? document.getElementById(a.anchor) : null;
       if (!el) return window.scrollTo({ top: 0, behavior: 'smooth' });
-      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // A single button goes to the middle of the screen, above the guide bar; a card starts at the top.
+      el.scrollIntoView({ behavior: 'smooth', block: el.offsetHeight < 120 ? 'center' : 'start' });
       el.classList.remove('step-flash');
       void el.offsetWidth;
       el.classList.add('step-flash');
     }, 80);
   };
   const guideBar =
-    clientGuide && GUIDE_VIEWS.includes(view) ? (
+    guideSteps && GUIDE_VIEWS.includes(view) ? (
       seen.hidden ? (
         <button type="button" className="link ns-show no-print" onClick={() => setSeen({ hidden: false })}>
           Show the step-by-step guide
         </button>
       ) : (
-        <NextStepBar steps={clientGuide} view={view} selectedOption={p!.selectedOption} busy={saveState.kind === 'saving'} run={runStep} hide={() => setSeen({ hidden: true })} />
+        <NextStepBar steps={guideSteps} label={guideSteps === setupGuide ? 'This page' : undefined} view={view} selectedOption={p!.selectedOption} busy={saveState.kind === 'saving'} run={runStep} hide={() => setSeen({ hidden: true })} />
       )
     ) : null;
 

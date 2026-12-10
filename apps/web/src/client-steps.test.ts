@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { clientSteps, nextStep, type ClientFacts } from './client-steps';
+import { clientSteps, nextStep, setupTabSteps, type ClientFacts } from './client-steps';
 
 const fresh: ClientFacts = {
   hasUsage: false,
@@ -53,5 +53,22 @@ describe('client next-step guide', () => {
   it('an opened list counts the option and checks as done', () => {
     const steps = clientSteps({ ...fresh, hasUsage: true, hasSurfaces: true, saved: true, listOpen: true }, {});
     expect(steps.filter((s) => s.done).map((s) => s.id)).toEqual(['usage', 'roof', 'save', 'option', 'checks', 'list']);
+  });
+});
+
+describe('Project & assumptions tab guide (Billy, 10 Dec 2026)', () => {
+  const tab = { hasBills: false, hasSurfaces: false, usedForSizing: false, saved: false, everSaved: false };
+  const now = (f: Partial<typeof tab>) => nextStep(setupTabSteps({ ...tab, ...f }))?.id;
+  it('goes bill, surfaces, Use for sizing, Save', () => {
+    expect(setupTabSteps(tab).map((s) => s.id)).toEqual(['bill', 'surfaces', 'use', 'save']);
+    expect(now({})).toBe('bill');
+    expect(now({ hasBills: true })).toBe('surfaces');
+    expect(now({ hasBills: true, hasSurfaces: true })).toBe('use');
+    expect(now({ hasBills: true, hasSurfaces: true, usedForSizing: true })).toBe('save');
+    expect(now({ hasBills: true, hasSurfaces: true, usedForSizing: true, saved: true })).toBeUndefined();
+  });
+  it('each step points at its control', () => {
+    const s = setupTabSteps(tab);
+    expect(s.map((x) => (x.action.kind === 'go' ? x.action.anchor : x.action.kind))).toEqual(['step-bills', 'step-roof', 'step-use', 'save']);
   });
 });
