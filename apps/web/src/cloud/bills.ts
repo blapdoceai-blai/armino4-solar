@@ -328,3 +328,35 @@ export function latestRate(bills: Bill[]): { rate: number; month: string } | nul
   const b = [...bills].sort((x, y) => y.period.localeCompare(x.period)).find((x) => x.rate != null && x.rate > 0);
   return b ? { rate: Math.round(b.rate! * 100) / 100, month: b.period.slice(0, 7) } : null;
 }
+
+/**
+ * Billy 2026-12-10: a bill month typed into the add row but never added ("Add month" not tapped)
+ * left the client with no bills and 0 kWh, and Save showed the server's raw "monthly_kwh must be a
+ * positive number". Save now adds that row itself. Returns what to add, null when the row is empty,
+ * or a plain-words reason when it is only half filled in.
+ */
+export function typedBillRow(
+  row: { month: string; kwh: string; php: string },
+  parse: (s: string) => number | null,
+): { month: string; kwh: number | null; amountPhp: number | null } | { error: string } | null {
+  const month = row.month.trim();
+  const kwh = row.kwh.trim() ? parse(row.kwh) : null;
+  const amountPhp = row.php.trim() ? parse(row.php) : null;
+  if (!month && !row.kwh.trim() && !row.php.trim()) return null;
+  if (!/^\d{4}-\d{2}$/.test(month)) return { error: 'Pick the month of the bill you typed in (under Electric bills), then Save again.' };
+  if (row.kwh.trim() && (kwh == null || kwh <= 0)) return { error: `The kWh typed for ${month} is not a number above 0. Fix it under Electric bills, then Save again.` };
+  if (kwh == null && amountPhp == null) return { error: `Type the kWh (or the amount in ₱) for ${month} under Electric bills, then Save again.` };
+  return { month, kwh, amountPhp };
+}
+
+/** Shown instead of the server's "monthly_kwh must be a positive number" when there is no monthly use to size from. */
+export function noUsageMessage(usageSource: string | undefined): string {
+  return usageSource === 'appliances'
+    ? 'The appliance list adds up to 0 kWh a month. Add the appliances the house uses in the Appliance list, or switch "Monthly use from" back to Bills, then Save again.'
+    : 'This client has no monthly electricity use yet, so there is nothing to size the system from. Under Electric bills, type a month, its kWh and the amount, and tap Add month (or scan a bill), or type the "Average monthly use" in the Client card below. Then Save again.';
+}
+
+/** The server's validation messages in plain words; anything else is returned unchanged. */
+export function plainSaveError(message: string, usageSource: string | undefined): string {
+  return /monthly_kwh must be a positive number/.test(message) ? noUsageMessage(usageSource) : message;
+}

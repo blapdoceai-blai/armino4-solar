@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type MutableRefObject } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { preparePhoto } from '../bill-photo';
 import {
@@ -11,12 +11,15 @@ import {
   deleteBill,
   latestRate,
   latestRead,
+  listBills,
   MAX_BILL_FILES,
   monthsAgo,
   OLD_BILL_MONTHS,
   oldBillWarning,
   readBill,
+  typedBillRow,
   updateBill,
+  type Bill,
   type ReadResult,
   type ReadStep,
 } from '../cloud/bills';
@@ -35,6 +38,11 @@ interface Props {
   set: (fn: (p: ProjectState) => ProjectState) => void;
   /** The client's bills, loaded once in App and shared with Sizing. */
   billsState: BillsState;
+  /**
+   * Set by the card: adds a bill month that was typed but not added (Add month not tapped) and
+   * returns the client's bills afterwards, or null when the add row is empty. App calls it on Save.
+   */
+  pendingBill?: MutableRefObject<(() => Promise<Bill[] | null>) | null>;
 }
 
 const monthName = (period: string) =>
@@ -71,7 +79,7 @@ function Cell({ value, onSave, disabled, label }: { value: number | null; onSave
   );
 }
 
-export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState }: Props) {
+export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState, pendingBill }: Props) {
   const { bills, reload, months: avgMonths, setMonths: setAvgMonths } = billsState;
   const [busy, setBusy] = useState<string | null>(null);
   const [err, setErr] = useState<string | null>(null);
@@ -80,6 +88,25 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
   const [scan, setScan] = useState<ReadResult | null>(null);
   const [m, setM] = useState({ month: '', kwh: '', php: '' });
   const [rateText, setRateText] = useState('');
+  const typed = useRef(m);
+  typed.current = m;
+  useEffect(() => {
+    if (!pendingBill) return;
+    pendingBill.current = canEdit
+      ? async () => {
+          const row = typedBillRow(typed.current, parseNum);
+          if (!row) return null;
+          if ('error' in row) throw new Error(row.error);
+          await addBill(db, clientId, row.month, row.kwh, row.amountPhp);
+          setM({ month: '', kwh: '', php: '' });
+          reload();
+          return listBills(db, clientId);
+        }
+      : null;
+    return () => {
+      pendingBill.current = null;
+    };
+  }, [pendingBill, canEdit, db, clientId, reload]);
   const camera = useRef<HTMLInputElement>(null);
   const picker = useRef<HTMLInputElement>(null);
   /** Index of the photo the next camera shot replaces; null adds a new one. */
