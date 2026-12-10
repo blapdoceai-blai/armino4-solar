@@ -45,6 +45,10 @@ export function OldPricesCard({
       <p className="small">
         The {where === 'quote' ? 'quote' : 'totals'} may be too low if these suppliers have raised their prices. Check them before you send a quote.
       </p>
+      <p className="small">
+        Prices older than {maxDays} days are now hidden: press Save on the Sizing tab to redo this design with current prices only. A hidden supplier comes
+        back by itself when its new price list is uploaded.
+      </p>
         {list}
       <div className="small old-price-fix">
         <strong>How to fix:</strong>
@@ -66,7 +70,7 @@ export function OldPricesCard({
             )}
           </li>
           <li>
-            The {maxDays}-day limit is set on the Company tab under Quote defaults.{' '}
+            The {maxDays}-day limit is set on the Company tab under Quote defaults (sign in again after changing it).{' '}
             <button className="link small" onClick={() => goto('company')}>
               Change it
             </button>
