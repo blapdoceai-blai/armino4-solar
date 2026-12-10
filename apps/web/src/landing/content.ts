@@ -43,7 +43,7 @@ export const PLANS: Plan[] = [
   {
     name: 'Free trial',
     alt: '30 days to try everything',
-    points: ['Every feature for 30 days', '3 client quotes, 1 user', 'No card needed'],
+    points: ['Every feature for 30 days', '3 clients (1 quote each), 1 user', '1 draft quote a day', 'No card needed'],
     cta: 'Start free',
   },
   {
@@ -82,11 +82,11 @@ export const FAQ = [
   },
   {
     q: 'What do I get on the free trial?',
-    a: 'Every feature for 30 days, with 3 client quotes and 1 user. No card needed. After 30 days, unused free quotes stop, but your clients and designs stay: buy quotes or choose a plan under Plan & billing to carry on. The free trial starts again 2 months after it ends. To add colleagues, choose Team.',
+    a: 'Every feature for 30 days, for 3 clients (one quote each) and 1 user, with 1 draft quote a day. No card needed. To add a 4th client, choose Solo or Team, or buy a single quote. After 30 days, unused free quotes stop, but your clients and designs stay: buy quotes or choose a plan under Plan & billing to carry on. The free trial starts again 2 months after it ends. To add colleagues, choose Team.',
   },
   {
     q: 'What counts as a quote?',
-    a: 'One final quote for one client. Draft quotes are free, and sending a revised quote to the same client within 90 days does not use another quote.',
+    a: 'One final quote for one client. Draft quotes are free (on the free trial, 1 draft a day), and sending a revised quote to the same client within 90 days does not use another quote.',
   },
   {
     q: 'Can my team use it?',

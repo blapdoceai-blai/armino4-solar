@@ -130,7 +130,7 @@ Deno.serve(async (req) => {
   } catch (e) {
     return json({ error: e instanceof Error ? e.message : String(e) }, 422);
   }
-  // Billing: refuse before the PDF is made when the company has no quotes left (drafts and re-issues are free).
+  // Billing: refuse before the PDF is made when the company has no quotes left (re-issues are free; drafts are free, 1 a day on the free trial, migration 88).
   const claim = (dryRun: boolean) =>
     admin.rpc('claim_quote', { p_company: profile.company_id, p_client: sel.client_id, p_quote: quoteId, p_draft: doc.draft, p_dry_run: dryRun });
   const pre = await claim(true);

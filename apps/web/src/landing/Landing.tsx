@@ -197,7 +197,7 @@ export function Landing() {
         <section className="lp-section lp-final">
           <div className="lp-wrap lp-narrow lp-center">
             <h2>Send your next quote from ARMINO4</h2>
-            <p className="lp-sub">Create an account, name your company, and try everything free for 30 days, including 3 client quotes.</p>
+            <p className="lp-sub">Create an account, name your company, and try everything free for 30 days, for 3 clients.</p>
             <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup" onClick={inPageLink}>
               Start free trial
             </a>
