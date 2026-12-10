@@ -41,11 +41,10 @@ export function OldPricesCard({
   );
   return (
     <section className="banner warn old-prices">
-      <strong>{headline(old, maxDays)}</strong>
+      <Fold as="div" title={<>⚠ {headline(old, maxDays)}</>}>
       <p className="small">
         The {where === 'quote' ? 'quote' : 'totals'} may be too low if these suppliers have raised their prices. Check them before you send a quote.
       </p>
-      <Fold as="div" title={`The ${old.length} item${old.length === 1 ? '' : 's'} and how to fix`}>
         {list}
       <div className="small old-price-fix">
         <strong>How to fix:</strong>
