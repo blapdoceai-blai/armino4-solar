@@ -161,8 +161,8 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
       {!intro && (
         <p className="banner pass small">
           {mode === 'up'
-            ? 'No email check: any email works for the free trial, even a made-up one. Use a real one if you want reminders and receipts.'
-            : 'New here? Tap "Create an account" below. Any email works for the free trial, even a made-up one.'}
+            ? 'Any email works, like anyname@gmail.com, even a made-up one. Use a real one if you want reminders and receipts.'
+            : 'New here? Tap "Create an account" below. Any email works, like anyname@gmail.com, even a made-up one.'}
         </p>
       )}
       <label>
