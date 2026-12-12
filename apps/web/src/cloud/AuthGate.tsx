@@ -158,6 +158,13 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
       <p className="muted">
         {intro ?? (mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account. Your first 3 quotes are free, no card needed.')}
       </p>
+      {!intro && (
+        <p className="banner pass small">
+          {mode === 'up'
+            ? 'No email check: any email works for the free trial, even a made-up one. Use a real one if you want reminders and receipts.'
+            : 'New here? Tap "Create an account" below. Any email works for the free trial, even a made-up one.'}
+        </p>
+      )}
       <label>
         Email
         <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
