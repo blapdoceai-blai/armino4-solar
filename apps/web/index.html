@@ -9,7 +9,13 @@
     <meta property="og:type" content="website" />
     <meta property="og:title" content="ARMINO4 Solar Edition" />
     <meta property="og:description" content="From Meralco bill to signed quote, in one app. Built for Philippine solar installers. Start with 3 free quotes." />
-    <meta property="og:image" content="/landing/sizing.jpg" />
+    <!-- Facebook and Messenger need full addresses for the link preview picture. -->
+    <meta property="og:site_name" content="ARMINO4 Solar Edition" />
+    <meta property="og:image" content="https://armino4solar.com/landing/sizing.jpg" />
+    <meta property="og:image:width" content="1280" />
+    <meta property="og:image:height" content="900" />
+    <meta property="og:image:alt" content="ARMINO4 Solar Edition sizing screen with Good, Better and Best systems built from an electric bill" />
+    <meta name="twitter:card" content="summary_large_image" />
     <script>
       // Colour mode chosen on this device (Light / Dark / Auto), applied before the page draws. See src/theme.ts.
       try { var t = localStorage.getItem('armino4-theme'); if (t === 'light' || t === 'dark') document.documentElement.setAttribute('data-theme', t); } catch (e) {}
@@ -26,7 +32,7 @@
     <meta name="mobile-web-app-capable" content="yes" />
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div style="padding:48px 16px;text-align:center;font-family:system-ui,sans-serif;color:#555">Loading ARMINO4 Solar Edition…</div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

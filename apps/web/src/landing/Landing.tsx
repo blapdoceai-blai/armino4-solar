@@ -15,7 +15,7 @@ export function Landing() {
         <div className="lp-wrap lp-top-row">
           <a className="lp-brand" href="/">
             <img className="app-logo lp-logo" src="/icons/app-logo-96.png" width={36} height={36} alt="" />
-            <span>
+            <span className="lp-brand-name">
               ARMINO4 <b>Solar Edition</b>
             </span>
           </a>
@@ -28,7 +28,7 @@ export function Landing() {
             <a className="lp-btn lp-btn-ghost" href="/signin" onClick={inPageLink}>
               Sign in
             </a>
-            <a className="lp-btn lp-btn-primary lp-hide-xs" href="/signup" onClick={inPageLink}>
+            <a className="lp-btn lp-btn-primary" href="/signup" onClick={inPageLink}>
               Start free
             </a>
           </div>

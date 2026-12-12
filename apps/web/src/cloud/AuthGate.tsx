@@ -7,7 +7,7 @@ import { Landing } from '../landing/Landing';
 import { authPage, inPageLink } from '../landing/route';
 import { mySupplier, pendingSupplierToken, rememberSupplierToken, supplierToken, type MySupplier } from './suppliers';
 import { SupplierApp, SupplierRegister } from '../supplier/SupplierApp';
-import { emailTypoSuggestion, signUpAndSignIn } from './signup';
+import { emailTypoSuggestion, missingForSubmit, signUpAndSignIn } from './signup';
 
 /** Sign-in, then (first time) start a company. Renders children with the signed-in profile. */
 export function AuthGate({ db, children }: { db: SupabaseClient; children: (profile: Profile, signOut: () => void, refresh: () => Promise<void>) => ReactNode }) {
@@ -120,7 +120,11 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [agreed, setAgreed] = useState(false);
+  const [showPw, setShowPw] = useState(false);
   const submit = async () => {
+    // The button stays tappable: a greyed-out button with no reason made new users give up.
+    const missing = missingForSubmit(mode, email, password, agreed);
+    if (missing) return setMsg({ ok: false, text: missing });
     setBusy(true);
     setMsg(null);
     if (mode === 'in') {
@@ -169,7 +173,17 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
       )}
       <label>
         Password
-        <input type="password" autoComplete={mode === 'in' ? 'current-password' : 'new-password'} value={password} onChange={(e) => setPassword(e.target.value)} />
+        <input
+          type={showPw ? 'text' : 'password'}
+          autoComplete={mode === 'in' ? 'current-password' : 'new-password'}
+          value={password}
+          onChange={(e) => setPassword(e.target.value)}
+          onKeyDown={(e) => e.key === 'Enter' && void submit()}
+        />
+      </label>
+      <label className="agree">
+        <input type="checkbox" checked={showPw} onChange={(e) => setShowPw(e.target.checked)} />
+        <span>Show password{mode === 'up' ? ' · at least 8 characters' : ''}</span>
       </label>
       {mode === 'up' && (
         <label className="agree">
@@ -188,13 +202,18 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
         </label>
       )}
       {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
-      <button className="primary" disabled={busy || !email || password.length < 8 || (mode === 'up' && !agreed)} onClick={submit}>
-        {mode === 'in' ? 'Sign in' : 'Create account'}
+      <button className="primary" disabled={busy} onClick={submit}>
+        {busy ? 'Please wait…' : mode === 'in' ? 'Sign in' : 'Create account'}
       </button>
-      <button className="link" onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
+      <button
+        className="link"
+        onClick={() => {
+          setMode(mode === 'in' ? 'up' : 'in');
+          setMsg(null);
+        }}
+      >
         {mode === 'in' ? 'New here? Create an account' : 'Have an account? Sign in'}
       </button>
-      {mode === 'up' && <small>Password: at least 8 characters.</small>}
       <a className="small" href="/" onClick={inPageLink}>
         About ARMINO4 Solar Edition
       </a>
