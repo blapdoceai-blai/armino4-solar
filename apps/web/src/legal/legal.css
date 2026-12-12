@@ -20,9 +20,3 @@
   .lg-todo { background: none; }
   .lg-toc { break-inside: avoid; }
 }
-
-/* Small Terms / Privacy links used on sign-up, client pages and the app footer. */
-.legal-links a { color: inherit; }
-.agree { display: flex; flex-direction: row; gap: 8px; align-items: flex-start; font-size: 14px; text-align: left; }
-.agree input { margin: 1px 0 0; width: 18px; height: 18px; flex: none; }
-.agree a { color: var(--accent); }

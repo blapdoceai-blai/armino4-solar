@@ -1,13 +1,18 @@
-import { StrictMode } from 'react';
+import { StrictMode, Suspense, lazy, useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { App } from './App';
-import { ProposalPage } from './proposal/ProposalPage';
 import { proposalToken } from './proposal/view';
-import { PortalPage } from './portal/PortalPage';
 import { portalToken } from './portal/view';
-import { LegalPage } from './legal/LegalPage';
 import { legalPage } from './legal/content';
+import { Landing } from './landing/Landing';
+import { showLandingFirst } from './landing/first-paint';
 import './styles.css';
+
+// Each page loads only its own code. The public landing page used to wait for the whole workspace
+// (about 420 KB zipped) before showing anything, a blank screen for seconds on phone data from a Facebook ad.
+const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
+const ProposalPage = lazy(() => import('./proposal/ProposalPage').then((m) => ({ default: m.ProposalPage })));
+const PortalPage = lazy(() => import('./portal/PortalPage').then((m) => ({ default: m.PortalPage })));
+const LegalPage = lazy(() => import('./legal/LegalPage').then((m) => ({ default: m.LegalPage })));
 
 // /p/<token> is the client's proposal link and /c/<token> the client portal: no sign-in, no workspace.
 const token = proposalToken(window.location.pathname, window.location.search);
@@ -19,8 +24,51 @@ const legal = token || portal ? null : legalPage(window.location.pathname);
 // link to the home screen should get that link back, so those pages drop the manifest.
 if (token || portal) document.querySelector('link[rel="manifest"]')?.remove();
 
+const loading = <div className="center muted">Loading…</div>;
+
+/**
+ * Signed-out visitor at /: show the landing page straight away, and fetch the workspace in the background
+ * so Start free and Sign in open at once. Everyone else goes to the workspace (AuthGate decides as before).
+ */
+function Root() {
+  const [path, setPath] = useState(() => window.location.pathname);
+  useEffect(() => {
+    const onPop = () => setPath(window.location.pathname);
+    window.addEventListener('popstate', onPop);
+    return () => window.removeEventListener('popstate', onPop);
+  }, []);
+  const landing = showLandingFirst({
+    pathname: path,
+    search: window.location.search,
+    hash: window.location.hash,
+    supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    storageKeys: storageKeys(),
+  });
+  useEffect(() => {
+    if (!landing) return;
+    const t = window.setTimeout(() => void import('./App'), 1500);
+    return () => window.clearTimeout(t);
+  }, [landing]);
+  if (landing) return <Landing />;
+  return (
+    <Suspense fallback={loading}>
+      <App />
+    </Suspense>
+  );
+}
+
+function storageKeys(): string[] {
+  try {
+    return Object.keys(window.localStorage);
+  } catch {
+    return [];
+  }
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {token ? <ProposalPage token={token} /> : portal ? <PortalPage token={portal} /> : legal ? <LegalPage kind={legal} /> : <App />}
+    <Suspense fallback={loading}>
+      {token ? <ProposalPage token={token} /> : portal ? <PortalPage token={portal} /> : legal ? <LegalPage kind={legal} /> : <Root />}
+    </Suspense>
   </StrictMode>,
 );
