@@ -35,6 +35,14 @@
 .lp-btn-lg { min-height: 48px; padding: 12px 20px; font-size: 16px; }
 .lp-btn-block { width: 100%; }
 .lp-hide-xs { display: none; }
+/* Small phones (most PH Androids are 360-412 px wide): keep Start free in the sticky header, show the logo and ARMINO4 only. */
+@media (max-width: 419px) {
+  .lp-brand-name b { display: none; }
+  .lp-top-cta .lp-btn { padding: 8px 12px; }
+}
+@media (max-width: 339px) {
+  .lp-brand-name { display: none; }
+}
 
 /* Hero */
 .lp-hero { padding: 32px 0 24px; background: linear-gradient(180deg, #f2f7fd 0%, #fff 70%); }

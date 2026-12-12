@@ -927,3 +927,9 @@ div.fold-head .fold-toggle { color: var(--heading, var(--accent)); font-weight: 
 /* The two ways to enter a bill (Billy, 2026-12-10): clear subheadings, one level under the card title. */
 h3.bill-way { font-size: 17px; margin: 14px 0 8px; display: flex; align-items: center; gap: 8px; }
 h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
+
+/* (moved from legal/legal.css: that file now loads only with the Terms/Privacy pages) Small Terms / Privacy links used on sign-up, client pages and the app footer. */
+.legal-links a { color: inherit; }
+.agree { display: flex; flex-direction: row; gap: 8px; align-items: flex-start; font-size: 14px; text-align: left; }
+.agree input { margin: 1px 0 0; width: 18px; height: 18px; flex: none; }
+.agree a { color: var(--accent); }

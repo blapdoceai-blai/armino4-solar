@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { emailTypoSuggestion, signUpAndSignIn } from './signup';
+import { emailTypoSuggestion, missingForSubmit, signUpAndSignIn } from './signup';
 
 const session = { user: { id: 'u1' }, access_token: 't' };
 function fakeDb(up: unknown, signIn: unknown) {
@@ -52,4 +52,18 @@ describe('emailTypoSuggestion', () => {
   it.each(['juan@gmail.com', 'sales@blasolar.ph', 'juan@yahoo.com.ph', 'not-an-email', 'ops@armino4solar.com'])('leaves %s alone', (e) =>
     expect(emailTypoSuggestion(e)).toBeNull(),
   );
+});
+
+describe('missingForSubmit', () => {
+  it('says what is missing instead of greying out the button', () => {
+    expect(missingForSubmit('up', '', 'abcd1234', true)).toMatch(/email/);
+    expect(missingForSubmit('up', 'juan@gmail', 'abcd1234', true)).toMatch(/email/);
+    expect(missingForSubmit('up', 'juan@gmail.com', 'abc', true)).toBe('Make the password at least 8 characters (now 3).');
+    expect(missingForSubmit('up', 'juan@gmail.com', 'abcd1234', false)).toMatch(/Tick the box/);
+    expect(missingForSubmit('up', ' juan@gmail.com ', 'abcd1234', true)).toBeNull();
+  });
+  it('sign in only needs an email and a password', () => {
+    expect(missingForSubmit('in', 'juan@gmail.com', '', false)).toBe('Type your password.');
+    expect(missingForSubmit('in', 'juan@gmail.com', 'short', false)).toBeNull();
+  });
 });

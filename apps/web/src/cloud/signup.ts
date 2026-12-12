@@ -56,3 +56,12 @@ function editDistance(a: string, b: string): number {
     }
   return d[a.length]![b.length]!;
 }
+
+/** What the user still has to do before Create account / Sign in can go, in plain words. Null when ready. */
+export function missingForSubmit(mode: 'in' | 'up', email: string, password: string, agreed: boolean): string | null {
+  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email.trim())) return 'Type your email address, like juan@gmail.com.';
+  if (mode === 'in') return password ? null : 'Type your password.';
+  if (password.length < 8) return `Make the password at least 8 characters (now ${password.length}).`;
+  if (!agreed) return 'Tick the box to agree to the Terms of Service, then tap Create account.';
+  return null;
+}
