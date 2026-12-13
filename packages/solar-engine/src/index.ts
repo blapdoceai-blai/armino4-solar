@@ -47,3 +47,4 @@ export * from './proposal-story.js';
 export * from './proposal-badges.js';
 export * from './client-scope.js';
 export * from './datasheet-spec.js';
+export * from './own-equipment.js';

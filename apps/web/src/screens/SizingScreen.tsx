@@ -10,6 +10,7 @@ import { clientQuoteTerms, optionQuoteRows, useCompanyQuoteRates, type OptionQuo
 import { applyBillsToSizing, billDrift, monthsAgo, OLD_BILL_MONTHS, type BillSizing } from '../cloud/bills';
 import { More } from '../More';
 import { useHiddenPrices } from '../hide-prices';
+import { OwnEquipmentCard } from './OwnEquipmentCard';
 
 interface Props {
   p: ProjectState;
@@ -26,9 +27,13 @@ interface Props {
   cloud?: { db: SupabaseClient; companyId: string };
   /** Local preview: show prices from the app's default rates. */
   showPrices?: boolean;
+  /** Written inverter–battery confirmations, for "Check the client's own equipment". */
+  compat?: { inverterId: string; batteryId: string }[];
+  /** Loads prices and equipment again after equipment is added by typing. */
+  reloadPrices?: () => Promise<void>;
 }
 
-export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit = true, cloud, showPrices: canSeePrices = !!cloud }: Props) {
+export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit = true, cloud, showPrices: canSeePrices = !!cloud, compat = [], reloadPrices }: Props) {
   // Billy 2026-12-10: hide the amounts when showing or sending this screen to a client (remembered per device).
   const [pricesHidden, setPricesHidden] = useHiddenPrices();
   const showPrices = canSeePrices && !pricesHidden;
@@ -108,6 +113,8 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
           </button>
         </section>
       )}
+
+      {!c.error && c.options.length > 0 && <OwnEquipmentCard p={p} c={c} compat={compat} set={set} canEdit={canEdit} cloud={cloud} reloadPrices={reloadPrices} />}
 
       {c.error && <div className="banner fail">Sizing failed: {c.error}</div>}
       {c.preliminary && (

@@ -944,3 +944,19 @@ h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
 .typed-equipment .typed-problems { margin: 4px 0 0; padding: 8px 12px 8px 28px; border-radius: 8px; }
 .typed-equipment .typed-problems.fail { background: var(--fail-bg); color: var(--fail); }
 .typed-equipment .typed-problems.warn { background: var(--warn-bg); color: var(--warn); }
+
+/* Check the client's own equipment (Sizing, 2026-12-13) */
+.own-equipment .own-rows { display: grid; gap: 12px; margin: 8px 0 12px; }
+.own-equipment .own-row { display: grid; gap: 6px; }
+.own-equipment .own-row input { width: 100%; }
+.own-equipment .own-picked { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.own-equipment .own-matches { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.own-equipment .own-matches li { display: flex; align-items: center; gap: 8px; justify-content: space-between; padding: 6px 8px; border: 1px solid var(--line, #ddd); border-radius: 6px; }
+.own-equipment .own-matches li span:first-child { flex: 1; }
+.own-equipment .own-missing { margin: 2px 0; }
+.own-equipment .typed-equipment.embedded { border-left: 3px solid var(--line, #ddd); padding-left: 10px; margin-top: 4px; }
+.own-equipment .own-option { display: block; margin-bottom: 10px; }
+.own-equipment .own-result .banner { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; font-weight: 400; }
+.own-equipment .own-findings { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 8px; }
+.own-equipment .own-findings li { display: grid; grid-template-columns: auto 1fr; gap: 8px; align-items: start; }
+.own-equipment .own-findings li button { margin-top: 4px; }

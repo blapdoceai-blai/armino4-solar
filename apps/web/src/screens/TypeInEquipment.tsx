@@ -46,9 +46,30 @@ function splitBrandModel(q: string): { brand: string; model: string } {
   return at < 0 ? { brand: t, model: '' } : { brand: t.slice(0, at), model: t.slice(at + 1) };
 }
 
-export function TypeInEquipment({ db, companyId }: { db: SupabaseClient; companyId: string }) {
-  const [kind, setKind] = useState<TypedKind>('inverter');
-  const [query, setQuery] = useState('');
+export interface TypeInStart {
+  kind: TypedKind;
+  query: string;
+}
+
+/**
+ * `start` opens it already searching for a model (from "Check the client's own equipment" on Sizing); `onSaved` runs
+ * after the save, once the new product is in the equipment lists; `embedded` leaves out the heading and the list.
+ */
+export function TypeInEquipment({
+  db,
+  companyId,
+  start,
+  onSaved,
+  embedded = false,
+}: {
+  db: SupabaseClient;
+  companyId: string;
+  start?: TypeInStart;
+  onSaved?: () => void | Promise<void>;
+  embedded?: boolean;
+}) {
+  const [kind, setKind] = useState<TypedKind>(start?.kind ?? 'inverter');
+  const [query, setQuery] = useState(start?.query ?? '');
   const [found, setFound] = useState<FoundEquipment[] | null>(null);
   /** A listed product picked, or 'new' for one typed with its specs. */
   const [pick, setPick] = useState<FoundEquipment | 'new' | null>(null);
@@ -65,7 +86,7 @@ export function TypeInEquipment({ db, companyId }: { db: SupabaseClient; company
   const [items, setItems] = useState<TypedItem[]>([]);
   const step3 = useRef<HTMLDivElement>(null);
 
-  const loadItems = useCallback(() => listTypedEquipment(db).then(setItems), [db]);
+  const loadItems = useCallback(() => (embedded ? Promise.resolve() : listTypedEquipment(db).then(setItems)), [db, embedded]);
   useEffect(() => {
     loadItems().catch(() => setItems([]));
   }, [loadItems]);
@@ -97,6 +118,12 @@ export function TypeInEquipment({ db, companyId }: { db: SupabaseClient; company
       setBusy(false);
     }
   };
+
+  useEffect(() => {
+    if (start && listedQueryTokens(start.query).length) void find();
+    // Only once, for the model it was opened with.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const choose = (p: FoundEquipment | 'new') => {
     setPick(p);
@@ -133,6 +160,7 @@ export function TypeInEquipment({ db, companyId }: { db: SupabaseClient; company
       // The new price and product join the pickers and the purchasing list now.
       resetPrices();
       await ensurePrices(db).catch(() => 0);
+      await onSaved?.();
       await loadItems().catch(() => undefined);
       setQuery('');
       setPrice('');
@@ -145,11 +173,19 @@ export function TypeInEquipment({ db, companyId }: { db: SupabaseClient; company
   };
 
   return (
-    <section className="card typed-equipment" id="type-equipment">
-      <h2>Add equipment by typing</h2>
-      <p className="small muted" style={{ marginTop: 0 }}>
-        Not in your lists? Type it with its price and supplier. Only your company sees it.
-      </p>
+    <section className={embedded ? 'typed-equipment embedded' : 'card typed-equipment'} id={embedded ? undefined : 'type-equipment'}>
+      {embedded ? (
+        <p className="small muted" style={{ marginTop: 0 }}>
+          Add it to your company&rsquo;s equipment with its price and supplier. Only your company sees it.
+        </p>
+      ) : (
+        <>
+          <h2>Add equipment by typing</h2>
+          <p className="small muted" style={{ marginTop: 0 }}>
+            Not in your lists? Type it with its price and supplier. Only your company sees it.
+          </p>
+        </>
+      )}
       <More label="How this works">
         If the model is already listed, only your price is added and its checked specs are used. If it is new, type its key specs from the nameplate
         or datasheet: the safety checks need them. Designs then show a yellow &ldquo;Specs not checked against the datasheet&rdquo; check until you
@@ -349,7 +385,8 @@ export function TypeInEquipment({ db, companyId }: { db: SupabaseClient; company
       {err && <div className="banner fail small">{err}</div>}
       {done && (
         <div className="banner pass small">
-          {done} Open the client&rsquo;s Sizing and press &ldquo;Redesign with latest equipment&rdquo; or pick it in the equipment list.
+          {done}{' '}
+          {embedded ? 'It is checked against the design below.' : 'Open the client\u2019s Sizing and press \u201cRedesign with latest equipment\u201d or pick it in the equipment list.'}
         </div>
       )}
 

@@ -799,6 +799,18 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             canEdit={canEdit}
             cloud={cloud && !isCrew ? { db: cloud.db, companyId: cloud.profile.companyId } : undefined}
             showPrices={!isCrew && !priceLocked}
+            compat={compat}
+            reloadPrices={
+              cloud && loadsPrices
+                ? async () => {
+                    if (listClientId) await loadPriceList(cloud.db, listClientId);
+                    else {
+                      await applyClientPrices(cloud.db, null, false).catch(() => false);
+                      setPricesTick((t) => t + 1);
+                    }
+                  }
+                : undefined
+            }
           />
         )}
         {p && c && view === 'checks' && quotesSpent && lockCard('screen')}

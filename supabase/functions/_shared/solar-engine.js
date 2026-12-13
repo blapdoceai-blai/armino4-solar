@@ -1,8 +1,8 @@
 // GENERATED from packages/solar-engine by `npm run bundle:edge -w @armino4/solar-engine`. Do not edit.
 var __defProp = Object.defineProperty;
 var __export = (target, all) => {
-  for (var name in all)
-    __defProp(target, name, { get: all[name], enumerable: true });
+  for (var name2 in all)
+    __defProp(target, name2, { get: all[name2], enumerable: true });
 };
 
 // src/backup.ts
@@ -78,12 +78,12 @@ function cleanBackupLoads(raw) {
   return raw.slice(0, 60).flatMap((x, i) => {
     if (typeof x !== "object" || x === null) return [];
     const r = x;
-    const name = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
-    if (!name) return [];
+    const name2 = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
+    if (!name2) return [];
     return [
       {
         id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `load-${i}`,
-        name,
+        name: name2,
         watts: num4(r.watts, 2e4),
         qty: Math.round(num4(r.qty, 100)),
         hoursPerDay: num4(r.hoursPerDay, 24),
@@ -590,12 +590,12 @@ function cleanLoadList(raw) {
   return raw.slice(0, 80).flatMap((x, i) => {
     if (typeof x !== "object" || x === null) return [];
     const r = x;
-    const name = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
-    if (!name) return [];
+    const name2 = typeof r.name === "string" ? r.name.trim().slice(0, 60) : "";
+    if (!name2) return [];
     return [
       {
         id: typeof r.id === "string" && r.id ? r.id.slice(0, 40) : `appliance-${i}`,
-        name,
+        name: name2,
         watts: num4(r.watts, 5e4),
         qty: Math.round(num4(r.qty, 200)),
         dayHours: num4(r.dayHours, 12),
@@ -1712,12 +1712,12 @@ function exportCreditDefault(u) {
   if (u.generationPhpPerKwh != null) return { php: u.generationPhpPerKwh, estimated: false };
   return { php: Math.round(u.ratePhpPerKwh * GENERATION_SHARE_ESTIMATE * 100) / 100, estimated: true };
 }
-function utilityAssumptions(id, name) {
+function utilityAssumptions(id, name2) {
   const u = utilityById(id);
   const credit = exportCreditDefault(u);
   return {
     utilityId: u.id,
-    utilityName: u.id === OTHER_UTILITY_ID ? name ?? "" : void 0,
+    utilityName: u.id === OTHER_UTILITY_ID ? name2 ?? "" : void 0,
     ratePhpPerKwh: u.ratePhpPerKwh,
     rateDate: u.rateDate,
     exportCreditPhpPerKwh: credit.php,
@@ -1726,7 +1726,7 @@ function utilityAssumptions(id, name) {
     fixedChargesDate: u.fixedChargesPhp != null ? u.rateDate : "2026-11"
   };
 }
-var possessive = (name) => `${name}'s`;
+var possessive = (name2) => `${name2}'s`;
 var capFirst = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 var squash = (s) => s.toLowerCase().replace(/[^a-z0-9]/g, "");
 function utilityMatches(printed, a) {
@@ -2797,9 +2797,9 @@ function sheetLoads(c) {
   y += 6;
   s.text(AREA.x, y, "Voltage drop (copper at 75 \xB0C, \u03C1 = 0.021 \u03A9\xB7mm\xB2/m)", { size: 2.8, weight: "bold" });
   const vdRows = [["Circuit", "Current A", "Length m (one way)", "Size", "Voltage V", "Drop V", "Drop %", "Limit"]];
-  const pushVd = (name, i, l, a, v, three, limit) => {
-    const pct4 = voltageDropPct(l, i, a, v, three);
-    vdRows.push([name, n1(i), n1(l), mm2(a), n0(v), n1(pct4 / 100 * v), `${pct4.toFixed(2)} %`, `${limit} % ${pct4 <= limit ? "\u2713" : "\u2717"}`]);
+  const pushVd = (name2, i, l, a, v, three, limit) => {
+    const pct5 = voltageDropPct(l, i, a, v, three);
+    vdRows.push([name2, n1(i), n1(l), mm2(a), n0(v), n1(pct5 / 100 * v), `${pct5.toFixed(2)} %`, `${limit} % ${pct5 <= limit ? "\u2713" : "\u2717"}`]);
   };
   for (const st of c.strings) pushVd(`PV string ${st.name} (${st.surfaceName}), at hot Vmp`, pv.impA * st.parallel, c.runs.pvStringM, PV_CABLE_MM2, st.vmpHotV, false, 3);
   if (bp) pushVd("Battery \u2192 inverter", bp.currentA, c.runs.batteryM, bp.mm2, c.i.battery.nominalV, false, 2);
@@ -3311,7 +3311,7 @@ function parseFinancingPlans(x) {
   const out = [];
   for (const [k, raw] of x.entries()) {
     const o = raw && typeof raw === "object" ? raw : {};
-    const name = typeof o.name === "string" ? o.name.trim().slice(0, 60) : "";
+    const name2 = typeof o.name === "string" ? o.name.trim().slice(0, 60) : "";
     const kind = o.kind === "cash" || o.kind === "loan" || o.kind === "card" ? o.kind : null;
     const rateBasis = o.rateBasis === "annual" || o.rateBasis === "addOnMonthly" ? o.rateBasis : null;
     const num4 = (v, min, max) => typeof v === "number" && Number.isFinite(v) && v >= min && v <= max ? v : null;
@@ -3319,12 +3319,12 @@ function parseFinancingPlans(x) {
     const termMonths = num4(o.termMonths, 0, 360);
     const downPaymentPct = num4(o.downPaymentPct, 0, 1);
     const feePct = o.feePct == null ? 0 : num4(o.feePct, 0, 0.5);
-    if (!name || !kind || !rateBasis || rate === null || termMonths === null || downPaymentPct === null || feePct === null)
+    if (!name2 || !kind || !rateBasis || rate === null || termMonths === null || downPaymentPct === null || feePct === null)
       return `financing[${k}] needs name, kind (cash/loan/card), rateBasis (annual/addOnMonthly), rate 0\u20131, termMonths 0\u2013360, downPaymentPct 0\u20131`;
     if (kind !== "cash" && termMonths < 1) return `financing[${k}]: termMonths must be at least 1`;
     out.push({
       id: typeof o.id === "string" && o.id ? o.id.slice(0, 40) : `plan${k + 1}`,
-      name,
+      name: name2,
       kind,
       rate,
       rateBasis,
@@ -3741,8 +3741,8 @@ function priceDateLine(lines, issuedOn, oldDays = OLD_PRICE_DAYS) {
   const old = /* @__PURE__ */ new Map();
   for (const l of [...dated].sort((a, b2) => a.priceDate.localeCompare(b2.priceDate))) {
     if (Number.isFinite(today) && today - dayNo(l.priceDate) > oldDays) {
-      const name = clientText(l.description);
-      if (!old.has(name)) old.set(name, l.priceDate.slice(0, 10));
+      const name2 = clientText(l.description);
+      if (!old.has(name2)) old.set(name2, l.priceDate.slice(0, 10));
     }
   }
   if (!old.size) return head;
@@ -3899,9 +3899,9 @@ function buildQuoteDocument(i) {
   const sections = /* @__PURE__ */ new Map();
   for (const l of sel.lines) {
     if (l.qty <= 0) continue;
-    const name = SECTION_NAMES[l.section] ?? l.section;
-    if (!sections.has(name)) sections.set(name, []);
-    sections.get(name).push({ description: clientText(l.description), qty: l.qty });
+    const name2 = SECTION_NAMES[l.section] ?? l.section;
+    if (!sections.has(name2)) sections.set(name2, []);
+    sections.get(name2).push({ description: clientText(l.description), qty: l.qty });
   }
   const unpriced = sel.lines.filter((l) => l.qty > 0 && l.unitPricePhp == null).length;
   const w = t.warranties;
@@ -6477,6 +6477,177 @@ function emptyReading(type) {
     };
   return { nominalV: null, ah: null, kwh: null, maxChargeA: null, maxDischargeA: null, ip: null, cycleLife: null, dodPct: null, warrantyYears: null, inverterBrandsListed: null };
 }
+
+// src/own-equipment.ts
+var r14 = (x) => Math.round(x * 10) / 10;
+var pct4 = (x) => `${Math.round(x * 100)}%`;
+var name = (x) => x.model.toLowerCase().startsWith(x.brand.toLowerCase()) ? x.model : `${x.brand} ${x.model}`;
+function ownWiringText(strings) {
+  const by = /* @__PURE__ */ new Map();
+  for (const s of strings) by.set(s.mppt, [...by.get(s.mppt) ?? [], s.series]);
+  return [...by.entries()].sort((a, b2) => a[0] - b2[0]).map(([m, xs]) => `MPPT ${m}: ${xs.join(" + ")}`).join(" \xB7 ");
+}
+var INVERTER_CODES = /^(PHASE|PV_MAX_INPUT|STRINGS_COMPLETE|MPPT_EXISTS|VOC_COLD|VMP_HOT|VMP_HIGH|ISC_MPPT|IMP_MPPT|INPUT_EXISTS|INPUT_CURRENT|STRING_TOO_LONG|BACKUP_INVERTER)/;
+var BATTERY_CODES = /^(BATTERY_CLASS|BATTERY_VOLTAGE|BACKUP_BATTERY)$/;
+function runOption(job, label, eq) {
+  const perOption = eq ? { ...job.perOption, [label]: eq } : job.perOption;
+  const r = computeProject({ ...job, labels: [label], ...perOption ? { perOption } : {} });
+  const o = r.options[0]?.option;
+  if (!o) throw new Error(`No ${label} option`);
+  return o;
+}
+var fails = (o) => o.checks.filter((c) => c.status === "fail");
+function checkOwnEquipment(input) {
+  const { label, own } = input;
+  const inverters = own.inverter && !input.job.inverters.some((x) => x.id === own.inverter.id) ? [...input.job.inverters, own.inverter] : input.job.inverters;
+  const job = { ...input.job, inverters };
+  const base5 = job.perOption?.[label] ?? {};
+  const appOption = runOption(job, label);
+  const panel = own.panel ?? appOption.panel;
+  const battery = own.battery ?? appOption.battery;
+  const ownEq = {
+    ...base5,
+    panel,
+    battery,
+    // No inverter typed: the app picks the one that suits this panel and battery, as in any design.
+    inverterId: own.inverter?.id ?? base5.inverterId
+  };
+  const option = runOption(job, label, ownEq);
+  const inv = option.inverter;
+  const a = job.assumptions;
+  const findings = [];
+  const failed = fails(option);
+  const statusOf = (code) => option.checks.find((c) => c.code === code)?.status;
+  let invFix;
+  const kwpDown = option.production.kWp < appOption.production.kWp * 0.95;
+  const offsetDown = option.offset < appOption.offset - 0.03;
+  const invProblem = failed.some((c) => INVERTER_CODES.test(c.code)) || kwpDown || offsetDown;
+  if (invProblem && own.inverter) {
+    const works = (o) => !fails(o).some((c) => c.code !== "BATTERY_COMPAT") && o.production.kWp >= appOption.production.kWp * 0.95;
+    const sameBrand = inverters.filter((x) => x.id !== inv.id && x.brand.toLowerCase() === inv.brand.toLowerCase() && x.phase === job.supplyPhase && x.batteryClass === inv.batteryClass).sort((x, y) => x.acKw - y.acKw || (x.specsUnverified ? 1 : 0) - (y.specsUnverified ? 1 : 0));
+    for (const x of sameBrand) {
+      try {
+        if (works(runOption(job, label, { ...base5, panel, battery, inverterId: x.id }))) {
+          invFix = { kind: "inverter", id: x.id, name: name(x) };
+          break;
+        }
+      } catch {
+      }
+    }
+    if (!invFix) {
+      try {
+        const auto = runOption(job, label, { ...base5, panel, battery, inverterId: void 0, inverterRule: "top" });
+        if (auto.inverter.id !== inv.id && works(auto)) invFix = { kind: "inverter", id: auto.inverter.id, name: name(auto.inverter) };
+      } catch {
+      }
+    }
+  }
+  const listedBattery = (() => {
+    const invC = withCompatibility([inv], job.compatibility)[0];
+    const fitsV = (b2) => (b2.nominalV <= 60 ? "LV" : "HV") === invC.batteryClass && batteryVoltageFits(invC, b2);
+    const all = input.batteries ?? [];
+    const onList = all.find((b2) => b2.id !== battery.id && invC.compatibleBatteryIds.includes(b2.id) && fitsV(b2));
+    return onList ? { kind: "battery", id: onList.id, name: name(onList) } : void 0;
+  })();
+  const seen = /* @__PURE__ */ new Set();
+  for (const c of failed) {
+    if (c.code === "BATTERY_COMPAT") continue;
+    const group = c.code.replace(/_MPPT\d+.*$/, "");
+    if (seen.has(group) && /MPPT\d/.test(c.code)) continue;
+    seen.add(group);
+    findings.push(failFinding(c, { inv, battery, panel, invFix, listedBattery, panels: option.production.panels, a }));
+  }
+  const compat = option.checks.find((c) => c.code === "BATTERY_COMPAT");
+  const classOk = statusOf("BATTERY_CLASS") !== "fail" && statusOf("BATTERY_VOLTAGE") !== "fail";
+  if (compat && classOk) {
+    if (compat.status === "pass") findings.push({ level: "ok", text: `${name(battery)} is on ${inv.brand}'s compatibility list for the ${name(inv)}.` });
+    else
+      findings.push({
+        level: "warn",
+        text: compat.status === "warn" ? `${compat.message}` : `${name(battery)} is the right voltage for the ${name(inv)} (${batteryInputLabel(inv)}), but it is not on ${inv.brand}'s compatibility list in the app.`,
+        fix: `Ask ${inv.brand} or the supplier to confirm in writing that this battery talks to this inverter (BMS over CAN or RS485).${compat.status === "fail" ? " Until then the design shows a red battery check that an engineer can override with the reason." : ""}`,
+        ...listedBattery ? { use: listedBattery } : {}
+      });
+  }
+  for (const code of ["SPECS_UNVERIFIED", "BRAND_PANEL", "BRAND_INVERTER", "BRAND_BATTERY"]) {
+    const c = option.checks.find((x) => x.code === code && x.status === "warn");
+    if (c)
+      findings.push({
+        level: "warn",
+        text: c.message,
+        fix: code === "SPECS_UNVERIFIED" ? "Add its datasheet so the values can be checked." : "Check that the brand has a Philippine distributor and warranty support."
+      });
+  }
+  const appWarn = new Set(appOption.checks.filter((c) => c.status === "warn").map((c) => c.code));
+  for (const c of option.checks)
+    if (c.status === "warn" && !appWarn.has(c.code) && !/^(SPECS_UNVERIFIED|BRAND_|BATTERY_COMPAT)/.test(c.code)) findings.push({ level: "warn", text: c.message });
+  const changes = [];
+  if (!failed.length && (kwpDown || offsetDown)) {
+    const inputs = totalInputs(inv);
+    const short = option.skippedSurfaces.filter((x) => x.reasons.includes("too-short"));
+    const surfaceName2 = (id) => job.surfaces.find((x) => x.id === id)?.name ?? id;
+    const why = short.length ? ` ${short.map((x) => surfaceName2(x.surfaceId)).join(", ")} ${short.length === 1 ? "has" : "have"} too few panels for a string on this inverter: it needs at least ${short[0].minSeries} in series to stay above its ${short[0].mpptMinV} V MPPT minimum on a hot day.` : own.inverter && option.strings.length >= inputs ? ` The ${name(inv)} has ${inputs} string input${inputs === 1 ? "" : "s"}, all used.` : option.skippedSurfaces.length ? " The inverter has no free MPPT input left for some surfaces." : "";
+    changes.push({
+      level: "warn",
+      text: `Smaller system: ${option.production.panels} panels, ${r14(option.production.kWp)} kWp, about ${pct4(option.offset)} of the bill (the app's design: ${appOption.production.panels} panels, ${r14(appOption.production.kWp)} kWp, ${pct4(appOption.offset)}).${why}`,
+      ...invFix ? { fix: `For the full design use the ${invFix.name}, or accept the smaller system.`, use: invFix } : {}
+    });
+  }
+  if (!own.inverter && option.inverter.id !== appOption.inverter.id)
+    changes.push({ level: "ok", text: `Inverter: ${name(option.inverter)} suits this equipment (the app's design: ${name(appOption.inverter)}).` });
+  if (option.batteryCount !== appOption.batteryCount || option.battery.id !== appOption.battery.id)
+    changes.push({
+      level: "ok",
+      text: `Battery: ${option.batteryCount} \xD7 ${name(option.battery)} = ${r14(option.batteryKwh)} kWh (the app's design: ${appOption.batteryCount} \xD7 ${r14(appOption.battery.kwh)} kWh = ${r14(appOption.batteryKwh)} kWh).`
+    });
+  if (option.production.panels !== appOption.production.panels && !kwpDown && !offsetDown && !failed.length)
+    changes.push({ level: "ok", text: `${option.production.panels} panels of ${panel.watts} W = ${r14(option.production.kWp)} kWp, about ${pct4(option.offset)} of the bill.` });
+  findings.push(...changes);
+  const range = { min: minSeries(panel, inv, a), max: maxSeries(panel, inv, a), dcLimitV: designDcLimitV(inv), mpptMinV: inv.mpptRangeV[0] };
+  const wiring = ownWiringText(option.strings);
+  if (!failed.length)
+    findings.push({
+      level: "ok",
+      text: `Strings: ${wiring}. On this inverter a string of ${panel.watts} W panels can be ${range.min} to ${range.max} panels long (cold Voc under ${range.dcLimitV} V, hot Vmp above ${range.mpptMinV} V).`
+    });
+  const hasFail = findings.some((f2) => f2.level === "fail");
+  const hasWarn = findings.some((f2) => f2.level === "warn" && !changes.includes(f2));
+  const verdict = hasFail ? "no" : hasWarn ? "confirm" : changes.some((f2) => f2.level === "warn") || option.production.panels !== appOption.production.panels ? "changes" : "works";
+  const combo = [own.panel && "panel", own.inverter && "inverter", own.battery && "battery"].filter(Boolean).join(", ");
+  const headline = verdict === "no" ? `Does not work for this design: ${findings.filter((f2) => f2.level === "fail").length} problem${findings.filter((f2) => f2.level === "fail").length === 1 ? "" : "s"} to fix.` : verdict === "confirm" ? `Works on the numbers, but confirm the points in yellow before you buy.` : verdict === "changes" ? `Works, with changes to the design (see below).` : `Works: every safety check passes with this ${combo || "equipment"}.`;
+  return { verdict, headline, findings, option, appOption, stringRange: range, wiring };
+}
+function failFinding(c, x) {
+  const { inv, panel, invFix } = x;
+  const useInv = invFix ? { use: invFix } : {};
+  const otherInv = invFix ? `Use the ${invFix.name} instead.` : "Pick another inverter.";
+  if (c.code === "PV_MAX_INPUT") {
+    const most = Math.floor(inv.maxPvKwp * 1e3 / panel.watts + 1e-9);
+    return {
+      level: "fail",
+      text: `Too many panels for the ${name(inv)}: the design needs ${x.panels} \xD7 ${panel.watts} W = ${r14(x.panels * panel.watts / 1e3)} kWp, the inverter takes at most ${inv.maxPvKwp} kWp (${most} panels).`,
+      fix: `${otherInv} Or cut the design to ${most} panels (Max panels on the roof), which covers less of the bill.`,
+      ...useInv
+    };
+  }
+  if (c.code === "PHASE") return { level: "fail", text: c.message, fix: otherInv, ...useInv };
+  if (BATTERY_CODES.test(c.code) && c.code !== "BACKUP_BATTERY")
+    return {
+      level: "fail",
+      text: c.message,
+      fix: x.listedBattery ? `Use a battery this inverter takes, e.g. the ${x.listedBattery.name}, or another inverter.` : `Use a ${batteryInputLabel(inv)} battery, or another inverter.`,
+      ...x.listedBattery ? { use: x.listedBattery } : useInv
+    };
+  if (c.code === "BACKUP_BATTERY") return { level: "fail", text: c.message, fix: "Add a battery, or move loads off the backup panel." };
+  if (c.code === "BACKUP_INVERTER") return { level: "fail", text: c.message, fix: `Move loads off the backup panel, or ${otherInv.charAt(0).toLowerCase()}${otherInv.slice(1)}`, ...useInv };
+  if (c.code === "BRAND_PANEL") return { level: "fail", text: c.message, fix: "Use another panel brand." };
+  if (/^(VOC_COLD|STRING_TOO_LONG|VMP_HIGH)/.test(c.code))
+    return { level: "fail", text: `${c.message} The panels' voltage in series is too high for this inverter.`, fix: otherInv, ...useInv };
+  if (/^(STRINGS_COMPLETE|VMP_HOT|MPPT_EXISTS|INPUT_EXISTS)/.test(c.code))
+    return { level: "fail", text: `${c.message} This inverter can't string all the panels the design needs.`, fix: otherInv, ...useInv };
+  if (/^(ISC_MPPT|INPUT_CURRENT)/.test(c.code)) return { level: "fail", text: `${c.message} The panels' current is too high for one input.`, fix: otherInv, ...useInv };
+  return { level: "fail", text: c.message, ...INVERTER_CODES.test(c.code) ? { fix: otherInv, ...useInv } : {} };
+}
 export {
   AC_BREAKERS_A,
   APPLIANCE_PRESETS,
@@ -6580,6 +6751,7 @@ export {
   buildQuoteDocument,
   capFirst,
   primetech_2026_11_28_exports as catalog,
+  checkOwnEquipment,
   chosenInverters,
   cleanBackupLoads,
   cleanLoadList,
@@ -6660,6 +6832,7 @@ export {
   optionLaborPhp,
   optionPermitsPhp,
   optionTotals,
+  ownWiringText,
   panelCode,
   panelFromReading,
   panelLabel,

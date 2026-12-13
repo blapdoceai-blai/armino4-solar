@@ -45,6 +45,30 @@ export interface Computed {
   error?: string;
 }
 
+/**
+ * The engine input for this client's design, exactly as Sizing runs it (Good / Better / Best each with their own
+ * equipment tier, Billy 2026-12-02). Also used by "Check the client's own equipment".
+ */
+export function designInput(p: ProjectState, compatibility: { inverterId: string; batteryId: string }[] = [], eq: Equipment = equipment(p, compatibility)): ProjectInput {
+  return {
+    planWithoutSurfaces: true,
+    monthlyKwh: p.monthlyKwh,
+    supplyPhase: p.supplyPhase,
+    assumptions: p.assumptions,
+    surfaces: p.surfaces,
+    panel: eq.panel,
+    battery: eq.battery,
+    inverters: INVERTERS,
+    inverterId: p.inverterId,
+    prices: OFFERS,
+    avoidBrands: catalog.AVOID_BRANDS,
+    compatibility,
+    bomEdits: p.bomEdits,
+    bomExtra: p.bomExtra as ProjectInput['bomExtra'],
+    perOption: perOptionOf(eq.tiers),
+  };
+}
+
 export function compute(p: ProjectState, compatibility: { inverterId: string; batteryId: string }[] = []): Computed {
   const eq = equipment(p, compatibility);
   const { panel, battery } = eq;
@@ -66,24 +90,7 @@ export function compute(p: ProjectState, compatibility: { inverterId: string; ba
       perOption,
     };
     rec = billRecommendation(base);
-    r = computeProject({
-      planWithoutSurfaces: true,
-      monthlyKwh: p.monthlyKwh,
-      supplyPhase: p.supplyPhase,
-      assumptions: p.assumptions,
-      surfaces: p.surfaces,
-      panel,
-      battery,
-      inverters: INVERTERS,
-      inverterId: p.inverterId,
-      prices: OFFERS,
-      avoidBrands: catalog.AVOID_BRANDS,
-      compatibility,
-      bomEdits: p.bomEdits,
-      bomExtra: p.bomExtra as ProjectInput['bomExtra'],
-      // Good / Better / Best each with their own equipment tier (Billy 2026-12-02).
-      perOption,
-    });
+    r = computeProject(designInput(p, compatibility, eq));
   } catch (e) {
     return { eq, rec, preliminary: false, consumption: consumptionFromMonthlyKwh(p.monthlyKwh, p.assumptions), options: [], error: e instanceof Error ? e.message : String(e) };
   }
