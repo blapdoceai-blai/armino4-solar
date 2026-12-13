@@ -33,6 +33,7 @@ import {
   type SupplierInvite,
 } from '../cloud/suppliers';
 import { More } from '../More';
+import { TypeInEquipment, TypedEquipmentQueue } from './TypeInEquipment';
 
 const shortDate = (iso: string | null) => (iso ? new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric' }) : '—');
 
@@ -45,9 +46,11 @@ export function SuppliersScreen({ db, profile }: { db: SupabaseClient; profile: 
   }, [db]);
   return (
     <div className="stack">
+      {canEdit && <TypeInEquipment db={db} companyId={profile.companyId} />}
       {canEdit && <InviteCard db={db} company={profile.companyName} />}
       <SupplierList db={db} admin={admin} />
       {admin && <AdminCard db={db} />}
+      {admin && <TypedEquipmentQueue db={db} />}
       {admin && (
         <DatasheetReviewList
           db={db}

@@ -933,3 +933,14 @@ h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
 .agree { display: flex; flex-direction: row; gap: 8px; align-items: flex-start; font-size: 14px; text-align: left; }
 .agree input { margin: 1px 0 0; width: 18px; height: 18px; flex: none; }
 .agree a { color: var(--accent); }
+
+/* Add equipment by typing (migration 89) */
+.typed-equipment .typed-step { margin: 12px 0 0; display: grid; gap: 8px; }
+.typed-equipment .seg-row { display: flex; gap: 6px; flex-wrap: wrap; }
+.typed-equipment .listed-ask { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
+.typed-equipment .listed-ask input { flex: 1 1 14em; min-width: 0; }
+.typed-equipment .listed-list li.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+.typed-equipment .typed-specs label.bad input, .typed-equipment .typed-specs label.bad select { border-color: var(--fail); }
+.typed-equipment .typed-problems { margin: 4px 0 0; padding: 8px 12px 8px 28px; border-radius: 8px; }
+.typed-equipment .typed-problems.fail { background: var(--fail-bg); color: var(--fail); }
+.typed-equipment .typed-problems.warn { background: var(--warn-bg); color: var(--warn); }
