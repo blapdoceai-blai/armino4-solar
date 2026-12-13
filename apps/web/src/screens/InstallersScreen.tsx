@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { peso } from '../format';
 import { listInstallers, setCompanyTest } from '../cloud/installers';
-import { followUps, installerTotals, planState, planText, sortInstallers, type InstallerRow } from '../installers';
+import { followUps, installerTotals, planState, planText, regionText, sortInstallers, type InstallerRow } from '../installers';
 import { More } from '../More';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
@@ -92,6 +92,7 @@ export function InstallersScreen({ db }: { db: SupabaseClient }) {
                 <thead>
                   <tr>
                     <th>Company</th>
+                    <th>Region</th>
                     <th>Plan</th>
                     <th className="num">Quotes this month</th>
                     <th className="num">Quotes total</th>
@@ -115,10 +116,10 @@ export function InstallersScreen({ db }: { db: SupabaseClient }) {
                           {r.isTest && <span className="pill"> Test</span>}
                           <br />
                           <small className="muted">
-                            {r.ownerEmail ?? 'no owner'}
-                            {r.region ? ` · ${r.region}` : ''} · joined {day(r.createdAt)}
+                            {r.ownerEmail ?? 'no owner'} · joined {day(r.createdAt)}
                           </small>
                         </td>
+                        <td className={r.region ? undefined : 'muted'}>{regionText(r.region)}</td>
                         <td>
                           {planText(r, now)}
                           {state === 'trial' && (

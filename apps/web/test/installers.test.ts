@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { followUps, installerTotals, planText, sortInstallers, type InstallerRow } from '../src/installers';
+import { followUps, installerTotals, planText, regionText, sortInstallers, type InstallerRow } from '../src/installers';
 
 const now = new Date('2026-12-07T02:00:00Z');
 const inDays = (d: number) => new Date(now.getTime() + d * 86_400_000).toISOString();
@@ -8,6 +8,14 @@ const row = (o: Partial<InstallerRow>): InstallerRow => ({
   plan: 'trial', planUntil: null, trialUntil: inDays(25), trialQuotesLeft: 3, quoteCredits: 0, users: 1, maxUsers: 1,
   lastActive: inDays(-1), clients: 2, quotesThisMonth: 1, quotesTotal: 1, paidQuotesThisMonth: 0, payments: 0, paidPhp: 0,
   lastPaidAt: null, paymentsWaiting: 0, ...o,
+});
+
+describe('installer region', () => {
+  it('names the region or says Not set', () => {
+    expect(regionText(null)).toBe('Not set');
+    expect(regionText('')).toBe('Not set');
+    expect(regionText('NCR')).toMatch(/NCR|Metro Manila|National Capital/);
+  });
 });
 
 describe('installer follow-ups', () => {
