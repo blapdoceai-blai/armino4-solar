@@ -7,6 +7,7 @@ import { Landing } from '../landing/Landing';
 import { authPage, inPageLink } from '../landing/route';
 import { mySupplier, pendingSupplierToken, rememberSupplierToken, supplierToken, type MySupplier } from './suppliers';
 import { SupplierApp, SupplierRegister } from '../supplier/SupplierApp';
+import { RegionSelect } from '../RegionSelect';
 import { emailTypoSuggestion, missingForSubmit, signUpAndSignIn } from './signup';
 
 /** Sign-in, then (first time) start a company. Renders children with the signed-in profile. */
@@ -231,6 +232,7 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
 function StartCompany({ db, onDone, signOut }: { db: SupabaseClient; onDone: () => void; signOut: () => void }) {
   const [name, setName] = useState('');
   const [fullName, setFullName] = useState('');
+  const [region, setRegion] = useState('');
   const [err, setErr] = useState<string | null>(null);
   const [invites, setInvites] = useState<MyInvite[] | null>(null);
   const [busy, setBusy] = useState(false);
@@ -293,12 +295,16 @@ function StartCompany({ db, onDone, signOut }: { db: SupabaseClient; onDone: () 
         Your name
         <input value={fullName} onChange={(e) => setFullName(e.target.value)} />
       </label>
+      <label>
+        Region where you install
+        <RegionSelect value={region} onChange={setRegion} blank="Choose your region" />
+      </label>
       {err && <div className="banner fail">{err}</div>}
       <button
         className="primary"
-        disabled={name.trim().length < 2}
+        disabled={name.trim().length < 2 || !region}
         onClick={() =>
-          startCompany(db, name, fullName)
+          startCompany(db, name, fullName, region)
             .then(onDone)
             .catch((e: Error) => setErr(e.message))
         }

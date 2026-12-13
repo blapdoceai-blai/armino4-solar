@@ -64,8 +64,11 @@ export async function getProfile(db: SupabaseClient): Promise<Profile | null> {
   };
 }
 
-export async function startCompany(db: SupabaseClient, name: string, fullName: string): Promise<void> {
-  maybe(await db.rpc('start_company', { p_name: name, p_full_name: fullName }));
+/** Creates the company with this user as owner, then saves its region (owners may update their company). */
+export async function startCompany(db: SupabaseClient, name: string, fullName: string, region = ''): Promise<void> {
+  const id = maybe(await db.rpc('start_company', { p_name: name, p_full_name: fullName })) as string | null;
+  // The company exists now; a failed region save only means the owner sets it later on the Company tab.
+  if (id && region) await db.from('companies').update({ region }).eq('id', id);
 }
 
 export async function listClients(db: SupabaseClient): Promise<ClientRow[]> {
