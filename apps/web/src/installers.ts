@@ -2,6 +2,7 @@
  * Installers tab (ARMINO4 team only): plan status and follow-up flags per installer company.
  * Pure functions so the rules are unit-tested; the data comes from list_installers (migration 72).
  */
+import { regionOf } from '@armino4/solar-engine';
 import type { PlanCode } from './cloud/billing';
 
 export interface InstallerRow {
@@ -39,6 +40,12 @@ const DAY = 86_400_000;
 /** Whole days from now until `iso` (negative once past), rounded up so "ends later today" is 1. */
 export const daysUntil = (iso: string, now: Date) => Math.ceil((new Date(iso).getTime() - now.getTime()) / DAY);
 const plural = (n: number, w: string) => `${n} ${w}${n === 1 ? '' : 's'}`;
+
+/** Region column: the region the owner picked on the Company tab, or 'Not set'. */
+export function regionText(code: string | null): string {
+  if (!code) return 'Not set';
+  return regionOf(code)?.name ?? code;
+}
 
 export type PlanState = 'enterprise' | 'paid' | 'paid-ended' | 'trial' | 'trial-ended';
 
