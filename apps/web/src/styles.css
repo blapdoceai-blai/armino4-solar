@@ -968,3 +968,4 @@ h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
 .typed-price-row label.typed-model, .typed-price-row label.typed-remarks { flex-basis: 220px; }
 .typed-price-row input, .typed-price-row select { width: 100%; }
 .typed-price-row input { text-align: left; }
+.typed-datasheet .typed-bad input, .typed-datasheet .typed-bad select { border-color: var(--fail, #c62828); outline: 1px solid var(--fail, #c62828); }

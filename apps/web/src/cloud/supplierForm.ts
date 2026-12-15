@@ -156,121 +156,7 @@ export function parseSupplierForm(sheets: XlsxSheet[]): SupplierFormResult {
       const brand = get('brand');
       const model = get('model');
       if (!brand && !model) continue; // numbered but empty row
-      const where = `${def.name} row ${row.n}`;
-      const problems: SpecProblem[] = [];
-      const num = (k: string): number | null => {
-        const v = formNumber(get(k));
-        if (v != null && Number.isNaN(v)) {
-          problems.push({ field: k, level: 'error', message: `${cols.find((c) => c.key === k)?.label}: "${get(k)}" is not a number.` });
-          return null;
-        }
-        return v;
-      };
-
-      let reading: DatasheetReading = emptyReading(type);
-      if (type === 'panel') {
-        const r: PanelReading = {
-          watts: num('watts'), vocV: num('vocV'), vmpV: num('vmpV'), iscA: num('iscA'), impA: num('impA'),
-          tempCoeffVocPct: num('tempCoeffVocPct'), tempCoeffPmaxPct: num('tempCoeffPmaxPct'), maxSeriesFuseA: num('maxSeriesFuseA'),
-          lengthMm: num('lengthMm'), widthMm: num('widthMm'), maxSystemVoltageV: num('maxSystemVoltageV'), productWarrantyYears: num('productWarrantyYears'),
-        };
-        reading = r;
-        // The Voc cold-temperature check needs the coefficient: blank is not allowed on the form.
-        if (r.tempCoeffVocPct == null) problems.push({ field: 'tempCoeffVocPct', level: 'missing', message: 'Temp. coefficient of Voc is blank: the cold-morning string voltage check needs it.' });
-      } else if (type === 'inverter') {
-        const typ = pick('inverterType', get('batteryType'));
-        const ph = pick('phase', get('phase'));
-        const strings = perMppt(get('inputsPerMppt'));
-        const cur = perMppt(get('maxInputCurrentPerMpptA'));
-        const isc = perMppt(get('maxIscPerMpptA'));
-        const count = num('mpptCount');
-        for (const [k, v] of [['inputsPerMppt', strings], ['maxInputCurrentPerMpptA', cur], ['maxIscPerMpptA', isc]] as const)
-          if (v?.some((x) => Number.isNaN(x))) problems.push({ field: k, level: 'error', message: `${cols.find((c) => c.key === k)?.label}: "${get(k)}" should be one number, or one per MPPT like 36/18/18.` });
-        const lists = [strings, cur, isc].filter((v): v is number[] => !!v && !v.some(Number.isNaN));
-        const split = lists.some((v) => v.length > 1);
-        let mppts: InverterReading['mppts'] = null;
-        if (split) {
-          const n = count ?? Math.max(...lists.map((v) => v.length));
-          const each = (v: number[] | null, i: number) => (v && !v.some(Number.isNaN) ? (v.length === 1 ? v[0]! : v[i] ?? null) : null);
-          if (lists.some((v) => v.length > 1 && v.length !== n))
-            problems.push({ field: 'mpptCount', level: 'error', message: `Per-MPPT values don't match ${n} MPPTs (one value per MPPT, MPPT 1 first).` });
-          else mppts = Array.from({ length: n }, (_, i) => ({ inputs: each(strings, i), maxInputCurrentA: each(cur, i), maxIscA: each(isc, i) }));
-        }
-        const one = (v: number[] | null) => (v && v.length === 1 && !Number.isNaN(v[0]!) ? v[0]! : null);
-        const r: InverterReading = {
-          phase: ph === 'Three-phase' ? 'three' : ph === 'Single-phase' ? 'single' : null,
-          acKw: num('acKw'),
-          batteryType: typ ? (typ.includes('(LV)') ? 'LV' : typ.includes('(HV)') ? 'HV' : 'none') : null,
-          batteryVoltageMinV: num('batteryVoltageMinV'), batteryVoltageMaxV: num('batteryVoltageMaxV'), maxBatteryCurrentA: num('maxBatteryCurrentA'),
-          mpptCount: count, inputsPerMppt: mppts ? null : one(strings),
-          mpptMinV: num('mpptMinV'), mpptMaxV: num('mpptMaxV'), maxDcV: num('maxDcV'),
-          maxInputCurrentPerMpptA: mppts ? null : one(cur), maxIscPerMpptA: mppts ? null : one(isc), mppts,
-          maxPvKw: num('maxPvKw'), maxAcOutputA: num('maxAcOutputA'), maxAcInputA: num('maxAcInputA'), acPassThroughA: num('acPassThroughA'),
-        };
-        reading = r;
-        if (get('phase') && !ph) problems.push({ field: 'phase', level: 'error', message: `Grid phase "${get('phase')}": choose Single-phase or Three-phase.` });
-        if (get('batteryType') && !typ) problems.push({ field: 'batteryType', level: 'error', message: `Inverter type "${get('batteryType')}": choose from the list.` });
-        if (mppts && count != null && mppts.length !== count) problems.push({ field: 'mpptCount', level: 'error', message: `Number of MPPTs is ${count} but ${mppts.length} per-MPPT values were typed.` });
-        if (r.batteryType && r.batteryType !== 'none' && !get('compatibleBatteries'))
-          problems.push({ field: 'compatibleBatteries', level: 'check', message: 'No compatible batteries listed: designs will ask for the written compatibility record.' });
-      } else {
-        const brands = get('inverterBrandsListed')
-          .split(/[;,/\n]+/)
-          .map((b) => b.trim())
-          .filter(Boolean);
-        const r: BatteryReading = {
-          nominalV: num('nominalV'), ah: num('ah'), kwh: num('kwh'), maxChargeA: num('maxChargeA'), maxDischargeA: num('maxDischargeA'),
-          ip: get('ip') || null, cycleLife: num('cycleLife'), dodPct: num('dodPct'), warrantyYears: num('warrantyYears'),
-          inverterBrandsListed: brands.length ? brands : null,
-        };
-        reading = r;
-      }
-      // Engine rules (missing values, swapped columns, odd values), the same as for a datasheet read.
-      const built = specFromReading(type, reading, { id: 'form', brand, model });
-      problems.push(...built.problems.filter((p) => !problems.some((q) => q.field === p.field && q.level === p.level)));
-      if (!brand) problems.push({ field: 'brand', level: 'missing', message: 'Brand is blank.' });
-      if (!model) problems.push({ field: 'model', level: 'missing', message: 'Model code is blank.' });
-
-      const priceRaw = num('price');
-      const vat = pick('yesNoVat', get('vat'));
-      const stockName = pick('stock', get('stock'));
-      const minQ = num('minQty');
-      const ph = pick('phWarranty', get('phWarranty'));
-      const warranty = type === 'battery' ? num('warrantyYears') : num('productWarrantyYears');
-      const perf = type === 'panel' ? num('performanceWarrantyYears') : null;
-      const contact = get('phServiceCenter');
-      const remarks = get('remarks');
-      const noteBits = [
-        warranty ? `${warranty}-yr product warranty` : '',
-        perf ? `${perf}-yr power warranty` : '',
-        ph ? `PH warranty: ${ph.replace(/^Yes – /, '').replace(/^No PH warranty support$/, 'none')}${contact ? ` (${contact})` : ''}` : '',
-        remarks,
-      ].filter(Boolean);
-      lines.push({
-        where,
-        category: type,
-        brand,
-        model,
-        price: priceRaw ?? 0,
-        vatIncluded: vat ? vat.startsWith('Yes') : null,
-        minQty: minQ != null && minQ >= 1 ? Math.round(minQ) : null,
-        stock: (({ 'In stock': 'in_stock', 'Low stock': 'low', 'On order': 'on_order', 'Out of stock': 'out_of_stock' }) as Record<string, Stock>)[stockName ?? ''] ?? 'in_stock',
-        reading,
-        problems,
-        priceNote: noteBits.join(' · ').slice(0, 200),
-        productNote: [
-          'From the ARMINO4 supplier price form',
-          type === 'inverter' && get('compatibleBatteries') ? `compatible batteries: ${get('compatibleBatteries')}` : '',
-          ph ? `PH warranty: ${ph}${contact ? ` (${contact})` : ''}` : 'PH warranty: not stated',
-          remarks,
-        ]
-          .filter(Boolean)
-          .join('; ')
-          .slice(0, 300),
-      });
-      if (!(priceRaw != null && priceRaw > 0)) problems.push({ field: 'price', level: 'missing', message: 'Unit price is blank.' });
-      if (!vat) problems.push({ field: 'vat', level: 'missing', message: 'Choose whether the price includes 12% VAT.' });
-      if (!ph) problems.push({ field: 'phWarranty', level: 'check', message: 'PH warranty support not stated.' });
+      lines.push(readFormLine(type, get, `${def.name} row ${row.n}`, cols));
     }
   }
   if (!lines.length) notes.push('No filled-in rows on the Panels, Inverters or Batteries tabs.');
@@ -282,6 +168,143 @@ export function parseSupplierForm(sheets: XlsxSheet[]): SupplierFormResult {
     lines,
     notes,
   };
+}
+
+/**
+ * One product row of the form (or typed on the page): the datasheet values in the reader's shape, the same engine
+ * rules as a datasheet read, and the notes. `withPrice` false: typed datasheet values with no price (no price or
+ * VAT problems).
+ */
+export function readFormLine(
+  type: DatasheetItemType,
+  get: (key: string) => string,
+  where: string,
+  cols: Column[] = formColumns(type),
+  withPrice = true,
+): FormLine {
+  const brand = get('brand');
+  const model = get('model');
+  const problems: SpecProblem[] = [];
+  const num = (k: string): number | null => {
+    const v = formNumber(get(k));
+    if (v != null && Number.isNaN(v)) {
+      problems.push({ field: k, level: 'error', message: `${cols.find((c) => c.key === k)?.label}: "${get(k)}" is not a number.` });
+      return null;
+    }
+    return v;
+  };
+
+  let reading: DatasheetReading = emptyReading(type);
+  if (type === 'panel') {
+    const r: PanelReading = {
+      watts: num('watts'), vocV: num('vocV'), vmpV: num('vmpV'), iscA: num('iscA'), impA: num('impA'),
+      tempCoeffVocPct: num('tempCoeffVocPct'), tempCoeffPmaxPct: num('tempCoeffPmaxPct'), maxSeriesFuseA: num('maxSeriesFuseA'),
+      lengthMm: num('lengthMm'), widthMm: num('widthMm'), maxSystemVoltageV: num('maxSystemVoltageV'), productWarrantyYears: num('productWarrantyYears'),
+    };
+    reading = r;
+    // The Voc cold-temperature check needs the coefficient: blank is not allowed on the form.
+    if (r.tempCoeffVocPct == null) problems.push({ field: 'tempCoeffVocPct', level: 'missing', message: 'Temp. coefficient of Voc is blank: the cold-morning string voltage check needs it.' });
+  } else if (type === 'inverter') {
+    const typ = pick('inverterType', get('batteryType'));
+    const ph = pick('phase', get('phase'));
+    const strings = perMppt(get('inputsPerMppt'));
+    const cur = perMppt(get('maxInputCurrentPerMpptA'));
+    const isc = perMppt(get('maxIscPerMpptA'));
+    const count = num('mpptCount');
+    for (const [k, v] of [['inputsPerMppt', strings], ['maxInputCurrentPerMpptA', cur], ['maxIscPerMpptA', isc]] as const)
+      if (v?.some((x) => Number.isNaN(x))) problems.push({ field: k, level: 'error', message: `${cols.find((c) => c.key === k)?.label}: "${get(k)}" should be one number, or one per MPPT like 36/18/18.` });
+    const lists = [strings, cur, isc].filter((v): v is number[] => !!v && !v.some(Number.isNaN));
+    const split = lists.some((v) => v.length > 1);
+    let mppts: InverterReading['mppts'] = null;
+    if (split) {
+      const n = count ?? Math.max(...lists.map((v) => v.length));
+      const each = (v: number[] | null, i: number) => (v && !v.some(Number.isNaN) ? (v.length === 1 ? v[0]! : v[i] ?? null) : null);
+      if (lists.some((v) => v.length > 1 && v.length !== n))
+        problems.push({ field: 'mpptCount', level: 'error', message: `Per-MPPT values don't match ${n} MPPTs (one value per MPPT, MPPT 1 first).` });
+      else mppts = Array.from({ length: n }, (_, i) => ({ inputs: each(strings, i), maxInputCurrentA: each(cur, i), maxIscA: each(isc, i) }));
+    }
+    const one = (v: number[] | null) => (v && v.length === 1 && !Number.isNaN(v[0]!) ? v[0]! : null);
+    const r: InverterReading = {
+      phase: ph === 'Three-phase' ? 'three' : ph === 'Single-phase' ? 'single' : null,
+      acKw: num('acKw'),
+      batteryType: typ ? (typ.includes('(LV)') ? 'LV' : typ.includes('(HV)') ? 'HV' : 'none') : null,
+      batteryVoltageMinV: num('batteryVoltageMinV'), batteryVoltageMaxV: num('batteryVoltageMaxV'), maxBatteryCurrentA: num('maxBatteryCurrentA'),
+      mpptCount: count, inputsPerMppt: mppts ? null : one(strings),
+      mpptMinV: num('mpptMinV'), mpptMaxV: num('mpptMaxV'), maxDcV: num('maxDcV'),
+      maxInputCurrentPerMpptA: mppts ? null : one(cur), maxIscPerMpptA: mppts ? null : one(isc), mppts,
+      maxPvKw: num('maxPvKw'), maxAcOutputA: num('maxAcOutputA'), maxAcInputA: num('maxAcInputA'), acPassThroughA: num('acPassThroughA'),
+    };
+    reading = r;
+    if (get('phase') && !ph) problems.push({ field: 'phase', level: 'error', message: `Grid phase "${get('phase')}": choose Single-phase or Three-phase.` });
+    if (get('batteryType') && !typ) problems.push({ field: 'batteryType', level: 'error', message: `Inverter type "${get('batteryType')}": choose from the list.` });
+    if (mppts && count != null && mppts.length !== count) problems.push({ field: 'mpptCount', level: 'error', message: `Number of MPPTs is ${count} but ${mppts.length} per-MPPT values were typed.` });
+    if (r.batteryType && r.batteryType !== 'none' && !get('compatibleBatteries'))
+      problems.push({ field: 'compatibleBatteries', level: 'check', message: 'No compatible batteries listed: designs will ask for the written compatibility record.' });
+  } else {
+    const brands = get('inverterBrandsListed')
+      .split(/[;,/\n]+/)
+      .map((b) => b.trim())
+      .filter(Boolean);
+    const r: BatteryReading = {
+      nominalV: num('nominalV'), ah: num('ah'), kwh: num('kwh'), maxChargeA: num('maxChargeA'), maxDischargeA: num('maxDischargeA'),
+      ip: get('ip') || null, cycleLife: num('cycleLife'), dodPct: num('dodPct'), warrantyYears: num('warrantyYears'),
+      inverterBrandsListed: brands.length ? brands : null,
+    };
+    reading = r;
+  }
+  // Engine rules (missing values, swapped columns, odd values), the same as for a datasheet read.
+  const built = specFromReading(type, reading, { id: 'form', brand, model });
+  problems.push(...built.problems.filter((p) => !problems.some((q) => q.field === p.field && q.level === p.level)));
+  if (!brand) problems.push({ field: 'brand', level: 'missing', message: 'Brand is blank.' });
+  if (!model) problems.push({ field: 'model', level: 'missing', message: 'Model code is blank.' });
+
+  const priceRaw = num('price');
+  const vat = pick('yesNoVat', get('vat'));
+  const stockName = pick('stock', get('stock'));
+  const minQ = num('minQty');
+  const ph = pick('phWarranty', get('phWarranty'));
+  const warranty = type === 'battery' ? num('warrantyYears') : num('productWarrantyYears');
+  const perf = type === 'panel' ? num('performanceWarrantyYears') : null;
+  const contact = get('phServiceCenter');
+  const remarks = get('remarks');
+  const noteBits = [
+    warranty ? `${warranty}-yr product warranty` : '',
+    perf ? `${perf}-yr power warranty` : '',
+    ph ? `PH warranty: ${ph.replace(/^Yes – /, '').replace(/^No PH warranty support$/, 'none')}${contact ? ` (${contact})` : ''}` : '',
+    remarks,
+  ].filter(Boolean);
+  const line: FormLine = {
+    where,
+    category: type,
+    brand,
+    model,
+    price: priceRaw ?? 0,
+    vatIncluded: vat ? vat.startsWith('Yes') : null,
+    minQty: minQ != null && minQ >= 1 ? Math.round(minQ) : null,
+    stock: (({ 'In stock': 'in_stock', 'Low stock': 'low', 'On order': 'on_order', 'Out of stock': 'out_of_stock' }) as Record<string, Stock>)[stockName ?? ''] ?? 'in_stock',
+    reading,
+    problems,
+    priceNote: noteBits.join(' · ').slice(0, 200),
+    productNote: [
+      withPrice ? 'From the ARMINO4 supplier price form' : 'Datasheet values typed in by hand',
+      type === 'inverter' && get('compatibleBatteries') ? `compatible batteries: ${get('compatibleBatteries')}` : '',
+      ph ? `PH warranty: ${ph}${contact ? ` (${contact})` : ''}` : 'PH warranty: not stated',
+      remarks,
+    ]
+      .filter(Boolean)
+      .join('; ')
+      .slice(0, 300),
+  };
+  if (withPrice && !(priceRaw != null && priceRaw > 0)) problems.push({ field: 'price', level: 'missing', message: 'Unit price is blank.' });
+  if (withPrice && !vat) problems.push({ field: 'vat', level: 'missing', message: 'Choose whether the price includes 12% VAT.' });
+  if (!ph) problems.push({ field: 'phWarranty', level: 'check', message: 'PH warranty support not stated.' });
+  return line;
+}
+
+/** The form's columns for one kind of product: datasheet values, then price and warranty. */
+export function formColumns(type: DatasheetItemType, withPrice = true): Column[] {
+  const def = FORM.sheets.find((s) => s.type === type)!;
+  return [...(def.columns as Column[]), ...(FORM.priceColumns as Column[]).filter((c) => withPrice || !['price', 'vat', 'minQty', 'stock'].includes(c.key))];
 }
 
 /** Problems that stop a product from being added from the form (a price can still be saved for a listed product). */

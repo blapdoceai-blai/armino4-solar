@@ -33,6 +33,7 @@ import {
 import { SupplierAreaEditor } from '../SupplierAreaEditor';
 import { ListedCheck } from '../screens/ListedCheck';
 import { SameFileNotice, SameModelNotice, useSameModel } from '../screens/DuplicateNotice';
+import { TypedDatasheet } from '../screens/TypedDatasheet';
 import { SupplierClaims } from './SupplierClaims';
 import { HelpBox, SUPPLIER_ANSWERS } from '../HelpBox';
 import { PriceListUpload } from './PriceListUpload';
@@ -696,6 +697,12 @@ function AddProduct({
         >
           {busy && fromSheet ? 'Reading the datasheet…' : fromSheet ? 'Upload and read' : 'Send for review'}
         </button>
+      )}
+      {fromSheet && uploadOpen && (
+        <>
+          <p className="small muted">Or, when the file can't be read or you only have the numbers:</p>
+          <TypedDatasheet db={db} team={false} folder={supplier.id} disabled={busy} onAdded={(id) => onAdded(id, true)} onAddPrice={onAddPrice} />
+        </>
       )}
     </section>
   );

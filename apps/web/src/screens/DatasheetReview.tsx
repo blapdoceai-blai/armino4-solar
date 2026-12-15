@@ -35,6 +35,7 @@ import {
 import { SameDatasheetError, adminSuppliers, supplierFileUrl, type DuplicateProduct } from '../cloud/suppliers';
 import { SameFileNotice } from './DuplicateNotice';
 import { ListedCheck } from './ListedCheck';
+import { TypedDatasheet } from './TypedDatasheet';
 import { More } from '../More';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
@@ -208,7 +209,16 @@ export function DatasheetReviewList({
       {err && <div className="banner fail">{err}</div>}
       {series && <div className={`banner ${series.ok ? 'pass' : 'fail'} small`}>{series.text}</div>}
       {team && !current && (
-        <TeamAddProduct db={db} suppliers={suppliers} onSeries={runSeries} onHeld={() => setHeldKey((k) => k + 1)} />
+        <TeamAddProduct
+          db={db}
+          suppliers={suppliers}
+          onSeries={runSeries}
+          onHeld={() => setHeldKey((k) => k + 1)}
+          onTyped={(name) => {
+            setSeries({ ok: true, text: `${name} added with the values you typed. It is in the list below.` });
+            void load();
+          }}
+        />
       )}
       {(team || supplierId) && !current && <HeldDatasheets db={db} refreshKey={heldKey} onSeries={runSeries} />}
       {team && !current && items && items.some((x) => x.specsReview === 'unverified') && (
@@ -657,11 +667,14 @@ function TeamAddProduct({
   suppliers,
   onSeries,
   onHeld,
+  onTyped,
 }: {
   db: SupabaseClient;
   suppliers: SupplierOption[];
   onSeries: (series: SeriesModel[]) => Promise<void>;
   onHeld: () => void;
+  /** A product added by typing its datasheet values (migration 91). */
+  onTyped: (name: string) => void;
 }) {
   const [supplier, setSupplier] = useState('');
   const [file, setFile] = useState<File | null>(null);
@@ -707,7 +720,7 @@ function TeamAddProduct({
       {uploadOpen && (
         <>
           <p className="small">
-            <strong>Step 2. Upload the datasheet.</strong>
+            <strong>Step 2. Upload the datasheet, or type its values.</strong>
           </p>
           <div className="supplier-fields">
             <label>
@@ -740,6 +753,8 @@ function TeamAddProduct({
           <button className="primary" disabled={busy || !file} onClick={() => void add(false)}>
             {busy ? 'Reading the datasheet…' : 'Upload and read'}
           </button>
+          <p className="small muted">Or, when the file can't be read or you only have the numbers:</p>
+          <TypedDatasheet db={db} team folder={TEAM_FOLDER} supplierId={supplier || null} disabled={busy} onAdded={(_id, name) => onTyped(name)} />
         </>
       )}
     </details>
