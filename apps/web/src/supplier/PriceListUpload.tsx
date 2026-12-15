@@ -82,6 +82,7 @@ export function PriceListUpload({
       setResult(r);
       if (r.priceDate) setPriceDate(r.priceDate);
       if (r.form?.validUntil) setValidUntil(r.form.validUntil);
+      if (r.quick?.validUntil) setValidUntil(r.quick.validUntil);
       setRows(
         r.lines.map((line) => {
           const old = line.match ? prices.get(line.match.id) : undefined;
@@ -98,7 +99,7 @@ export function PriceListUpload({
       const matched = r.lines.filter((l) => l.match).length;
       setMsg({
         ok: true,
-        text: `${r.form ? `ARMINO4 supplier form${r.supplierName ? ` from ${r.supplierName}` : ''}: read cell by cell. ` : ''}Read ${r.lines.length} priced lines: ${matched} matched to products in the list, ${r.lines.length - matched} not in the list yet. Check them below and save.`,
+        text: `${r.form ? `ARMINO4 supplier form${r.supplierName ? ` from ${r.supplierName}` : ''}: read cell by cell. ` : ''}${r.quick ? `ARMINO4 Quick Price List${r.supplierName ? ` from ${r.supplierName}` : ''}: read cell by cell, matched by brand + model code. ` : ''}Read ${r.lines.length} priced lines: ${matched} matched to products in the list, ${r.lines.length - matched} not in the list yet. Check them below and save.`,
       });
     } catch (e) {
       setMsg({ ok: false, text: (e as Error).message });
@@ -159,10 +160,10 @@ export function PriceListUpload({
         price: Number(r.price.replace(/,/g, '')),
         vatIncluded: r.vat === 'yes',
         minQty: r.line.minQty,
-        stock: r.line.form?.stock ?? old?.stock ?? 'in_stock',
+        stock: r.line.stock ?? r.line.form?.stock ?? old?.stock ?? 'in_stock',
         priceDate,
         validUntil: validUntil || null,
-        description: r.line.form?.priceNote || (old?.description ?? (r.line.unit ? `per ${r.line.unit}` : '')),
+        description: r.line.form?.priceNote || r.line.note || (old?.description ?? (r.line.unit ? `per ${r.line.unit}` : '')),
       } as const;
       const bad = priceProblem(input);
       if (bad) {
@@ -193,13 +194,21 @@ export function PriceListUpload({
           ? "Their newest price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show the old and new prices. Nothing changes until you press Save. Every installer's next quotes use the saved prices."
           : 'Your usual price list as a PDF, a photo or an Excel file. We read every priced line, match it to the products in the list, and show your old and new prices. Nothing changes until you press Save.'}
       </More>
+      <p>
+        <a href="/ARMINO4_Quick_Price_List.xlsx" download>
+          <strong>⬇ Download the Excel price list template</strong>
+        </a>
+      </p>
       <p className="small">
+        Easiest and exact: copy the prices into this template (type, brand, full model code, size, price, VAT, stock) and upload it. Each line is
+        matched by brand + model code, with no guessing.
+      </p>
+      <More label="New panel, inverter or battery models?">
         <a href="/ARMINO4_Supplier_Price_Form.xlsx" download>
           Download the ARMINO4 supplier price form (Excel)
         </a>{' '}
-        for panels, inverters and batteries: it has a column for every datasheet value the safety checks need, so a filled-in form
-        is read exactly, cell by cell, and new models can be added straight from it.
-      </p>
+        instead: it has a column for every datasheet value the safety checks need, so new models can be added straight from it.
+      </More>
       <label className="small">
         Price list (PDF, photo or Excel, up to 10 MB)
         <input key={fileKey} type="file" accept={PRICE_LIST_ACCEPT} disabled={!!busy} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
