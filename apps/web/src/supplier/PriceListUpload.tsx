@@ -20,7 +20,7 @@ import {
   type MySupplier,
 } from '../cloud/suppliers';
 import { PRICE_LIST_ACCEPT, priceListFolder, readPriceListFile, readQuickPriceList, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
-import { parseQuickRows, QUICK_COLUMNS, QUICK_LISTS, type QuickRow } from '../cloud/quickPriceList';
+import { parseQuickRows, QUICK_COLUMNS, QUICK_LISTS, quickType, type QuickRow } from '../cloud/quickPriceList';
 import { addProductFromForm, blockingProblems } from '../cloud/supplierForm';
 import { More } from '../More';
 
@@ -229,7 +229,7 @@ export function PriceListUpload({
         </a>{' '}
         instead: it has a column for every datasheet value the safety checks need, so new models can be added straight from it.
       </More>
-      <TypedPrices disabled={!!busy} onCheck={checkTyped} />
+      <TypedPrices disabled={!!busy} onCheck={checkTyped} catalog={catalog} />
       <p className="small muted">Or upload a file:</p>
       <label className="small">
         Price list (PDF, photo or Excel, up to 10 MB)
@@ -416,10 +416,32 @@ type TypedRow = Record<string, string>;
 const blankRow = (): TypedRow => Object.fromEntries(QUICK_COLUMNS.map((c) => [c.key, '']));
 
 /** The Excel template's columns as boxes on the page: type the prices, then Check prices (same review as an upload). */
-function TypedPrices({ disabled, onCheck }: { disabled: boolean; onCheck: (rows: QuickRow[]) => Promise<void> }) {
+const TYPE_LABEL = (t: CatalogType) => QUICK_LISTS.type!.find((l) => quickType(l) === t) ?? 'Other';
+const keyOf = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function TypedPrices({ disabled, onCheck, catalog }: { disabled: boolean; onCheck: (rows: QuickRow[]) => Promise<void>; catalog: CatalogEntry[] }) {
   const [open, setOpen] = useState(false);
   const [rows, setRows] = useState<TypedRow[]>(() => Array.from({ length: 5 }, blankRow));
-  const set = (i: number, key: string, v: string) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
+  const listed = useMemo(() => catalog.filter((c) => c.status !== 'rejected'), [catalog]);
+  /** Products that fit what the row already has: its type, then its brand. */
+  const fits = (r: TypedRow, useBrand: boolean) => {
+    const t = quickType(r.type ?? '');
+    const b = keyOf(r.brand ?? '');
+    return listed.filter((c) => (!t || c.type === t) && (!useBrand || !b || keyOf(c.brand) === b || keyOf(c.brand).startsWith(b)));
+  };
+  const set = (i: number, key: string, v: string) =>
+    setRows((rs) =>
+      rs.map((r, j) => {
+        if (j !== i) return r;
+        const next = { ...r, [key]: v };
+        // Picked a listed model: fill in its brand and type (and the model as listed, so it matches exactly).
+        if (key === 'model') {
+          const hit = fits(r, true).find((c) => keyOf(c.model) === keyOf(v)) ?? listed.find((c) => keyOf(`${c.brand} ${c.model}`) === keyOf(v) || keyOf(c.model) === keyOf(v));
+          if (hit) Object.assign(next, { model: hit.model, brand: hit.brand, type: next.type || TYPE_LABEL(hit.type) });
+        }
+        return next;
+      }),
+    );
   const filled = rows.filter((r) => r.brand || r.model || r.price).length;
   if (!open) {
     return (
@@ -433,7 +455,7 @@ function TypedPrices({ disabled, onCheck }: { disabled: boolean; onCheck: (rows:
   return (
     <div className="typed-prices">
       <strong>Type prices</strong>
-      <p className="small muted">One box per item. Type the FULL model code (not just “630 W”): each item is matched by brand + model code.</p>
+      <p className="small muted">One box per item. Pick the type, then start typing the brand and model: the listed ones drop down. Type the FULL model code (not just “630 W”).</p>
       {rows.map((r, i) => (
         <fieldset key={i} className="typed-price-row">
           <legend className="small">Item {i + 1}</legend>
@@ -451,13 +473,29 @@ function TypedPrices({ disabled, onCheck }: { disabled: boolean; onCheck: (rows:
               ) : (
                 <input
                   value={r[c.key]}
+                  list={c.key === 'brand' ? `qpl-brands-${i}` : c.key === 'model' ? `qpl-models-${i}` : undefined}
+                  autoComplete="off"
                   inputMode={c.key === 'price' || c.key === 'minQty' ? 'decimal' : undefined}
-                  placeholder={c.key === 'remarks' ? '' : String(c.example ?? '')}
+                  placeholder={c.key === 'remarks' || !c.example ? '' : `e.g. ${c.example}`}
                   onChange={(e) => set(i, c.key, e.target.value)}
                 />
               )}
             </label>
           ))}
+          <datalist id={`qpl-brands-${i}`}>
+            {[...new Set(fits(r, false).map((c) => c.brand))].sort().map((b) => (
+              <option key={b} value={b} />
+            ))}
+          </datalist>
+          <datalist id={`qpl-models-${i}`}>
+            {fits(r, true)
+              .slice(0, 300)
+              .map((c) => (
+                <option key={c.id} value={c.model}>
+                  {`${c.brand} ${c.model}`}
+                </option>
+              ))}
+          </datalist>
         </fieldset>
       ))}
       <div className="row">

@@ -192,6 +192,9 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
   useEffect(() => {
     void load();
   }, [load]);
+  useEffect(() => {
+    if (uploadFor) document.getElementById(`price-upload-${uploadFor}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, [uploadFor]);
   return (
     <section className="card">
       <h2>Suppliers</h2>
@@ -287,13 +290,6 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
                       </td>
                     </tr>
                   )}
-                  {canUpload && uploadFor === s.id && (
-                    <tr>
-                      <td colSpan={5}>
-                        <TeamPriceListUpload db={db} supplier={s} onSaved={load} />
-                      </td>
-                    </tr>
-                  )}
                   </Fragment>
                 );
               })}
@@ -301,6 +297,15 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
           </table>
         </div>
       )}
+      {/* Below the table, not inside it: a wide table row made the boxes scroll sideways on a phone. */}
+      {admin &&
+        rows
+          ?.filter((s) => s.id === uploadFor && !s.registered && !s.own)
+          .map((s) => (
+            <div key={s.id} id={`price-upload-${s.id}`}>
+              <TeamPriceListUpload db={db} supplier={s} onSaved={load} />
+            </div>
+          ))}
     </section>
   );
 }

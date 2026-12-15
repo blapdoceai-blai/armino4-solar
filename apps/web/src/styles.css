@@ -967,3 +967,4 @@ h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
 .typed-price-row label { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 120px; }
 .typed-price-row label.typed-model, .typed-price-row label.typed-remarks { flex-basis: 220px; }
 .typed-price-row input, .typed-price-row select { width: 100%; }
+.typed-price-row input { text-align: left; }
