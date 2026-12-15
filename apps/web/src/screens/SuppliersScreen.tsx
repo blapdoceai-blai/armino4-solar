@@ -24,6 +24,7 @@ import {
   supplierFileUrl,
   supplierInviteMessage,
   supplierLink,
+  teamAddSupplier,
   teamSupplierPrices,
   type CatalogEntry,
   type AdminSupplier,
@@ -199,6 +200,18 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
         out. Your dealer prices count only for your company. Each job uses the suppliers that deliver to its region; another region's price is used only
         when no local supplier has the item, and the purchasing list says "add shipping".
       </More>
+      {admin && (
+        <p className="small muted">ARMINO4 team: tap <strong>Upload price list</strong> under a supplier&rsquo;s name to load its newest list. New supplier? Add it below first.</p>
+      )}
+      {admin && (
+        <TeamAddSupplier
+          db={db}
+          onAdded={async (id) => {
+            await load();
+            setUploadFor(id);
+          }}
+        />
+      )}
       {err && <div className="banner fail">{err}</div>}
       {!rows && !err && <p className="muted">Loading…</p>}
       {rows && rows.length === 0 && <p className="muted">No suppliers yet.</p>}
@@ -232,6 +245,13 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
                         {s.registered && !s.listed && <span className="pill warn" title="The ARMINO4 team has not checked this supplier yet. Its prices reach only the installers who invited it.">Only your company</span>}
                       </div>
                       {s.address && <small className="muted">{s.address}</small>}
+                      {canUpload && (
+                        <div>
+                          <button className={uploadFor === s.id ? 'small' : 'primary small'} onClick={() => setUploadFor(uploadFor === s.id ? null : s.id)}>
+                            {uploadFor === s.id ? 'Close upload' : 'Upload price list'}
+                          </button>
+                        </div>
+                      )}
                       <div className="small">
                         <span className={area?.island || area?.nationwide ? 'muted' : 'pill warn'}>{areaText(area)}</span>
                         {canArea && (
@@ -258,13 +278,6 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
                     <td>{shortDate(s.latestPriceDate)}</td>
                     <td>
                       <span className={`pill ${f.ok ? 'pass' : 'warn'}`}>{f.text}</span>
-                      {canUpload && (
-                        <div>
-                          <button className="link small" onClick={() => setUploadFor(uploadFor === s.id ? null : s.id)}>
-                            {uploadFor === s.id ? 'Close upload' : 'Upload price list'}
-                          </button>
-                        </div>
-                      )}
                     </td>
                   </tr>
                   {canArea && areaFor === s.id && (
@@ -289,6 +302,79 @@ export function SupplierList({ db, admin = false }: { db: SupabaseClient; admin?
         </div>
       )}
     </section>
+  );
+}
+
+/** ARMINO4 team: add a new shared supplier (typed in from its price list, migration 90), then upload its list. */
+function TeamAddSupplier({ db, onAdded }: { db: SupabaseClient; onAdded: (id: string) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState('');
+  const [address, setAddress] = useState('');
+  const [contact, setContact] = useState('');
+  const [phone, setPhone] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  if (!open) {
+    return (
+      <div>
+        <p>
+          <button className="small" onClick={() => setOpen(true)}>
+            + Add a supplier from its price list
+          </button>
+        </p>
+        {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
+      </div>
+    );
+  }
+  const save = async () => {
+    setBusy(true);
+    setMsg(null);
+    try {
+      const id = await teamAddSupplier(db, name, address, contact, phone);
+      const added = name.trim();
+      setName('');
+      setAddress('');
+      setContact('');
+      setPhone('');
+      setOpen(false);
+      await onAdded(id);
+      setMsg({ ok: true, text: `${added} added (area Luzon / NCR; change it with Change area). Upload its price list below its name.` });
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="review-item stack">
+      <strong>Add a supplier from its price list</strong>
+      <p className="small muted">Shared with every installer. Only the name is needed; the area starts as Luzon / NCR.</p>
+      <label>
+        Supplier name (as printed on the list)
+        <input value={name} maxLength={120} placeholder="e.g. Angel Solar New Energy Corp" onChange={(e) => setName(e.target.value)} />
+      </label>
+      <label>
+        Address (optional)
+        <input value={address} maxLength={300} onChange={(e) => setAddress(e.target.value)} />
+      </label>
+      <label>
+        Contact person (optional)
+        <input value={contact} maxLength={200} onChange={(e) => setContact(e.target.value)} />
+      </label>
+      <label>
+        Phone (optional)
+        <input value={phone} maxLength={60} onChange={(e) => setPhone(e.target.value)} />
+      </label>
+      <div className="row">
+        <button className="primary small" disabled={busy || name.trim().length < 2} onClick={save}>
+          Add supplier
+        </button>
+        <button className="link small" disabled={busy} onClick={() => setOpen(false)}>
+          Cancel
+        </button>
+      </div>
+      {msg && <div className={`banner ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
+    </div>
   );
 }
 
@@ -388,6 +474,7 @@ function AdminCard({ db }: { db: SupabaseClient }) {
                 <td>
                   <strong>{s.name}</strong>
                   <div className="small muted">{s.registeredAt ? `Registered ${shortDate(s.registeredAt)}` : 'Typed in from a price list'}</div>
+                  {!s.registeredAt && <div className="small muted">New list? Use Upload price list on the Suppliers card at the top.</div>}
                 </td>
                 <td className="small">{[s.address, s.contact, s.phone, s.email, s.tin && `TIN ${s.tin}`].filter(Boolean).join(' · ') || '—'}</td>
                 <td className="num">{s.registeredAt ? s.linkedCompanies : '—'}</td>
