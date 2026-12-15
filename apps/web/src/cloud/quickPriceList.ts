@@ -102,22 +102,45 @@ export function parseQuickPriceList(sheets: XlsxSheet[]): QuickPriceListResult {
     return i == null ? '' : (cells[i] ?? '').trim();
   };
   const example = Object.fromEntries(QPL.columns.map((c) => [c.key, String(c.example ?? '')]));
-
-  const lines: QuickLine[] = [];
+  const rows: QuickRow[] = [];
   for (const r of sheet.rows) {
     if (r.n <= head.n) continue;
-    const brand = get(r.cells, 'brand');
-    const model = get(r.cells, 'model');
-    const rawPrice = get(r.cells, 'price');
-    const remarks = get(r.cells, 'remarks').replace(/^example\s*[–—-]\s*type over this row$/i, '');
-    if (!brand && !model && !rawPrice) continue;
+    const values = Object.fromEntries(QPL.columns.map((c) => [c.key, get(r.cells, c.key)]));
     // The example row, left as it came (typing over any cell makes it a real line).
-    if (QPL.columns.every((c) => norm(get(r.cells, c.key)) === norm(example[c.key] ?? '') || (c.key === 'price' && formNumber(rawPrice) === Number(example.price)))) continue;
-    const where = `Row ${r.n}`;
-    const category = quickType(get(r.cells, 'type'));
+    if (QPL.columns.every((c) => norm(values[c.key] ?? '') === norm(example[c.key] ?? '') || (c.key === 'price' && formNumber(values.price ?? '') === Number(example.price)))) continue;
+    rows.push({ where: `Row ${r.n}`, values });
+  }
+  const read = parseQuickRows(rows);
+  const lines = read.lines;
+  notes.push(...read.notes);
+  if (!lines.length) notes.push('No filled-in rows under the headings.');
+  return { supplierName, priceDate, validUntil, lines, notes };
+}
+
+/** One row of prices, from the Excel template or typed in the app: values by column key (quick-price-list.json). */
+export interface QuickRow {
+  where: string;
+  values: Record<string, string>;
+}
+
+export const QUICK_COLUMNS = QPL.columns;
+export const QUICK_LISTS = QPL.lists as Record<string, string[]>;
+
+/** Reads rows of prices (blank rows skipped); rows with something missing are left out with a note naming them. */
+export function parseQuickRows(rows: QuickRow[]): { lines: QuickLine[]; notes: string[] } {
+  const notes: string[] = [];
+  const lines: QuickLine[] = [];
+  for (const { where, values } of rows) {
+    const get = (k: string) => (values[k] ?? '').trim();
+    const brand = get('brand');
+    const model = get('model');
+    const rawPrice = get('price');
+    const remarks = get('remarks').replace(/^example\s*[–—-]\s*type over this row$/i, '');
+    if (!brand && !model && !rawPrice) continue;
+    const category = quickType(get('type'));
     const price = formNumber(rawPrice);
-    const stock = quickStock(get(r.cells, 'stock'));
-    const minRaw = formNumber(get(r.cells, 'minQty'));
+    const stock = quickStock(get('stock'));
+    const minRaw = formNumber(get('minQty'));
     const problems: string[] = [];
     if (!category) problems.push('pick its Type');
     if (!brand || !model) problems.push('type the brand and the full model code');
@@ -132,19 +155,18 @@ export function parseQuickPriceList(sheets: XlsxSheet[]): QuickPriceListResult {
       category: category!,
       brand,
       model,
-      size: get(r.cells, 'size'),
+      size: get('size'),
       price: price!,
-      listPrice: /^list|retail/.test(norm(get(r.cells, 'priceType'))),
-      vatIncluded: quickVat(get(r.cells, 'vat')),
+      listPrice: /^list|retail/.test(norm(get('priceType'))),
+      vatIncluded: quickVat(get('vat')),
       stock: stock!,
       minQty: minRaw != null && Number.isFinite(minRaw) && minRaw >= 1 ? Math.round(minRaw) : null,
       remarks,
     });
   }
-  if (!lines.length) notes.push('No filled-in rows under the headings.');
   const list = lines.filter((l) => l.listPrice).length;
   if (list) notes.push(`${list} line${list === 1 ? ' is a list / retail price' : 's are list / retail prices'}, not the installer price. Quotes use the price as saved.`);
   const noVat = lines.filter((l) => l.vatIncluded == null).length;
   if (noVat) notes.push(`${noVat} line${noVat === 1 ? ' does' : 's do'} not say whether VAT is included: pick it below.`);
-  return { supplierName, priceDate, validUntil, lines, notes };
+  return { lines, notes };
 }

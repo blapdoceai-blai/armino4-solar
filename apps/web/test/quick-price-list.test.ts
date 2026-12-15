@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { xlsxSheets } from '../src/cloud/priceListUpload';
-import { isQuickPriceList, parseQuickPriceList, quickType } from '../src/cloud/quickPriceList';
+import { isQuickPriceList, parseQuickPriceList, parseQuickRows, quickType } from '../src/cloud/quickPriceList';
 import { isSupplierForm } from '../src/cloud/supplierForm';
 
 const file = (p: string) => {
@@ -43,5 +43,15 @@ describe('quick price list template', () => {
     expect(quickType('MC4 connector')).toBe('cable');
     expect(quickType('SPD')).toBe('protection');
     expect(quickType('')).toBeNull();
+  });
+
+  it('reads prices typed into the boxes on the page (blank items skipped, incomplete ones named)', () => {
+    const r = parseQuickRows([
+      { where: 'Item 1', values: { type: 'Inverter', brand: 'Solis', model: 'S6-EH1P8K-L-PLUS', price: '57,000', vat: 'No – 12% VAT will be added', stock: '' } },
+      { where: 'Item 2', values: { type: '', brand: '', model: '', price: '' } },
+      { where: 'Item 3', values: { type: 'Panel', brand: 'Jinko', model: '', price: '5800' } },
+    ]);
+    expect(r.lines.map((l) => [l.where, l.category, l.price, l.vatIncluded, l.stock])).toEqual([['Item 1', 'inverter', 57000, false, 'in_stock']]);
+    expect(r.notes[0]).toBe('Item 3 (Jinko) left out: type the brand and the full model code.');
   });
 });

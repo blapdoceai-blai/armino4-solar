@@ -19,7 +19,8 @@ import {
   type MyPrice,
   type MySupplier,
 } from '../cloud/suppliers';
-import { PRICE_LIST_ACCEPT, priceListFolder, readPriceListFile, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
+import { PRICE_LIST_ACCEPT, priceListFolder, readPriceListFile, readQuickPriceList, type PriceListLine, type PriceListResult } from '../cloud/priceListUpload';
+import { parseQuickRows, QUICK_COLUMNS, QUICK_LISTS, type QuickRow } from '../cloud/quickPriceList';
 import { addProductFromForm, blockingProblems } from '../cloud/supplierForm';
 import { More } from '../More';
 
@@ -78,7 +79,32 @@ export function PriceListUpload({
     setMsg({ ok: true, text: `Reading ${team ? 'the' : 'your'} price list… (about a minute, longer for many pages)` });
     setResult(null);
     try {
-      const r = await readPriceListFile(db, priceListFolder(supplier.id, team), f);
+      show(await readPriceListFile(db, priceListFolder(supplier.id, team), f));
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+      setFileKey((k) => k + 1);
+    }
+  };
+
+  /** Prices typed into the table on this page: same exact match and review as the Excel template. */
+  const checkTyped = async (typed: QuickRow[]) => {
+    setBusy('read');
+    setMsg(null);
+    setResult(null);
+    try {
+      const read = parseQuickRows(typed);
+      if (!read.lines.length) throw new Error(read.notes[0] ?? 'Type at least one line: type, brand, full model code and price.');
+      show(await readQuickPriceList(db, { supplierName: supplier.name, priceDate, validUntil: validUntil || null, lines: read.lines, notes: read.notes }));
+    } catch (e) {
+      setMsg({ ok: false, text: (e as Error).message });
+    } finally {
+      setBusy(null);
+    }
+  };
+
+  const show = (r: PriceListResult) => {
       setResult(r);
       if (r.priceDate) setPriceDate(r.priceDate);
       if (r.form?.validUntil) setValidUntil(r.form.validUntil);
@@ -99,14 +125,8 @@ export function PriceListUpload({
       const matched = r.lines.filter((l) => l.match).length;
       setMsg({
         ok: true,
-        text: `${r.form ? `ARMINO4 supplier form${r.supplierName ? ` from ${r.supplierName}` : ''}: read cell by cell. ` : ''}${r.quick ? `ARMINO4 Quick Price List${r.supplierName ? ` from ${r.supplierName}` : ''}: read cell by cell, matched by brand + model code. ` : ''}Read ${r.lines.length} priced lines: ${matched} matched to products in the list, ${r.lines.length - matched} not in the list yet. Check them below and save.`,
+        text: `${r.form ? `ARMINO4 supplier form${r.supplierName ? ` from ${r.supplierName}` : ''}: read cell by cell. ` : ''}${r.quick ? 'Matched by brand + model code. ' : ''}${r.lines.length} priced lines: ${matched} matched to products in the list, ${r.lines.length - matched} not in the list yet. Check them below and save.`,
       });
-    } catch (e) {
-      setMsg({ ok: false, text: (e as Error).message });
-    } finally {
-      setBusy(null);
-      setFileKey((k) => k + 1);
-    }
   };
 
   const set = (i: number, patch: Partial<Row>) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, ...patch } : r)));
@@ -209,6 +229,8 @@ export function PriceListUpload({
         </a>{' '}
         instead: it has a column for every datasheet value the safety checks need, so new models can be added straight from it.
       </More>
+      <TypedPrices disabled={!!busy} onCheck={checkTyped} />
+      <p className="small muted">Or upload a file:</p>
       <label className="small">
         Price list (PDF, photo or Excel, up to 10 MB)
         <input key={fileKey} type="file" accept={PRICE_LIST_ACCEPT} disabled={!!busy} onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])} />
@@ -386,6 +408,73 @@ export function PriceListUpload({
           </div>
         </>
       )}
+    </div>
+  );
+}
+
+type TypedRow = Record<string, string>;
+const blankRow = (): TypedRow => Object.fromEntries(QUICK_COLUMNS.map((c) => [c.key, '']));
+
+/** The Excel template's columns as boxes on the page: type the prices, then Check prices (same review as an upload). */
+function TypedPrices({ disabled, onCheck }: { disabled: boolean; onCheck: (rows: QuickRow[]) => Promise<void> }) {
+  const [open, setOpen] = useState(false);
+  const [rows, setRows] = useState<TypedRow[]>(() => Array.from({ length: 5 }, blankRow));
+  const set = (i: number, key: string, v: string) => setRows((rs) => rs.map((r, j) => (j === i ? { ...r, [key]: v } : r)));
+  const filled = rows.filter((r) => r.brand || r.model || r.price).length;
+  if (!open) {
+    return (
+      <p>
+        <button className="primary small" onClick={() => setOpen(true)}>
+          ✎ Type prices here (no file needed)
+        </button>
+      </p>
+    );
+  }
+  return (
+    <div className="typed-prices">
+      <strong>Type prices</strong>
+      <p className="small muted">One box per item. Type the FULL model code (not just “630 W”): each item is matched by brand + model code.</p>
+      {rows.map((r, i) => (
+        <fieldset key={i} className="typed-price-row">
+          <legend className="small">Item {i + 1}</legend>
+          {QUICK_COLUMNS.map((c) => (
+            <label key={c.key} className={`small typed-${c.key}`}>
+              {c.label}
+              {c.required ? ' *' : ''}
+              {c.list ? (
+                <select value={r[c.key]} onChange={(e) => set(i, c.key, e.target.value)}>
+                  <option value="">{c.key === 'priceType' ? 'Installer / dealer price' : c.key === 'stock' ? 'In stock' : '—'}</option>
+                  {QUICK_LISTS[c.list]!.map((o) => (
+                    <option key={o}>{o}</option>
+                  ))}
+                </select>
+              ) : (
+                <input
+                  value={r[c.key]}
+                  inputMode={c.key === 'price' || c.key === 'minQty' ? 'decimal' : undefined}
+                  placeholder={c.key === 'remarks' ? '' : String(c.example ?? '')}
+                  onChange={(e) => set(i, c.key, e.target.value)}
+                />
+              )}
+            </label>
+          ))}
+        </fieldset>
+      ))}
+      <div className="row">
+        <button className="small" disabled={disabled} onClick={() => setRows((rs) => [...rs, ...Array.from({ length: 5 }, blankRow)])}>
+          + 5 more items
+        </button>
+        <button
+          className="primary small"
+          disabled={disabled || !filled}
+          onClick={() => void onCheck(rows.map((values, i) => ({ where: `Item ${i + 1}`, values })))}
+        >
+          Check {filled || ''} price{filled === 1 ? '' : 's'}
+        </button>
+        <button className="link small" disabled={disabled} onClick={() => setOpen(false)}>
+          Close
+        </button>
+      </div>
     </div>
   );
 }
