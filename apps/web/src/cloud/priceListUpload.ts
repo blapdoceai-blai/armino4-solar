@@ -4,7 +4,8 @@
  * and matches each priced line to a listed product; nothing is saved until the supplier reviews and saves.
  */
 import type { SupabaseClient } from '@supabase/supabase-js';
-import { SUPPLIER_FILE_MAX_BYTES, SUPPLIER_FILES_BUCKET, type CatalogType } from './suppliers';
+import { SUPPLIER_FILE_MAX_BYTES, SUPPLIER_FILES_BUCKET, type CatalogType, type Stock } from './suppliers';
+import { isQuickPriceList, parseQuickPriceList, type QuickPriceListResult } from './quickPriceList';
 import { uploadFile } from './storageUpload';
 import { isSupplierForm, parseSupplierForm, type FormLine, type SupplierFormResult } from './supplierForm';
 
@@ -22,6 +23,9 @@ export interface PriceListLine {
   match: { id: string; type: CatalogType; name: string; status: string } | null;
   /** Set when the line came from the ARMINO4 supplier price form: its datasheet values and notes. */
   form?: FormLine;
+  /** Stock and price note from the ARMINO4 Quick Price List. */
+  stock?: Stock;
+  note?: string;
 }
 
 export interface PriceListResult {
@@ -32,6 +36,8 @@ export interface PriceListResult {
   lines: PriceListLine[];
   /** Set when the file was the ARMINO4 supplier price form (read cell by cell, no AI read). */
   form?: Pick<SupplierFormResult, 'formId' | 'supplier' | 'validUntil'>;
+  /** Set when the file was the ARMINO4 Quick Price List (read cell by cell, matched by brand + model code). */
+  quick?: { validUntil: string | null };
 }
 
 const EXCEL = /\.(xlsx|xlsm)$/i;
@@ -170,6 +176,7 @@ export async function readPriceListFile(db: SupabaseClient, folder: string, file
   if (EXCEL.test(file.name)) {
     const buf = await file.arrayBuffer();
     const sheets = await xlsxSheets(buf);
+    if (isQuickPriceList(sheets)) return readQuickPriceList(db, parseQuickPriceList(sheets));
     if (isSupplierForm(sheets)) return readSupplierForm(db, parseSupplierForm(sheets));
     body = new Blob([await xlsxToCsv(buf)], { type: 'text/csv' });
     name = base.replace(EXCEL, '.csv');
@@ -191,6 +198,41 @@ export async function readPriceListFile(db: SupabaseClient, folder: string, file
     if (msg.includes('Failed to send') || msg.includes('non-2xx')) msg = 'The reader is not available right now. Try again later.';
   }
   throw new Error(msg);
+}
+
+/** Exact matches by brand + model code (match_price_list, migration 60): line number from 1 -> product. */
+async function matchLines(db: SupabaseClient, lines: { brand: string; model: string }[]) {
+  const { data, error } = lines.length ? await db.rpc('match_price_list', { p_lines: lines.map((l) => ({ brand: l.brand, model: l.model })) }) : { data: [], error: null };
+  if (error) throw new Error(error.message);
+  return new Map(((data ?? []) as { idx: number; id: string; type: CatalogType; name: string; status: string }[]).map((m) => [m.idx, m]));
+}
+
+/** The ARMINO4 Quick Price List: already read cell by cell, only matched here. Nothing is saved yet. */
+export async function readQuickPriceList(db: SupabaseClient, q: QuickPriceListResult): Promise<PriceListResult> {
+  if (q.lines.length > 400) throw new Error('At most 400 lines per upload: split the list into two files.');
+  const matches = await matchLines(db, q.lines);
+  return {
+    supplierName: q.supplierName,
+    priceDate: q.priceDate,
+    notes: q.notes,
+    quick: { validUntil: q.validUntil },
+    lines: q.lines.map((l, i) => {
+      const m = matches.get(i + 1);
+      return {
+        text: `${l.where}: ${l.brand} ${l.model}${l.size ? ` (${l.size})` : ''}`,
+        category: m?.type ?? l.category,
+        brand: l.brand,
+        model: l.model,
+        price: l.price,
+        unit: 'pc',
+        vatIncluded: l.vatIncluded,
+        minQty: l.minQty,
+        stock: l.stock,
+        note: [l.listPrice ? 'list price' : '', l.remarks].filter(Boolean).join('; ').slice(0, 200),
+        match: m ? { id: m.id, type: m.type, name: m.name, status: m.status } : null,
+      };
+    }),
+  };
 }
 
 /**

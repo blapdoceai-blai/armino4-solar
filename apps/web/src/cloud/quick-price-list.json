@@ -1,0 +1,28 @@
+{
+  "formId": "ARMINO4-QPL-1",
+  "title": "ARMINO4 Solar Edition – Quick Price List",
+  "sheet": "Prices",
+  "lists": {
+    "type": ["Panel", "Inverter", "Battery", "Mounting", "Cable / connector", "Breaker / protection", "Other"],
+    "priceType": ["Installer / dealer price", "List / retail price"],
+    "vat": ["Yes – includes 12% VAT", "No – 12% VAT will be added"],
+    "stock": ["In stock", "Low stock", "On order", "Out of stock"]
+  },
+  "fields": [
+    { "key": "supplier", "label": "Supplier name", "required": true, "example": "ABC Solar Trading" },
+    { "key": "priceDate", "label": "Price date", "required": true, "help": "The date these prices are for (today if new)." },
+    { "key": "validUntil", "label": "Prices valid until", "required": false, "help": "Leave blank if not stated." }
+  ],
+  "columns": [
+    { "key": "type", "label": "Type", "required": true, "list": "type", "width": 20, "example": "Panel" },
+    { "key": "brand", "label": "Brand", "required": true, "width": 16, "example": "Jinko" },
+    { "key": "model", "label": "Full model code", "required": true, "width": 30, "example": "JKM630N-66HL4M-BDV", "help": "The full model code printed on the datasheet or box label, not just the wattage. This is how each line is matched to a product." },
+    { "key": "size", "label": "Size (W / kW / kWh)", "required": false, "width": 16, "example": "630 W" },
+    { "key": "price", "label": "Price per piece (₱)", "required": true, "width": 16, "example": 5750, "help": "Price for ONE piece in pesos, numbers only (e.g. 5750)." },
+    { "key": "priceType", "label": "Price type", "required": false, "list": "priceType", "width": 24, "example": "Installer / dealer price", "help": "Blank = installer / dealer price." },
+    { "key": "vat", "label": "Includes 12% VAT?", "required": true, "list": "vat", "width": 26, "example": "Yes – includes 12% VAT" },
+    { "key": "stock", "label": "Stock", "required": false, "list": "stock", "width": 14, "example": "In stock", "help": "Blank = in stock." },
+    { "key": "minQty", "label": "Min order (pcs)", "required": false, "width": 14, "example": "", "help": "Blank if you sell single pieces." },
+    { "key": "remarks", "label": "Remarks", "required": false, "width": 30, "example": "EXAMPLE – type over this row" }
+  ]
+}
