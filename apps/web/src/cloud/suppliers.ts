@@ -525,6 +525,16 @@ export async function adminSuppliers(db: SupabaseClient): Promise<AdminSupplier[
     priceCount: Number(r.price_count ?? 0),
   }));
 }
+/** ARMINO4 team: add a new shared typed-in supplier (migration 90), then upload its price list on its row. */
+export async function teamAddSupplier(db: SupabaseClient, name: string, address: string, contact: string, phone: string): Promise<string> {
+  const { data, error } = await db.rpc('team_add_supplier', { p_name: name, p_address: address, p_contact: contact, p_phone: phone });
+  if (error) {
+    if (/Could not find the function|does not exist/i.test(error.message)) throw new Error('Paste migration 90 (team_add_supplier) in Supabase first.');
+    throw new Error(error.message);
+  }
+  return data as string;
+}
+
 export const adminSetListed = (db: SupabaseClient, id: string, listed: boolean) => rpc<void>(db, 'admin_set_supplier_listed', { p_supplier: id, p_listed: listed });
 
 export interface PendingProduct {
