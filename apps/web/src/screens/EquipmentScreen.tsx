@@ -6,6 +6,7 @@ import { listEquipment } from '../cloud/equipment-monitor';
 import { TEAM_FOLDER, readDatasheetFull, replaceDatasheet } from '../cloud/datasheets';
 import { SameDatasheetError, supplierFileUrl, type DuplicateProduct } from '../cloud/suppliers';
 import { SameFileNotice } from './DuplicateNotice';
+import { TypedValuesOnProduct } from './TypedDatasheet';
 import {
   DATASHEET_TEXT,
   KIND_TEXT,
@@ -153,6 +154,7 @@ function EquipmentItem({ db, r, reload }: { db: SupabaseClient; r: EquipmentRow;
   const [msg, setMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [sameFile, setSameFile] = useState<{ file: File; products: DuplicateProduct[] } | null>(null);
   const [fileKey, setFileKey] = useState(0);
+  const [typing, setTyping] = useState(false);
   const sh = shownState(r);
   const ds = datasheetState(r);
   const needs = whatItNeeds(r);
@@ -254,6 +256,12 @@ function EquipmentItem({ db, r, reload }: { db: SupabaseClient; r: EquipmentRow;
           }}
         />
       </label>
+      {!typing && (
+        <button className="ghost small" disabled={busy} onClick={() => setTyping(true)}>
+          ✎ Type datasheet values
+        </button>
+      )}
+      {typing && <TypedValuesOnProduct db={db} itemId={r.id} onSaved={() => reload()} onClose={() => setTyping(false)} />}
       {sameFile && <SameFileNotice products={sameFile.products} busy={busy} label="Upload anyway" onAddAnyway={() => void upload(sameFile.file, true)} />}
       {msg && <div className={`banner small ${msg.ok ? 'pass' : 'fail'}`}>{msg.text}</div>}
     </li>

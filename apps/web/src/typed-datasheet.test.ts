@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { specFromReading } from '@armino4/solar-engine';
-import { readTyped, typedBlocking, typedFields } from './cloud/typedDatasheet';
+import { JINKO_TIGER_NEO_565, GOODWE_ES_UNIQ_10K } from '../../../packages/solar-engine/src/catalog/datasheets-2026-11-30';
+import { DEYE_SG06_10K } from '../../../packages/solar-engine/src/catalog/deye-2026-12-01';
+import { DYNESS_DL5 } from '../../../packages/solar-engine/src/catalog/dyness-2026-11-29';
+import { readTyped, typedBlocking, typedFields, valuesFromSpecs } from './cloud/typedDatasheet';
 
 const panel = {
   brand: 'JA Solar', model: 'JAM66D45-625/LB', watts: '625', vocV: '48.7', vmpV: '40.45', iscA: '16.15', impA: '15.45',
@@ -48,5 +51,32 @@ describe('datasheet values typed by hand', () => {
     const ok = readTyped('battery', { brand: 'Dyness', model: 'PowerBrick SC 16.08 kWh', nominalV: '51.2', ah: '314', kwh: '16.08' });
     expect(typedBlocking(ok)).toEqual([]);
     expect(typedBlocking(readTyped('battery', { brand: 'Dyness', model: 'X-1', nominalV: '51.2' })).length).toBeGreaterThan(0);
+  });
+});
+
+
+describe('typing values on a listed product (Equipment tab)', () => {
+  const round = (kind: 'panel' | 'inverter' | 'battery', spec: object) => {
+    const s = spec as Record<string, unknown>;
+    const line = readTyped(kind, { brand: String(s.brand), model: String(s.model), ...valuesFromSpecs(kind, s, null) });
+    return { line, built: specFromReading(kind, line.reading, { id: 'x', brand: line.brand, model: line.model }) };
+  };
+  it('fills the boxes from the JinKo 565 specs and they pass as they are', () => {
+    const { line, built } = round('panel', JINKO_TIGER_NEO_565);
+    expect(typedBlocking(line)).toEqual([]);
+    expect(built.spec).toMatchObject({ watts: JINKO_TIGER_NEO_565.watts, vocV: JINKO_TIGER_NEO_565.vocV, lengthMm: JINKO_TIGER_NEO_565.lengthMm });
+  });
+  it('keeps an inverter hybrid class, ranges and per-MPPT values', () => {
+    for (const inv of [GOODWE_ES_UNIQ_10K, DEYE_SG06_10K]) {
+      const { line, built } = round('inverter', inv);
+      expect(typedBlocking(line)).toEqual([]);
+      expect(built.spec).toMatchObject({ phase: inv.phase, batteryClass: inv.batteryClass, mpptRangeV: inv.mpptRangeV, maxDcV: inv.maxDcV, acKw: inv.acKw });
+      if (inv.mppts) expect((built.spec as { mppts?: unknown }).mppts).toEqual(inv.mppts);
+    }
+  });
+  it('fills a battery', () => {
+    const { line, built } = round('battery', DYNESS_DL5);
+    expect(typedBlocking(line)).toEqual([]);
+    expect(built.spec).toMatchObject({ nominalV: DYNESS_DL5.nominalV, kwh: DYNESS_DL5.kwh });
   });
 });

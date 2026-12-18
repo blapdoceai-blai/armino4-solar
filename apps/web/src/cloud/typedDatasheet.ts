@@ -88,3 +88,111 @@ export async function addTypedDatasheetProduct(
   }
   return data as string;
 }
+
+// ---------------------------------------------------------------- a product already in the list (migration 92)
+
+const str = (v: unknown) => (v == null || v === '' ? '' : Array.isArray(v) ? v.join('; ') : String(v));
+const LV = 'Hybrid – 48 V battery (LV)';
+const HV = 'Hybrid – high-voltage battery (HV)';
+const GRID = 'Grid-tie (no battery)';
+
+/**
+ * The form's boxes filled from what the product already has: the last reading where there is one, else its
+ * design specs (built-in products typed in before the reader existed have only specs).
+ */
+export function valuesFromSpecs(kind: TypedKind, specs: Record<string, unknown> | null, reading: Record<string, unknown> | null): Record<string, string> {
+  const s = specs ?? {};
+  const r = reading ?? {};
+  const pick = (rk: string, sv: unknown) => str(r[rk] ?? sv);
+  const v: Record<string, string> = {};
+  if (kind === 'panel') {
+    for (const k of ['watts', 'vocV', 'vmpV', 'iscA', 'impA', 'tempCoeffVocPct', 'tempCoeffPmaxPct', 'maxSeriesFuseA', 'lengthMm', 'widthMm', 'productWarrantyYears', 'performanceWarrantyYears'])
+      v[k] = pick(k, s[k]);
+    v.maxSystemVoltageV = str(r.maxSystemVoltageV);
+  } else if (kind === 'inverter') {
+    const phase = (r.phase ?? s.phase) as string | undefined;
+    v.phase = phase === 'single' ? 'Single-phase' : phase === 'three' ? 'Three-phase' : '';
+    const bt = (r.batteryType ?? (s.batteryClass ? s.batteryClass : s.phase ? 'none' : null)) as string | null;
+    v.batteryType = bt === 'LV' ? LV : bt === 'HV' ? HV : bt === 'none' ? GRID : '';
+    const range = (s.batteryVoltageRangeV as number[] | undefined) ?? [];
+    v.batteryVoltageMinV = pick('batteryVoltageMinV', range[0]);
+    v.batteryVoltageMaxV = pick('batteryVoltageMaxV', range[1]);
+    v.maxBatteryCurrentA = pick('maxBatteryCurrentA', s.maxBatteryCurrentA);
+    v.acKw = pick('acKw', s.acKw);
+    const mpptRange = (s.mpptRangeV as number[] | undefined) ?? [];
+    v.mpptMinV = pick('mpptMinV', mpptRange[0]);
+    v.mpptMaxV = pick('mpptMaxV', mpptRange[1]);
+    v.maxDcV = pick('maxDcV', s.maxDcV);
+    v.maxPvKw = pick('maxPvKw', s.maxPvKwp);
+    for (const k of ['maxAcOutputA', 'maxAcInputA', 'acPassThroughA']) v[k] = pick(k, s[k]);
+    v.productWarrantyYears = str(s.warrantyYears);
+    type T = { inputs?: number | null; maxInputCurrentA?: number | null; maxIscA?: number | null };
+    const trackers = ((r.mppts as T[] | null) ?? (s.mppts as T[] | undefined) ?? null) as T[] | null;
+    if (trackers && trackers.length) {
+      v.mpptCount = String(trackers.length);
+      v.inputsPerMppt = trackers.map((t) => str(t.inputs)).join('/');
+      v.maxInputCurrentPerMpptA = trackers.map((t) => str(t.maxInputCurrentA)).join('/');
+      v.maxIscPerMpptA = trackers.map((t) => str(t.maxIscA)).join('/');
+    } else {
+      v.mpptCount = pick('mpptCount', s.mpptCount);
+      v.inputsPerMppt = pick('inputsPerMppt', s.inputsPerMppt);
+      v.maxInputCurrentPerMpptA = pick('maxInputCurrentPerMpptA', s.maxInputCurrentPerMpptA);
+      v.maxIscPerMpptA = pick('maxIscPerMpptA', s.maxIscPerMpptA);
+    }
+  } else {
+    for (const k of ['nominalV', 'ah', 'kwh', 'maxChargeA', 'maxDischargeA', 'ip', 'cycleLife', 'dodPct', 'warrantyYears', 'inverterBrandsListed']) v[k] = pick(k, s[k]);
+  }
+  for (const k of Object.keys(v)) if (!v[k]) delete v[k];
+  return v;
+}
+
+export interface ProductSpecs {
+  id: string;
+  type: TypedKind;
+  brand: string;
+  model: string;
+  status: string;
+  datasheetPath: string | null;
+  specs: Record<string, unknown> | null;
+  reading: Record<string, unknown> | null;
+}
+
+/** ARMINO4 team: a listed product's current values (hidden ones too). */
+export async function loadProductSpecs(db: SupabaseClient, itemId: string): Promise<ProductSpecs> {
+  const { data, error } = await db.rpc('team_product_specs', { p_item: itemId });
+  if (error) throw new Error(/team_product_specs/.test(error.message) ? 'Paste migration92_type_values_on_product.sql in Supabase first.' : error.message);
+  const r = ((data ?? []) as Record<string, unknown>[])[0];
+  if (!r) throw new Error('Product not found');
+  const obj = (x: unknown) => (x && typeof x === 'object' && Object.keys(x).length ? (x as Record<string, unknown>) : null);
+  return {
+    id: r.id as string,
+    type: r.type as TypedKind,
+    brand: (r.brand as string) ?? '',
+    model: ((r.model as string) ?? '').replace(/\s*\(specs unverified\)\s*$/, ''),
+    status: (r.status as string) ?? 'approved',
+    datasheetPath: (r.datasheet_path as string | null) ?? null,
+    specs: obj(r.specs),
+    reading: obj(r.reading),
+  };
+}
+
+/** Values the form has no box for, kept from the old specs (GoodWe standby voltage, per-input current, …). */
+const KEEP = ['standbyDcV', 'maxInputCurrentPerInputA', 'tempCoeffVmpPct', 'shortCircuitA'];
+
+/** ARMINO4 team: saves typed values on a listed product; a product hidden for no datasheet is shown again. Returns its status. */
+export async function saveTypedOnProduct(db: SupabaseClient, p: ProductSpecs, line: FormLine, checked: boolean): Promise<string> {
+  const bad = typedBlocking(line);
+  if (bad.length) throw new Error(bad[0]!.message);
+  const built = specFromReading(p.type, line.reading, { id: 'x', brand: p.brand, model: p.model });
+  if (!built.spec) throw new Error('Some datasheet values are missing.');
+  const kept = Object.fromEntries(KEEP.filter((k) => p.specs?.[k] != null).map((k) => [k, p.specs![k]]));
+  const { data, error } = await db.rpc('team_type_product_specs', {
+    p_item: p.id,
+    p_reading: line.reading,
+    p_specs: { ...kept, ...built.spec },
+    p_problems: line.problems,
+    p_checked: checked,
+  });
+  if (error) throw new Error(/team_type_product_specs/.test(error.message) ? 'Paste migration92_type_values_on_product.sql in Supabase first.' : error.message);
+  return data as string;
+}
