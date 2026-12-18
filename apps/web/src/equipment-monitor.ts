@@ -163,7 +163,7 @@ export function whatItNeeds(r: EquipmentRow): string {
   if (sh === 'shown') return '';
   if (sh === 'pending') return 'Review it on the Suppliers tab.';
   if (hiddenForBoth(r)) return 'Needs a datasheet and a price to show again.';
-  if (sh === 'no-datasheet') return 'Upload its datasheet to show it again.';
+  if (sh === 'no-datasheet') return 'Upload its datasheet, or type its values, to show it again.';
   return 'A supplier price shows it again.';
 }
 
