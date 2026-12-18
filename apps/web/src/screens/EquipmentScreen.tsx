@@ -8,6 +8,7 @@ import { SameDatasheetError, supplierFileUrl, type DuplicateProduct } from '../c
 import { SameFileNotice } from './DuplicateNotice';
 import { TypedValuesOnProduct } from './TypedDatasheet';
 import { PriceOnProduct } from './PriceOnProduct';
+import { ensurePrices, resetPrices } from '../cloud/prices';
 import {
   DATASHEET_TEXT,
   KIND_TEXT,
@@ -36,6 +37,13 @@ export function EquipmentScreen({ db }: { db: SupabaseClient }) {
   const [rows, setRows] = useState<EquipmentRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
+  // A price, typed values or a new datasheet can bring a hidden product back (or hide one): reload the app's
+  // prices and equipment lists too, so the Sizing pickers show it without signing in again.
+  const refresh = async () => {
+    setTick((x) => x + 1);
+    resetPrices();
+    await ensurePrices(db).catch(() => 0);
+  };
   const [f, setF] = useState<EquipmentFilter>(NO_FILTER);
 
   useEffect(() => {
@@ -140,7 +148,7 @@ export function EquipmentScreen({ db }: { db: SupabaseClient }) {
           ) : (
             <ul className="eq-list">
               {shown.map((r) => (
-                <EquipmentItem key={r.id} db={db} r={r} reload={() => setTick((x) => x + 1)} />
+                <EquipmentItem key={r.id} db={db} r={r} reload={() => void refresh()} />
               ))}
             </ul>
           )}
