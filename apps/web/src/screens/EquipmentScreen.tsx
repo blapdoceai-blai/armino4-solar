@@ -7,6 +7,7 @@ import { TEAM_FOLDER, readDatasheetFull, replaceDatasheet } from '../cloud/datas
 import { SameDatasheetError, supplierFileUrl, type DuplicateProduct } from '../cloud/suppliers';
 import { SameFileNotice } from './DuplicateNotice';
 import { TypedValuesOnProduct } from './TypedDatasheet';
+import { PriceOnProduct } from './PriceOnProduct';
 import {
   DATASHEET_TEXT,
   KIND_TEXT,
@@ -155,6 +156,7 @@ function EquipmentItem({ db, r, reload }: { db: SupabaseClient; r: EquipmentRow;
   const [sameFile, setSameFile] = useState<{ file: File; products: DuplicateProduct[] } | null>(null);
   const [fileKey, setFileKey] = useState(0);
   const [typing, setTyping] = useState(false);
+  const [pricing, setPricing] = useState(false);
   const sh = shownState(r);
   const ds = datasheetState(r);
   const needs = whatItNeeds(r);
@@ -256,6 +258,12 @@ function EquipmentItem({ db, r, reload }: { db: SupabaseClient; r: EquipmentRow;
           }}
         />
       </label>
+      {!pricing && (
+        <button className="ghost small" disabled={busy} onClick={() => setPricing(true)}>
+          ₱ {r.pricePhp != null ? 'Add or update a price' : 'Add a price'}
+        </button>
+      )}
+      {pricing && <PriceOnProduct db={db} itemId={r.id} onSaved={() => reload()} onClose={() => setPricing(false)} />}
       {!typing && (
         <button className="ghost small" disabled={busy} onClick={() => setTyping(true)}>
           ✎ Type datasheet values
