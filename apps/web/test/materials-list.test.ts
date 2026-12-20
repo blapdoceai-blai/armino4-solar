@@ -50,7 +50,7 @@ describe('materials list with prices (Billy 2026-12-02)', () => {
   });
 
   it('lists the buy-elsewhere items, the logo, A4 and page numbers', () => {
-    for (const l of v.bom.unpricedLines.filter((x) => x.qty > 0)) expect(html).toContain(l.description.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+    for (const l of v.bom.unpricedLines.filter((x) => x.qty > 0)) expect(html).toContain(l.description.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
     expect(html).toContain('Buy elsewhere (not priced)');
     expect(html).toContain('<img src="https://x/logo.png"');
     expect(html).toContain('size: A4');

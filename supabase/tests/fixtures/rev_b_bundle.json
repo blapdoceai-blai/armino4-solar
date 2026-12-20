@@ -570,14 +570,113 @@
         },
         {
           "item_key": null,
-          "description": "gPV string fuse 25 A, 1000 V DC, with holder",
+          "description": "Conduit 25 mm (1\"), UV-rated PVC or IMC, 3 m lengths (≈ 25 m roof-to-box run per route; adjust to the actual route)",
+          "section": "dc",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 13
+        },
+        {
+          "item_key": null,
+          "description": "Conduit fittings 25 mm: couplings, elbows, LB, connectors, straps (lot)",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 14
+        },
+        {
+          "item_key": null,
+          "description": "Liquid-tight flexible conduit 25 mm with connectors, in metres (at the array transition)",
+          "section": "dc",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 15
+        },
+        {
+          "item_key": null,
+          "description": "Roof junction box IP65, ≈ 150 × 150 mm with glands (where PV cables enter the conduit)",
+          "section": "dc",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 16
+        },
+        {
+          "item_key": null,
+          "description": "Cable ties, UV-resistant black nylon 300 mm, pc",
+          "section": "dc",
+          "qty": 300,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 17
+        },
+        {
+          "item_key": null,
+          "description": "Stainless steel PV cable clips for the rail edge, pc",
+          "section": "dc",
+          "qty": 70,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 18
+        },
+        {
+          "item_key": null,
+          "description": "PV disconnect box: IP65 polycarbonate enclosure, 3-in / 3-out, ≈ 12-way DIN",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 19
+        },
+        {
+          "item_key": null,
+          "description": "DIN rail 35 mm, galvanized",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 20
+        },
+        {
+          "item_key": null,
+          "description": "gPV string fuse 25 A, 1000 V DC, with holder (+ and − of each string)",
           "section": "protection",
           "qty": 6,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 13
+          "sort_order": 21
+        },
+        {
+          "item_key": null,
+          "description": "Spare gPV fuse 25 A, 1000 V DC (one set of spares)",
+          "section": "protection",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
         },
         {
           "item_key": null,
@@ -588,7 +687,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 14
+          "sort_order": 23
         },
         {
           "item_key": null,
@@ -599,7 +698,84 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 15
+          "sort_order": 24
+        },
+        {
+          "item_key": null,
+          "description": "Cable glands M20 / PG13.5, IP68, for 6 mm² PV cable (2 in + 2 out per string)",
+          "section": "protection",
+          "qty": 12,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 25
+        },
+        {
+          "item_key": null,
+          "description": "Earth terminal bar, brass 6-way, insulated mount (in the PV disconnect box)",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 26
+        },
+        {
+          "item_key": null,
+          "description": "Insulated ferrules / pin lugs for 6 mm², pack",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 27
+        },
+        {
+          "item_key": null,
+          "description": "Labels \"PV DC — DANGER, 450 V\", string ID tags (PEC labeling), set",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 28
+        },
+        {
+          "item_key": null,
+          "description": "Inverter wall backing: fiber-cement board or steel plate, non-combustible",
+          "section": "inverter",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 29
+        },
+        {
+          "item_key": null,
+          "description": "Anchor bolts M8 or M10 expansion, pc (inverter ≈ 30–35 kg)",
+          "section": "inverter",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 30
+        },
+        {
+          "item_key": null,
+          "description": "CT extension cable CAT6 outdoor, shielded, in metres (only if the CT is far from the inverter)",
+          "section": "inverter",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 31
         },
         {
           "item_key": null,
@@ -610,7 +786,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 16
+          "sort_order": 32
         },
         {
           "item_key": null,
@@ -621,7 +797,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 17
+          "sort_order": 33
         },
         {
           "item_key": null,
@@ -632,7 +808,51 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 18
+          "sort_order": 34
+        },
+        {
+          "item_key": null,
+          "description": "Battery rack / stand or wall bracket, elevated off the floor (skip if included with the battery)",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 35
+        },
+        {
+          "item_key": null,
+          "description": "Copper tube lugs 120 mm², M8 and M10 hole (match the terminals), pc incl. spares",
+          "section": "battery",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 36
+        },
+        {
+          "item_key": null,
+          "description": "Heat-shrink tubing red and black for 120 mm² lugs, set",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 37
+        },
+        {
+          "item_key": null,
+          "description": "Battery comms cable CAT6 / manufacturer BMS cable (battery to inverter + links between batteries; often included)",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 38
         },
         {
           "item_key": null,
@@ -643,7 +863,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 19
+          "sort_order": 39
         },
         {
           "item_key": null,
@@ -654,18 +874,117 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 20
+          "sort_order": 40
+        },
+        {
+          "item_key": null,
+          "description": "Solar AC panel: metal panelboard 12–18 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 41
+        },
+        {
+          "item_key": null,
+          "description": "Manual bypass switch, 2-pole changeover (I-0-II) 100 A (backup loads from the inverter OR straight from the grid during maintenance)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 42
+        },
+        {
+          "item_key": null,
+          "description": "AC SPD Type 2, 2-pole (L+N), 275 V, Imax 40 kA (1 at the solar AC panel, 1 at the backup panel)",
+          "section": "ac",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 43
+        },
+        {
+          "item_key": null,
+          "description": "Backup (essential) loads panel, panelboard 8–12 way (or reuse an existing subpanel)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 44
+        },
+        {
+          "item_key": null,
+          "description": "RCCB 2-pole 100 A, 30 mA, type A (backup panel main protection)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 45
+        },
+        {
+          "item_key": null,
+          "description": "Branch MCB 20–30 A for each backup circuit (lights, outlets, ref, pump, aircon)",
+          "section": "ac",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 46
+        },
+        {
+          "item_key": null,
+          "description": "Conduit 32 mm (1-1/4\") PVC or IMC with fittings, 3 m lengths (AC runs; adjust to the layout)",
+          "section": "ac",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 47
+        },
+        {
+          "item_key": null,
+          "description": "Compression lugs for 30 mm² wire (lot)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 48
+        },
+        {
+          "item_key": null,
+          "description": "Panel labels \"Dual power source\" + breaker schedule (PEC), set",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 49
         },
         {
           "item_key": null,
           "description": "THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a 100 A breaker), in metres",
           "section": "earthing",
-          "qty": 20,
+          "qty": 30,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 21
+          "sort_order": 50
         },
         {
           "item_key": null,
@@ -676,29 +995,106 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 22
+          "sort_order": 51
         },
         {
           "item_key": null,
-          "description": "Grounding rod 16 mm × 2.4 m",
+          "description": "THHN 8.0 mm² green array bonding wire (rail to rail and to the earthing system), in metres",
+          "section": "earthing",
+          "qty": 30,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 52
+        },
+        {
+          "item_key": null,
+          "description": "Grounding rod copper-bonded 16 mm (5/8\") × 2.4 m, ≥ 2.4 m apart, bonded together",
           "section": "earthing",
           "qty": 3,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 23
+          "sort_order": 53
         },
         {
           "item_key": null,
-          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres",
+          "description": "Bronze acorn clamp for 16 mm rod",
           "section": "earthing",
-          "qty": 10,
+          "qty": 3,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 24
+          "sort_order": 54
+        },
+        {
+          "item_key": null,
+          "description": "Bare copper 22 mm² (rods to main earth bar and between rods), in metres",
+          "section": "earthing",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 55
+        },
+        {
+          "item_key": null,
+          "description": "Main earth bar, copper 10-way, insulated mounts (main equipotential point)",
+          "section": "earthing",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 56
+        },
+        {
+          "item_key": null,
+          "description": "Ground inspection pit, concrete or PVC with cover (testing access)",
+          "section": "earthing",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 57
+        },
+        {
+          "item_key": null,
+          "description": "Ground enhancement compound, bentonite or GEM 11 kg bag (if the soil is dry or rocky; target < 5 Ω)",
+          "section": "earthing",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 58
+        },
+        {
+          "item_key": null,
+          "description": "Roof sealant, neutral-cure silicone 300 ml tube (for roof penetrations)",
+          "section": "mounting",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 59
+        },
+        {
+          "item_key": null,
+          "description": "Consumables: wire markers, electrical tape, heat-shrink (lot)",
+          "section": "other",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 60
         }
       ]
     },
@@ -926,16 +1322,16 @@
           "selfUseSavingPhp": 23070.312,
           "monthlySavingPhp": 23070.312,
           "billCoverage": 0.8758620689655173,
-          "paybackYears": 1.4208917792991558,
+          "paybackYears": 1.468572105425651,
           "exportMode": "zero"
         },
-        "bomTotalPhp": 393365,
+        "bomTotalPhp": 406565,
         "bomSectionTotals": {
           "panels": 156000,
           "inverter": 86000,
           "battery": 110000,
           "mounting": 26805,
-          "dc": 14560
+          "dc": 27760
         }
       },
       "arrays": [
@@ -1264,7 +1660,7 @@
           "item_key": "leader-dc6-red-100m",
           "description": "DC cable LEADER 6 mm² red, 100 m",
           "section": "dc",
-          "qty": 1,
+          "qty": 2,
           "unit_price": 6600,
           "supplier_name": "Prime Tech Philippines",
           "price_date": "2026-11-28",
@@ -1275,7 +1671,7 @@
           "item_key": "leader-dc6-black-100m",
           "description": "DC cable LEADER 6 mm² black, 100 m",
           "section": "dc",
-          "qty": 1,
+          "qty": 2,
           "unit_price": 6600,
           "supplier_name": "Prime Tech Philippines",
           "price_date": "2026-11-28",
@@ -1295,14 +1691,113 @@
         },
         {
           "item_key": null,
-          "description": "gPV string fuse 25 A, 1000 V DC, with holder",
+          "description": "Conduit 25 mm (1\"), UV-rated PVC or IMC, 3 m lengths (≈ 25 m roof-to-box run per route; adjust to the actual route)",
+          "section": "dc",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 13
+        },
+        {
+          "item_key": null,
+          "description": "Conduit fittings 25 mm: couplings, elbows, LB, connectors, straps (lot)",
+          "section": "dc",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 14
+        },
+        {
+          "item_key": null,
+          "description": "Liquid-tight flexible conduit 25 mm with connectors, in metres (at the array transition)",
+          "section": "dc",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 15
+        },
+        {
+          "item_key": null,
+          "description": "Roof junction box IP65, ≈ 150 × 150 mm with glands (where PV cables enter the conduit)",
+          "section": "dc",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 16
+        },
+        {
+          "item_key": null,
+          "description": "Cable ties, UV-resistant black nylon 300 mm, pc",
+          "section": "dc",
+          "qty": 400,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 17
+        },
+        {
+          "item_key": null,
+          "description": "Stainless steel PV cable clips for the rail edge, pc",
+          "section": "dc",
+          "qty": 90,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 18
+        },
+        {
+          "item_key": null,
+          "description": "PV disconnect box: IP65 polycarbonate enclosure, 4-in / 4-out, ≈ 12-way DIN",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 19
+        },
+        {
+          "item_key": null,
+          "description": "DIN rail 35 mm, galvanized",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 20
+        },
+        {
+          "item_key": null,
+          "description": "gPV string fuse 25 A, 1000 V DC, with holder (+ and − of each string)",
           "section": "protection",
           "qty": 8,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 13
+          "sort_order": 21
+        },
+        {
+          "item_key": null,
+          "description": "Spare gPV fuse 25 A, 1000 V DC (one set of spares)",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
         },
         {
           "item_key": null,
@@ -1313,7 +1808,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 14
+          "sort_order": 23
         },
         {
           "item_key": null,
@@ -1324,7 +1819,84 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 15
+          "sort_order": 24
+        },
+        {
+          "item_key": null,
+          "description": "Cable glands M20 / PG13.5, IP68, for 6 mm² PV cable (2 in + 2 out per string)",
+          "section": "protection",
+          "qty": 16,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 25
+        },
+        {
+          "item_key": null,
+          "description": "Earth terminal bar, brass 6-way, insulated mount (in the PV disconnect box)",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 26
+        },
+        {
+          "item_key": null,
+          "description": "Insulated ferrules / pin lugs for 6 mm², pack",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 27
+        },
+        {
+          "item_key": null,
+          "description": "Labels \"PV DC — DANGER, 450 V\", string ID tags (PEC labeling), set",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 28
+        },
+        {
+          "item_key": null,
+          "description": "Inverter wall backing: fiber-cement board or steel plate, non-combustible",
+          "section": "inverter",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 29
+        },
+        {
+          "item_key": null,
+          "description": "Anchor bolts M8 or M10 expansion, pc (inverter ≈ 30–35 kg)",
+          "section": "inverter",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 30
+        },
+        {
+          "item_key": null,
+          "description": "CT extension cable CAT6 outdoor, shielded, in metres (only if the CT is far from the inverter)",
+          "section": "inverter",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 31
         },
         {
           "item_key": null,
@@ -1335,7 +1907,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 16
+          "sort_order": 32
         },
         {
           "item_key": null,
@@ -1346,7 +1918,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 17
+          "sort_order": 33
         },
         {
           "item_key": null,
@@ -1357,7 +1929,51 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 18
+          "sort_order": 34
+        },
+        {
+          "item_key": null,
+          "description": "Battery rack / stand or wall bracket, elevated off the floor (skip if included with the battery)",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 35
+        },
+        {
+          "item_key": null,
+          "description": "Copper tube lugs 120 mm², M8 and M10 hole (match the terminals), pc incl. spares",
+          "section": "battery",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 36
+        },
+        {
+          "item_key": null,
+          "description": "Heat-shrink tubing red and black for 120 mm² lugs, set",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 37
+        },
+        {
+          "item_key": null,
+          "description": "Battery comms cable CAT6 / manufacturer BMS cable (battery to inverter + links between batteries; often included)",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 38
         },
         {
           "item_key": null,
@@ -1368,7 +1984,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 19
+          "sort_order": 39
         },
         {
           "item_key": null,
@@ -1379,18 +1995,117 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 20
+          "sort_order": 40
+        },
+        {
+          "item_key": null,
+          "description": "Solar AC panel: metal panelboard 12–18 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 41
+        },
+        {
+          "item_key": null,
+          "description": "Manual bypass switch, 2-pole changeover (I-0-II) 100 A (backup loads from the inverter OR straight from the grid during maintenance)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 42
+        },
+        {
+          "item_key": null,
+          "description": "AC SPD Type 2, 2-pole (L+N), 275 V, Imax 40 kA (1 at the solar AC panel, 1 at the backup panel)",
+          "section": "ac",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 43
+        },
+        {
+          "item_key": null,
+          "description": "Backup (essential) loads panel, panelboard 8–12 way (or reuse an existing subpanel)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 44
+        },
+        {
+          "item_key": null,
+          "description": "RCCB 2-pole 100 A, 30 mA, type A (backup panel main protection)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 45
+        },
+        {
+          "item_key": null,
+          "description": "Branch MCB 20–30 A for each backup circuit (lights, outlets, ref, pump, aircon)",
+          "section": "ac",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 46
+        },
+        {
+          "item_key": null,
+          "description": "Conduit 32 mm (1-1/4\") PVC or IMC with fittings, 3 m lengths (AC runs; adjust to the layout)",
+          "section": "ac",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 47
+        },
+        {
+          "item_key": null,
+          "description": "Compression lugs for 30 mm² wire (lot)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 48
+        },
+        {
+          "item_key": null,
+          "description": "Panel labels \"Dual power source\" + breaker schedule (PEC), set",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 49
         },
         {
           "item_key": null,
           "description": "THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a 100 A breaker), in metres",
           "section": "earthing",
-          "qty": 20,
+          "qty": 30,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 21
+          "sort_order": 50
         },
         {
           "item_key": null,
@@ -1401,29 +2116,106 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 22
+          "sort_order": 51
         },
         {
           "item_key": null,
-          "description": "Grounding rod 16 mm × 2.4 m",
+          "description": "THHN 8.0 mm² green array bonding wire (rail to rail and to the earthing system), in metres",
+          "section": "earthing",
+          "qty": 35,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 52
+        },
+        {
+          "item_key": null,
+          "description": "Grounding rod copper-bonded 16 mm (5/8\") × 2.4 m, ≥ 2.4 m apart, bonded together",
           "section": "earthing",
           "qty": 3,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 23
+          "sort_order": 53
         },
         {
           "item_key": null,
-          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres",
+          "description": "Bronze acorn clamp for 16 mm rod",
           "section": "earthing",
-          "qty": 10,
+          "qty": 3,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 24
+          "sort_order": 54
+        },
+        {
+          "item_key": null,
+          "description": "Bare copper 22 mm² (rods to main earth bar and between rods), in metres",
+          "section": "earthing",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 55
+        },
+        {
+          "item_key": null,
+          "description": "Main earth bar, copper 10-way, insulated mounts (main equipotential point)",
+          "section": "earthing",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 56
+        },
+        {
+          "item_key": null,
+          "description": "Ground inspection pit, concrete or PVC with cover (testing access)",
+          "section": "earthing",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 57
+        },
+        {
+          "item_key": null,
+          "description": "Ground enhancement compound, bentonite or GEM 11 kg bag (if the soil is dry or rocky; target < 5 Ω)",
+          "section": "earthing",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 58
+        },
+        {
+          "item_key": null,
+          "description": "Roof sealant, neutral-cure silicone 300 ml tube (for roof penetrations)",
+          "section": "mounting",
+          "qty": 7,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 59
+        },
+        {
+          "item_key": null,
+          "description": "Consumables: wire markers, electrical tape, heat-shrink (lot)",
+          "section": "other",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 60
         }
       ]
     },
@@ -1651,16 +2443,16 @@
           "selfUseSavingPhp": 26262.00792,
           "monthlySavingPhp": 26262.00792,
           "billCoverage": 0.9970344827586207,
-          "paybackYears": 1.5972534720541405,
+          "paybackYears": 1.639139073617846,
           "exportMode": "zero"
         },
-        "bomTotalPhp": 503365,
+        "bomTotalPhp": 516565,
         "bomSectionTotals": {
           "panels": 156000,
           "inverter": 86000,
           "battery": 220000,
           "mounting": 26805,
-          "dc": 14560
+          "dc": 27760
         }
       },
       "arrays": [
@@ -1989,7 +2781,7 @@
           "item_key": "leader-dc6-red-100m",
           "description": "DC cable LEADER 6 mm² red, 100 m",
           "section": "dc",
-          "qty": 1,
+          "qty": 2,
           "unit_price": 6600,
           "supplier_name": "Prime Tech Philippines",
           "price_date": "2026-11-28",
@@ -2000,7 +2792,7 @@
           "item_key": "leader-dc6-black-100m",
           "description": "DC cable LEADER 6 mm² black, 100 m",
           "section": "dc",
-          "qty": 1,
+          "qty": 2,
           "unit_price": 6600,
           "supplier_name": "Prime Tech Philippines",
           "price_date": "2026-11-28",
@@ -2020,9 +2812,9 @@
         },
         {
           "item_key": null,
-          "description": "gPV string fuse 25 A, 1000 V DC, with holder",
-          "section": "protection",
-          "qty": 8,
+          "description": "Conduit 25 mm (1\"), UV-rated PVC or IMC, 3 m lengths (≈ 25 m roof-to-box run per route; adjust to the actual route)",
+          "section": "dc",
+          "qty": 20,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2031,9 +2823,9 @@
         },
         {
           "item_key": null,
-          "description": "DC isolator 1000 V, ≥ 32 A, 2-pole",
-          "section": "protection",
-          "qty": 2,
+          "description": "Conduit fittings 25 mm: couplings, elbows, LB, connectors, straps (lot)",
+          "section": "dc",
+          "qty": 1,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2042,9 +2834,9 @@
         },
         {
           "item_key": null,
-          "description": "DC SPD Type 2, Ucpv ≥ 482 V, Imax 40 kA",
-          "section": "protection",
-          "qty": 2,
+          "description": "Liquid-tight flexible conduit 25 mm with connectors, in metres (at the array transition)",
+          "section": "dc",
+          "qty": 6,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2053,9 +2845,9 @@
         },
         {
           "item_key": null,
-          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths, in metres",
-          "section": "protection",
-          "qty": 8,
+          "description": "Roof junction box IP65, ≈ 150 × 150 mm with glands (where PV cables enter the conduit)",
+          "section": "dc",
+          "qty": 2,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2064,9 +2856,9 @@
         },
         {
           "item_key": null,
-          "description": "DC MCCB 2-pole 300 A at inverter (240 A × 1.25 = 300 A)",
-          "section": "protection",
-          "qty": 1,
+          "description": "Cable ties, UV-resistant black nylon 300 mm, pc",
+          "section": "dc",
+          "qty": 400,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2075,9 +2867,9 @@
         },
         {
           "item_key": null,
-          "description": "Class T / NH fuse 150 A with holder, per battery (≥ 1.25 × battery max current)",
-          "section": "protection",
-          "qty": 2,
+          "description": "Stainless steel PV cable clips for the rail edge, pc",
+          "section": "dc",
+          "qty": 90,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2086,7 +2878,7 @@
         },
         {
           "item_key": null,
-          "description": "Busbar ≥ 400 A for parallel battery packs",
+          "description": "PV disconnect box: IP65 polycarbonate enclosure, 4-in / 4-out, ≈ 12-way DIN",
           "section": "protection",
           "qty": 1,
           "unit_price": null,
@@ -2097,6 +2889,226 @@
         },
         {
           "item_key": null,
+          "description": "DIN rail 35 mm, galvanized",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 20
+        },
+        {
+          "item_key": null,
+          "description": "gPV string fuse 25 A, 1000 V DC, with holder (+ and − of each string)",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 21
+        },
+        {
+          "item_key": null,
+          "description": "Spare gPV fuse 25 A, 1000 V DC (one set of spares)",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
+        },
+        {
+          "item_key": null,
+          "description": "DC isolator 1000 V, ≥ 32 A, 2-pole",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 23
+        },
+        {
+          "item_key": null,
+          "description": "DC SPD Type 2, Ucpv ≥ 482 V, Imax 40 kA",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 24
+        },
+        {
+          "item_key": null,
+          "description": "Cable glands M20 / PG13.5, IP68, for 6 mm² PV cable (2 in + 2 out per string)",
+          "section": "protection",
+          "qty": 16,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 25
+        },
+        {
+          "item_key": null,
+          "description": "Earth terminal bar, brass 6-way, insulated mount (in the PV disconnect box)",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 26
+        },
+        {
+          "item_key": null,
+          "description": "Insulated ferrules / pin lugs for 6 mm², pack",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 27
+        },
+        {
+          "item_key": null,
+          "description": "Labels \"PV DC — DANGER, 450 V\", string ID tags (PEC labeling), set",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 28
+        },
+        {
+          "item_key": null,
+          "description": "Inverter wall backing: fiber-cement board or steel plate, non-combustible",
+          "section": "inverter",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 29
+        },
+        {
+          "item_key": null,
+          "description": "Anchor bolts M8 or M10 expansion, pc (inverter ≈ 30–35 kg)",
+          "section": "inverter",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 30
+        },
+        {
+          "item_key": null,
+          "description": "CT extension cable CAT6 outdoor, shielded, in metres (only if the CT is far from the inverter)",
+          "section": "inverter",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 31
+        },
+        {
+          "item_key": null,
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths, in metres",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 32
+        },
+        {
+          "item_key": null,
+          "description": "DC MCCB 2-pole 300 A at inverter (240 A × 1.25 = 300 A)",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 33
+        },
+        {
+          "item_key": null,
+          "description": "Class T / NH fuse 150 A with holder, per battery (≥ 1.25 × battery max current)",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 34
+        },
+        {
+          "item_key": null,
+          "description": "Busbar ≥ 400 A for parallel battery packs",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 35
+        },
+        {
+          "item_key": null,
+          "description": "Battery rack / stand or wall bracket, elevated off the floor (skip if included with the battery)",
+          "section": "battery",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 36
+        },
+        {
+          "item_key": null,
+          "description": "Copper tube lugs 120 mm², M8 and M10 hole (match the terminals), pc incl. spares",
+          "section": "battery",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 37
+        },
+        {
+          "item_key": null,
+          "description": "Heat-shrink tubing red and black for 120 mm² lugs, set",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 38
+        },
+        {
+          "item_key": null,
+          "description": "Battery comms cable CAT6 / manufacturer BMS cable (battery to inverter + links between batteries; often included)",
+          "section": "battery",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 39
+        },
+        {
+          "item_key": null,
           "description": "MCB 100 A 2-pole, grid and load ports (75 A × 1.25 = 94 A, essential-loads panel)",
           "section": "ac",
           "qty": 2,
@@ -2104,7 +3116,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 20
+          "sort_order": 40
         },
         {
           "item_key": null,
@@ -2115,18 +3127,117 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 21
+          "sort_order": 41
+        },
+        {
+          "item_key": null,
+          "description": "Solar AC panel: metal panelboard 12–18 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 42
+        },
+        {
+          "item_key": null,
+          "description": "Manual bypass switch, 2-pole changeover (I-0-II) 100 A (backup loads from the inverter OR straight from the grid during maintenance)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 43
+        },
+        {
+          "item_key": null,
+          "description": "AC SPD Type 2, 2-pole (L+N), 275 V, Imax 40 kA (1 at the solar AC panel, 1 at the backup panel)",
+          "section": "ac",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 44
+        },
+        {
+          "item_key": null,
+          "description": "Backup (essential) loads panel, panelboard 8–12 way (or reuse an existing subpanel)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 45
+        },
+        {
+          "item_key": null,
+          "description": "RCCB 2-pole 100 A, 30 mA, type A (backup panel main protection)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 46
+        },
+        {
+          "item_key": null,
+          "description": "Branch MCB 20–30 A for each backup circuit (lights, outlets, ref, pump, aircon)",
+          "section": "ac",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 47
+        },
+        {
+          "item_key": null,
+          "description": "Conduit 32 mm (1-1/4\") PVC or IMC with fittings, 3 m lengths (AC runs; adjust to the layout)",
+          "section": "ac",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 48
+        },
+        {
+          "item_key": null,
+          "description": "Compression lugs for 30 mm² wire (lot)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 49
+        },
+        {
+          "item_key": null,
+          "description": "Panel labels \"Dual power source\" + breaker schedule (PEC), set",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 50
         },
         {
           "item_key": null,
           "description": "THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a 100 A breaker), in metres",
           "section": "earthing",
-          "qty": 20,
+          "qty": 30,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 22
+          "sort_order": 51
         },
         {
           "item_key": null,
@@ -2137,29 +3248,106 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 23
+          "sort_order": 52
         },
         {
           "item_key": null,
-          "description": "Grounding rod 16 mm × 2.4 m",
+          "description": "THHN 8.0 mm² green array bonding wire (rail to rail and to the earthing system), in metres",
+          "section": "earthing",
+          "qty": 35,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 53
+        },
+        {
+          "item_key": null,
+          "description": "Grounding rod copper-bonded 16 mm (5/8\") × 2.4 m, ≥ 2.4 m apart, bonded together",
           "section": "earthing",
           "qty": 3,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 24
+          "sort_order": 54
         },
         {
           "item_key": null,
-          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres",
+          "description": "Bronze acorn clamp for 16 mm rod",
           "section": "earthing",
-          "qty": 10,
+          "qty": 3,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 25
+          "sort_order": 55
+        },
+        {
+          "item_key": null,
+          "description": "Bare copper 22 mm² (rods to main earth bar and between rods), in metres",
+          "section": "earthing",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 56
+        },
+        {
+          "item_key": null,
+          "description": "Main earth bar, copper 10-way, insulated mounts (main equipotential point)",
+          "section": "earthing",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 57
+        },
+        {
+          "item_key": null,
+          "description": "Ground inspection pit, concrete or PVC with cover (testing access)",
+          "section": "earthing",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 58
+        },
+        {
+          "item_key": null,
+          "description": "Ground enhancement compound, bentonite or GEM 11 kg bag (if the soil is dry or rocky; target < 5 Ω)",
+          "section": "earthing",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 59
+        },
+        {
+          "item_key": null,
+          "description": "Roof sealant, neutral-cure silicone 300 ml tube (for roof penetrations)",
+          "section": "mounting",
+          "qty": 7,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 60
+        },
+        {
+          "item_key": null,
+          "description": "Consumables: wire markers, electrical tape, heat-shrink (lot)",
+          "section": "other",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 61
         }
       ]
     },
@@ -2410,16 +3598,16 @@
           "selfUseSavingPhp": 26262.00792,
           "monthlySavingPhp": 26262.00792,
           "billCoverage": 0.9970344827586207,
-          "paybackYears": 1.5972534720541405,
+          "paybackYears": 1.639139073617846,
           "exportMode": "zero"
         },
-        "bomTotalPhp": 503365,
+        "bomTotalPhp": 516565,
         "bomSectionTotals": {
           "panels": 156000,
           "inverter": 86000,
           "battery": 220000,
           "mounting": 26805,
-          "dc": 14560
+          "dc": 27760
         }
       },
       "arrays": [
@@ -2748,7 +3936,7 @@
           "item_key": "leader-dc6-red-100m",
           "description": "DC cable LEADER 6 mm² red, 100 m",
           "section": "dc",
-          "qty": 1,
+          "qty": 2,
           "unit_price": 6600,
           "supplier_name": "Prime Tech Philippines",
           "price_date": "2026-11-28",
@@ -2759,7 +3947,7 @@
           "item_key": "leader-dc6-black-100m",
           "description": "DC cable LEADER 6 mm² black, 100 m",
           "section": "dc",
-          "qty": 1,
+          "qty": 2,
           "unit_price": 6600,
           "supplier_name": "Prime Tech Philippines",
           "price_date": "2026-11-28",
@@ -2779,9 +3967,9 @@
         },
         {
           "item_key": null,
-          "description": "gPV string fuse 25 A, 1000 V DC, with holder",
-          "section": "protection",
-          "qty": 8,
+          "description": "Conduit 25 mm (1\"), UV-rated PVC or IMC, 3 m lengths (≈ 25 m roof-to-box run per route; adjust to the actual route)",
+          "section": "dc",
+          "qty": 20,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2790,9 +3978,9 @@
         },
         {
           "item_key": null,
-          "description": "DC isolator 1000 V, ≥ 32 A, 2-pole",
-          "section": "protection",
-          "qty": 2,
+          "description": "Conduit fittings 25 mm: couplings, elbows, LB, connectors, straps (lot)",
+          "section": "dc",
+          "qty": 1,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2801,9 +3989,9 @@
         },
         {
           "item_key": null,
-          "description": "DC SPD Type 2, Ucpv ≥ 482 V, Imax 40 kA",
-          "section": "protection",
-          "qty": 2,
+          "description": "Liquid-tight flexible conduit 25 mm with connectors, in metres (at the array transition)",
+          "section": "dc",
+          "qty": 6,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2812,9 +4000,9 @@
         },
         {
           "item_key": null,
-          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths, in metres",
-          "section": "protection",
-          "qty": 8,
+          "description": "Roof junction box IP65, ≈ 150 × 150 mm with glands (where PV cables enter the conduit)",
+          "section": "dc",
+          "qty": 2,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2823,9 +4011,9 @@
         },
         {
           "item_key": null,
-          "description": "DC MCCB 2-pole 300 A at inverter (240 A × 1.25 = 300 A)",
-          "section": "protection",
-          "qty": 1,
+          "description": "Cable ties, UV-resistant black nylon 300 mm, pc",
+          "section": "dc",
+          "qty": 400,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2834,9 +4022,9 @@
         },
         {
           "item_key": null,
-          "description": "Class T / NH fuse 150 A with holder, per battery (≥ 1.25 × battery max current)",
-          "section": "protection",
-          "qty": 2,
+          "description": "Stainless steel PV cable clips for the rail edge, pc",
+          "section": "dc",
+          "qty": 90,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
@@ -2845,7 +4033,7 @@
         },
         {
           "item_key": null,
-          "description": "Busbar ≥ 400 A for parallel battery packs",
+          "description": "PV disconnect box: IP65 polycarbonate enclosure, 4-in / 4-out, ≈ 12-way DIN",
           "section": "protection",
           "qty": 1,
           "unit_price": null,
@@ -2856,6 +4044,226 @@
         },
         {
           "item_key": null,
+          "description": "DIN rail 35 mm, galvanized",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 20
+        },
+        {
+          "item_key": null,
+          "description": "gPV string fuse 25 A, 1000 V DC, with holder (+ and − of each string)",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 21
+        },
+        {
+          "item_key": null,
+          "description": "Spare gPV fuse 25 A, 1000 V DC (one set of spares)",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 22
+        },
+        {
+          "item_key": null,
+          "description": "DC isolator 1000 V, ≥ 32 A, 2-pole",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 23
+        },
+        {
+          "item_key": null,
+          "description": "DC SPD Type 2, Ucpv ≥ 482 V, Imax 40 kA",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 24
+        },
+        {
+          "item_key": null,
+          "description": "Cable glands M20 / PG13.5, IP68, for 6 mm² PV cable (2 in + 2 out per string)",
+          "section": "protection",
+          "qty": 16,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 25
+        },
+        {
+          "item_key": null,
+          "description": "Earth terminal bar, brass 6-way, insulated mount (in the PV disconnect box)",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 26
+        },
+        {
+          "item_key": null,
+          "description": "Insulated ferrules / pin lugs for 6 mm², pack",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 27
+        },
+        {
+          "item_key": null,
+          "description": "Labels \"PV DC — DANGER, 450 V\", string ID tags (PEC labeling), set",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 28
+        },
+        {
+          "item_key": null,
+          "description": "Inverter wall backing: fiber-cement board or steel plate, non-combustible",
+          "section": "inverter",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 29
+        },
+        {
+          "item_key": null,
+          "description": "Anchor bolts M8 or M10 expansion, pc (inverter ≈ 30–35 kg)",
+          "section": "inverter",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 30
+        },
+        {
+          "item_key": null,
+          "description": "CT extension cable CAT6 outdoor, shielded, in metres (only if the CT is far from the inverter)",
+          "section": "inverter",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 31
+        },
+        {
+          "item_key": null,
+          "description": "Battery cable 120 mm² flexible copper (240 A × 1.25 = 300 A; ≈ 349 A at 40 °C), red + black, < 2 m each, equal lengths, in metres",
+          "section": "protection",
+          "qty": 8,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 32
+        },
+        {
+          "item_key": null,
+          "description": "DC MCCB 2-pole 300 A at inverter (240 A × 1.25 = 300 A)",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 33
+        },
+        {
+          "item_key": null,
+          "description": "Class T / NH fuse 150 A with holder, per battery (≥ 1.25 × battery max current)",
+          "section": "protection",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 34
+        },
+        {
+          "item_key": null,
+          "description": "Busbar ≥ 400 A for parallel battery packs",
+          "section": "protection",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 35
+        },
+        {
+          "item_key": null,
+          "description": "Battery rack / stand or wall bracket, elevated off the floor (skip if included with the battery)",
+          "section": "battery",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 36
+        },
+        {
+          "item_key": null,
+          "description": "Copper tube lugs 120 mm², M8 and M10 hole (match the terminals), pc incl. spares",
+          "section": "battery",
+          "qty": 20,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 37
+        },
+        {
+          "item_key": null,
+          "description": "Heat-shrink tubing red and black for 120 mm² lugs, set",
+          "section": "battery",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 38
+        },
+        {
+          "item_key": null,
+          "description": "Battery comms cable CAT6 / manufacturer BMS cable (battery to inverter + links between batteries; often included)",
+          "section": "battery",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 39
+        },
+        {
+          "item_key": null,
           "description": "MCB 100 A 2-pole, grid and load ports (75 A × 1.25 = 94 A, essential-loads panel)",
           "section": "ac",
           "qty": 2,
@@ -2863,7 +4271,7 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 20
+          "sort_order": 40
         },
         {
           "item_key": null,
@@ -2874,18 +4282,117 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 21
+          "sort_order": 41
+        },
+        {
+          "item_key": null,
+          "description": "Solar AC panel: metal panelboard 12–18 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 42
+        },
+        {
+          "item_key": null,
+          "description": "Manual bypass switch, 2-pole changeover (I-0-II) 100 A (backup loads from the inverter OR straight from the grid during maintenance)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 43
+        },
+        {
+          "item_key": null,
+          "description": "AC SPD Type 2, 2-pole (L+N), 275 V, Imax 40 kA (1 at the solar AC panel, 1 at the backup panel)",
+          "section": "ac",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 44
+        },
+        {
+          "item_key": null,
+          "description": "Backup (essential) loads panel, panelboard 8–12 way (or reuse an existing subpanel)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 45
+        },
+        {
+          "item_key": null,
+          "description": "RCCB 2-pole 100 A, 30 mA, type A (backup panel main protection)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 46
+        },
+        {
+          "item_key": null,
+          "description": "Branch MCB 20–30 A for each backup circuit (lights, outlets, ref, pump, aircon)",
+          "section": "ac",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 47
+        },
+        {
+          "item_key": null,
+          "description": "Conduit 32 mm (1-1/4\") PVC or IMC with fittings, 3 m lengths (AC runs; adjust to the layout)",
+          "section": "ac",
+          "qty": 6,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 48
+        },
+        {
+          "item_key": null,
+          "description": "Compression lugs for 30 mm² wire (lot)",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 49
+        },
+        {
+          "item_key": null,
+          "description": "Panel labels \"Dual power source\" + breaker schedule (PEC), set",
+          "section": "ac",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 50
         },
         {
           "item_key": null,
           "description": "THHN 8.0 mm² green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a 100 A breaker), in metres",
           "section": "earthing",
-          "qty": 20,
+          "qty": 30,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 22
+          "sort_order": 51
         },
         {
           "item_key": null,
@@ -2896,29 +4403,106 @@
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 23
+          "sort_order": 52
         },
         {
           "item_key": null,
-          "description": "Grounding rod 16 mm × 2.4 m",
+          "description": "THHN 8.0 mm² green array bonding wire (rail to rail and to the earthing system), in metres",
+          "section": "earthing",
+          "qty": 35,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 53
+        },
+        {
+          "item_key": null,
+          "description": "Grounding rod copper-bonded 16 mm (5/8\") × 2.4 m, ≥ 2.4 m apart, bonded together",
           "section": "earthing",
           "qty": 3,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 24
+          "sort_order": 54
         },
         {
           "item_key": null,
-          "description": "Bare copper 22 mm² (rods ≥ 2.4 m apart), in metres",
+          "description": "Bronze acorn clamp for 16 mm rod",
           "section": "earthing",
-          "qty": 10,
+          "qty": 3,
           "unit_price": null,
           "supplier_name": null,
           "price_date": null,
           "source": "engine",
-          "sort_order": 25
+          "sort_order": 55
+        },
+        {
+          "item_key": null,
+          "description": "Bare copper 22 mm² (rods to main earth bar and between rods), in metres",
+          "section": "earthing",
+          "qty": 15,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 56
+        },
+        {
+          "item_key": null,
+          "description": "Main earth bar, copper 10-way, insulated mounts (main equipotential point)",
+          "section": "earthing",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 57
+        },
+        {
+          "item_key": null,
+          "description": "Ground inspection pit, concrete or PVC with cover (testing access)",
+          "section": "earthing",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 58
+        },
+        {
+          "item_key": null,
+          "description": "Ground enhancement compound, bentonite or GEM 11 kg bag (if the soil is dry or rocky; target < 5 Ω)",
+          "section": "earthing",
+          "qty": 2,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 59
+        },
+        {
+          "item_key": null,
+          "description": "Roof sealant, neutral-cure silicone 300 ml tube (for roof penetrations)",
+          "section": "mounting",
+          "qty": 7,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 60
+        },
+        {
+          "item_key": null,
+          "description": "Consumables: wire markers, electrical tape, heat-shrink (lot)",
+          "section": "other",
+          "qty": 1,
+          "unit_price": null,
+          "supplier_name": null,
+          "price_date": null,
+          "source": "engine",
+          "sort_order": 61
         }
       ]
     }

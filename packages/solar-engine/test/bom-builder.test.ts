@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { acProtection, batteryCableMm2, batteryProtection, buildBom, catalog, deye12, dyness, egcMm2, offers, pickPrices, proposeStrings, rowsFromArrays, stringFuseA } from '../src/index.js';
+import { INSTALL_TOOLS, acProtection, batteryCableMm2, batteryProtection, buildBom, catalog, deye12, dyness, egcMm2, offers, pickPrices, proposeStrings, rowsFromArrays, stringFuseA } from '../src/index.js';
 import { A, ARRAYS_28, PANEL, INVERTER, ROWS_28, SURFACES } from './fixtures.js';
 
 const { PRICES, TIANNENG_16 } = catalog;
@@ -119,5 +119,56 @@ describe('equipment grounding conductors match drawings E-3 / E-4 (PEC Table 2.5
     const line = bom(TIANNENG_16, big).lines.find((l) => l.section === 'earthing' && l.itemId.startsWith('thhn-') && l.itemId.endsWith('-green'))!;
     expect(line.itemId).toBe(`thhn-${egcMm2(ac.breakerA)}-green`);
     expect(egcMm2(ac.breakerA)).toBeGreaterThanOrEqual(14);
+  });
+});
+
+describe('complete purchasing list (Billy 2026-12-20: match a full installer bill of materials)', () => {
+  const arrays = ARRAYS_28.filter((a) => a.surfaceId !== 'westwall');
+  const { strings } = proposeStrings(arrays, SURFACES, PANEL, INVERTER, A);
+  const rows = rowsFromArrays(arrays);
+  const bom = buildBom({ panel: PANEL, inverter: INVERTER, battery: TIANNENG_16, batteryCount: 1, totalPanels: 24, strings, rows, prices: pickPrices([...PRICES, ...offers.OFFERS]), assumptions: A });
+  const line = (id: string) => bom.lines.find((l) => l.itemId === id);
+
+  it('lists every part of the PV disconnect box, roof cable route, inverter, battery, AC panel and earthing', () => {
+    const ids = bom.lines.map((l) => l.itemId);
+    expect(ids).toEqual(
+      expect.arrayContaining([
+        // roof array and DC route
+        'roof-sealant', 'roof-conduit', 'conduit-fittings-25', 'flex-conduit-25', 'roof-junction-box', 'cable-ties', 'pv-cable-clips',
+        // PV disconnect box
+        'pv-combiner-box', 'din-rail', 'pv-string-fuse', 'pv-string-fuse-spare', 'dc-isolator', 'dc-spd', 'cable-gland-m20', 'earth-terminal-bar', 'ferrules-6', 'pv-labels',
+        // inverter
+        'inverter-wall-backing', 'anchor-bolts-m10', 'ct-extension-cable',
+        // battery
+        'battery-cable', 'battery-mccb', 'battery-fuse', 'battery-rack', 'battery-lugs', 'heat-shrink-battery', 'battery-comms-cable',
+        // AC
+        'solar-ac-panel', 'bypass-switch', 'ac-spd', 'backup-panel', 'rccb', 'branch-mcb', 'ac-conduit-32', 'compression-lugs-ac', 'panel-labels',
+        // earthing
+        'array-bond-wire', 'ground-rod', 'rod-clamp', 'bare-cu-22', 'main-earth-bar', 'ground-pit', 'ground-enhancement', 'consumables',
+      ]),
+    );
+  });
+  it('scales with the design: glands and spare fuses per string, sealant per L-foot, lugs per battery', () => {
+    const n = strings.length;
+    expect(line('cable-gland-m20')?.qty).toBe(4 * n);
+    expect(line('pv-string-fuse-spare')?.qty).toBe(2 * n);
+    expect(line('cable-ties')?.qty).toBe(100 * n);
+    expect(line('roof-sealant')?.qty).toBe(Math.ceil(line('goomax-lfoot-tek75')!.qty / 8));
+    expect(line('battery-lugs')?.qty).toBe(15);
+    expect(line('array-bond-wire')?.qty).toBe(10 + 5 * rows.length);
+    expect(line('bypass-switch')?.description).toMatch(/≥?\s?\d+ A|\d+ A/);
+  });
+  it('prices from the parts suppliers sell (branch MCBs and bonding wire) and leaves the rest as buy elsewhere', () => {
+    expect(line('branch-mcb')?.unitPricePhp).toBe(Math.min(...offers.OFFERS.filter((o) => o.itemId === 'ac-mcb-20').map((o) => o.unitPricePhp)));
+    expect(line('array-bond-wire')?.unitPricePhp).toBe(100);
+    expect(line('pv-combiner-box')?.unitPricePhp).toBeNull();
+  });
+  it('no battery: no battery accessories', () => {
+    const nb = buildBom({ panel: PANEL, inverter: INVERTER, batteryCount: 0, totalPanels: 24, strings, rows, prices: PRICES, assumptions: A });
+    expect(nb.lines.some((l) => ['battery-rack', 'battery-lugs', 'battery-comms-cable'].includes(l.itemId))).toBe(false);
+  });
+  it('tools are a checklist, never purchasing lines', () => {
+    expect(INSTALL_TOOLS.length).toBe(7);
+    expect(bom.lines.some((l) => /crimper|megger/i.test(l.description))).toBe(false);
   });
 });

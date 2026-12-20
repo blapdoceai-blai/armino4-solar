@@ -1,4 +1,4 @@
-import type { BomLine, BomSection } from '@armino4/solar-engine';
+import { INSTALL_TOOLS, type BomLine, type BomSection } from '@armino4/solar-engine';
 import { printHtml } from './print';
 
 /**
@@ -93,9 +93,18 @@ ${companyName ? `<span>Contractor</span><strong>${esc(companyName)}</strong>` : 
 <span>Items</span><strong>${kept.length}</strong>
 </div>
 <table><thead><tr><th>#</th><th>Item</th><th>Qty</th><th>Supplier</th><th>Bought ✓</th><th>Remarks</th></tr></thead>${sections}</table>
+${toolsHtml()}
 <div class="sign"><div>Prepared by</div><div>Purchased by</div><div>Received by / date</div></div>
 <p class="foot">For purchasing only. Prices are not shown; check them with the supplier or the office.</p>
 </body></html>`;
+}
+
+/** Tools and test instruments for the job (buy or borrow): a checklist, not materials, never priced. */
+export function toolsHtml(): string {
+  return `<h2 style="font-size:11pt;margin:6mm 0 2mm">Tools and test instruments (buy or borrow; not in the price)</h2>
+<table><thead><tr><th>#</th><th>Tool</th><th>Specification</th><th>Notes</th><th>Ready ✓</th></tr></thead><tbody>${INSTALL_TOOLS.map(
+    (t, k) => `<tr class="tool"><td class="n">${k + 1}</td><td>${esc(t.item)}</td><td>${esc(t.spec)}</td><td>${esc(t.note ?? '')}</td><td class="box"></td></tr>`,
+  ).join('')}</tbody></table>`;
 }
 
 /** Opens the browser's print dialog for the list (Save as PDF or print). */
@@ -203,6 +212,7 @@ ${companyName ? `<span>Contractor</span><strong>${esc(companyName)}</strong>` : 
     unpricedRows || '<tr><td colspan="3">None. Every item has a price.</td></tr>'
   }</tbody></table>
 </div>
+${toolsHtml()}
 <div class="sign"><div>Prepared by</div><div>Checked / approved by</div><div>Purchased by / date</div></div>
 <p class="foot">Prices are supplier prices with the date of each price list; check them with the supplier before buying. The grand total leaves out the ${
     unpriced.length
