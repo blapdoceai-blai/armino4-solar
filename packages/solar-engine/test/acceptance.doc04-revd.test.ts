@@ -268,7 +268,9 @@ describe('Rev D purchasing list (engine quantities, Prime Tech 2026-11-28 + IAN 
   });
   it('the inverter and the protection, AC and earthing lines are unpriced (TODO, not guessed)', () => {
     expect(bom.unpricedLines.map((l) => l.itemId)).toContain('deye-sun-12k-sg01lp1-am3');
-    expect(bom.unpricedLines).toHaveLength(14);
+    // 14 protection/AC/earthing lines + the full balance of system (PV disconnect box, conduit, AC panel,
+    // bypass, SPDs, backup panel, earthing hardware, battery and inverter accessories; Billy 2026-12-20)
+    expect(bom.unpricedLines).toHaveLength(50);
   });
   it.todo('Deye SUN-12K-SG01LP1-EU-AM3-P price [TO SOURCE: supplier quote]');
   it.todo('protection, AC cable and earthing prices [TO SOURCE: supplier list]');

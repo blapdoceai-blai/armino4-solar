@@ -1089,6 +1089,17 @@ var BOM_ITEMS = {
   dc6Black: "leader-dc6-black-100m",
   mc4: "mc4-6mm-pair"
 };
+var BOX_TO_INVERTER_M = 3;
+var BYPASS_A = [63, 80, 100, 125, 160, 200, 250];
+var INSTALL_TOOLS = [
+  { item: "MC4 crimp tool + spanners", spec: "For 2.5\u20136 mm\xB2 MC4 contacts" },
+  { item: "Hydraulic lug crimper", spec: "Hexagonal dies 16\u2013120 mm\xB2", note: "For battery and AC lugs" },
+  { item: "Cable cutter", spec: "Ratchet type, up to 120 mm\xB2" },
+  { item: "DC clamp meter / multimeter", spec: "CAT III 1,000 V DC", note: "Check string Voc and polarity before connecting" },
+  { item: "Insulation tester (megger)", spec: "500 V / 1,000 V", note: "Insulation test of PV strings" },
+  { item: "Earth resistance tester", spec: "3-pole", note: "Confirm < 5 \u03A9" },
+  { item: "Torque screwdriver / wrench", spec: "Per terminal specs", note: "Loose battery lugs are a fire risk" }
+];
 var STANDARD_FUSES_A = [10, 12, 15, 16, 20, 25, 30, 32];
 function stringFuseA(panel) {
   const min = 1.56 * panel.iscA;
@@ -1199,17 +1210,40 @@ function buildBom(i) {
   add(priceLine(BOM_ITEMS.clip, m.earthingClips, "mounting", p2));
   const nStrings = i.strings.length;
   const runM = i.pvRunPerStringM ?? 25;
-  const rolls = Math.ceil(nStrings * runM / 100);
+  const rolls = Math.ceil(nStrings * (runM + BOX_TO_INVERTER_M) / 100);
   add(priceLine(BOM_ITEMS.dc6Red, rolls, "dc", p2));
   add(priceLine(BOM_ITEMS.dc6Black, rolls, "dc", p2));
   add(priceLine(BOM_ITEMS.mc4, 4 * nStrings, "dc", p2));
+  const routes = Math.max(1, Math.ceil(nStrings / 2));
+  if (nStrings > 0) {
+    add(elsewhere("roof-conduit", `Conduit 25 mm (1"), UV-rated PVC or IMC, 3 m lengths (\u2248 ${runM} m roof-to-box run per route; adjust to the actual route)`, routes * (Math.ceil(runM / 3) + 1), "dc"));
+    add(elsewhere("conduit-fittings-25", "Conduit fittings 25 mm: couplings, elbows, LB, connectors, straps (lot)", 1, "dc"));
+    add(elsewhere("flex-conduit-25", "Liquid-tight flexible conduit 25 mm with connectors, in metres (at the array transition)", 3 * routes, "dc"));
+    add(elsewhere("roof-junction-box", "Roof junction box IP65, \u2248 150 \xD7 150 mm with glands (where PV cables enter the conduit)", routes, "dc"));
+    add(elsewhere("cable-ties", "Cable ties, UV-resistant black nylon 300 mm, pc", 100 * nStrings, "dc"));
+    add(elsewhere("pv-cable-clips", "Stainless steel PV cable clips for the rail edge, pc", Math.ceil(3.5 * i.totalPanels / 10) * 10, "dc"));
+  }
   const mppts = new Set(i.strings.map((s) => s.mppt)).size;
   const maxVoc = Math.max(0, ...i.strings.map((s) => stringVocCold(s.series, i.panel, i.assumptions)));
   const fuse = stringFuseA(i.panel);
-  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection", fuse ? [`pv-string-fuse-${fuse}`] : []));
+  if (nStrings > 0) {
+    add(elsewhere("pv-combiner-box", `PV disconnect box: IP65 polycarbonate enclosure, ${nStrings}-in / ${nStrings}-out, \u2248 12-way DIN`, 1, "protection"));
+    add(elsewhere("din-rail", "DIN rail 35 mm, galvanized", 1, "protection"));
+  }
+  add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder (+ and \u2212 of each string)` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection", fuse ? [`pv-string-fuse-${fuse}`] : []));
+  if (fuse) add(elsewhere("pv-string-fuse-spare", `Spare gPV fuse ${fuse} A, 1000 V DC (one set of spares)`, 2 * nStrings, "protection", [`pv-string-fuse-${fuse}`]));
   add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
+  if (nStrings > 0) {
+    add(elsewhere("cable-gland-m20", "Cable glands M20 / PG13.5, IP68, for 6 mm\xB2 PV cable (2 in + 2 out per string)", 4 * nStrings, "protection"));
+    add(elsewhere("earth-terminal-bar", "Earth terminal bar, brass 6-way, insulated mount (in the PV disconnect box)", 1, "protection"));
+    add(elsewhere("ferrules-6", "Insulated ferrules / pin lugs for 6 mm\xB2, pack", 1, "protection"));
+    add(elsewhere("pv-labels", `Labels "PV DC \u2014 DANGER, ${Math.ceil(maxVoc / 50) * 50} V", string ID tags (PEC labeling), set`, 1, "protection"));
+  }
+  add(elsewhere("inverter-wall-backing", "Inverter wall backing: fiber-cement board or steel plate, non-combustible", 1, "inverter"));
+  add(elsewhere("anchor-bolts-m10", "Anchor bolts M8 or M10 expansion, pc (inverter \u2248 30\u201335 kg)", 6, "inverter"));
+  add(elsewhere("ct-extension-cable", "CT extension cable CAT6 outdoor, shielded, in metres (only if the CT is far from the inverter)", 15, "inverter"));
   if (i.battery && i.batteryCount > 0) {
     const b2 = batteryProtection(i.inverter, i.battery, i.batteryCount);
     const amps = `${Math.round(b2.currentA)} A \xD7 1.25 = ${Math.round(b2.needA)} A`;
@@ -1217,23 +1251,46 @@ function buildBom(i) {
     add(elsewhere("battery-mccb", `DC MCCB 2-pole ${b2.mccbA} A at inverter (${amps})`, 1, "protection", [`battery-mccb-${b2.mccbA}`, ...b2.mccbA === 250 ? ["battery-mccb"] : []]));
     add(elsewhere("battery-fuse", `Class T / NH fuse ${b2.fuseA} A with holder, per battery (\u2265 1.25 \xD7 battery max current)`, i.batteryCount, "protection"));
     if (i.batteryCount > 1) add(elsewhere("battery-busbar", `Busbar \u2265 ${Math.max(400, b2.mccbA)} A for parallel battery packs`, 1, "protection"));
+    add(elsewhere("battery-rack", "Battery rack / stand or wall bracket, elevated off the floor (skip if included with the battery)", i.batteryCount, "battery"));
+    add(elsewhere("battery-lugs", `Copper tube lugs ${b2.mm2} mm\xB2, M8 and M10 hole (match the terminals), pc incl. spares`, Math.ceil((4 * i.batteryCount + 8) * 1.25), "battery", [`battery-lug-${b2.mm2}`]));
+    add(elsewhere("heat-shrink-battery", `Heat-shrink tubing red and black for ${b2.mm2} mm\xB2 lugs, set`, 1, "battery"));
+    add(elsewhere("battery-comms-cable", "Battery comms cable CAT6 / manufacturer BMS cable (battery to inverter + links between batteries; often included)", i.batteryCount, "battery"));
   }
   const ac = acProtection(i.inverter);
   const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : "";
   add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, "ac"));
   add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C), in metres`, 20, "ac"));
+  const bypassA = nextUp(BYPASS_A, Math.max(ac.breakerA, ac.passThroughA ?? 0));
+  add(elsewhere("solar-ac-panel", "Solar AC panel: metal panelboard 12\u201318 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)", 1, "ac"));
+  add(elsewhere("bypass-switch", `Manual bypass switch, 2-pole changeover (I-0-II) ${bypassA} A (backup loads from the inverter OR straight from the grid during maintenance)`, 1, "ac"));
+  add(elsewhere("ac-spd", "AC SPD Type 2, 2-pole (L+N), 275 V, Imax 40 kA (1 at the solar AC panel, 1 at the backup panel)", 2, "ac"));
+  add(elsewhere("backup-panel", "Backup (essential) loads panel, panelboard 8\u201312 way (or reuse an existing subpanel)", 1, "ac"));
+  add(elsewhere("rccb", `RCCB 2-pole ${Math.max(63, ac.breakerA)} A, 30 mA, type A (backup panel main protection)`, 1, "ac"));
+  add(elsewhere("branch-mcb", "Branch MCB 20\u201330 A for each backup circuit (lights, outlets, ref, pump, aircon)", 6, "ac", ["ac-mcb-20"]));
+  add(elsewhere("ac-conduit-32", 'Conduit 32 mm (1-1/4") PVC or IMC with fittings, 3 m lengths (AC runs; adjust to the layout)', 6, "ac"));
+  add(elsewhere("compression-lugs-ac", `Compression lugs for ${ac.mm2} mm\xB2 wire (lot)`, 1, "ac"));
+  add(elsewhere("panel-labels", 'Panel labels "Dual power source" + breaker schedule (PEC), set', 1, "ac"));
   const egcAc = Math.max(8, egcMm2(ac.breakerA));
   add(
-    egcAc === 8 ? elsewhere("thhn-8-green", `THHN 8.0 mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, "earthing") : elsewhere(`thhn-${egcAc}-green`, `THHN ${egcAc} mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 20, "earthing", [`thhn-${egcAc}-green`, `thhn-${egcAc}`])
+    egcAc === 8 ? elsewhere("thhn-8-green", `THHN 8.0 mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 30, "earthing") : elsewhere(`thhn-${egcAc}-green`, `THHN ${egcAc} mm\xB2 green (equipment ground: inverter, DC boxes, essential-loads panel; EGC for a ${ac.breakerA} A breaker), in metres`, 30, "earthing", [`thhn-${egcAc}-green`, `thhn-${egcAc}`])
   );
   if (i.battery && i.batteryCount > 0) {
     const bp = batteryProtection(i.inverter, i.battery, i.batteryCount);
     const egcBat = egcMm2(bp.mccbA);
     add(elsewhere("battery-egc", `THHN ${egcBat} mm\xB2 green (equipment ground: battery rack, cases and DC breaker to the main earth bar; EGC for the ${bp.mccbA} A battery MCCB), in metres`, 10, "earthing", [`thhn-${egcBat}-green`, `thhn-${egcBat}`]));
   }
-  add(elsewhere("ground-rod", "Grounding rod 16 mm \xD7 2.4 m", 3, "earthing"));
-  add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods \u2265 2.4 m apart), in metres", 10, "earthing"));
+  if (i.rows.length > 0) {
+    add(elsewhere("array-bond-wire", "THHN 8.0 mm\xB2 green array bonding wire (rail to rail and to the earthing system), in metres", 10 + 5 * i.rows.length, "earthing", ["thhn-8-green", "thhn-8"]));
+  }
+  add(elsewhere("ground-rod", 'Grounding rod copper-bonded 16 mm (5/8") \xD7 2.4 m, \u2265 2.4 m apart, bonded together', 3, "earthing"));
+  add(elsewhere("rod-clamp", "Bronze acorn clamp for 16 mm rod", 3, "earthing"));
+  add(elsewhere("bare-cu-22", "Bare copper 22 mm\xB2 (rods to main earth bar and between rods), in metres", 15, "earthing"));
+  add(elsewhere("main-earth-bar", "Main earth bar, copper 10-way, insulated mounts (main equipotential point)", 1, "earthing"));
+  add(elsewhere("ground-pit", "Ground inspection pit, concrete or PVC with cover (testing access)", 1, "earthing"));
+  add(elsewhere("ground-enhancement", "Ground enhancement compound, bentonite or GEM 11 kg bag (if the soil is dry or rocky; target < 5 \u03A9)", 2, "earthing"));
+  if (m.lFeet > 0) add(elsewhere("roof-sealant", "Roof sealant, neutral-cure silicone 300 ml tube (for roof penetrations)", Math.ceil(m.lFeet / 8), "mounting"));
+  add(elsewhere("consumables", "Consumables: wire markers, electrical tape, heat-shrink (lot)", 1, "other"));
   return totalBom(lines);
 }
 
@@ -6681,6 +6738,7 @@ export {
   GENERATION_SHARE_ESTIMATE,
   IDEAL_ROOF,
   INSTALLATION_LABEL,
+  INSTALL_TOOLS,
   ISLAND_GROUPS,
   LOAD_PROFILES,
   LOAD_PROFILE_NAMES,
