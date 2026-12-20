@@ -1,4 +1,5 @@
-import { INSTALL_TOOLS, type BomLine, type BomSection } from '@armino4/solar-engine';
+import { INSTALL_TOOLS, type BomLine, type BomSection, type DesignOption } from '@armino4/solar-engine';
+import { printSections, sectionIntro, systemLine, systemShort, wireSummary, type PrintRow } from './bom-print';
 import { printHtml } from './print';
 
 /**
@@ -44,56 +45,110 @@ export interface MaterialsListInput {
   logoUrl?: string;
   /** yyyy-mm-dd */
   date: string;
+  /** The option's design: system size line, section intros and the wire size summary. */
+  design?: DesignOption;
 }
 
-export function materialsListHtml({ lines, clientName, option, companyName, logoUrl, date }: MaterialsListInput): string {
-  const kept = lines.filter((l) => l.qty > 0);
-  let n = 0;
-  const sections = SECTION_NAMES.map((sec) => {
-    const rows = kept.filter((l) => l.section === sec.id);
-    if (!rows.length) return '';
-    return `<tbody><tr class="sec"><th colspan="6">${esc(sec.name)}</th></tr>${rows
-      .map(
-        (l) =>
-          `<tr><td class="n">${++n}</td><td>${esc(withoutPrice(l.description))}</td><td class="q">${qtyText(l.qty)}</td><td>${esc(
-            l.supplier ?? 'Buy elsewhere',
-          )}</td><td class="box"></td><td></td></tr>`,
-      )
-      .join('')}</tbody>`;
-  }).join('');
-  const title = `Materials list · ${clientName || 'Untitled project'} · ${option}`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-@page { size: A4 portrait; margin: 14mm 12mm 16mm;
-  @bottom-left { content: "${esc(title).replace(/"/g, '')}"; font: 8pt Arial, sans-serif; color: #555; }
-  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Arial, sans-serif; color: #555; } }
-html, body { background: #fff; color: #000; margin: 0; font: 9.5pt Arial, Helvetica, sans-serif; }
-h1 { font-size: 15pt; margin: 0 0 2mm; }
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const monthYear = (date: string) => {
+  const m = /^(\d{4})-(\d{2})/.exec(date);
+  return m ? `${MONTHS[Number(m[2]) - 1]} ${m[1]}` : date;
+};
+
+/** Shared print style of both lists (Billy's BOM printout, 2026-12-20). */
+const LIST_CSS = `html, body { background: #fff; color: #000; margin: 0; font: 9pt Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+h1 { font-size: 16pt; margin: 0 0 1mm; color: #24344d; }
+h2 { font-size: 12pt; margin: 6mm 0 1mm; color: #24344d; break-after: avoid; }
+.sub { font-size: 10.5pt; margin: 0 0 2mm; }
+.intro { margin: 0 0 2mm; color: #222; break-after: avoid; }
+.before { margin: 0 0 3mm; }
 ${HEAD_CSS}
-.meta { display: grid; grid-template-columns: repeat(4, auto); gap: 1mm 6mm; justify-content: start; margin-bottom: 4mm; }
+.meta { display: grid; grid-template-columns: repeat(4, auto); gap: 1mm 6mm; justify-content: start; margin-bottom: 3mm; }
 .meta span { color: #555; }
-table { width: 100%; border-collapse: collapse; }
+table { width: 100%; border-collapse: collapse; margin-bottom: 1mm; }
+table.fx { table-layout: fixed; }
+table.fx td { overflow-wrap: anywhere; }
 thead { display: table-header-group; }
-th, td { border: 0.3mm solid #999; padding: 1.4mm 2mm; text-align: left; vertical-align: top; }
-thead th { background: #eee; }
+th, td { border: 0.3mm solid #c9c9c9; padding: 1.3mm 1.8mm; text-align: left; vertical-align: top; }
+thead th { color: #fff; font-weight: bold; }
+tbody tr:nth-child(even) td { background: #f6f6f6; }
 tr { break-inside: avoid; }
-tr.sec th { background: #f6f6f6; font-size: 10pt; border-top: 0.5mm solid #000; }
 td.n { width: 6mm; text-align: right; color: #555; }
-td.q { width: 12mm; text-align: right; font-weight: bold; }
-td.box { width: 14mm; }
-.sign { margin-top: 8mm; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8mm; }
+td.q { width: 10mm; text-align: right; font-weight: bold; }
+td.u { width: 14mm; }
+td.m, th.m { text-align: right; white-space: nowrap; }
+td.box { width: 12mm; }
+td.it { font-weight: bold; }
+.d, .note { color: #555; font-size: 7.5pt; font-style: normal; font-weight: normal; }
+.pee { border: 0.4mm solid #000; padding: 1.5mm 2.5mm; margin: 3mm 0; font-weight: bold; }
+.sign { margin-top: 8mm; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8mm; break-inside: avoid; }
 .sign div { border-top: 0.3mm solid #000; padding-top: 1mm; color: #555; }
-.foot { margin-top: 4mm; color: #555; font-size: 8pt; }
-</style></head><body>
-${headHtml('Materials list', logoUrl)}
+.foot { margin-top: 4mm; color: #555; font-size: 8pt; }`;
+
+const pageRule = (orientation: 'portrait' | 'landscape', footer: string) => `@page { size: A4 ${orientation}; margin: 14mm 12mm 16mm;
+  @bottom-left { content: "${esc(footer).replace(/"/g, '')}"; font: 8pt Arial, sans-serif; color: #555; }
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Arial, sans-serif; color: #555; } }`;
+
+const titleOf = (d?: DesignOption) => (d && d.batteryCount === 0 ? 'Grid-tie solar system' : 'Hybrid solar system');
+
+function topHtml(i: MaterialsListInput, heading: string, kept: number): string {
+  return `${headHtml(`${titleOf(i.design)} — ${heading}`, i.logoUrl)}
+${i.design ? `<p class="sub">${esc(systemLine(i.design))}</p>` : ''}
 <div class="meta">
-<span>Client</span><strong>${esc(clientName || 'Untitled project')}</strong>
-<span>Option</span><strong>${esc(option)}</strong>
-${companyName ? `<span>Contractor</span><strong>${esc(companyName)}</strong>` : ''}
-<span>Date</span><strong>${esc(date)}</strong>
-<span>Items</span><strong>${kept.length}</strong>
+<span>Client</span><strong>${esc(i.clientName || 'Untitled project')}</strong>
+<span>Option</span><strong>${esc(i.option)}</strong>
+${i.companyName ? `<span>Contractor</span><strong>${esc(i.companyName)}</strong>` : ''}
+<span>Date</span><strong>${esc(i.date)}</strong>
+<span>Items</span><strong>${kept}</strong>
 </div>
-<table><thead><tr><th>#</th><th>Item</th><th>Qty</th><th>Supplier</th><th>Bought ✓</th><th>Remarks</th></tr></thead>${sections}</table>
+<p class="before"><strong>Before you buy:</strong> confirm the actual panel datasheet (Voc, Isc, max series fuse), the inverter datasheet (MPPT range, max battery current, approved batteries) and your roof type. Cable lengths are estimates for a typical house layout: measure your actual routes and add 10%. Wire sizes follow PH-market THHN sizes (mm²).</p>`;
+}
+
+const footerOf = (i: MaterialsListInput, heading: string) =>
+  `${titleOf(i.design)} — ${heading}${i.design ? ` · ${systemShort(i.design)}` : ''} · ${i.clientName || 'Untitled project'} · ${i.option} · ${monthYear(i.date)}`;
+
+function wireHtml(d?: DesignOption): string {
+  if (!d) return '';
+  return `<h2>Wire size summary</h2>
+<table><thead><tr style="background:#3e6b4f"><th>Circuit</th><th>Wire</th><th>Basis</th></tr></thead><tbody>${wireSummary(d)
+    .map((w) => `<tr><td>${esc(w.circuit)}</td><td>${esc(w.wire)}</td><td>${esc(w.basis)}</td></tr>`)
+    .join('')}</tbody></table>`;
+}
+
+/** Same column widths in every section table (mm; 0 = takes the rest). */
+const cols = (mm: number[]) => `<colgroup>${mm.map((w) => (w ? `<col style="width:${w}mm">` : '<col>')).join('')}</colgroup>`;
+
+const PEE_NOTE = 'Prepared for review — must be signed and sealed by a licensed PEE before permit submission.';
+
+export function materialsListHtml(i: MaterialsListInput): string {
+  const kept = i.lines.filter((l) => l.qty > 0);
+  const secs = printSections(i.lines);
+  const sections = secs
+    .map(
+      (s) => `<h2>${s.no}. ${esc(s.group.title)}</h2>
+<p class="intro">${esc(sectionIntro(s.group.id, i.design))}</p>
+<table class="fx">${cols([8, 36, 0, 12, 18, 50, 32, 14])}<thead><tr style="background:${s.group.colour}"><th>#</th><th>Item</th><th>Specification / size</th><th>Qty</th><th>Unit</th><th>Notes</th><th>Supplier</th><th>Bought ✓</th></tr></thead><tbody>${s.rows
+        .map(
+          (r: PrintRow, k: number) =>
+            `<tr><td class="n">${k + 1}</td><td class="it">${esc(withoutPrice(r.item))}</td><td>${esc(withoutPrice(r.spec))}</td><td class="q">${qtyText(r.line.qty)}</td><td class="u">${esc(r.unit)}</td><td>${esc(r.note)}</td><td>${esc(
+              r.line.supplier ?? 'Buy elsewhere',
+            )}</td><td class="box"></td></tr>`,
+        )
+        .join('')}</tbody></table>`,
+    )
+    .join('');
+  const heading = 'complete bill of materials';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(`Materials list · ${i.clientName || 'Untitled project'} · ${i.option}`)}</title><style>
+${pageRule('landscape', footerOf(i, 'bill of materials'))}
+${LIST_CSS}
+</style></head><body>
+${topHtml(i, heading, kept.length)}
+${sections}
+<h2>${secs.length + 1}. Tools and test instruments</h2>
+<p class="intro">Buy or borrow these for the installation. Not in the price.</p>
 ${toolsHtml()}
+${wireHtml(i.design)}
+<p class="pee">${esc(PEE_NOTE)}</p>
 <div class="sign"><div>Prepared by</div><div>Purchased by</div><div>Received by / date</div></div>
 <p class="foot">For purchasing only. Prices are not shown; check them with the supplier or the office.</p>
 </body></html>`;
@@ -101,9 +156,8 @@ ${toolsHtml()}
 
 /** Tools and test instruments for the job (buy or borrow): a checklist, not materials, never priced. */
 export function toolsHtml(): string {
-  return `<h2 style="font-size:11pt;margin:6mm 0 2mm">Tools and test instruments (buy or borrow; not in the price)</h2>
-<table><thead><tr><th>#</th><th>Tool</th><th>Specification</th><th>Notes</th><th>Ready ✓</th></tr></thead><tbody>${INSTALL_TOOLS.map(
-    (t, k) => `<tr class="tool"><td class="n">${k + 1}</td><td>${esc(t.item)}</td><td>${esc(t.spec)}</td><td>${esc(t.note ?? '')}</td><td class="box"></td></tr>`,
+  return `<table><thead><tr style="background:#3e6b4f"><th>#</th><th>Tool</th><th>Specification</th><th>Notes</th><th>Ready ✓</th></tr></thead><tbody>${INSTALL_TOOLS.map(
+    (t, k) => `<tr class="tool"><td class="n">${k + 1}</td><td class="it">${esc(t.item)}</td><td>${esc(t.spec)}</td><td>${esc(t.note ?? '')}</td><td class="box"></td></tr>`,
   ).join('')}</tbody></table>`;
 }
 
@@ -116,13 +170,13 @@ const php2 = new Intl.NumberFormat('en-PH', { minimumFractionDigits: 2, maximumF
 const money = (x: number) => `₱${php2.format(x)}`;
 
 /**
- * Materials list WITH prices (Billy 2026-12-02): the internal purchasing copy. Same layout as the
+ * Materials list WITH prices (Billy 2026-12-02): the internal purchasing copy. Same sections as the
  * no-prices list plus unit price, line total, supplier and price date per line, section subtotals,
- * a total per supplier, the priced grand total, and the "buy elsewhere (not priced)" items.
- * Item names keep any price written in them. Not for the client.
+ * totals per purchasing-list section and per supplier, the priced grand total, and the
+ * "buy elsewhere (not priced)" items. Item names keep any price written in them. Not for the client.
  */
-export function pricedMaterialsListHtml({ lines, clientName, option, companyName, logoUrl, date }: MaterialsListInput): string {
-  const kept = lines.filter((l) => l.qty > 0);
+export function pricedMaterialsListHtml(i: MaterialsListInput): string {
+  const kept = i.lines.filter((l) => l.qty > 0);
   const priced = kept.filter((l) => l.unitPricePhp != null);
   const unpriced = kept.filter((l) => l.unitPricePhp == null);
   const amt = (l: BomLine) => (l.unitPricePhp ?? 0) * l.qty;
@@ -135,84 +189,70 @@ export function pricedMaterialsListHtml({ lines, clientName, option, companyName
     e.items += 1;
     bySupplier.set(k, e);
   }
-  let n = 0;
-  const sections = SECTION_NAMES.map((sec) => {
-    const rows = kept.filter((l) => l.section === sec.id);
-    if (!rows.length) return '';
-    const sub = rows.reduce((t, l) => t + amt(l), 0);
-    const open = rows.filter((l) => l.unitPricePhp == null).length;
-    return `<tbody><tr class="sec"><th colspan="8">${esc(sec.name)}</th></tr>${rows
-      .map((l) => {
-        const p = l.unitPricePhp;
-        return `<tr${p == null ? ' class="np"' : ''}><td class="n">${++n}</td><td>${esc(l.description)}${
-          l.note ? `<div class="note">${esc(l.note)}</div>` : ''
-        }</td><td class="q">${qtyText(l.qty)}</td><td class="m">${p == null ? '—' : money(p)}</td><td class="m">${
-          p == null ? 'not priced' : money(amt(l))
-        }</td><td>${esc(p == null ? 'Buy elsewhere' : (l.supplier ?? 'Supplier not named'))}${
-          p != null && l.priceDate ? `<div class="d">${esc(l.priceDate)}</div>` : ''
-        }${l.source === 'manual' ? '<div class="d">edited</div>' : ''}</td><td class="box"></td><td></td></tr>`;
-      })
-      .join('')}<tr class="sub"><td colspan="4">${esc(sec.name)} subtotal${
-      open ? ` <span class="d">(${open} item${open > 1 ? 's' : ''} not priced)</span>` : ''
-    }</td><td class="m">${money(sub)}</td><td colspan="3"></td></tr></tbody>`;
-  }).join('');
+  const bySection = new Map<BomSection, number>();
+  for (const l of priced) bySection.set(l.section, (bySection.get(l.section) ?? 0) + amt(l));
+  const secs = printSections(i.lines);
+  const sections = secs
+    .map((s) => {
+      const sub = s.rows.reduce((t, r) => t + amt(r.line), 0);
+      const open = s.rows.filter((r) => r.line.unitPricePhp == null).length;
+      return `<h2>${s.no}. ${esc(s.group.title)}</h2>
+<p class="intro">${esc(sectionIntro(s.group.id, i.design))}</p>
+<table class="fx">${cols([8, 30, 0, 11, 15, 22, 24, 30, 34, 13])}<thead><tr style="background:${s.group.colour}"><th>#</th><th>Item</th><th>Specification / size</th><th>Qty</th><th>Unit</th><th class="m">Unit price</th><th class="m">Line total</th><th>Supplier · price date</th><th>Notes</th><th>✓</th></tr></thead><tbody>${s.rows
+        .map((r: PrintRow, k: number) => {
+          const l = r.line;
+          const p = l.unitPricePhp;
+          return `<tr${p == null ? ' class="np"' : ''}><td class="n">${k + 1}</td><td class="it">${esc(r.item)}</td><td>${esc(r.spec)}${
+            l.note ? `<div class="note">${esc(l.note)}</div>` : ''
+          }</td><td class="q">${qtyText(l.qty)}</td><td class="u">${esc(r.unit)}</td><td class="m">${p == null ? '—' : money(p)}</td><td class="m">${
+            p == null ? 'not priced' : money(amt(l))
+          }</td><td>${esc(p == null ? 'Buy elsewhere' : (l.supplier ?? 'Supplier not named'))}${
+            p != null && l.priceDate ? `<div class="d">${esc(l.priceDate)}</div>` : ''
+          }${l.source === 'manual' ? '<div class="d">edited</div>' : ''}</td><td>${esc(r.note)}</td><td class="box"></td></tr>`;
+        })
+        .join('')}<tr class="subt"><td colspan="6">${esc(s.group.title)} subtotal${
+        open ? ` <span class="d">(${open} item${open > 1 ? 's' : ''} not priced)</span>` : ''
+      }</td><td class="m">${money(sub)}</td><td colspan="3"></td></tr></tbody></table>`;
+    })
+    .join('');
   const supplierRows = [...bySupplier.entries()]
     .sort((a, b) => b[1].total - a[1].total)
     .map(([k, e]) => `<tr><td>${esc(k)}</td><td class="q">${e.items}</td><td class="m">${money(e.total)}</td></tr>`)
     .join('');
+  const sectionRows = SECTION_NAMES.filter((s) => bySection.has(s.id))
+    .map((s) => `<tr><td>${esc(s.name)}</td><td class="m">${money(bySection.get(s.id)!)}</td></tr>`)
+    .join('');
   const unpricedRows = unpriced
     .map((l) => `<tr><td>${esc(l.description)}</td><td class="q">${qtyText(l.qty)}</td><td>${esc(SECTION_NAMES.find((s) => s.id === l.section)?.name ?? '')}</td></tr>`)
     .join('');
-  const title = `Materials list with prices · ${clientName || 'Untitled project'} · ${option}`;
-  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(title)}</title><style>
-@page { size: A4 portrait; margin: 14mm 12mm 16mm;
-  @bottom-left { content: "${esc(title).replace(/"/g, '')} · INTERNAL"; font: 8pt Arial, sans-serif; color: #555; }
-  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 8pt Arial, sans-serif; color: #555; } }
-html, body { background: #fff; color: #000; margin: 0; font: 9pt Arial, Helvetica, sans-serif; }
-h1 { font-size: 15pt; margin: 0 0 2mm; }
-h2 { font-size: 11pt; margin: 6mm 0 2mm; break-after: avoid; }
-${HEAD_CSS}
-.meta { display: grid; grid-template-columns: repeat(4, auto); gap: 1mm 6mm; justify-content: start; margin-bottom: 3mm; }
-.meta span { color: #555; }
+  const heading = 'bill of materials with prices';
+  return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(`Materials list with prices · ${i.clientName || 'Untitled project'} · ${i.option}`)}</title><style>
+${pageRule('landscape', `${footerOf(i, 'bill of materials with prices')} · INTERNAL`)}
+${LIST_CSS}
 .internal { border: 0.4mm solid #000; padding: 1.5mm 2.5mm; margin-bottom: 3mm; font-weight: bold; }
-table { width: 100%; border-collapse: collapse; }
-thead { display: table-header-group; }
-th, td { border: 0.3mm solid #999; padding: 1.3mm 1.8mm; text-align: left; vertical-align: top; }
-thead th { background: #eee; }
-tr { break-inside: avoid; }
-tr.sec th { background: #f6f6f6; font-size: 10pt; border-top: 0.5mm solid #000; }
-tr.sub td { font-weight: bold; background: #fafafa; }
+tr.subt td { font-weight: bold; background: #ececec !important; }
 tr.np td { color: #444; font-style: italic; }
-td.n { width: 6mm; text-align: right; color: #555; }
-td.q { width: 10mm; text-align: right; font-weight: bold; }
-td.m, th.m { text-align: right; white-space: nowrap; }
-td.box { width: 12mm; }
-.d, .note { color: #555; font-size: 7.5pt; font-style: normal; font-weight: normal; }
-.summary { display: grid; grid-template-columns: 1fr 1fr; gap: 6mm; break-inside: avoid; }
+.summary { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6mm; break-inside: avoid; }
+.summary thead th { background: #24344d; }
 .grand td { font-size: 11pt; font-weight: bold; border-top: 0.6mm solid #000; }
-.sign { margin-top: 8mm; display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8mm; break-inside: avoid; }
-.sign div { border-top: 0.3mm solid #000; padding-top: 1mm; color: #555; }
-.foot { margin-top: 4mm; color: #555; font-size: 8pt; }
 </style></head><body>
-${headHtml('Materials list with prices', logoUrl)}
-<div class="meta">
-<span>Client</span><strong>${esc(clientName || 'Untitled project')}</strong>
-<span>Option</span><strong>${esc(option)}</strong>
-${companyName ? `<span>Contractor</span><strong>${esc(companyName)}</strong>` : ''}
-<span>Date</span><strong>${esc(date)}</strong>
-<span>Items</span><strong>${kept.length} (${priced.length} priced, ${unpriced.length} not priced)</strong>
-<span>Priced total</span><strong>${money(total)}</strong>
-</div>
+${topHtml(i, heading, kept.length)}
+<div class="meta"><span>Priced</span><strong>${priced.length} items, ${money(total)}</strong><span>Not priced</span><strong>${unpriced.length} items</strong></div>
 <div class="internal">INTERNAL PURCHASING COPY. Supplier cost prices, not the client's price. Do not give to the client.</div>
-<table><thead><tr><th>#</th><th>Item</th><th>Qty</th><th class="m">Unit price</th><th class="m">Line total</th><th>Supplier · price date</th><th>Bought ✓</th><th>Remarks</th></tr></thead>${sections}</table>
+${sections}
 <h2>Totals</h2>
 <div class="summary">
 <table><thead><tr><th>Supplier</th><th>Items</th><th class="m">Total</th></tr></thead><tbody>${supplierRows}<tr class="grand"><td>Priced grand total</td><td class="q">${priced.length}</td><td class="m">${money(total)}</td></tr></tbody></table>
+<table><thead><tr><th>Purchasing list section</th><th class="m">Total</th></tr></thead><tbody>${sectionRows}</tbody></table>
 <table><thead><tr><th>Buy elsewhere (not priced)</th><th>Qty</th><th>Section</th></tr></thead><tbody>${
     unpricedRows || '<tr><td colspan="3">None. Every item has a price.</td></tr>'
   }</tbody></table>
 </div>
+<h2>${secs.length + 1}. Tools and test instruments</h2>
+<p class="intro">Buy or borrow these for the installation. Not in the price.</p>
 ${toolsHtml()}
+${wireHtml(i.design)}
+<p class="pee">${esc(PEE_NOTE)}</p>
 <div class="sign"><div>Prepared by</div><div>Checked / approved by</div><div>Purchased by / date</div></div>
 <p class="foot">Prices are supplier prices with the date of each price list; check them with the supplier before buying. The grand total leaves out the ${
     unpriced.length
