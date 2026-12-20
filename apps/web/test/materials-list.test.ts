@@ -58,3 +58,35 @@ describe('materials list with prices (Billy 2026-12-02)', () => {
     expect(html).toContain('INTERNAL');
   });
 });
+
+describe('printed like a professional bill of materials (Billy 2026-12-20)', () => {
+  const p = referenceProject();
+  const v = compute(p).options.find((o) => o.option.label === 'Best')!;
+  const input = { lines: v.bom.lines, design: v.option, clientName: 'Test Client', option: 'Best', date: '2026-12-20' };
+  const plain = materialsListHtml(input);
+  const priced = pricedMaterialsListHtml(input);
+
+  it('numbered sections with intro lines and Item / Specification / Qty / Unit / Notes columns', () => {
+    for (const html of [plain, priced]) {
+      expect(html).toContain('1. PV array (roof)');
+      expect(html).toMatch(/\d\. PV disconnect box/);
+      expect(html).toMatch(/\d\. Earthing system/);
+      expect(html).toMatch(/\d\. Tools and test instruments/);
+      expect(html).toContain('<th>Specification / size</th><th>Qty</th><th>Unit</th>');
+      expect(html).toContain('Mount near the inverter, at eye level, shaded.');
+      expect(html).toContain('Wire size summary');
+      expect(html).toContain('size: A4 landscape');
+      expect(html).toContain('must be signed and sealed by a licensed PEE');
+    }
+  });
+  it('system size in the subtitle and the page footer', () => {
+    const kwp = Math.round((v.option.production.panels * v.option.panel.watts) / 100) / 10;
+    expect(plain).toContain(`${kwp} kWp (${v.option.production.panels} × ${v.option.panel.watts} W)`);
+    expect(plain).toMatch(new RegExp(`bottom-left \\{ content: "Hybrid solar system — bill of materials · ${kwp} kWp`));
+    expect(plain).toContain('Dec 2026');
+  });
+  it('every line still printed once, with its unit', () => {
+    expect((plain.match(/<tr><td class="n">/g) ?? []).length).toBe(v.bom.lines.filter((x) => x.qty > 0).length);
+    expect(plain).toContain('<td class="u">length (3 m)</td>');
+  });
+});

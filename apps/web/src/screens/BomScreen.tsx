@@ -31,7 +31,7 @@ const SECTIONS: { id: BomSection; name: string }[] = [
 ];
 
 export function BomScreen({ v, set, goto, clientName, companyName, logoUrl, oldIds }: Props) {
-  const listInput = () => ({ lines: v.bom.lines, clientName, option: v.option.label, companyName, logoUrl, date: new Date().toISOString().slice(0, 10) });
+  const listInput = () => ({ lines: v.bom.lines, design: v.option, clientName, option: v.option.label, companyName, logoUrl, date: new Date().toISOString().slice(0, 10) });
   const label = v.option.label;
   const editKey = (l: BomLine) => `${label}:${l.itemId}`;
 
