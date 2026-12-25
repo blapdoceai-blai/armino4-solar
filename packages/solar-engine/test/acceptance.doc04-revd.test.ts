@@ -260,7 +260,7 @@ describe('Rev D purchasing list (engine quantities, Prime Tech 2026-11-28 + IAN 
     expect(qty('dyness-powerbrick-max')).toBe(2);
     expect([qty('goomax-rail-2400'), qty('goomax-splice'), qty('goomax-lfoot-tek75'), qty('goomax-mid-30'), qty('goomax-end-30'), qty('goomax-ground-lug'), qty('goomax-earth-clip')]).toEqual([34, 24, 64, 40, 26, 12, 40]);
     expect([qty('leader-dc6-red-100m'), qty('leader-dc6-black-100m'), qty('mc4-6mm-pair')]).toEqual([1, 1, 12]);
-    expect(qty('ac-mcb-80')).toBe(2);
+    expect(qty('ac-mcb-80')).toBe(3); // solar feed, bypass feed, load-out (Billy 2026-12-25, as on E-5)
   });
   it('priced lines total ₱425,610: panels ₱156,000, batteries ₱222,000, mounting ₱33,390, DC ₱14,220', () => {
     expect(bom.sectionTotals).toEqual({ panels: 156_000, battery: 222_000, mounting: 33_390, dc: 14_220 });

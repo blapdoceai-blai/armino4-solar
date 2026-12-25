@@ -836,7 +836,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {p && c && view === 'schematic' && quotesSpent && lockCard('screen')}
         {p && c && view === 'schematic' && !quotesSpent &&
           (v ? (
-            <SchematicScreen p={p} c={c} v={v} goto={setTab} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} />
+            <SchematicScreen p={p} c={c} v={v} set={set} canEdit={canEdit} goto={setTab} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} />
           ) : (
             <Empty error={c.error} />
           ))}

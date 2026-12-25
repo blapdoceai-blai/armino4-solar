@@ -1188,6 +1188,11 @@ function acProtection(inv) {
   return { currentA, needA, breakerA: nextUp(AC_BREAKERS_A, needA), mm2: wire2[0], wireA: wire2[1], passThroughA: c.acPassThroughA };
 }
 var bypassSwitchA = (ac) => nextUp(BYPASS_A, Math.max(ac.breakerA, ac.passThroughA ?? 0));
+var ATS_A = [63, 100, 125, 160, 200, 250];
+function transferSwitch(ac, a) {
+  const ats = a.transferSwitch === "ats";
+  return { ats, ratingA: ats ? nextUp(ATS_A, Math.max(ac.breakerA, ac.passThroughA ?? 0)) : bypassSwitchA(ac) };
+}
 var rccbRatingA = (ac) => Math.max(63, ac.breakerA);
 function buildBom(i) {
   const p2 = i.prices;
@@ -1234,7 +1239,7 @@ function buildBom(i) {
   }
   add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder (+ and \u2212 of each string)` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection", fuse ? [`pv-string-fuse-${fuse}`] : []));
   if (fuse) add(elsewhere("pv-string-fuse-spare", `Spare gPV fuse ${fuse} A, 1000 V DC (one set of spares)`, 2 * nStrings, "protection", [`pv-string-fuse-${fuse}`]));
-  add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
+  add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole (1 per string)", nStrings, "protection"));
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
   if (nStrings > 0) {
@@ -1261,11 +1266,14 @@ function buildBom(i) {
   const ac = acProtection(i.inverter);
   const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : "";
-  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, "ac"));
+  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole: solar feed, bypass feed and load-out (${acAmps}, essential-loads panel${pass})`, 3, "ac"));
   add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C), in metres`, 20, "ac"));
-  const bypassA = bypassSwitchA(ac);
+  const ts = transferSwitch(ac, i.assumptions);
   add(elsewhere("solar-ac-panel", "Solar AC panel: metal panelboard 12\u201318 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)", 1, "ac"));
-  add(elsewhere("bypass-switch", `Manual bypass switch, 2-pole changeover (I-0-II) ${bypassA} A (backup loads from the inverter OR straight from the grid during maintenance)`, 1, "ac"));
+  if (ts.ats) {
+    const p4 = i.inverter.phase === "three";
+    add(elsewhere(p4 ? `ats-4p-${ts.ratingA}` : `ats-2p-${ts.ratingA}`, `Automatic transfer switch (ATS) ${p4 ? "4-pole" : "2-pole"} ${ts.ratingA} A, ${p4 ? "400" : "230"} V 60 Hz, break-before-make, with manual handle (normal = inverter backup, reserve = grid)`, 1, "ac"));
+  } else add(elsewhere("bypass-switch", `Manual bypass switch, 2-pole changeover (I-0-II) ${ts.ratingA} A (backup loads from the inverter OR straight from the grid during maintenance)`, 1, "ac"));
   add(elsewhere("ac-spd", "AC SPD Type 2, 2-pole (L+N), 275 V, Imax 40 kA (1 at the solar AC panel, 1 at the backup panel)", 2, "ac"));
   add(elsewhere("backup-panel", "Backup (essential) loads panel, panelboard 8\u201312 way (or reuse an existing subpanel)", 1, "ac"));
   add(elsewhere("rccb", `RCCB 2-pole ${rccbRatingA(ac)} A, 30 mA, type A (backup panel main protection)`, 1, "ac"));
@@ -2684,7 +2692,8 @@ function sheetAc(c) {
   const cond = c.three ? `${mm2(ac.mm2)} 3L+N + ${mm2(egc)} G` : `${mm2(ac.mm2)} L+N + ${mm2(egc)} G`;
   const backupA = backupLoadKwOf(o.assumptions) * 1e3 / (c.three ? Math.sqrt(3) * 400 : 230);
   const rccbA = rccbRatingA(ac);
-  const s = frame(c, 4, `${c.du} \u2192 main panel \u2192 inverter GRID port \xB7 inverter BACK-UP port \u2192 changeover \u2192 essential-loads panel \xB7 every run = ${c.three ? "3L + N + PE" : "L + N + PE"}`);
+  const ts = transferSwitch(ac, o.assumptions);
+  const s = frame(c, 4, `${c.du} \u2192 main panel \u2192 inverter GRID port \xB7 inverter BACK-UP port \u2192 ${ts.ats ? "ATS" : "changeover"} \u2192 essential-loads panel \xB7 every run = ${c.three ? "3L + N + PE" : "L + N + PE"}`);
   const W2 = { stroke: COLORS.ac, width: 0.55 };
   s.box(AREA.x, AREA.y + 12, 26, 13, [c.du, "service drop", c.three ? "400/230 V 3-ph" : "230 V 1-ph"], { fill: "#eee" }, 1.9);
   s.line(AREA.x + 13, AREA.y + 25, AREA.x + 13, AREA.y + 40, W2);
@@ -2699,7 +2708,7 @@ function sheetAc(c) {
   s.box(mp.x + 4, mp.y + 16, 15, 7, ["Main " + poles, "existing, size TBC"], {}, 1.6);
   const ways = [
     [`Solar feed ${poles} ${ac.breakerA} A`, "\u2192 inverter GRID"],
-    [`Bypass feed ${poles} ${ac.breakerA} A`, "\u2192 changeover II"],
+    [`Bypass feed ${poles} ${ac.breakerA} A`, ts.ats ? "\u2192 ATS reserve" : "\u2192 changeover II"],
     ["Non-backup loads", "everything not on the brownout list"]
   ];
   ways.forEach((w, k) => s.box(mp.x + 24, mp.y + 4 + k * 14, 20, 9, w, {}, 1.6));
@@ -2718,7 +2727,7 @@ function sheetAc(c) {
   s.box(iv.x + iv.w + 3, iv.y + 38, 14, 7, [`Load out`, `${poles} ${ac.breakerA} A`], {}, 1.6);
   s.line(iv.x + iv.w, iv.y + 41.5, iv.x + iv.w + 3, iv.y + 41.5, W2);
   s.line(iv.x + iv.w + 17, iv.y + 41.5, co.x, iv.y + 41.5, W2);
-  s.box(co.x, co.y, co.w, co.h, ["Changeover", `${poles} ${bypassSwitchA(ac)} A I-0-II`, "break-before-make", "I = inverter \xB7 II = grid"], {}, 1.6);
+  s.box(co.x, co.y, co.w, co.h, ts.ats ? ["ATS (automatic)", `${poles} ${ts.ratingA} A`, "normal = inverter", "reserve = grid"] : ["Changeover", `${poles} ${ts.ratingA} A I-0-II`, "break-before-make", "I = inverter \xB7 II = grid"], {}, 1.6);
   const bypassY = mp.y + 4 + 14 + 4.5;
   s.path([[mp.x + 44, bypassY], [mp.x + 48, bypassY], [mp.x + 48, mp.y + mp.h + 6], [co.x + co.w / 2, mp.y + mp.h + 6], [co.x + co.w / 2, co.y + co.h]], W2);
   s.text(mp.x + 50, mp.y + mp.h + 5, `${cond} (grid direct, maintenance bypass)`, { size: 1.7, fill: COLORS.ac });
@@ -2746,7 +2755,7 @@ function sheetAc(c) {
     `Inverter max AC current ${n1(ac.currentA)} A (larger of output and grid input) \xD7 1.25 = ${n1(ac.needA)} A \u2192 ${poles} MCB ${ac.breakerA} A, curve C, 10 kA.`,
     `THHN ${mm2(ac.mm2)} = ${ac.wireA} A at 75 \xB0C \u2265 ${n1(ac.needA)} A \u2713.`,
     `EGC ${mm2(egc)} for a ${ac.breakerA} A OCPD (PEC Table 2.50.6.13).`,
-    `Changeover is break-before-make, so the inverter output can never be paralleled with ${c.du}.`
+    `${ts.ats ? "The ATS" : "Changeover"} is break-before-make, so the inverter output can never be paralleled with ${c.du}.`
   ]);
   y = notes(s, y, "Hold points", [
     "Backup neutral earthing: in outage mode the inverter opens grid L and N. Confirm it bonds N\u2013PE inside; if not, fit the external N\u2013PE relay so the 30 mA RCCB can trip.",
@@ -2837,8 +2846,8 @@ function sheetLoads(c) {
   const sched = [
     ["Ckt", "Description", "Load", "Volts", "Amps (design)", "Protection", "Conductor", "EGC"],
     ["1", `Solar feed: main panel \u2192 inverter GRID port`, `${n0(o.inverter.acKw * 1e3)} VA`, `${vAc}`, `${n1(ac.currentA)} \xD7 1.25 = ${n1(ac.needA)}`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
-    ["2", "Inverter BACK-UP port \u2192 changeover \u2192 essential-loads panel", `${n0(backupLoadKwOf(o.assumptions) * 1e3)} VA (essential)`, `${vAc}`, `${n1(backupA)} (max ${n1(ac.currentA)})`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
-    ["3", "Bypass feed: main panel \u2192 changeover II", "as ckt 2", `${vAc}`, `${n1(ac.currentA)}`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)]
+    ["2", `Inverter BACK-UP port \u2192 ${o.assumptions.transferSwitch === "ats" ? "ATS" : "changeover"} \u2192 essential-loads panel`, `${n0(backupLoadKwOf(o.assumptions) * 1e3)} VA (essential)`, `${vAc}`, `${n1(backupA)} (max ${n1(ac.currentA)})`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)],
+    ["3", `Bypass feed: main panel \u2192 ${o.assumptions.transferSwitch === "ats" ? "ATS reserve" : "changeover II"}`, "as ckt 2", `${vAc}`, `${n1(ac.currentA)}`, `MCB ${poles} ${ac.breakerA} A`, `THHN ${mm2(ac.mm2)}`, mm2(egcAc)]
   ];
   if (bp)
     sched.push(["4", `Battery DC: ${o.batteryCount} \xD7 ${c.i.battery.kwh} kWh \u2192 inverter`, `${n0(bp.currentA * c.i.battery.nominalV)} W`, `${c.i.battery.nominalV} DC`, `${n0(bp.currentA)} \xD7 1.25 = ${n0(bp.needA)}`, `DC MCCB 2P ${bp.mccbA} A`, `flex Cu ${mm2(bp.mm2)}`, mm2(egcMm2(bp.mccbA))]);
@@ -5693,7 +5702,7 @@ function values(i) {
     poles: three ? "4P" : "2P",
     volts: three ? "400/230 V" : "230 V",
     cond: three ? "3L + N" : "L + N",
-    bypassA: bypassSwitchA(ac),
+    ...transferSwitch(ac, o.assumptions),
     rccbA: rccbRatingA(ac),
     backupKw: backupLoadKwOf(o.assumptions),
     du: utilityShort(o.assumptions),
@@ -5758,11 +5767,11 @@ function boxes(i, v) {
       devices: [
         { item: "Load-out breaker, MCB", rating: `${poles} ${ac.breakerA} A, curve C, 10 kA`, qty: "1", wire: acWire, why: acWhy },
         {
-          item: "Changeover switch I-0-II",
-          rating: `${poles} ${v.bypassA} A, break-before-make`,
+          item: v.ats ? "Automatic transfer switch (ATS)" : "Changeover switch I-0-II",
+          rating: v.ats ? `${poles} ${v.ratingA} A, ${v.three ? 400 : 230} V 60 Hz, break-before-make, manual handle` : `${poles} ${v.ratingA} A, break-before-make`,
           qty: "1",
           wire: acWire,
-          why: `I = inverter, II = grid direct. At least the ${ac.breakerA} A breaker${v.bypassA > ac.breakerA && ac.passThroughA ? ` and the ${ac.passThroughA} A pass-through` : ""}`
+          why: `${v.ats ? "Normal = inverter, reserve = grid." : "I = inverter, II = grid direct."} At least the ${ac.breakerA} A breaker${(ac.passThroughA ?? 0) > ac.breakerA ? ` and the ${ac.passThroughA} A pass-through` : ""}`
         },
         { item: "AC surge protector (SPD)", rating: spdAc, qty: "1", wire: "Earth lead under 0.5 m", why: "On the inverter grid line" }
       ]
@@ -5773,7 +5782,7 @@ function boxes(i, v) {
       devices: [
         { item: "Main breaker", rating: `Existing, must be \u2265 ${ac.breakerA} A`, qty: "confirm on site", why: "It carries the house load plus the solar feed" },
         { item: "Solar feed breaker, MCB", rating: `${poles} ${ac.breakerA} A, curve C, 10 kA`, qty: "1", wire: acWire, why: acWhy },
-        { item: "Bypass feed breaker, MCB", rating: `${poles} ${ac.breakerA} A, curve C, 10 kA`, qty: "1", wire: acWire, why: "Feeds changeover position II, same circuit size" }
+        { item: "Bypass feed breaker, MCB", rating: `${poles} ${ac.breakerA} A, curve C, 10 kA`, qty: "1", wire: acWire, why: `Feeds ${v.ats ? "the ATS reserve side" : "changeover position II"}, same circuit size` }
       ]
     },
     {
@@ -5963,15 +5972,15 @@ function diagram(i, v, title, subtitle, blocking) {
   s.text(bx + 2, invBottom + 6.4, acText, { size: T, fill: AC, weight: "bold" });
   breaker(s, bx, top + 9);
   label(s, bx + 4.5, top + 11.8, 30, "Load-out MCB", [`${poles} ${ac.breakerA} A, 10 kA`]);
-  s.text(bx + 2, top + 25.6, "I", { size: 3.4, weight: "bold" });
-  s.box(47, top + 28, 42, 14, ["CHANGEOVER I-0-II", `${poles} ${v.bypassA} A`, "I inverter \xB7 II grid"], { stroke: "#111", width: 0.45 }, T);
+  s.text(bx + 2, top + 25.6, v.ats ? "NORMAL" : "I", { size: v.ats ? T : 3.4, weight: "bold" });
+  s.box(47, top + 28, 42, 14, v.ats ? ["ATS (AUTOMATIC)", `${poles} ${v.ratingA} A`, "inverter first, else grid"] : ["CHANGEOVER I-0-II", `${poles} ${v.ratingA} A`, "I inverter \xB7 II grid"], { stroke: "#111", width: 0.45 }, T);
   const px = 35;
   const mH = 45;
   panelBox(s, heads, 6, mainTop, 47, mH, "MAIN PANEL (existing)", "#455a64");
   s.path([[px, mcbY], [px, top + 35], [47, top + 35]], wire(AC));
-  s.text(px + 5, top + 34, "II", { size: 3.4, weight: "bold" });
+  s.text(v.ats ? 45.5 : px + 5, top + 34, v.ats ? "RESERVE" : "II", { size: v.ats ? T : 3.4, weight: "bold", ...v.ats ? { anchor: "end" } : {} });
   s.text(gx + 2, mainTop - 3.6, "to inverter", { size: T, fill: AC });
-  s.text(px - 1.5, top + 33, "bypass", { size: T, fill: AC, anchor: "end" });
+  s.text(px - 1.5, top + (v.ats ? 40 : 33), "bypass", { size: T, fill: AC, anchor: "end" });
   breaker(s, gx, mcbY);
   label(s, gx + 4, mcbY + 2.8, 17, "Solar", [`${poles} ${ac.breakerA} A`]);
   breaker(s, px, mcbY);
@@ -6061,22 +6070,103 @@ function diagram(i, v, title, subtitle, blocking) {
   const H = Math.ceil(end);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="${esc(title)}" font-family="Arial, Helvetica, sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>${s.toString()}${heads.toString()}</svg>`;
 }
+function atsDiagram(v) {
+  const s = new Svg();
+  const heads = new Svg();
+  const { ac, poles } = v;
+  const wires = v.three ? [{ t: "L1", c: "#c62828" }, { t: "L2", c: "#b28704" }, { t: "L3", c: "#1565c0" }, { t: "N", c: "#616161" }] : [{ t: "L", c: "#c62828" }, { t: "N", c: "#616161" }];
+  const step = v.three ? 7 : 12;
+  const x1 = 35;
+  const x2 = 103;
+  const xl = W / 2;
+  const at = (c, k) => c + (k - (wires.length - 1) / 2) * step;
+  const src = (cx, t, sub, color) => {
+    panelBox(s, heads, cx - 32, 11, 64, 13, t, color);
+    s.text(cx, 21.2, sub, { size: T, anchor: "middle" });
+  };
+  s.text(W / 2, 6, `ATS wiring detail \xB7 ${poles} ${v.ratingA} A`, { size: 5, anchor: "middle", weight: "bold", fill: NAVY });
+  src(x1, "INVERTER BACK-UP (LOAD) PORT", "on normal days and in brownouts", AC);
+  src(x2, "MAIN PANEL (GRID)", `${v.du}, used when the inverter is off`, "#455a64");
+  const mcbY = 34;
+  const atsY = 62;
+  for (const [cx, name2] of [[x1, "Load-out MCB"], [x2, "Bypass MCB"]]) {
+    wires.forEach((w, k) => s.line(at(cx, k), 24, at(cx, k), atsY, wire(w.c)));
+    s.rect(at(cx, 0) - 3, mcbY, (wires.length - 1) * step + 6, 11, { fill: "#fff", stroke: "#111", width: 0.45 }, 0.8);
+    s.lines(cx, mcbY + 4.8, v.three ? [name2, `${poles} ${ac.breakerA} A`] : [`${ac.breakerA} A`, poles], { size: v.three ? 2.7 : T, anchor: "middle", weight: "bold" }, LEAD);
+    if (!v.three) s.text(at(cx, 1) + 5, mcbY + 6.6, name2, { size: T });
+    s.text(at(cx, wires.length - 1) + 2, 53, `${mm2(ac.mm2)} THHN`, { size: T, fill: AC, weight: "bold" });
+  }
+  const atsH = 44;
+  s.rect(3, atsY, W - 6, atsH, { fill: "#f8fafc", stroke: NAVY, width: 0.7 }, 1.5);
+  const term = (x, y2, t, c, below) => {
+    s.circle(x, y2, 1.5, { fill: "#fff", stroke: c, width: 0.7 });
+    s.text(x, below ? y2 + 5.4 : y2 - 2.8, t, { size: T, anchor: "middle", weight: "bold", fill: c });
+  };
+  const inY = atsY + 4;
+  const outY = atsY + atsH - 4;
+  wires.forEach((w, k) => {
+    for (const cx of [x1, x2]) {
+      s.line(at(cx, k), atsY, at(cx, k), inY, wire(w.c));
+      term(at(cx, k), inY, w.t, w.c, true);
+    }
+    s.line(at(xl, k), outY, at(xl, k), outY + 12, wire(w.c));
+    term(at(xl, k), outY, w.t, w.c, false);
+  });
+  s.text(x1, inY + 11, "NORMAL (source 1)", { size: 3.2, anchor: "middle", weight: "bold", fill: AC });
+  s.text(x2, inY + 11, "RESERVE (source 2)", { size: 3.2, anchor: "middle", weight: "bold", fill: "#455a64" });
+  const cy = inY + 15;
+  s.circle(xl - 12, cy, 0.9, { fill: "#111" });
+  s.circle(xl + 12, cy, 0.9, { stroke: "#111", width: 0.5 });
+  s.circle(xl, cy + 8, 0.9, { fill: "#111" });
+  s.line(xl, cy + 8, xl - 12, cy, { width: 0.9 });
+  s.line(xl, cy + 8, xl + 12, cy, { width: 0.5, dash: "1.3 1" });
+  s.text(5.5, cy + 10, "all poles move together,", { size: T, fill: "#333" });
+  s.text(5.5, cy + 14, "never both sources at once", { size: T, fill: "#333" });
+  s.text(W - 5.5, cy + 10, "AUTO / MANUAL selector", { size: T, fill: "#333", anchor: "end" });
+  s.text(W - 5.5, cy + 14, "handle for hand operation", { size: T, fill: "#333", anchor: "end" });
+  s.text(at(xl, wires.length - 1) + 5, outY + 1, "LOAD", { size: 3.2, weight: "bold", fill: NAVY });
+  const ly = atsY + atsH + 8;
+  s.text(at(xl, wires.length - 1) + 3, ly - 2.4, `${mm2(ac.mm2)} THHN`, { size: T, fill: AC, weight: "bold" });
+  panelBox(s, heads, xl - 34, ly, 68, 15, "ESSENTIAL-LOADS PANEL", AC);
+  s.text(xl, ly + 11, `RCCB ${poles} ${v.rccbA} A, 30 mA, type A`, { size: T, anchor: "middle", weight: "bold" });
+  s.path([[x1 - 32, 20], [1.2, 20], [1.2, ly + 11], [xl - 34, ly + 11]], { stroke: COLORS.earth, width: 0.8 });
+  s.earth(x2 + 26, 24, COLORS.earth);
+  s.text(3, ly + 9, `green ${mm2(v.egcAc)}`, { size: T, fill: COLORS.earth, weight: "bold" });
+  const y = s.lines(W / 2, ly + 21, [
+    "Green (earth) wire is never switched. It bypasses the ATS.",
+    ...v.three ? [] : ["If the service is two hot lines, read N as L2 and ask the PEE about earthing."],
+    "Terminal names and positions differ by brand: follow the ATS manual."
+  ], { size: T, anchor: "middle" }, LEAD);
+  const end = s.lines(W / 2, y + 1.5, wrap(PEE_DISCLAIMER, W - 8, T), { size: T, anchor: "middle", weight: "bold", fill: COLORS.disclaimer }, LEAD);
+  const H = Math.ceil(end);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" role="img" aria-label="ATS wiring detail" font-family="Arial, Helvetica, sans-serif"><rect width="${W}" height="${H}" fill="#fff"/>${s.toString()}${heads.toString()}</svg>`;
+}
+var atsNotes = (v) => [
+  "Normal day and brownout: the loads stay on the inverter. The inverter does the brownout backup itself, so the ATS does not move.",
+  `Inverter off or faulty: the ATS moves the loads to ${v.du} when the grid is there, then goes back when the inverter output returns.`,
+  "Expect a short blink when it transfers. Check the transfer time on the ATS datasheet for computers and CCTV.",
+  "Buy one marked for 60 Hz and for this current, with electrical and mechanical interlock.",
+  "It has no overload protection of its own: keep the load-out and bypass breakers on both inputs.",
+  "For service, set it to MANUAL and lock both breakers off. The ATS is not a safety isolator."
+];
 function schematic(i) {
   const v = values(i);
   const blocking = v.o.checks.filter((c) => c.status === "fail" && !i.overrides?.[c.code]).map((c) => c.code);
   const title = `Schematic diagram \xB7 ${v.inv.acKw} kW ${v.three ? "three-phase" : "single-phase"}`;
   const subtitle = `${i.option.label} option \xB7 ${v.o.production.panels} \xD7 ${panelLabel(i.panel)} = ${n1(v.o.production.kWp)} kWp` + (v.bat ? ` \xB7 ${n1(v.o.batteryCount * v.bat.kwh)} kWh battery` : " \xB7 no battery");
-  return { title, subtitle, svg: diagram(i, v, title, subtitle, blocking), boxes: boxes(i, v), holdPoints: holdPoints(i, v), blocking };
+  return { title, subtitle, svg: diagram(i, v, title, subtitle, blocking), ...v.ats ? { atsSvg: atsDiagram(v) } : {}, atsNotes: v.ats ? atsNotes(v) : [], boxes: boxes(i, v), holdPoints: holdPoints(i, v), blocking };
 }
 function schematicHtml(i) {
   const d = schematic(i);
   const p2 = i.project;
   const client = p2.clientName || "Untitled project";
   const logo = p2.logoUrl && /^(https:|data:image\/(png|jpeg);)/.test(p2.logoUrl) ? `<img src="${esc(p2.logoUrl)}" alt="">` : "";
+  const pages = d.atsSvg ? 4 : 3;
   const page = (n2, title, body) => `<section class="page"><header><div><h1>${esc(title)}</h1><p>${esc(client)}${p2.siteAddress?.trim() ? ` \xB7 ${esc(p2.siteAddress)}` : ""} \xB7 ${esc(i.option.label)} option \xB7 Rev ${esc(p2.revision)} \xB7 ${esc(p2.date)}</p></div>${logo}</header>
 <main>${d.blocking.length && n2 > 1 ? `<p class="stop">DO NOT INSTALL: red safety checks open (${esc(d.blocking.join(", "))})</p>` : ""}${body}</main>
-<footer><b>${esc(PEE_DISCLAIMER)}</b><span>${p2.companyName ? `${esc(p2.companyName)} \xB7 ` : ""}ARMINO4 Solar Edition \xB7 Page ${n2} of 3</span></footer></section>`;
+<footer><b>${esc(PEE_DISCLAIMER)}</b><span>${p2.companyName ? `${esc(p2.companyName)} \xB7 ` : ""}ARMINO4 Solar Edition \xB7 Page ${n2} of ${pages}</span></footer></section>`;
   const table2 = (b2) => `<h2>${esc(b2.title)}</h2><table><thead><tr><th>Device</th><th>Size to install</th><th>Qty</th><th>Wire</th><th>Why this size</th></tr></thead><tbody>${b2.devices.map((x) => `<tr><td>${esc(x.item)}</td><td><b>${esc(x.rating)}</b></td><td>${esc(x.qty)}</td><td>${esc(x.wire ?? "")}</td><td>${esc(x.why)}</td></tr>`).join("")}</tbody></table>`;
+  const list = (xs) => `<ol>${xs.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>`;
   const of = (...ids) => d.boxes.filter((b2) => ids.includes(b2.id)).map(table2).join("");
   return `<!doctype html><html><head><meta charset="utf-8"><title>${esc(`Schematic diagram \xB7 ${client} \xB7 ${i.option.label} \xB7 Rev ${p2.revision}`)}</title><style>
 @page { size: A4 portrait; margin: 0; }
@@ -6089,6 +6179,7 @@ header img { height: 12mm; max-width: 42mm; object-fit: contain; }
 h1 { font-size: 14pt; margin: 0; color: ${NAVY}; } header p { margin: 1mm 0 0; font-size: 9pt; }
 main { flex: 1; min-height: 0; padding: 2mm 0; }
 main svg { display: block; width: 100%; height: 100%; }
+.ats { height: 178mm; margin-top: 3mm; }
 h2 { font-size: 11pt; margin: 4mm 0 1.5mm; color: ${NAVY}; }
 table { width: 100%; border-collapse: collapse; font-size: 8.5pt; table-layout: fixed; }
 th, td { border: .2mm solid #999; padding: 1.2mm 1.5mm; text-align: left; vertical-align: top; } th { background: #e8eef5; }
@@ -6096,10 +6187,10 @@ th:nth-child(1) { width: 20%; } th:nth-child(2) { width: 22%; } th:nth-child(3) 
 ol { margin: 0; padding-left: 5mm; font-size: 9pt; line-height: 1.4; }
 .stop { margin: 1mm 0 0; padding: 1.5mm; border: .4mm solid #b00020; color: #b00020; font-weight: bold; font-size: 9pt; }
 footer { border-top: .3mm solid #999; padding-top: 1.5mm; font-size: 8pt; display: flex; justify-content: space-between; gap: 4mm; } footer b { color: #b00020; } footer span { text-align: right; white-space: nowrap; }
-</style></head><body>${page(1, "Schematic diagram", d.svg)}${page(2, "Breakers and protection: DC side and earthing", of("pv", "battery", "earth"))}${page(
-    3,
+</style></head><body>${page(1, "Schematic diagram", d.svg)}${d.atsSvg ? page(2, "Automatic transfer switch (ATS)", `<div class="ats">${d.atsSvg}</div><h2>How it works and what to check</h2>${list(d.atsNotes)}`) : ""}${page(pages - 1, "Breakers and protection: DC side and earthing", of("pv", "battery", "earth"))}${page(
+    pages,
     "Breakers and protection: AC side",
-    `${of("solarAc", "main", "backup")}<h2>Confirm on site first</h2><ol>${d.holdPoints.map((h) => `<li>${esc(h)}</li>`).join("")}</ol>`
+    `${of("solarAc", "main", "backup")}<h2>Confirm on site first</h2>${list(d.holdPoints)}`
   )}</body></html>`;
 }
 
@@ -7155,6 +7246,7 @@ export {
   AC_BREAKERS_A,
   APPLIANCE_PRESETS,
   APPLICANT_LABEL,
+  ATS_A,
   BACKUP_LOAD_PRESETS,
   BATTERY_CABLE_A,
   BOM_ITEMS,
@@ -7413,6 +7505,7 @@ export {
   totalBom,
   totalInputs,
   totalTaxLine,
+  transferSwitch,
   turnkeyPricing,
   twoStageSavings,
   unresolvedReds,

@@ -167,6 +167,13 @@ export function acProtection(inv: InverterSpec) {
 
 /** Manual bypass (changeover) switch: at least the AC breaker, or the inverter's pass-through when higher. */
 export const bypassSwitchA = (ac: { breakerA: number; passThroughA?: number }) => nextUp(BYPASS_A, Math.max(ac.breakerA, ac.passThroughA ?? 0));
+/** Automatic transfer switch ratings (1SOLARMAN list, Suntree 2P), A. */
+export const ATS_A = [63, 100, 125, 160, 200, 250];
+/** The essential-loads transfer switch: ATS when the design asks for one, else the manual changeover. Same circuit, same minimum rating. */
+export function transferSwitch(ac: { breakerA: number; passThroughA?: number }, a: Pick<Assumptions, 'transferSwitch'>) {
+  const ats = a.transferSwitch === 'ats';
+  return { ats, ratingA: ats ? nextUp(ATS_A, Math.max(ac.breakerA, ac.passThroughA ?? 0)) : bypassSwitchA(ac) };
+}
 /** RCCB of the essential-loads panel: 63 A frame or the AC breaker rating when higher. */
 export const rccbRatingA = (ac: { breakerA: number }) => Math.max(63, ac.breakerA);
 
@@ -235,7 +242,7 @@ export function buildBom(i: BomBuilderInput): Bom {
   }
   add(elsewhere('pv-string-fuse', fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder (+ and − of each string)` : 'gPV string fuse — no standard size fits, check panel datasheet', 2 * nStrings, 'protection', fuse ? [`pv-string-fuse-${fuse}`] : []));
   if (fuse) add(elsewhere('pv-string-fuse-spare', `Spare gPV fuse ${fuse} A, 1000 V DC (one set of spares)`, 2 * nStrings, 'protection', [`pv-string-fuse-${fuse}`]));
-  add(elsewhere('dc-isolator', 'DC isolator 1000 V, ≥ 32 A, 2-pole', mppts, 'protection'));
+  add(elsewhere('dc-isolator', 'DC isolator 1000 V, ≥ 32 A, 2-pole (1 per string)', nStrings, 'protection'));
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere('dc-spd', `DC SPD Type 2, Ucpv ≥ ${spdV} V, Imax 40 kA`, mppts, 'protection', [...(spdV <= 600 ? ['dc-spd-600v'] : []), ...(spdV <= 800 ? ['dc-spd-800v'] : [])]));
   if (nStrings > 0) {
@@ -266,11 +273,15 @@ export function buildBom(i: BomBuilderInput): Bom {
   const ac = acProtection(i.inverter);
   const acAmps = `${Math.round(ac.currentA * 10) / 10} A × 1.25 = ${Math.round(ac.needA)} A`;
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : '';
-  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, 'ac'));
+  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole: solar feed, bypass feed and load-out (${acAmps}, essential-loads panel${pass})`, 3, 'ac'));
   add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm² (L + N, ${ac.wireA} A at 75 °C), in metres`, 20, 'ac'));
-  const bypassA = bypassSwitchA(ac);
+  const ts = transferSwitch(ac, i.assumptions);
   add(elsewhere('solar-ac-panel', 'Solar AC panel: metal panelboard 12–18 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)', 1, 'ac'));
-  add(elsewhere('bypass-switch', `Manual bypass switch, 2-pole changeover (I-0-II) ${bypassA} A (backup loads from the inverter OR straight from the grid during maintenance)`, 1, 'ac'));
+  if (ts.ats) {
+    // Suppliers' lists have 2-pole ATS; a three-phase inverter needs a 4-pole one (switched neutral), bought elsewhere.
+    const p4 = i.inverter.phase === 'three';
+    add(elsewhere(p4 ? `ats-4p-${ts.ratingA}` : `ats-2p-${ts.ratingA}`, `Automatic transfer switch (ATS) ${p4 ? '4-pole' : '2-pole'} ${ts.ratingA} A, ${p4 ? '400' : '230'} V 60 Hz, break-before-make, with manual handle (normal = inverter backup, reserve = grid)`, 1, 'ac'));
+  } else add(elsewhere('bypass-switch', `Manual bypass switch, 2-pole changeover (I-0-II) ${ts.ratingA} A (backup loads from the inverter OR straight from the grid during maintenance)`, 1, 'ac'));
   add(elsewhere('ac-spd', 'AC SPD Type 2, 2-pole (L+N), 275 V, Imax 40 kA (1 at the solar AC panel, 1 at the backup panel)', 2, 'ac'));
   add(elsewhere('backup-panel', 'Backup (essential) loads panel, panelboard 8–12 way (or reuse an existing subpanel)', 1, 'ac'));
   add(elsewhere('rccb', `RCCB 2-pole ${rccbRatingA(ac)} A, 30 mA, type A (backup panel main protection)`, 1, 'ac'));

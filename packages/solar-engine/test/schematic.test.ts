@@ -54,6 +54,11 @@ describe('schematic diagram per design option', () => {
       const line = (id: string) => list.find((l) => l.itemId === id)!.description;
       const amps = (r: string) => r.match(/(\d+) A/)![1];
       expect(line(`ac-mcb-${acProtection(inverter).breakerA}`)).toContain(`MCB ${amps(device(s, 'main', 'Solar feed').rating)} A`);
+      // Quantities too (Billy 2026-12-25): 3 AC breakers (solar feed, bypass feed, load-out), 1 DC isolator per string
+      const qty = (id: string) => list.find((l) => l.itemId === id)!.qty;
+      const mcbs = s.boxes.filter((b) => b.id === 'main' || b.id === 'solarAc').flatMap((b) => b.devices).filter((x) => /feed breaker|Load-out/.test(x.item));
+      expect(qty(`ac-mcb-${acProtection(inverter).breakerA}`)).toBe(mcbs.length);
+      expect(String(qty('dc-isolator'))).toBe(device(s, 'pv', 'isolator').qty.split(' ')[0]);
       const sw = amps(device(s, 'solarAc', 'Changeover').rating);
       expect(line('bypass-switch')).toContain(`(I-0-II) ${sw} A`);
       expect(e5).toContain(`${sw} A I-0-II`);
@@ -62,6 +67,28 @@ describe('schematic diagram per design option', () => {
       expect(e5).toContain(`RCCB ${rccb.split(',')[0]}`);
       if (inverter.batteryClass) expect(device(s, 'battery', 'breaker').rating).toContain(`${batteryProtection(inverter, i.battery, 2).mccbA} A`);
     }
+  });
+
+  it('draws the ATS on the schematic, its wiring detail, E-5 and the purchasing list with one rating', () => {
+    for (const inverter of [best.inverter, ...Object.values(deye12), ...Object.values(deye202612)].flat().filter((x: any) => x?.mpptCount && x.model) as (typeof best.inverter)[]) {
+      const assumptions = { ...best.assumptions, transferSwitch: 'ats' as const };
+      const i = input({ option: { ...best, inverter, assumptions } });
+      const s = schematic(i);
+      const amps = Number(device(s, 'solarAc', 'ATS').rating.match(/(\d+) A/)![1]);
+      const ac = acProtection(inverter);
+      expect(amps).toBeGreaterThanOrEqual(Math.max(ac.breakerA, ac.passThroughA ?? 0));
+      const list = buildBom({ panel: i.panel, inverter, battery: i.battery, batteryCount: 2, totalPanels: 24, strings: best.strings, rows: [], prices: [], assumptions }).lines;
+      expect(list.filter((l) => l.itemId.startsWith('ats-')).map((l) => [l.itemId, l.qty])).toEqual([[`ats-${inverter.phase === 'three' ? 4 : 2}p-${amps}`, 1]]);
+      expect(list.some((l) => l.itemId === 'bypass-switch')).toBe(false);
+      const e5 = text(drawingSet(i)[4]!.svg);
+      expect(e5).toContain('ATS (automatic)');
+      expect(e5).toContain(`P ${amps} A`);
+      expect(e5).not.toContain('Changeover');
+      expect(text(s.svg)).toContain('ATS (AUTOMATIC)');
+      for (const t of ['NORMAL (source 1)', 'RESERVE (source 2)', 'LOAD', `P ${amps} A`]) expect(text(s.atsSvg!)).toContain(t);
+      expect(schematicHtml(i)).toContain('Page 4 of 4');
+    }
+    expect(d.atsSvg).toBeUndefined();
   });
 
   it('stamps the diagram while a red check has no override', () => {
