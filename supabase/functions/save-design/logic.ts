@@ -127,6 +127,8 @@ export function cleanAssumptions(raw: unknown): Json {
   // The client's electric utility (2026-12-07): Meralco when missing (older designs, doc 04).
   if (typeof raw.utilityId === 'string' && /^[a-z0-9-]{1,40}$/.test(raw.utilityId)) out.utilityId = raw.utilityId;
   if (typeof raw.utilityName === 'string' && raw.utilityName.trim()) out.utilityName = raw.utilityName.trim().slice(0, 80);
+  // ATS instead of the manual changeover (2026-12-25); anything else is the manual one.
+  if (raw.transferSwitch === 'ats') out.transferSwitch = 'ats';
   // Brownout loads (2026-12-01): a list, not a number; anything else keeps the default list.
   const loads = engine.cleanBackupLoads(raw.backupLoads);
   if (loads) out.backupLoads = loads;

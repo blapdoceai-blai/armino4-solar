@@ -69,6 +69,28 @@ describe('schematic diagram per design option', () => {
     }
   });
 
+  it('draws the ATS on the schematic, its wiring detail, E-5 and the purchasing list with one rating', () => {
+    for (const inverter of [best.inverter, ...Object.values(deye12), ...Object.values(deye202612)].flat().filter((x: any) => x?.mpptCount && x.model) as (typeof best.inverter)[]) {
+      const assumptions = { ...best.assumptions, transferSwitch: 'ats' as const };
+      const i = input({ option: { ...best, inverter, assumptions } });
+      const s = schematic(i);
+      const amps = Number(device(s, 'solarAc', 'ATS').rating.match(/(\d+) A/)![1]);
+      const ac = acProtection(inverter);
+      expect(amps).toBeGreaterThanOrEqual(Math.max(ac.breakerA, ac.passThroughA ?? 0));
+      const list = buildBom({ panel: i.panel, inverter, battery: i.battery, batteryCount: 2, totalPanels: 24, strings: best.strings, rows: [], prices: [], assumptions }).lines;
+      expect(list.filter((l) => l.itemId.startsWith('ats-')).map((l) => [l.itemId, l.qty])).toEqual([[`ats-${inverter.phase === 'three' ? 4 : 2}p-${amps}`, 1]]);
+      expect(list.some((l) => l.itemId === 'bypass-switch')).toBe(false);
+      const e5 = text(drawingSet(i)[4]!.svg);
+      expect(e5).toContain('ATS (automatic)');
+      expect(e5).toContain(`P ${amps} A`);
+      expect(e5).not.toContain('Changeover');
+      expect(text(s.svg)).toContain('ATS (AUTOMATIC)');
+      for (const t of ['NORMAL (source 1)', 'RESERVE (source 2)', 'LOAD', `P ${amps} A`]) expect(text(s.atsSvg!)).toContain(t);
+      expect(schematicHtml(i)).toContain('Page 4 of 4');
+    }
+    expect(d.atsSvg).toBeUndefined();
+  });
+
   it('stamps the diagram while a red check has no override', () => {
     const fail = { ...best, checks: [{ code: 'STRING_VOC', status: 'fail' as const, message: 'x' }] };
     expect(schematic(input({ option: fail })).svg).toContain('DO NOT INSTALL');

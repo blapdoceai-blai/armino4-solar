@@ -85,6 +85,11 @@ export interface Assumptions {
   usageSource?: UsageSource;
   /** The client's appliances (load list builder). */
   loadList?: ApplianceLoad[];
+  /**
+   * Switch that moves the essential loads between the inverter and the grid (Billy 2026-12-25).
+   * Missing or 'manual': hand-operated changeover I-0-II. 'ats': automatic transfer switch.
+   */
+  transferSwitch?: 'manual' | 'ats';
   /** Allowance for loads not on the list (standby, small appliances), as a fraction. Default 0.1. */
   loadAllowance?: number;
 }
