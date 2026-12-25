@@ -54,6 +54,11 @@ describe('schematic diagram per design option', () => {
       const line = (id: string) => list.find((l) => l.itemId === id)!.description;
       const amps = (r: string) => r.match(/(\d+) A/)![1];
       expect(line(`ac-mcb-${acProtection(inverter).breakerA}`)).toContain(`MCB ${amps(device(s, 'main', 'Solar feed').rating)} A`);
+      // Quantities too (Billy 2026-12-25): 3 AC breakers (solar feed, bypass feed, load-out), 1 DC isolator per string
+      const qty = (id: string) => list.find((l) => l.itemId === id)!.qty;
+      const mcbs = s.boxes.filter((b) => b.id === 'main' || b.id === 'solarAc').flatMap((b) => b.devices).filter((x) => /feed breaker|Load-out/.test(x.item));
+      expect(qty(`ac-mcb-${acProtection(inverter).breakerA}`)).toBe(mcbs.length);
+      expect(String(qty('dc-isolator'))).toBe(device(s, 'pv', 'isolator').qty.split(' ')[0]);
       const sw = amps(device(s, 'solarAc', 'Changeover').rating);
       expect(line('bypass-switch')).toContain(`(I-0-II) ${sw} A`);
       expect(e5).toContain(`${sw} A I-0-II`);

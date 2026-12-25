@@ -1234,7 +1234,7 @@ function buildBom(i) {
   }
   add(elsewhere("pv-string-fuse", fuse ? `gPV string fuse ${fuse} A, 1000 V DC, with holder (+ and \u2212 of each string)` : "gPV string fuse \u2014 no standard size fits, check panel datasheet", 2 * nStrings, "protection", fuse ? [`pv-string-fuse-${fuse}`] : []));
   if (fuse) add(elsewhere("pv-string-fuse-spare", `Spare gPV fuse ${fuse} A, 1000 V DC (one set of spares)`, 2 * nStrings, "protection", [`pv-string-fuse-${fuse}`]));
-  add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole", mppts, "protection"));
+  add(elsewhere("dc-isolator", "DC isolator 1000 V, \u2265 32 A, 2-pole (1 per string)", nStrings, "protection"));
   const spdV = Math.ceil(1.2 * maxVoc);
   add(elsewhere("dc-spd", `DC SPD Type 2, Ucpv \u2265 ${spdV} V, Imax 40 kA`, mppts, "protection", [...spdV <= 600 ? ["dc-spd-600v"] : [], ...spdV <= 800 ? ["dc-spd-800v"] : []]));
   if (nStrings > 0) {
@@ -1261,7 +1261,7 @@ function buildBom(i) {
   const ac = acProtection(i.inverter);
   const acAmps = `${Math.round(ac.currentA * 10) / 10} A \xD7 1.25 = ${Math.round(ac.needA)} A`;
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : "";
-  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, "ac"));
+  add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole: solar feed, bypass feed and load-out (${acAmps}, essential-loads panel${pass})`, 3, "ac"));
   add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm\xB2 (L + N, ${ac.wireA} A at 75 \xB0C), in metres`, 20, "ac"));
   const bypassA = bypassSwitchA(ac);
   add(elsewhere("solar-ac-panel", "Solar AC panel: metal panelboard 12\u201318 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)", 1, "ac"));
