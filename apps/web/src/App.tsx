@@ -17,6 +17,7 @@ import { BomScreen } from './screens/BomScreen';
 import { ClientsScreen } from './screens/ClientsScreen';
 import { QuoteScreen } from './screens/QuoteScreen';
 import { DrawingsScreen } from './screens/DrawingsScreen';
+import { SchematicScreen } from './screens/SchematicScreen';
 import { PermitsScreen } from './screens/PermitsScreen';
 import { InstallationScreen } from './screens/InstallationScreen';
 import { SurveyScreen } from './screens/SurveyScreen';
@@ -46,7 +47,7 @@ import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type Loc
 import { NextStepBar } from './screens/NextStepBar';
 import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
 
-type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'equipment' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
+type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'schematic' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'equipment' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
 const PRICED_TABS = new Set<Tab>(['setup', 'sizing', 'bom', 'quote', 'suppliers', 'jobcost', 'sales', 'equipment']);
 const TABS: { id: Tab; name: string }[] = [
@@ -59,6 +60,7 @@ const TABS: { id: Tab; name: string }[] = [
   { id: 'checks', name: 'Safety checks' },
   { id: 'bom', name: 'Purchasing list' },
   { id: 'quote', name: 'Quote' },
+  { id: 'schematic', name: 'Schematic diagram' },
   { id: 'drawings', name: 'Drawings' },
   { id: 'permits', name: 'Permits' },
   { id: 'install', name: 'Installation' },
@@ -76,7 +78,7 @@ const TABS: { id: Tab; name: string }[] = [
 /** Sidebar sections (8 Dec 2026, Billy: tabs in a left sidebar, phone-friendly, like Drugstore Edition). */
 const GROUPS: { title: string | null; ids: Tab[] }[] = [
   { title: null, ids: ['start', 'clients', 'sales'] },
-  { title: 'Design', ids: ['survey', 'setup', 'sizing', 'checks', 'drawings'] },
+  { title: 'Design', ids: ['survey', 'setup', 'sizing', 'checks', 'schematic', 'drawings'] },
   { title: 'Sell', ids: ['bom', 'quote'] },
   { title: 'Build', ids: ['permits', 'install', 'expenses', 'jobcost'] },
   { title: 'After the job', ids: ['aftersales'] },
@@ -517,7 +519,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   useEffect(() => {
     if (view === 'checks' && guideClientId && everSaved && !dirty && v && !v.blocked && !seen.checks) setSeen({ option: true, checks: true });
   }, [view, guideClientId, everSaved, dirty, v?.blocked]);
-  const GUIDE_VIEWS: Tab[] = ['setup', 'survey', 'sizing', 'checks', 'bom', 'drawings'];
+  const GUIDE_VIEWS: Tab[] = ['setup', 'survey', 'sizing', 'checks', 'bom', 'schematic', 'drawings'];
   /** Opens the page of a step, scrolls to the part it is about and lights it up for a moment. */
   const runStep = (step: ClientStep, opts?: { pickedHere?: boolean }) => {
     const a = step.action;
@@ -831,6 +833,13 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {p && c && view === 'quote' && !priceLocked && v && oldPricesCard('quote')}
         {p && c && view === 'quote' && !priceLocked &&
           (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
+        {p && c && view === 'schematic' && quotesSpent && lockCard('screen')}
+        {p && c && view === 'schematic' && !quotesSpent &&
+          (v ? (
+            <SchematicScreen p={p} c={c} v={v} goto={setTab} companyName={cloud?.profile.companyName} logoUrl={cloud?.profile.logoUrl ?? undefined} />
+          ) : (
+            <Empty error={c.error} />
+          ))}
         {p && c && view === 'drawings' && quotesSpent && lockCard('screen')}
         {p && c && view === 'drawings' && !quotesSpent &&
           (v ? (

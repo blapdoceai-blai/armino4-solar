@@ -165,6 +165,11 @@ export function acProtection(inv: InverterSpec) {
   return { currentA, needA, breakerA: nextUp(AC_BREAKERS_A, needA), mm2: wire[0], wireA: wire[1], passThroughA: c.acPassThroughA };
 }
 
+/** Manual bypass (changeover) switch: at least the AC breaker, or the inverter's pass-through when higher. */
+export const bypassSwitchA = (ac: { breakerA: number; passThroughA?: number }) => nextUp(BYPASS_A, Math.max(ac.breakerA, ac.passThroughA ?? 0));
+/** RCCB of the essential-loads panel: 63 A frame or the AC breaker rating when higher. */
+export const rccbRatingA = (ac: { breakerA: number }) => Math.max(63, ac.breakerA);
+
 /**
  * Doc 07 screen 7: engine quantities (doc 02 §5, §8) + supplier prices.
  * Lines without a catalog price are "buy elsewhere" lines (unit price null) for the installer to fill in.
@@ -263,12 +268,12 @@ export function buildBom(i: BomBuilderInput): Bom {
   const pass = ac.passThroughA ? `; whole house through the inverter: size to the main breaker, up to the ${ac.passThroughA} A pass-through` : '';
   add(elsewhere(`ac-mcb-${ac.breakerA}`, `MCB ${ac.breakerA} A 2-pole, grid and load ports (${acAmps}, essential-loads panel${pass})`, 2, 'ac'));
   add(elsewhere(`thhn-${ac.mm2}`, `THHN ${ac.mm2} mm² (L + N, ${ac.wireA} A at 75 °C), in metres`, 20, 'ac'));
-  const bypassA = nextUp(BYPASS_A, Math.max(ac.breakerA, ac.passThroughA ?? 0));
+  const bypassA = bypassSwitchA(ac);
   add(elsewhere('solar-ac-panel', 'Solar AC panel: metal panelboard 12–18 way with main lugs (houses the grid/load breakers, bypass switch and AC SPD)', 1, 'ac'));
   add(elsewhere('bypass-switch', `Manual bypass switch, 2-pole changeover (I-0-II) ${bypassA} A (backup loads from the inverter OR straight from the grid during maintenance)`, 1, 'ac'));
   add(elsewhere('ac-spd', 'AC SPD Type 2, 2-pole (L+N), 275 V, Imax 40 kA (1 at the solar AC panel, 1 at the backup panel)', 2, 'ac'));
   add(elsewhere('backup-panel', 'Backup (essential) loads panel, panelboard 8–12 way (or reuse an existing subpanel)', 1, 'ac'));
-  add(elsewhere('rccb', `RCCB 2-pole ${Math.max(63, ac.breakerA)} A, 30 mA, type A (backup panel main protection)`, 1, 'ac'));
+  add(elsewhere('rccb', `RCCB 2-pole ${rccbRatingA(ac)} A, 30 mA, type A (backup panel main protection)`, 1, 'ac'));
   add(elsewhere('branch-mcb', 'Branch MCB 20–30 A for each backup circuit (lights, outlets, ref, pump, aircon)', 6, 'ac', ['ac-mcb-20']));
   add(elsewhere('ac-conduit-32', 'Conduit 32 mm (1-1/4") PVC or IMC with fittings, 3 m lengths (AC runs; adjust to the layout)', 6, 'ac'));
   add(elsewhere('compression-lugs-ac', `Compression lugs for ${ac.mm2} mm² wire (lot)`, 1, 'ac'));

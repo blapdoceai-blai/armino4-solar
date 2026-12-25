@@ -10,7 +10,7 @@
  */
 import { utilityShort } from '../utilities.js';
 import { backupLoadKwOf } from '../backup.js';
-import { acProtection, batteryProtection, egcMm2, stringFuseA } from '../bom-builder.js';
+import { acProtection, batteryProtection, bypassSwitchA, egcMm2, rccbRatingA, stringFuseA } from '../bom-builder.js';
 
 export { egcMm2 };
 import { rowsFromArrays } from '../mounting.js';
@@ -122,7 +122,7 @@ export function dcSpdClassV(vocColdV: number): number {
 }
 
 /** PV1-F / H1Z2Z2-K 6 mm² single core in free air at 60 °C (typical cable datasheet), A. */
-const PV_CABLE_MM2 = 6;
+export const PV_CABLE_MM2 = 6;
 const PV_CABLE_A = 70;
 
 /** Labelled strings: MPPT letter + order on that MPPT (A1, A2 on MPPT 1; B1 on MPPT 2). */
@@ -728,7 +728,7 @@ function sheetAc(c: Ctx): string {
   const poles = c.three ? '4P' : '2P';
   const cond = c.three ? `${mm2(ac.mm2)} 3L+N + ${mm2(egc)} G` : `${mm2(ac.mm2)} L+N + ${mm2(egc)} G`;
   const backupA = (backupLoadKwOf(o.assumptions) * 1000) / (c.three ? Math.sqrt(3) * 400 : 230);
-  const rccbA = [25, 40, 63, 80, 100].find((x) => x >= ac.breakerA) ?? 100;
+  const rccbA = rccbRatingA(ac);
   const s = frame(c, 4, `${c.du} → main panel → inverter GRID port · inverter BACK-UP port → changeover → essential-loads panel · every run = ${c.three ? '3L + N + PE' : 'L + N + PE'}`);
   const W = { stroke: COLORS.ac, width: 0.55 };
 
@@ -771,7 +771,7 @@ function sheetAc(c: Ctx): string {
   s.box(iv.x + iv.w + 3, iv.y + 38, 14, 7, [`Load out`, `${poles} ${ac.breakerA} A`], {}, 1.6);
   s.line(iv.x + iv.w, iv.y + 41.5, iv.x + iv.w + 3, iv.y + 41.5, W);
   s.line(iv.x + iv.w + 17, iv.y + 41.5, co.x, iv.y + 41.5, W);
-  s.box(co.x, co.y, co.w, co.h, ['Changeover', `${poles} ${ac.breakerA} A I-0-II`, 'break-before-make', 'I = inverter · II = grid'], {}, 1.6);
+  s.box(co.x, co.y, co.w, co.h, ['Changeover', `${poles} ${bypassSwitchA(ac)} A I-0-II`, 'break-before-make', 'I = inverter · II = grid'], {}, 1.6);
   const bypassY = mp.y + 4 + 14 + 4.5;
   s.path([[mp.x + 44, bypassY], [mp.x + 48, bypassY], [mp.x + 48, mp.y + mp.h + 6], [co.x + co.w / 2, mp.y + mp.h + 6], [co.x + co.w / 2, co.y + co.h]], W);
   s.text(mp.x + 50, mp.y + mp.h + 5, `${cond} (grid direct, maintenance bypass)`, { size: 1.7, fill: COLORS.ac });
