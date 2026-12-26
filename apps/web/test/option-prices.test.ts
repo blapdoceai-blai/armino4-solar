@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { buildQuoteDocument, DEFAULT_PRICING, quoteOptionFromProject } from '@armino4/solar-engine';
 import { compute } from '../src/compute';
 import { referenceProject } from '../src/state';
-import { clientQuoteTerms, optionQuoteRows } from '../src/option-prices';
+import { clientQuoteTerms, optionQuoteRows, unpricedMainLines, unpricedSmallCount } from '../src/option-prices';
 
 const p = referenceProject();
 const c = compute(p);
@@ -60,9 +60,28 @@ describe('quote price beside each option name (Sizing)', () => {
     const rows = optionQuoteRows(p, c, terms);
     for (const r of rows) {
       const v = c.options.find((x) => x.option.label === r.label)!;
-      const main = v.bom.lines.filter((l) => ['panels', 'inverter', 'battery'].includes(l.section) && l.qty > 0 && l.unitPricePhp == null);
+      const ids = [v.option.panel.id, v.option.inverter.id, v.option.battery.id];
+      const main = v.bom.lines.filter((l) => ids.includes(l.itemId) && l.qty > 0 && l.unitPricePhp == null);
       expect(r.unpricedMain.length > 0).toBe(main.length > 0);
     }
+  });
+});
+
+describe('small items with no price (Billy 27 Dec 2026)', () => {
+  it('brackets, lugs and bolts never hold back the price, and are only counted', () => {
+    const v = c.options[0]!;
+    const ids = [v.option.panel.id, v.option.inverter.id, v.option.battery.id];
+    const small = v.bom.lines.filter((l) => !ids.includes(l.itemId) && l.qty > 0 && l.unitPricePhp == null);
+    expect(small.some((l) => l.itemId === 'inverter-wall-backing')).toBe(true);
+    const edits = Object.fromEntries(ids.map((id) => [`Good:${id}`, { unitPricePhp: 1000 }]));
+    const priced = compute({ ...p, bomEdits: edits }).options[0]!;
+    expect(unpricedMainLines(priced)).toEqual([]);
+    expect(unpricedSmallCount(priced)).toBe(small.length);
+  });
+  it('a missing battery price is still named', () => {
+    const v = c.options[0]!;
+    const e = compute({ ...p, bomEdits: { [`Good:${v.option.battery.id}`]: { unitPricePhp: null } } }).options[0]!;
+    expect(unpricedMainLines(e).map((l) => l.kind)).toContain('battery');
   });
 });
 

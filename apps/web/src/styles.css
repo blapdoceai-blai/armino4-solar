@@ -193,6 +193,7 @@ td small.note { display: block; }
 tr.needs-price td { background: var(--warn-bg); }
 tr.needs-price input[data-price-item] { outline: 2px solid var(--warn); }
 .add-price { margin: 4px 0; }
+.small-items { margin: 0 0 8px; }
 /* 2nd and 3rd recommendation under a line on the option cards */
 .tier-line {
   margin: 0 0 4px;
