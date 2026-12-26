@@ -72,6 +72,8 @@ button.link { border: 0; padding: 0; background: none; color: var(--accent); tex
 .fact { display: flex; flex-direction: column; }
 .fact strong { font-size: 20px; }
 .options { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.option-brief dd { font-weight: 600; }
+.option-details { margin: 0 0 12px; }
 .option.selected { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 dl { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 8px 0 12px; }
 dt { color: var(--muted); font-size: 13px; }
@@ -759,6 +761,8 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 }
 .sidebar .sb-nav button:hover { background: rgba(255, 255, 255, 0.1); }
 .sidebar .sb-nav button.active { background: #fff; color: #0f3d4a; font-weight: 700; border-left-color: #f2bd2c; }
+.sidebar .sb-nav .sb-more { display: flex; align-items: center; gap: 8px; border-top: 1px solid rgba(255, 255, 255, 0.2); border-radius: 0; padding-top: 12px; margin-bottom: 4px; }
+.sidebar .sb-nav .sb-more small { margin: 0 0 0 auto; color: #b9d3da; font-size: 13px; }
 .sidebar .sb-user { display: flex; align-items: center; gap: 8px; border-top: 1px solid rgba(255, 255, 255, 0.2); padding: 10px 4px 0; }
 .sidebar .sb-avatar { width: 34px; height: 34px; flex: none; border-radius: 50%; background: #f2bd2c; color: #0f3d4a; font-weight: 700; display: flex; align-items: center; justify-content: center; }
 .sidebar .sb-user-name { flex: 1; min-width: 0; }

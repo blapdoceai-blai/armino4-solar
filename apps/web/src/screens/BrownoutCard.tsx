@@ -3,7 +3,7 @@ import type { Computed } from '../compute';
 import { num, pct } from '../format';
 import { NumberField } from '../NumberField';
 import type { ProjectState } from '../state';
-import { More } from '../More';
+import { Fold, More } from '../More';
 
 interface Props {
   p: ProjectState;
@@ -48,7 +48,7 @@ export function BrownoutCard({ p, c, set }: Props) {
       )}
 
       {!fromList && (
-        <>
+        <Fold title="Loads to keep on">
           <div className="table-wrap">
             <table className="fit brownout-loads">
               <thead>
@@ -96,7 +96,7 @@ export function BrownoutCard({ p, c, set }: Props) {
               Reset to the typical list
             </button>
           </div>
-        </>
+        </Fold>
       )}
       <div className="row">
         <label className="row small">

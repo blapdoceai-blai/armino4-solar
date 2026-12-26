@@ -49,6 +49,7 @@ import { NextStepBar } from './screens/NextStepBar';
 import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
 import { Select } from './Select';
 import { HowToButton } from './HowToVideo';
+import { readMoreOpen, splitMenu, writeMoreOpen } from './menu';
 import { sampleBills, sampleProject } from './sample-data';
 import { autoOpenSample, markSampleSeen, sampleSeen } from './sample-tour';
 import { SampleBanner, SampleBills, SampleCard, SampleTour } from './screens/SampleClient';
@@ -127,6 +128,11 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   tabRef.current = tab;
   // Phone: the sidebar is a slide-in menu; picking a page closes it.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [moreOpen, setMoreOpenState] = useState(readMoreOpen);
+  const setMoreOpen = (open: boolean) => {
+    setMoreOpenState(open);
+    writeMoreOpen(open);
+  };
   const setTab = (t: Tab) => {
     setTabRaw(t);
     setMenuOpen(false);
@@ -587,6 +593,29 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       )
     ) : null;
 
+  const menu = splitMenu(tabs, { clientOpen: !!p, crew: isCrew });
+  const menuItem = (t: { id: Tab; name: string }) => (
+    <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
+      {t.name}
+      {t.id === 'checks' && v?.blocked ? <span className="dot fail" aria-label="red checks" /> : null}
+    </button>
+  );
+  const menuSections = (items: { id: Tab; name: string }[]) => (
+    <>
+      {GROUPS.map((g) => {
+        const own = items.filter((t) => g.ids.includes(t.id));
+        return own.length ? (
+          <div key={g.title ?? 'main'} className="sb-group">
+            {g.title && <div className="sb-title">{g.title}</div>}
+            {own.map(menuItem)}
+          </div>
+        ) : null;
+      })}
+      {/* A tab not placed in a group still shows. */}
+      {items.filter((t) => !GROUPS.some((g) => g.ids.includes(t.id))).map(menuItem)}
+    </>
+  );
+
   return (
     <div className={`shell${menuOpen ? ' menu-open' : ''}`}>
       <aside className="sidebar no-print" aria-label="Main menu">
@@ -609,29 +638,17 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           {cloud && <span aria-hidden="true">⇄</span>}
         </button>
         <nav className="sb-nav" role="tablist" aria-orientation="vertical">
-          {GROUPS.map((g) => {
-            const items = tabs.filter((t) => g.ids.includes(t.id));
-            if (!items.length) return null;
-            return (
-              <div key={g.title ?? 'main'} className="sb-group">
-                {g.title && <div className="sb-title">{g.title}</div>}
-                {items.map((t) => (
-                  <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-                    {t.name}
-                    {t.id === 'checks' && v?.blocked ? <span className="dot fail" aria-label="red checks" /> : null}
-                  </button>
-                ))}
-              </div>
-            );
-          })}
-          {/* A tab not placed in a group still shows. */}
-          {tabs
-            .filter((t) => !GROUPS.some((g) => g.ids.includes(t.id)))
-            .map((t) => (
-              <button key={t.id} role="tab" aria-selected={view === t.id} className={view === t.id ? 'active' : ''} onClick={() => setTab(t.id)}>
-                {t.name}
+          {isCrew ? menuSections(menu.main) : <div className="sb-group">{menu.main.map(menuItem)}</div>}
+          {menu.more.length > 0 && (
+            <>
+              <button type="button" className="sb-more" aria-expanded={moreOpen} onClick={() => setMoreOpen(!moreOpen)}>
+                <span aria-hidden="true">{moreOpen ? '▾' : '▸'}</span> {moreOpen ? 'Less' : 'More'}
+                {!moreOpen && <small>{menu.more.length} pages</small>}
               </button>
-            ))}
+              {/* Closed: the page on screen still shows, so it is clear where you are. */}
+              {moreOpen ? menuSections(menu.more) : <div className="sb-group">{menu.more.filter((t) => t.id === view).map(menuItem)}</div>}
+            </>
+          )}
         </nav>
         {cloud && canEdit && <HowToButton />}
         <div className="sb-display">
