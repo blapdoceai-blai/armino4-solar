@@ -6,8 +6,8 @@ import { More } from './More';
  * The file name carries its date: a new version gets a new name, so browsers never show an old copy.
  * Nothing downloads until play is tapped (preload none), except the small poster picture.
  */
-const VIDEO = '/help/first-design-2026-12-27.mp4';
-const POSTER = '/help/first-design-2026-12-27.jpg';
+const VIDEO = '/help/first-design-2026-12-27b.mp4';
+const POSTER = '/help/first-design-2026-12-27b.jpg';
 
 function Player({ autoPlay = false }: { autoPlay?: boolean }) {
   const [failed, setFailed] = useState(false);
