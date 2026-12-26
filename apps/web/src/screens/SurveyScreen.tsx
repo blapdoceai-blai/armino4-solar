@@ -35,6 +35,7 @@ import {
   type SurveySurface,
 } from '../survey';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   p: ProjectState;
@@ -520,21 +521,21 @@ function SurfaceCard({ n, s, panel, ro, upd, removeSurface, children }: { n: num
       <div className="survey-fields">
         <label>
           Type
-          <select value={s.type} disabled={ro} onChange={(e) => upd({ type: e.target.value as SurveySurface['type'] })}>
+          <Select value={s.type} disabled={ro} onChange={(e) => upd({ type: e.target.value as SurveySurface['type'] })}>
             {SURFACE_TYPES.map((t) => (
               <option key={t}>{t}</option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Faces
-          <select value={s.direction} disabled={ro} onChange={(e) => upd({ direction: e.target.value as SurveySurface['direction'] })}>
+          <Select value={s.direction} disabled={ro} onChange={(e) => upd({ direction: e.target.value as SurveySurface['direction'] })}>
             {DIRECTIONS.map((d) => (
               <option key={d} value={d}>
                 {d === 'unknown' ? 'Pick…' : d}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Length
@@ -553,10 +554,10 @@ function SurfaceCard({ n, s, panel, ro, upd, removeSurface, children }: { n: num
         {s.type === 'roof' && (
           <label>
             Measured
-            <select value={s.measuredOn} disabled={ro} onChange={(e) => upd({ measuredOn: e.target.value as 'roof' | 'plan' })}>
+            <Select value={s.measuredOn} disabled={ro} onChange={(e) => upd({ measuredOn: e.target.value as 'roof' | 'plan' })}>
               <option value="roof">On the roof</option>
               <option value="plan">From a plan</option>
-            </select>
+            </Select>
           </label>
         )}
         {s.type === 'roof' && (
@@ -742,13 +743,13 @@ function TextArea({ value, onChange, max, disabled, placeholder }: { value: stri
 
 function Choice<T extends string>({ value, onChange, options, disabled }: { value: T | null; onChange: (v: T | null) => void; options: [T, string][]; disabled?: boolean }) {
   return (
-    <select value={value ?? ''} disabled={disabled} onChange={(e) => onChange((e.target.value || null) as T | null)}>
+    <Select value={value ?? ''} disabled={disabled} onChange={(e) => onChange((e.target.value || null) as T | null)}>
       <option value="">Pick…</option>
       {options.map(([v, label]) => (
         <option key={v} value={v}>
           {label}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }

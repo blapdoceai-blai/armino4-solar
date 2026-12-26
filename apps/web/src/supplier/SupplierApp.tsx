@@ -40,6 +40,7 @@ import { PriceListUpload } from './PriceListUpload';
 import { DatasheetReviewList, intakeText } from '../screens/DatasheetReview';
 import { intakeDatasheet, readSeries, seriesReadText, seriesToRead, type SeriesModel } from '../cloud/datasheets';
 import { More } from '../More';
+import { Select } from '../Select';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const blank: SupplierDetails = { name: '', address: '', contact: '', phone: '', email: '', tin: '', website: '', fullName: '' };
@@ -314,25 +315,25 @@ function PriceList({
       <div className="row supplier-filters">
         <label>
           Prices for
-          <select value={audience} onChange={(e) => setAudience(e.target.value)}>
+          <Select value={audience} onChange={(e) => setAudience(e.target.value)}>
             <option value="">Every installer (public price)</option>
             {supplier.linked.map((l) => (
               <option key={l.id} value={l.id}>
                 Dealer price for {l.name} only
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Type
-          <select value={type} onChange={(e) => setType(e.target.value as CatalogType | '')}>
+          <Select value={type} onChange={(e) => setType(e.target.value as CatalogType | '')}>
             <option value="">All</option>
             {CATALOG_TYPES.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Search
@@ -480,22 +481,22 @@ function PriceRow({
         {n > 0 && !vatIncluded && <small className="muted">{peso(withVat(n, false))} with VAT</small>}
       </td>
       <td>
-        <select aria-label="VAT" value={vatIncluded ? 'in' : 'out'} onChange={(e) => setVatIncluded(e.target.value === 'in')}>
+        <Select aria-label="VAT" value={vatIncluded ? 'in' : 'out'} onChange={(e) => setVatIncluded(e.target.value === 'in')}>
           <option value="in">VAT included</option>
           <option value="out">+ 12% VAT</option>
-        </select>
+        </Select>
       </td>
       <td>
         <input inputMode="numeric" aria-label="Minimum order" value={minQty} onChange={(e) => setMinQty(e.target.value.replace(/\D/g, ''))} placeholder="1" />
       </td>
       <td>
-        <select aria-label="Stock" value={stock} onChange={(e) => setStock(e.target.value as Stock)}>
+        <Select aria-label="Stock" value={stock} onChange={(e) => setStock(e.target.value as Stock)}>
           {STOCK.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
-        </select>
+        </Select>
       </td>
       <td>
         <input aria-label="Description" value={desc} maxLength={160} onChange={(e) => setDesc(e.target.value)} placeholder="e.g. per meter, per pair" />
@@ -637,7 +638,7 @@ function AddProduct({
       <div className="supplier-fields">
         <label>
           What are you adding?
-          <select
+          <Select
             value={kind}
             onChange={(e) => {
               setKind(e.target.value as AddKind);
@@ -650,7 +651,7 @@ function AddProduct({
                 {t.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         {!fromSheet && (
           <>

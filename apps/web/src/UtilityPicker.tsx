@@ -1,5 +1,6 @@
 import { exportCreditDefault, OTHER_UTILITY_ID, regionOf, utilitiesForRegion, utilityOf, utilityAssumptions, utilityOutsideRegion, utilityShort, type Assumptions } from '@armino4/solar-engine';
 import { More } from './More';
+import { Select } from './Select';
 
 /**
  * The client's electric utility (2026-12-07): Meralco, another private utility, or an electric
@@ -15,13 +16,13 @@ export function UtilityPicker({ a, region, onChange }: { a: Assumptions; region?
     <>
       <label>
         Electric utility
-        <select aria-label="Electric utility" value={u.id} onChange={(e) => onChange(utilityAssumptions(e.target.value, a.utilityName))}>
+        <Select aria-label="Electric utility" value={u.id} onChange={(e) => onChange(utilityAssumptions(e.target.value, a.utilityName))}>
           {list.map((x) => (
             <option key={x.id} value={x.id}>
               {x.name}
             </option>
           ))}
-        </select>
+        </Select>
         <More>
           Default rate ₱{u.ratePhpPerKwh.toFixed(2)}/kWh as of {u.rateDate} ({u.rateSource}). Picking it also sets the net-metering credit
           {credit.estimated ? ', estimated until you read it off the bill,' : ''} and the fixed charges. Scanning the client's bill gives the real rate.

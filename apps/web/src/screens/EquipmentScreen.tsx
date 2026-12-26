@@ -24,6 +24,7 @@ import {
   type EquipmentFilter,
   type EquipmentRow,
 } from '../equipment-monitor';
+import { Select } from '../Select';
 
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
@@ -106,34 +107,34 @@ export function EquipmentScreen({ db }: { db: SupabaseClient }) {
         <section className="card">
           <div className="eq-filters">
             <input type="search" placeholder="Search brand or model (e.g. deye 12k)" value={f.search} onChange={(e) => set('search', e.target.value)} />
-            <select value={f.kind} onChange={(e) => set('kind', e.target.value as EquipmentFilter['kind'])} aria-label="Kind">
+            <Select value={f.kind} onChange={(e) => set('kind', e.target.value as EquipmentFilter['kind'])} aria-label="Kind">
               <option value="all">All kinds</option>
               <option value="panel">Panels</option>
               <option value="inverter">Inverters</option>
               <option value="battery">Batteries</option>
-            </select>
-            <select value={f.shown} onChange={(e) => set('shown', e.target.value as EquipmentFilter['shown'])} aria-label="Shown or hidden">
+            </Select>
+            <Select value={f.shown} onChange={(e) => set('shown', e.target.value as EquipmentFilter['shown'])} aria-label="Shown or hidden">
               <option value="all">Shown and hidden</option>
               <option value="shown">Shown only</option>
               <option value="hidden">Hidden only</option>
-            </select>
-            <select value={f.price} onChange={(e) => set('price', e.target.value as EquipmentFilter['price'])} aria-label="Price">
+            </Select>
+            <Select value={f.price} onChange={(e) => set('price', e.target.value as EquipmentFilter['price'])} aria-label="Price">
               <option value="all">Priced or not</option>
               <option value="priced">Priced</option>
               <option value="unpriced">No price</option>
-            </select>
-            <select value={f.datasheet} onChange={(e) => set('datasheet', e.target.value as EquipmentFilter['datasheet'])} aria-label="Datasheet">
+            </Select>
+            <Select value={f.datasheet} onChange={(e) => set('datasheet', e.target.value as EquipmentFilter['datasheet'])} aria-label="Datasheet">
               <option value="all">Any datasheet state</option>
               <option value="any">Has a datasheet</option>
               <option value="pdf">PDF stored</option>
               <option value="specs">Specs only (no PDF)</option>
               <option value="none">No datasheet</option>
-            </select>
-            <select value={f.used} onChange={(e) => set('used', e.target.value as EquipmentFilter['used'])} aria-label="Used">
+            </Select>
+            <Select value={f.used} onChange={(e) => set('used', e.target.value as EquipmentFilter['used'])} aria-label="Used">
               <option value="all">Used or not</option>
               <option value="used">Used in designs/quotes</option>
               <option value="unused">Never used</option>
-            </select>
+            </Select>
           </div>
           <p className="muted small">
             {shown.length} of {rows.length} items{' '}

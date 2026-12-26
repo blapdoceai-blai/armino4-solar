@@ -14,6 +14,7 @@ import { num, pct } from '../format';
 import { BATTERIES, INVERTERS, PANELS, type ProjectState } from '../state';
 import { equipmentName, matchEquipment, VERDICT_PILL, type Named, type OwnKind } from '../own-equipment';
 import { TypeInEquipment } from './TypeInEquipment';
+import { Select } from '../Select';
 
 const KINDS: { kind: OwnKind; label: string; placeholder: string }[] = [
   { kind: 'panel', label: 'Panel', placeholder: 'e.g. Trina 650 W or JAM66D45-630' },
@@ -189,13 +190,13 @@ export function OwnEquipmentCard({ p, c, compat, set, canEdit, cloud, reloadPric
       {labels.length > 1 && (
         <label className="own-option small">
           Check against{' '}
-          <select value={target} onChange={(e) => setLabel(e.target.value as OptionLabel)}>
+          <Select value={target} onChange={(e) => setLabel(e.target.value as OptionLabel)}>
             {labels.map((l) => (
               <option key={l} value={l}>
                 {OPTION_NAME(l)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       )}
 

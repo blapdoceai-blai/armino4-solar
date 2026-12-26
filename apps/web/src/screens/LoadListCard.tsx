@@ -4,6 +4,7 @@ import { num, peso, pct } from '../format';
 import { NumberField } from '../NumberField';
 import type { ProjectState } from '../state';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   p: ProjectState;
@@ -103,7 +104,7 @@ export function LoadListCard({ p, set }: Props) {
       </div>
 
       <div className="row" style={{ marginTop: 8 }}>
-        <select
+        <Select
           aria-label="Add an appliance"
           value={pick}
           onChange={(e) => {
@@ -121,7 +122,7 @@ export function LoadListCard({ p, set }: Props) {
               ))}
             </optgroup>
           ))}
-        </select>
+        </Select>
         <button
           className="small"
           onClick={() =>

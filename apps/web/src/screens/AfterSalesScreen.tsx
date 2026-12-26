@@ -55,6 +55,7 @@ import type { PortalSummary } from '../portal/view';
 import { PortalCard } from './PortalCard';
 import { ClaimsCard } from './ClaimsCard';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   p: ProjectState;
@@ -676,23 +677,23 @@ function NewTicket({
         </label>
         <label>
           Type
-          <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
+          <Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value })}>
             {CATEGORIES.map((x) => (
               <option key={x.code} value={x.code}>
                 {x.label}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Priority
-          <select value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value as TicketPriority })}>
+          <Select value={f.priority} onChange={(e) => setF({ ...f, priority: e.target.value as TicketPriority })}>
             {(Object.keys(PRIORITY_LABEL) as TicketPriority[]).map((x) => (
               <option key={x} value={x}>
                 {PRIORITY_LABEL[x]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Reported on
@@ -810,23 +811,23 @@ function TicketCard({
           <div className="grid3" style={{ marginTop: 8 }}>
             <label>
               Status
-              <select value={t.status} disabled={!canWork} onChange={(e) => update({ status: e.target.value as TicketStatus })}>
+              <Select value={t.status} disabled={!canWork} onChange={(e) => update({ status: e.target.value as TicketStatus })}>
                 {TICKET_STATUSES.map((x) => (
                   <option key={x} value={x}>
                     {TICKET_STATUS_LABEL[x]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Priority
-              <select value={t.priority} disabled={!canWork} onChange={(e) => update({ priority: e.target.value as TicketPriority })}>
+              <Select value={t.priority} disabled={!canWork} onChange={(e) => update({ priority: e.target.value as TicketPriority })}>
                 {(Object.keys(PRIORITY_LABEL) as TicketPriority[]).map((x) => (
                   <option key={x} value={x}>
                     {PRIORITY_LABEL[x]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Visit on
@@ -838,14 +839,14 @@ function TicketCard({
             </label>
             <label>
               Warranty claim
-              <select value={t.warrantyCode ?? ''} disabled={!canWork} onChange={(e) => update({ warrantyCode: e.target.value || null })}>
+              <Select value={t.warrantyCode ?? ''} disabled={!canWork} onChange={(e) => update({ warrantyCode: e.target.value || null })}>
                 <option value="">None (not a warranty claim)</option>
                 {warranties.map((w) => (
                   <option key={w.w.code} value={w.w.code}>
                     {w.w.label} · {COVER_LABEL[w.status]}
                   </option>
                 ))}
-              </select>
+              </Select>
               {claimWarn && <small className="warn-text">This warranty is {COVER_LABEL[claimed!.status].toLowerCase()}; check before promising a free repair.</small>}
             </label>
             <label>

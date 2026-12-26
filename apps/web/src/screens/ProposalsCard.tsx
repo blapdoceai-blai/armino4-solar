@@ -20,6 +20,7 @@ import {
 } from '../cloud/proposals';
 import { statusLine } from '../proposal/view';
 import { More } from '../More';
+import { Select } from '../Select';
 
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
 const peso = (x: number) => '₱' + Math.round(x).toLocaleString('en-PH');
@@ -129,14 +130,14 @@ export function ProposalsCard({ db, clientId, companyId, quotes, canEdit, isOwne
         <div className="row">
           <label className="grow">
             Quote
-            <select value={quoteId} onChange={(e) => setQuoteId(e.target.value)} disabled={!sendable.length}>
+            <Select value={quoteId} onChange={(e) => setQuoteId(e.target.value)} disabled={!sendable.length}>
               {!sendable.length && <option value="">Make a PDF quote first (not a DRAFT, not expired)</option>}
               {sendable.map((q) => (
                 <option key={q.id} value={q.id}>
                   {q.quoteNo} · {q.option} · {peso(q.totalPhp)} · valid until {q.validUntil}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label>
             Deposit

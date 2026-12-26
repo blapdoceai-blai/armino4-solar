@@ -52,7 +52,7 @@ label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; color:
 /* A label with .row keeps its checkbox inline, left of the text (the label rule above would stack it). */
 label.row { flex-direction: row; align-items: center; flex-wrap: nowrap; }
 label.row > input[type=checkbox] { flex: none; margin: 0; width: 18px; height: 18px; }
-input, select, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; }
+input, .select, textarea { font: inherit; color: var(--text); background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 7px 9px; min-width: 0; }
 textarea { min-height: 64px; resize: vertical; }
 .with-unit { display: flex; align-items: center; gap: 6px; }
 .with-unit input { flex: 1; }
@@ -149,7 +149,7 @@ table.bills tr.unconfirmed td { background: var(--warn-bg); }
 
 /* Phone width: form controls shrink to their grid cell instead of pushing it wider. */
 .surface > *, .surface label { min-width: 0; }
-.surface input, .surface select { width: 100%; min-width: 0; box-sizing: border-box; }
+.surface input, .surface .select { width: 100%; min-width: 0; box-sizing: border-box; }
 
 /* Bill recommendation vs. what fits (Setup) */
 table.fit { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
@@ -297,7 +297,7 @@ td.warn { color: var(--warn); }
 .install-reading.warn { border-left-color: var(--warn); }
 .install-reading.fail { border-left-color: var(--fail); }
 .install-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(100px, 1fr)); gap: 6px 8px; margin-top: 6px; }
-.install-fields input, .install-fields select { width: 100%; min-width: 0; }
+.install-fields input, .install-fields .select { width: 100%; min-width: 0; }
 .install-checks { margin: 6px 0 0; padding-left: 18px; font-size: 13px; }
 .install-checks li.fail { color: var(--fail); }
 .install-checks li.warn { color: var(--warn); }
@@ -310,7 +310,7 @@ td.warn { color: var(--warn); }
 .aftersales-item.pass { border-left-color: var(--pass); }
 .aftersales-item.warn { border-left-color: var(--warn); }
 .aftersales-item.fail { border-left-color: var(--fail); }
-.aftersales-item textarea, .aftersales-item input:not([type=checkbox]), .aftersales-item select { width: 100%; min-width: 0; box-sizing: border-box; }
+.aftersales-item textarea, .aftersales-item input:not([type=checkbox]), .aftersales-item .select { width: 100%; min-width: 0; box-sizing: border-box; }
 .aftersales-alerts { margin: 8px 0 0; padding-left: 18px; font-size: 13px; text-align: left; }
 .aftersales-alerts li.fail { color: var(--fail); }
 .aftersales-alerts li.warn { color: var(--warn); }
@@ -353,7 +353,7 @@ ul.roles { margin: 10px 0 0; padding-left: 18px; }
 .suppliers-table { min-width: 640px; }
 .suppliers-table .row { gap: 4px; margin-top: 2px; }
 .supplier-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; }
-.supplier-fields input, .supplier-fields select { width: 100%; }
+.supplier-fields input, .supplier-fields .select { width: 100%; }
 .supplier-auth { max-width: 640px; }
 .supplier-filters { align-items: flex-end; margin: 8px 0; }
 .supplier-filters label.check { flex-direction: row; display: flex; gap: 6px; align-items: center; }
@@ -444,7 +444,7 @@ table.job-entries td.actions button + button { margin-left: 6px; }
 .job-cost-fields .wide, .job-cost label.wide { grid-column: span 2; }
 .job-cost textarea { width: 100%; box-sizing: border-box; }
 @media (max-width: 480px) { .job-cost .job-cost-fields label.wide { grid-column: 1 / -1; } .job-cost-fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
-.job-cost-fields input, .job-cost-fields select { width: 100%; box-sizing: border-box; }
+.job-cost-fields input, .job-cost-fields .select { width: 100%; box-sizing: border-box; }
 .job-margins td small { display: block; }
 
 /* Setup guide (Get started tab) */
@@ -491,7 +491,7 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .survey-fields label { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .survey-fields label.wide { grid-column: 1 / -1; }
 .survey-fields label.check { flex-direction: row; align-items: center; gap: 8px; }
-.survey-fields input:not([type='checkbox']), .survey-fields select, .survey-fields textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 16px; min-height: 40px; }
+.survey-fields input:not([type='checkbox']), .survey-fields .select, .survey-fields textarea { width: 100%; min-width: 0; box-sizing: border-box; font-size: 16px; min-height: 40px; }
 .survey-fields label.check input { width: 20px; height: 20px; }
 .num-unit { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .num-unit input { flex: 1 1 auto; }
@@ -589,7 +589,7 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .spec-review-form { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
 .spec-field { display: flex; flex-direction: column; gap: 3px; }
 .spec-field > label { font-weight: 500; }
-.spec-field input, .spec-field select { max-width: 260px; }
+.spec-field input, .spec-field .select { max-width: 260px; }
 .spec-field .row input { width: 70px; }
 .spec-evidence { font-style: italic; overflow-wrap: anywhere; }
 @media (max-width: 800px) {
@@ -693,7 +693,7 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .expenses .exp-donut-list > div { border-bottom: 1px solid var(--line); padding: 4px 0; font-size: 13px; }
 .expenses .exp-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 10px; margin-bottom: 12px; }
 .expenses .exp-form label { display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
-.expenses .exp-lines input, .expenses .exp-lines select { width: 100%; min-width: 90px; }
+.expenses .exp-lines input, .expenses .exp-lines .select { width: 100%; min-width: 90px; }
 .expenses .exp-lines .exp-narrow { min-width: 60px; max-width: 110px; }
 .expenses .exp-lines tr.exp-first td { border-top: 2px solid var(--line); }
 .expenses .exp-totals { align-items: flex-start; gap: 16px; margin: 10px 0; flex-wrap: wrap; }
@@ -809,7 +809,7 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
   .stack { gap: 8px; }
   .banner { padding: 8px 10px; }
   small, label, dt, .small { font-size: 12.5px; }
-  input, select, textarea { padding: 6px 8px; }
+  input, .select, textarea { padding: 6px 8px; }
   button { padding: 6px 10px; }
   .facts, .grid3, .grid4, .setup-steps, .pp-stages, .revise-now, .sales .kpis, .sales .pipeline, .expenses .exp-kpis {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px;
@@ -881,10 +881,10 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 /* Boxes the user fills in get their own background (Billy, 2026-12-10): light cream in light mode,
    slate blue in dark mode. Read-only/disabled boxes stay plain. Printouts stay white. */
 input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]):not([type=color]),
-select, textarea { background: var(--input-bg); border-color: var(--input-line); }
-input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
-input:disabled, select:disabled, textarea:disabled, input[readonly], textarea[readonly] { background: var(--bg); border-color: var(--line); }
-@media print { input, select, textarea { background: #fff !important; border-color: #999 !important; } }
+.select, textarea { background: var(--input-bg); border-color: var(--input-line); }
+input:focus-visible, .select:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+input:disabled, .select:disabled, textarea:disabled, input[readonly], textarea[readonly] { background: var(--bg); border-color: var(--line); }
+@media print { input, .select, textarea { background: #fff !important; border-color: #999 !important; } }
 
 /* Titled folds (More.tsx Fold, 2026-12-10): the heading is the show/hide button. */
 .fold-head { margin: 12px 0 8px; }
@@ -947,7 +947,7 @@ h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
 .typed-equipment .listed-ask { display: flex; gap: 8px; align-items: stretch; flex-wrap: wrap; }
 .typed-equipment .listed-ask input { flex: 1 1 14em; min-width: 0; }
 .typed-equipment .listed-list li.picked { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
-.typed-equipment .typed-specs label.bad input, .typed-equipment .typed-specs label.bad select { border-color: var(--fail); }
+.typed-equipment .typed-specs label.bad input, .typed-equipment .typed-specs label.bad .select { border-color: var(--fail); }
 .typed-equipment .typed-problems { margin: 4px 0 0; padding: 8px 12px 8px 28px; border-radius: 8px; }
 .typed-equipment .typed-problems.fail { background: var(--fail-bg); color: var(--fail); }
 .typed-equipment .typed-problems.warn { background: var(--warn-bg); color: var(--warn); }
@@ -973,6 +973,70 @@ h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
 .typed-price-row { display: flex; flex-wrap: wrap; gap: 6px 10px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px 10px; margin: 0; }
 .typed-price-row label { display: flex; flex-direction: column; flex: 1 1 140px; min-width: 120px; }
 .typed-price-row label.typed-model, .typed-price-row label.typed-remarks { flex-basis: 220px; }
-.typed-price-row input, .typed-price-row select { width: 100%; }
+.typed-price-row input, .typed-price-row .select { width: 100%; }
 .typed-price-row input { text-align: left; }
-.typed-datasheet .typed-bad input, .typed-datasheet .typed-bad select { border-color: var(--fail, #c62828); outline: 1px solid var(--fail, #c62828); }
+.typed-datasheet .typed-bad input, .typed-datasheet .typed-bad .select { border-color: var(--fail, #c62828); outline: 1px solid var(--fail, #c62828); }
+
+/* Dropdowns (Select.tsx, 2026-12-26): the closed box, then the list. The list is a sheet from the
+   bottom on phones and hangs under the box on larger screens. */
+.select {
+  display: inline-flex; align-items: center; justify-content: space-between; gap: 10px;
+  max-width: 100%; min-height: 36px; text-align: left; font-weight: 500; cursor: pointer;
+}
+.select:hover:not(:disabled), .select[aria-expanded='true'] { border-color: var(--accent); }
+.select:disabled { opacity: .65; }
+.select-value { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.select-value .select-title, .select-value .select-detail { overflow: hidden; text-overflow: ellipsis; }
+.select-arrow { flex: none; color: var(--muted); transition: transform .15s; }
+.select[aria-expanded='true'] .select-arrow { transform: rotate(180deg); }
+.select-title, .select-detail { display: block; }
+.select-value::first-letter, .select-option .select-title::first-letter { text-transform: uppercase; }
+.select-title { font-weight: 600; color: var(--text); }
+.select-detail { font-size: 13px; font-weight: 400; color: var(--muted); }
+
+/* The A+ text sizes zoom <body>; undone here so the list lands exactly under its box. The options zoom themselves. */
+.select-layer { zoom: calc(1 / var(--text-zoom, 1)); position: fixed; inset: 0; z-index: 100; font: 15px/1.4 system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; color: var(--text); }
+.select-scrim { position: absolute; inset: 0; }
+.select-panel {
+  position: absolute; display: flex; flex-direction: column; overflow: hidden;
+  background: var(--card); border: 1px solid var(--line); border-radius: 10px; box-shadow: 0 12px 32px rgba(0, 0, 0, .28);
+}
+.select-list { overflow-y: auto; overscroll-behavior: contain; padding: 6px; outline: none; zoom: var(--text-zoom, 1); }
+.select-search {
+  flex: none; margin: 8px 8px 2px; font: inherit; font-size: 16px; padding: 8px 10px;
+  color: var(--text); border: 1px solid var(--input-line); border-radius: 8px;
+}
+.select-group { padding: 12px 10px 4px; font-size: 12px; font-weight: 700; color: var(--heading); }
+.select-group:first-child { padding-top: 6px; }
+.select-option { display: flex; align-items: flex-start; gap: 10px; padding: 8px 10px; border-radius: 8px; cursor: pointer; }
+.select-option .select-title { font-weight: 500; overflow-wrap: anywhere; }
+.select-option[aria-selected='true'] { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.select-option[aria-selected='true'] .select-title { font-weight: 700; }
+/* Keyboard position; on a touch screen the tick and tint are enough. */
+@media (hover: hover) { .select-option[data-active] { box-shadow: inset 0 0 0 2px var(--accent); } }
+.select-option[aria-disabled='true'] { cursor: not-allowed; }
+.select-option[aria-disabled='true'] .select-main, .select-option[aria-disabled='true'] .select-price { opacity: .6; }
+@media (hover: hover) { .select-option:not([aria-disabled='true'], [aria-selected='true']):hover { background: color-mix(in srgb, var(--accent) 8%, transparent); } }
+.select-mark { flex: none; width: 16px; height: 1.4em; display: inline-flex; align-items: center; color: var(--accent); }
+.select-main { flex: 1; min-width: 0; }
+.select-price { flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+.select-price strong { display: block; font-weight: 700; }
+.select-price span { display: block; font-size: 12.5px; color: var(--muted); }
+.select-tags { display: flex; flex-wrap: wrap; gap: 4px 6px; margin-top: 4px; }
+.select-tag { font-size: 12px; font-weight: 600; padding: 1px 8px; border-radius: 999px; }
+.select-tag.good { background: var(--pass-bg); color: var(--pass); }
+.select-tag.warn { background: var(--warn-bg); color: var(--warn); }
+.select-tag.info { background: var(--accent); color: var(--accent-ink); }
+.select-none { padding: 16px 10px; color: var(--muted); }
+
+.select-layer.sheet .select-scrim { background: rgba(0, 0, 0, .5); animation: select-fade .15s; }
+.select-layer.sheet .select-panel { left: 0; right: 0; border-width: 1px 0 0; border-radius: 16px 16px 0 0; animation: select-up .2s ease-out; }
+.select-layer.sheet .select-option { padding: 11px 10px; }
+.select-layer.sheet .select-list { padding: 6px 8px calc(12px + env(safe-area-inset-bottom)); }
+.select-head { flex: none; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 8px 8px 18px; border-bottom: 1px solid var(--line); }
+.select-head strong { font-size: 17px; }
+.select-close { flex: none; width: 44px; height: 44px; padding: 0; border: 0; background: none; color: var(--muted); font-size: 18px; }
+@keyframes select-up { from { transform: translateY(24px); opacity: 0; } }
+@keyframes select-fade { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .select-layer.sheet .select-panel, .select-layer.sheet .select-scrim { animation: none; } .select-arrow { transition: none; } }
+@media print { .select-layer, .select-arrow { display: none; } }

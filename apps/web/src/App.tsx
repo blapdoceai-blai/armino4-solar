@@ -46,6 +46,7 @@ import { loadSetupFacts } from './cloud/onboarding';
 import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type LocalChoices, type SetupFacts } from './onboarding';
 import { NextStepBar } from './screens/NextStepBar';
 import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
+import { Select } from './Select';
 
 type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'schematic' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'equipment' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
@@ -635,14 +636,14 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         </div>
         <div className="row">
           {c && p && c.options.length > 0 && (
-            <select aria-label="Option" value={p.selectedOption} onChange={(e) => set((s) => ({ ...s, selectedOption: e.target.value as ProjectState['selectedOption'] }))}>
+            <Select aria-label="Option" value={p.selectedOption} onChange={(e) => set((s) => ({ ...s, selectedOption: e.target.value as ProjectState['selectedOption'] }))}>
               {c.options.map((o) => (
                 <option key={o.option.label} value={o.option.label}>
                   {o.option.label}
                   {o.blocked ? ' · red checks' : ''}
                 </option>
               ))}
-            </select>
+            </Select>
           )}
           {cloud && p?.cloud && canEdit && (
             <>

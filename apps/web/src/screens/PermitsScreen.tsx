@@ -30,6 +30,7 @@ import { printHtml } from '../print';
 import { serialByKey } from '../cloud/serial';
 import { NetMeteringCard } from './NetMeteringCard';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   p: ProjectState;
@@ -363,13 +364,13 @@ function StepCard({ n, defaultOpen, s, docs, canEdit, busy, update, upload, open
           <div className="grid3" style={{ marginTop: 12 }}>
             <label>
               Status
-              <select value={s.status} disabled={!canEdit} onChange={(e) => update({ status: e.target.value as PermitStatus })}>
+              <Select value={s.status} disabled={!canEdit} onChange={(e) => update({ status: e.target.value as PermitStatus })}>
                 {STATUSES.map((x) => (
                   <option key={x} value={x}>
                     {STATUS_LABEL[x]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Submitted

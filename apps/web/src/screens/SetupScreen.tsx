@@ -10,6 +10,8 @@ import { RegionSelect } from '../RegionSelect';
 import { UtilityPicker } from '../UtilityPicker';
 import { num, peso, peso2, wiringText } from '../format';
 import { Fold, More } from '../More';
+import { Opt, Select } from '../Select';
+import type { SelectTag } from '../select-options';
 
 interface Props {
   p: ProjectState;
@@ -229,40 +231,51 @@ function FacingGuide({ c, p, panelW, maxPvKwp }: { c: Computed; p: ProjectState;
   );
 }
 
-const FIT_NOTE = { pass: '', warn: ' · confirm with inverter maker', fail: ' · not on inverter list' } as const;
+const FIT_TAG: Record<'pass' | 'warn' | 'fail', SelectTag[]> = {
+  pass: [],
+  warn: [{ text: 'Confirm with inverter maker', tone: 'warn' }],
+  fail: [{ text: 'Not on inverter list', tone: 'warn' }],
+};
 const panelName = (x: PanelSpec) => `${panelLabel(x)}${x.tier1 ? ' · Tier 1' : ''}`;
 /** Price for this job's quantity, and ₱/W (falls back to the list price). */
-const jobPrice = (eq: Equipment, x: PanelSpec) => {
+const jobPrice = (eq: Equipment, x: PanelSpec): { price: string; unitPrice?: string } => {
   const c = eq.panelRanking.find((r) => r.panel.id === x.id);
-  if (!c) return priceText(x.id) + perUnit(x.id, x.watts, 'W', 2);
-  if (c.unitPricePhp == null) return 'price TBD';
-  return `${peso(c.unitPricePhp)} (₱${c.phpPerW!.toFixed(2)}/W)${c.shortOfMinQty ? ` · needs ${c.shortOfMinQty}+ pcs` : ''}${c.fitsRoof ? '' : ' · less power on this roof'}`;
+  if (!c) return { price: priceText(x.id), unitPrice: perUnit(x.id, x.watts, 'W', 2) };
+  if (c.unitPricePhp == null) return { price: 'Price TBD' };
+  return { price: peso(c.unitPricePhp), unitPrice: `₱${c.phpPerW!.toFixed(2)}/W` };
 };
-const warrantyText = (eq: Equipment, x: PanelSpec) => {
-  const w = eq.panelRanking.find((r) => r.panel.id === x.id)?.phWarranty ?? 'unknown';
-  return w === 'yes' ? ' · PH warranty ✓' : w === 'no' ? ' · no PH warranty' : ' · PH warranty not confirmed';
+const panelTags = (eq: Equipment, x: PanelSpec): SelectTag[] => {
+  const c = eq.panelRanking.find((r) => r.panel.id === x.id);
+  const w = c?.phWarranty ?? 'unknown';
+  const tags: SelectTag[] = [];
+  if (x.tier1) tags.push({ text: 'Tier 1', tone: 'good' });
+  tags.push(w === 'yes' ? { text: 'PH warranty', tone: 'good' } : { text: w === 'no' ? 'No PH warranty' : 'PH warranty not confirmed', tone: 'warn' });
+  if (c?.shortOfMinQty) tags.push({ text: `Needs ${c.shortOfMinQty}+ pcs`, tone: 'warn' });
+  if (c && !c.fitsRoof) tags.push({ text: 'Less power on this roof', tone: 'warn' });
+  return tags;
 };
+const RECOMMENDED: SelectTag[] = [{ text: 'Recommended', tone: 'info' }];
 const priceText = (id: string) => {
   const v = priceOf(id);
-  return v == null ? 'price TBD' : peso(v);
+  return v == null ? 'Price TBD' : peso(v);
 };
 const perUnit = (id: string, size: number, unit: string, digits: number) => {
   const v = priceOf(id);
-  return v == null || !size ? '' : ` (₱${(v / size).toLocaleString('en-PH', { maximumFractionDigits: digits, minimumFractionDigits: digits })}/${unit})`;
+  return v == null || !size ? undefined : `₱${(v / size).toLocaleString('en-PH', { maximumFractionDigits: digits, minimumFractionDigits: digits })}/${unit}`;
 };
 /** Priced first, cheapest first; unpriced keep their order. */
 function byPrice<T extends { id: string }>(xs: T[]): T[] {
   return [...xs].sort((a, b) => (priceOf(a.id) ?? Infinity) - (priceOf(b.id) ?? Infinity));
 }
 function waiting(type: keyof typeof NEEDS_DATASHEET) {
-  return NEEDS_DATASHEET[type].map((id) => {
-    const pr = PRICES.find((x) => x.itemId === id);
-    return (
-      <option key={id} value={id} disabled>
-        {pr?.description ?? id} · {priceText(id)} · needs datasheet
-      </option>
-    );
-  });
+  if (!NEEDS_DATASHEET[type].length) return null;
+  return (
+    <optgroup label="Needs its datasheet first">
+      {NEEDS_DATASHEET[type].map((id) => (
+        <Opt key={id} value={id} disabled title={PRICES.find((x) => x.itemId === id)?.description ?? id} price={priceText(id)} />
+      ))}
+    </optgroup>
+  );
 }
 
 const FIT_TEXT = ['is confirmed in writing to work with', 'is named by the maker of', 'takes the same battery voltage as'] as const;
@@ -309,10 +322,10 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
           </label>
           <label>
             Supply
-            <select value={p.supplyPhase} onChange={(e) => set((s) => ({ ...s, supplyPhase: e.target.value as ProjectState['supplyPhase'] }))}>
+            <Select value={p.supplyPhase} onChange={(e) => set((s) => ({ ...s, supplyPhase: e.target.value as ProjectState['supplyPhase'] }))}>
               <option value="single">Single-phase 230 V</option>
               <option value="three">Three-phase</option>
-            </select>
+            </Select>
           </label>
           {p.cloud && (
             <label>
@@ -401,46 +414,63 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
         <div className="grid2">
           <label>
             Panel
-            <select value={p.panelId} onChange={(e) => set((s) => ({ ...s, panelId: e.target.value, optionPicks: dropPick(s.optionPicks, 'panelId') }))}>
-              <option value="">Recommended per option · top pick {panelName(eq.recPanel)} · {jobPrice(eq, eq.recPanel)}</option>
-              {(eq.panelRanking.length ? eq.panelRanking.map((x) => x.panel) : byPrice(PANELS)).map((x) => (
-                <option key={x.id} value={x.id}>
-                  {panelName(x)} · {jobPrice(eq, x)}
-                  {warrantyText(eq, x)}
-                </option>
-              ))}
+            <Select value={p.panelId} onChange={(e) => set((s) => ({ ...s, panelId: e.target.value, optionPicks: dropPick(s.optionPicks, 'panelId') }))}>
+              <Opt value="" title="Best panel for each option" detail={`Top pick: ${panelLabel(eq.recPanel)}`} {...jobPrice(eq, eq.recPanel)} tags={RECOMMENDED} />
+              <optgroup label="Use one panel for every option">
+                {(eq.panelRanking.length ? eq.panelRanking.map((x) => x.panel) : byPrice(PANELS)).map((x) => (
+                  <Opt key={x.id} value={x.id} title={panelLabel(x)} {...jobPrice(eq, x)} tags={panelTags(eq, x)} />
+                ))}
+              </optgroup>
               {waiting('panel')}
-            </select>
+            </Select>
             {eq.panelReason ? <More label="Why this one?" className="reason">{eq.panelReason}</More> : null}
           </label>
           <label>
             Battery unit
-            <select value={p.batteryId} onChange={(e) => set((s) => ({ ...s, batteryId: e.target.value, optionPicks: dropPick(s.optionPicks, 'batteryId') }))}>
-              <option value="">Recommended per option · top pick {eq.recBattery.model} · {priceText(eq.recBattery.id)}</option>
-              {byPrice(BATTERIES).map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.model} · {priceText(x.id)}
-                  {perUnit(x.id, x.kwh, 'kWh', 0)}
-                  {x.id === cheapestBattery?.id ? ' · cheapest' : ''}
-                  {FIT_NOTE[batteryFit(x, invWithCompat, p.supplyPhase)]}
-                </option>
-              ))}
+            <Select value={p.batteryId} onChange={(e) => set((s) => ({ ...s, batteryId: e.target.value, optionPicks: dropPick(s.optionPicks, 'batteryId') }))}>
+              <Opt
+                value=""
+                title="Best battery for each option"
+                detail={`Top pick: ${eq.recBattery.model}`}
+                price={priceText(eq.recBattery.id)}
+                unitPrice={perUnit(eq.recBattery.id, eq.recBattery.kwh, 'kWh', 0)}
+                tags={RECOMMENDED}
+              />
+              <optgroup label="Use one battery for every option">
+                {byPrice(BATTERIES).map((x) => (
+                  <Opt
+                    key={x.id}
+                    value={x.id}
+                    title={x.model}
+                    detail={x.model.includes('kWh') ? undefined : `${x.kwh} kWh`}
+                    price={priceText(x.id)}
+                    unitPrice={perUnit(x.id, x.kwh, 'kWh', 0)}
+                    tags={[...(x.id === cheapestBattery?.id ? [{ text: 'Cheapest', tone: 'good' } as const] : []), ...FIT_TAG[batteryFit(x, invWithCompat, p.supplyPhase)]]}
+                  />
+                ))}
+              </optgroup>
               {waiting('battery')}
-            </select>
+            </Select>
             {eq.batteryAuto ? <More label="Why this one?" className="reason">{batteryWhy(eq.recBattery, batteryFit(eq.recBattery, invWithCompat, p.supplyPhase))}</More> : null}
           </label>
           <label>
             Inverter
-            <select value={p.inverterId ?? ''} onChange={(e) => set((s) => ({ ...s, inverterId: e.target.value || undefined, optionPicks: dropPick(s.optionPicks, 'inverterId') }))}>
-              <option value="">Recommended per option{invSummary ? ` (${invSummary.short})` : ''}</option>
-              {byPrice(invChoices).map((x) => (
-                <option key={x.id} value={x.id}>
-                  {x.model} · {x.acKw} kW {x.phase}-phase {x.batteryClass ?? 'grid-tie'} · {priceText(x.id)}
-                  {suitable.includes(x) ? '' : ' · does not suit this supply or battery'}
-                </option>
-              ))}
+            <Select value={p.inverterId ?? ''} onChange={(e) => set((s) => ({ ...s, inverterId: e.target.value || undefined, optionPicks: dropPick(s.optionPicks, 'inverterId') }))}>
+              <Opt value="" title="Best inverter for each option" detail={invSummary?.short} tags={RECOMMENDED} />
+              <optgroup label="Use one inverter for every option">
+                {byPrice(invChoices).map((x) => (
+                  <Opt
+                    key={x.id}
+                    value={x.id}
+                    title={x.model}
+                    detail={`${x.model.includes(`${x.acKw} kW`) ? '' : `${x.acKw} kW · `}${x.phase}-phase · ${x.batteryClass ? batteryInputLabel(x) : 'grid-tie, no battery'}`}
+                    price={priceText(x.id)}
+                    tags={suitable.includes(x) ? [] : [{ text: 'Does not suit this supply or battery', tone: 'warn' }]}
+                  />
+                ))}
+              </optgroup>
               {waiting('inverter')}
-            </select>
+            </Select>
             {!chosenInv && invSummary ? <More label="Why this one?" className="reason">{invSummary.reason}</More> : null}
           </label>
         </div>
@@ -531,7 +561,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
               <input className="surface-name" aria-label="Surface name" value={s.name} onChange={(e) => updSurface(s.id, { name: e.target.value })} />
               <label>
                 Type
-                <select
+                <Select
                   value={s.type}
                   onChange={(e) => {
                     const type = e.target.value as SurfaceInput['type'];
@@ -541,11 +571,11 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
                   {SURFACE_TYPES.map((t) => (
                     <option key={t}>{t}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Faces
-                <select
+                <Select
                   value={s.direction}
                   onChange={(e) => {
                     const direction = e.target.value as SurfaceInput['direction'];
@@ -555,7 +585,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
                   {DIRECTIONS.map((d) => (
                     <option key={d}>{d}</option>
                   ))}
-                </select>
+                </Select>
               </label>
               <label>
                 Output factor
@@ -612,14 +642,14 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
         <div className="grid3">
           <label>
             What happens to surplus
-            <select
+            <Select
               aria-label="What happens to surplus"
               value={a.exportMode}
               onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, exportMode: e.target.value === 'net-metering' ? 'net-metering' : 'zero' } }))}
             >
               <option value="zero">Zero export (no credit)</option>
               <option value="net-metering">Net metering ({du} credits exports)</option>
-            </select>
+            </Select>
           </label>
           {a.exportMode === 'net-metering' && (
             <>

@@ -2,6 +2,7 @@ import { useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { ISLAND_GROUPS, PH_REGIONS, type IslandGroup } from '@armino4/solar-engine';
 import { setSupplierArea, type SupplierAreaInfo } from './cloud/suppliers';
+import { Select } from './Select';
 
 /**
  * Where a supplier delivers (supplier regions, 2026-12-04): island group, the regions it serves
@@ -39,14 +40,14 @@ export function SupplierAreaEditor({
     <div className="stack area-editor">
       <label>
         Island group (where the warehouse is)
-        <select value={a.island ?? ''} onChange={(e) => setA({ ...a, island: (e.target.value || null) as IslandGroup | null, regions: [] })}>
+        <Select value={a.island ?? ''} onChange={(e) => setA({ ...a, island: (e.target.value || null) as IslandGroup | null, regions: [] })}>
           <option value="">Choose…</option>
           {ISLAND_GROUPS.map((g) => (
             <option key={g.code} value={g.code}>
               {g.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       {a.island && (
         <fieldset className="area-regions">

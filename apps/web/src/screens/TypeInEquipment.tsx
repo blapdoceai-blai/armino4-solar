@@ -24,6 +24,7 @@ import {
 } from '../cloud/typedEquipment';
 import { listedQueryTokens } from '../listed-check';
 import { priceProblem, problemText, savedText, typedNumber, typedSpec, visibleFields, type TypedKind } from '../typed-equipment';
+import { Select } from '../Select';
 
 const KIND_NAME: Record<TypedKind, string> = {
   inverter: 'Inverter',
@@ -312,14 +313,14 @@ export function TypeInEquipment({
                         {!f.required && <span className="muted"> (optional)</span>}
                       </span>
                       {f.options ? (
-                        <select value={specs[f.key] ?? ''} onChange={(e) => setSpecs({ ...specs, [f.key]: e.target.value })}>
+                        <Select value={specs[f.key] ?? ''} onChange={(e) => setSpecs({ ...specs, [f.key]: e.target.value })}>
                           <option value="">Pick…</option>
                           {f.options.map((o) => (
                             <option key={o.value} value={o.value}>
                               {o.label}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                       ) : (
                         <input
                           type="text"

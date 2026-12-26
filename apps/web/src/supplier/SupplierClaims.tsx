@@ -4,6 +4,7 @@ import { CLAIM_STATUS_LABEL, COVER_TEXT, OUTCOME_LABEL, PART_LABEL, SUPPLIER_STA
 import { claimFileUrls, supplierClaims, supplierUpdateClaim, supplierUploadClaimFile, type SupplierClaim } from '../cloud/claims';
 import { manilaToday, type MySupplier } from '../cloud/suppliers';
 import { More } from '../More';
+import { Select } from '../Select';
 
 /**
  * Warranty claims installers filed with this supplier (migration 46). The supplier sees the failed
@@ -196,14 +197,14 @@ function ClaimAnswer({ db, supplier, c, urls, reload }: { db: SupabaseClient; su
               <div className="grid3">
                 <label>
                   Step
-                  <select value={status} onChange={(e) => setStatus(e.target.value as ClaimStatus | '')}>
+                  <Select value={status} onChange={(e) => setStatus(e.target.value as ClaimStatus | '')}>
                     <option value="">Keep: {CLAIM_STATUS_LABEL[c.status]}</option>
                     {SUPPLIER_STATUSES.filter((s) => s !== c.status).map((s) => (
                       <option key={s} value={s}>
                         {CLAIM_STATUS_LABEL[s]}
                       </option>
                     ))}
-                  </select>
+                  </Select>
                 </label>
                 <label>
                   Your case / RMA number

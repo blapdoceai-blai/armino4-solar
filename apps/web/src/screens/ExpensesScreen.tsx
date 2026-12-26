@@ -43,6 +43,7 @@ import {
 } from '../cloud/expenses';
 import { peso, peso2 } from '../format';
 import { More } from '../More';
+import { Select } from '../Select';
 
 type View = 'dashboard' | 'scan' | 'manual' | 'log' | 'suppliers' | 'budget' | 'disciplines';
 const VIEWS: { id: View; name: string; editorOnly: boolean }[] = [
@@ -774,14 +775,14 @@ function ReceiptForm({
                     <input value={l.description} onChange={(e) => set(l.key, { description: e.target.value })} placeholder="Item description" />
                   </td>
                   <td>
-                    <select value={l.disciplineId} onChange={(e) => set(l.key, { disciplineId: e.target.value, assignedBy: 'manual', subScope: '' })}>
+                    <Select value={l.disciplineId} onChange={(e) => set(l.key, { disciplineId: e.target.value, assignedBy: 'manual', subScope: '' })}>
                       <option value="">— pick —</option>
                       {active.map((x) => (
                         <option key={x.id} value={x.id}>
                           {x.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                     {l.assignedBy !== 'manual' && <div className="muted small">{AUTO_TEXT[l.assignedBy]}</div>}
                   </td>
                   <td>
@@ -919,34 +920,34 @@ function LineItems({ db, data, reload, setErr, supplier, setSupplier }: Common &
       </p>
       <div className="exp-filters">
         <input placeholder="Search item, supplier, DR…" value={search} onChange={(e) => setSearch(e.target.value)} />
-        <select value={range} onChange={(e) => setRange(e.target.value as typeof range)} aria-label="Date range">
+        <Select value={range} onChange={(e) => setRange(e.target.value as typeof range)} aria-label="Date range">
           <option value="all">All time</option>
           <option value="7">Last 7 days</option>
           <option value="30">Last 30 days</option>
           <option value="month">This month</option>
           <option value="custom">Custom dates</option>
-        </select>
+        </Select>
         {range === 'custom' && (
           <span className="row">
             <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /> to <input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           </span>
         )}
-        <select value={disc ?? ''} onChange={(e) => setDisc(e.target.value || null)} aria-label="Discipline">
+        <Select value={disc ?? ''} onChange={(e) => setDisc(e.target.value || null)} aria-label="Discipline">
           <option value="">All disciplines</option>
           {ds.map((d) => (
             <option key={d.id} value={d.id}>
               {d.name}
             </option>
           ))}
-        </select>
-        <select value={supplier ?? ''} onChange={(e) => setSupplier(e.target.value || null)} aria-label="Supplier">
+        </Select>
+        <Select value={supplier ?? ''} onChange={(e) => setSupplier(e.target.value || null)} aria-label="Supplier">
           <option value="">All suppliers</option>
           {suppliers.map((s) => (
             <option key={s} value={s}>
               {s}
             </option>
           ))}
-        </select>
+        </Select>
         <button className="primary" onClick={exportCsv}>
           Export CSV
         </button>
@@ -978,23 +979,23 @@ function LineItems({ db, data, reload, setErr, supplier, setSupplier }: Common &
                   <td>{receiptDay(receipt)}</td>
                   <td>
                     <Dot color={colorOf(discIndex(ds, item.disciplineId))} />{' '}
-                    <select value={item.disciplineId} onChange={(e) => void run(() => updateItem(db, item.id, { disciplineId: e.target.value }))} aria-label="Discipline">
+                    <Select value={item.disciplineId} onChange={(e) => void run(() => updateItem(db, item.id, { disciplineId: e.target.value }))} aria-label="Discipline">
                       {ds.map((x) => (
                         <option key={x.id} value={x.id} disabled={!x.active && x.id !== item.disciplineId}>
                           {x.name}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </td>
                   <td>
-                    <select value={item.subScope ?? ''} onChange={(e) => void run(() => updateItem(db, item.id, { subScope: e.target.value || null }))} aria-label="Sub-scope">
+                    <Select value={item.subScope ?? ''} onChange={(e) => void run(() => updateItem(db, item.id, { subScope: e.target.value || null }))} aria-label="Sub-scope">
                       <option value="">—</option>
                       {[...new Set([...(d?.subscopes ?? []), ...(item.subScope ? [item.subScope] : [])])].map((s) => (
                         <option key={s} value={s}>
                           {s}
                         </option>
                       ))}
-                    </select>
+                    </Select>
                   </td>
                   <td>{supplierName(receipt)}</td>
                   <td>{receipt.docNo ?? '–'}</td>
@@ -1077,20 +1078,20 @@ function Suppliers({ data, viewItems }: Common & { viewItems: (supplier: string)
       <section className="card">
         <div className="exp-filters">
           <input placeholder="Search supplier or DR…" value={search} onChange={(e) => setSearch(e.target.value)} />
-          <select value={disc ?? ''} onChange={(e) => setDisc(e.target.value || null)} aria-label="Discipline">
+          <Select value={disc ?? ''} onChange={(e) => setDisc(e.target.value || null)} aria-label="Discipline">
             <option value="">All disciplines</option>
             {ds.map((d) => (
               <option key={d.id} value={d.id}>
                 {d.name}
               </option>
             ))}
-          </select>
-          <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
+          </Select>
+          <Select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)} aria-label="Sort">
             <option value="total">Total spend</option>
             <option value="deliveries">Deliveries</option>
             <option value="last">Last delivery</option>
             <option value="name">Name</option>
-          </select>
+          </Select>
           <button
             className="primary"
             onClick={() =>
