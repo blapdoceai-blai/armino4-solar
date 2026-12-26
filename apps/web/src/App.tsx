@@ -48,6 +48,7 @@ import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type Loc
 import { NextStepBar } from './screens/NextStepBar';
 import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
 import { Select } from './Select';
+import { HowToButton } from './HowToVideo';
 
 type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'schematic' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'equipment' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
@@ -602,6 +603,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               </button>
             ))}
         </nav>
+        {cloud && canEdit && <HowToButton />}
         <div className="sb-display">
           <ThemeSwitch />
         </div>

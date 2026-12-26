@@ -1042,3 +1042,25 @@ h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
 @keyframes select-fade { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .select-layer.sheet .select-panel, .select-layer.sheet .select-scrim { animation: none; } .select-arrow { transition: none; } }
 @media print { .select-layer, .select-arrow { display: none; } }
+
+/* How-to video (27 Dec 2026): beside the text on a computer, above it on a phone; a phone-shaped
+   picture, so its height is capped to leave the button in view. */
+.howto-card { display: flex; gap: 18px; align-items: center; }
+.howto-video { display: block; width: auto; height: auto; max-width: 100%; max-height: 420px; border-radius: 12px; background: #0a1830; flex: none; }
+.howto-card .howto-video.played { max-height: min(720px, calc(85vh / var(--text-zoom, 1))); }
+.howto-text { flex: 1; min-width: 0; }
+.howto-text h2 { margin-top: 0; }
+.howto-text > .more { display: block; margin-top: 10px; }
+@media (max-width: 640px) {
+  .howto-card { flex-direction: column; align-items: stretch; gap: 10px; }
+  .howto-card .howto-video { margin: 0 auto; max-height: min(400px, 56vh); }
+  .howto-card .howto-video.played { width: 100%; max-height: none; }
+  .howto-text button.primary { width: 100%; }
+}
+.sidebar .howto-open { color: #fff; border-color: rgba(255, 255, 255, 0.4); background: none; text-align: left; font-size: 15px; }
+.howto-dialog { border: 0; border-radius: 14px; padding: 0; background: var(--card, #fff); color: var(--text); max-width: calc(100vw / var(--text-zoom, 1) - 20px); max-height: calc(100dvh / var(--text-zoom, 1) - 20px); }
+.howto-dialog::backdrop { background: rgba(0, 0, 0, 0.6); }
+.howto-dialog-in { padding: 12px; }
+.howto-dialog h2 { margin: 0; color: var(--text); }
+.howto-dialog .row-between { margin-bottom: 10px; }
+.howto-dialog .howto-video { max-height: calc(100dvh / var(--text-zoom, 1) - 110px); margin: 0 auto; }

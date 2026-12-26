@@ -8,6 +8,7 @@ import { DefaultsCard, DetailsCard, LogoCard, TeamCard } from './CompanyScreen';
 import { PricingDefaultsCard } from './PricingCard';
 import { InviteCard, SupplierList } from './SuppliersScreen';
 import { More } from '../More';
+import { HowToCard } from '../HowToVideo';
 
 interface Props {
   db: SupabaseClient;
@@ -47,9 +48,16 @@ export function SetupGuide({ db, profile, steps, choices, setChoices, refresh, r
     if (window.confirm('Close the setup guide? Everything you set stays saved. You can open it again from the Company tab.')) setChoices({ ...choices, hidden: true });
   };
   const n = doneCount(steps);
+  const hasClient = steps.some((s) => s.id === 'client' && s.done);
+  /** Straight to the first client: the company details can wait until the first quote. */
+  const startClient = () => {
+    setCurrent('client');
+    window.setTimeout(() => document.getElementById('setup-step')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 60);
+  };
 
   return (
     <div className="stack setup-guide">
+      <HowToCard onStart={hasClient ? undefined : startClient} />
       <section className="card">
         <div className="row-between">
           <div>
@@ -79,7 +87,7 @@ export function SetupGuide({ db, profile, steps, choices, setChoices, refresh, r
         </ol>
       </section>
 
-      <section className="card setup-intro">
+      <section className="card setup-intro" id="setup-step">
         <div className="row-between">
           <h2>
             Step {i + 1}. {step.title}
