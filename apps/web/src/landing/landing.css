@@ -32,6 +32,8 @@
 .lp-btn-primary:hover { background: var(--lp-blue-dark); }
 .lp-btn-ghost { background: #fff; color: var(--lp-ink) !important; border-color: var(--lp-line); }
 .lp-btn-ghost:hover { border-color: #c5ced9; }
+.lp-btn-call { column-gap: 6px; flex-wrap: wrap; white-space: normal; text-align: center; background: #fff; color: var(--lp-blue) !important; border-color: var(--lp-blue); }
+.lp-btn-call:hover { background: #f2f7fd; }
 .lp-btn-lg { min-height: 48px; padding: 12px 20px; font-size: 16px; }
 .lp-btn-block { width: 100%; }
 .lp-hide-xs { display: none; }

@@ -50,6 +50,9 @@ export function Landing() {
                 <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup" onClick={inPageLink}>
                   Start free: 30 days, 3 quotes on us
                 </a>
+                <a className="lp-btn lp-btn-call lp-btn-lg" href={telLink(SUPPORT_PHONE)}>
+                  ARMINO4 cellphone: <span className="lp-tel">{SUPPORT_PHONE}</span>
+                </a>
                 <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#features">
                   See what it does
                 </a>
