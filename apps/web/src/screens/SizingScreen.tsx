@@ -8,7 +8,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { focusBomPrice } from '../bom-focus';
 import { clientQuoteTerms, optionQuoteRows, useCompanyQuoteRates, type OptionQuoteRow } from '../option-prices';
 import { applyBillsToSizing, billDrift, monthsAgo, OLD_BILL_MONTHS, type BillSizing } from '../cloud/bills';
-import { More } from '../More';
+import { Fold, More } from '../More';
 import { useHiddenPrices } from '../hide-prices';
 import { OwnEquipmentCard } from './OwnEquipmentCard';
 
@@ -197,8 +197,6 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
               />
               <p className="tier-line">
                 <strong>{tier.headline}</strong>
-                <span className="muted small"> · {TIER_WHY[tier.kind]}</span>
-                {tier.notes.length > 0 && <span className="muted small"> ({tier.notes.join('; ')})</span>}
                 {ownPicks && (
                   <>
                     {' '}
@@ -211,6 +209,48 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                   </>
                 )}
               </p>
+              {nz && (
+                <p className={`note ${nz.reached ? '' : 'warn'}`}>
+                  <strong>Bill after solar:</strong> {nearZeroClientLine(nz, du)}
+                  {!nz.reached && ` Worst month about ${peso(nz.highestBillPhp)}.`} Never promise the client ₱0.
+                </p>
+              )}
+              <dl className="option-brief">
+                <dt>Size</dt>
+                <dd>
+                  {num(o.production.kWp, 2)} kWp solar · {o.inverter.acKw} kW inverter ·{' '}
+                  {o.batteryCount > 0 ? `${num(o.batteryKwh, 1)} kWh battery` : 'no battery'}
+                  {!o.batteryFillsOnAverageDay && o.batteryCount > 0 && <span className="warn small"> (won’t fill on an average day)</span>}
+                </dd>
+                <dt>Saving</dt>
+                <dd>
+                  {peso(v.savings.monthlySavingPhp)}/month · covers {pct(v.savings.billCoverage)} of the bill
+                </dd>
+                <dt>Payback</dt>
+                <dd>
+                  {/* An unpriced panel, inverter or battery makes the cost (and payback) far too low: don't show it (2026-11-30). */}
+                  {!canSeePrices
+                    ? 'Shown once the purchasing list is opened'
+                    : mainUnpriced(v.bom.lines).length
+                    ? `Needs prices for ${mainUnpriced(v.bom.lines).join(', ')}`
+                    : Number.isFinite(v.savings.paybackYears)
+                      ? `${num(v.savings.paybackYears)} years on equipment`
+                      : 'n/a'}
+                </dd>
+              </dl>
+              {o.limitedBySite && <p className="note warn">The surfaces are full before the bill target: this option uses the panels that fit.</p>}
+              {o.unstrung.some((u) => u.panels > 0) && <p className="note warn">Some panels could not be strung on this inverter and were left out.</p>}
+              {(o.skippedSurfaces ?? []).map((sk) => (
+                <p key={sk.surfaceId} className="note warn">
+                  {p.surfaces.find((s) => s.id === sk.surfaceId)?.name ?? sk.surfaceId} is left out: its panels can't be wired to this inverter. The reason is under Project &amp; assumptions, below the wiring.
+                </p>
+              ))}
+              <div className="option-details">
+                <Fold title="Equipment and details" as="h3">
+                  <p className="muted small">
+                    {tier.headline}: {TIER_WHY[tier.kind]}
+                    {tier.notes.length > 0 ? ` (${tier.notes.join('; ')})` : ''}.
+                  </p>
               {o.label === 'Near-zero' ? (
                 <More>
                   Target: only {du}'s fixed charges left ({peso2(nz?.fixedChargesPhp ?? 0)}/month, {nz?.fixedChargesDate}), with the battery for the night +{' '}
@@ -221,12 +261,6 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                 </More>
               ) : (
                 <p className="muted">Target {pct(o.targetOffset)} of the bill{o.label === 'Best' ? ` + ${a.brownoutReserveKwh} kWh brownout reserve` : ''}</p>
-              )}
-              {nz && (
-                <p className={`note ${nz.reached ? '' : 'warn'}`}>
-                  <strong>Bill after solar:</strong> {nearZeroClientLine(nz, du)}
-                  {!nz.reached && ` Worst month about ${peso(nz.highestBillPhp)}.`} Never promise the client ₱0.
-                </p>
               )}
               <dl>
                 <dt>Panels</dt>
@@ -303,10 +337,6 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                     <dd>{peso(v.bom.totalPhp)}{v.bom.unpricedLines.length ? ` + ${v.bom.unpricedLines.length} items bought elsewhere` : ''}</dd>
                   </>
                 )}
-                <dt>Saving</dt>
-                <dd>
-                  {peso(v.savings.monthlySavingPhp)}/month · covers {pct(v.savings.billCoverage)} of the bill
-                </dd>
                 <dt>Surplus</dt>
                 <dd>
                   {v.savings.exportMode === 'net-metering'
@@ -317,25 +347,9 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                       ? `${num(v.savings.wastedKwhPerDay)} kWh/day wasted (zero export)`
                       : 'none wasted'}
                 </dd>
-                <dt>Payback</dt>
-                <dd>
-                  {/* An unpriced panel, inverter or battery makes the cost (and payback) far too low: don't show it (2026-11-30). */}
-                  {!canSeePrices
-                    ? 'Shown once the purchasing list is opened'
-                    : mainUnpriced(v.bom.lines).length
-                    ? `Needs prices for ${mainUnpriced(v.bom.lines).join(', ')}`
-                    : Number.isFinite(v.savings.paybackYears)
-                      ? `${num(v.savings.paybackYears)} years on equipment`
-                      : 'n/a'}
-                </dd>
               </dl>
-              {o.limitedBySite && <p className="note warn">The surfaces are full before the bill target: this option uses the panels that fit.</p>}
-              {o.unstrung.some((u) => u.panels > 0) && <p className="note warn">Some panels could not be strung on this inverter and were left out.</p>}
-              {(o.skippedSurfaces ?? []).map((sk) => (
-                <p key={sk.surfaceId} className="note warn">
-                  {p.surfaces.find((s) => s.id === sk.surfaceId)?.name ?? sk.surfaceId} is left out: its panels can't be wired to this inverter. The reason is under Project &amp; assumptions, below the wiring.
-                </p>
-              ))}
+                </Fold>
+              </div>
               <div className="row">
                 <button className={selected ? 'primary' : ''} onClick={() => set((s) => ({ ...s, selectedOption: o.label }))}>
                   {selected ? 'Selected' : 'Select'}
