@@ -8,7 +8,17 @@ import { claimAlerts, type ClaimRecord } from '../claims';
 import { PriceAlertsCard } from './PriceAlertsCard';
 import { HowToCard } from '../HowToVideo';
 
-export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseClient; currentId?: string; open: (id: string) => void; canEdit: boolean }) {
+interface Props {
+  db: SupabaseClient;
+  currentId?: string;
+  open: (id: string) => void;
+  canEdit: boolean;
+  /** Opens the ready-made sample client; not given to crew (it shows prices). */
+  openSample?: () => void;
+  sampleOpen?: boolean;
+}
+
+export function ClientsScreen({ db, currentId, open, canEdit, openSample, sampleOpen = false }: Props) {
   const [rows, setRows] = useState<ClientRow[] | null>(null);
   const [err, setErr] = useState<string | null>(null);
   const [name, setName] = useState('');
@@ -34,7 +44,7 @@ export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseCl
         <section className="card">
           <h2>New client</h2>
           <div className="add-line">
-            <input placeholder="Client name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Client name" />
+            <input id="new-client-name" placeholder="Client name" value={name} onChange={(e) => setName(e.target.value)} aria-label="Client name" />
             <input placeholder="Address (optional)" value={address} onChange={(e) => setAddress(e.target.value)} aria-label="Address" />
             <button
               className="primary"
@@ -82,6 +92,16 @@ export function ClientsScreen({ db, currentId, open, canEdit }: { db: SupabaseCl
         {rows === null && !err && <p className="muted">Loading…</p>}
         {rows?.length === 0 && <p className="muted">No clients yet.</p>}
         <ul className="client-list">
+          {openSample && !q && (
+            <li>
+              <button className={`ghost client${sampleOpen ? ' current' : ''}`} onClick={openSample}>
+                <strong>
+                  Sample client <span className="pill">Example</span>
+                </strong>
+                <small>A finished design to look around. Not saved, and does not use a quote.</small>
+              </button>
+            </li>
+          )}
           {shown.map((r) => (
             <li key={r.id}>
               <button className={`ghost client${r.id === currentId ? ' current' : ''}`} onClick={() => open(r.id)}>

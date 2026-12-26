@@ -114,7 +114,7 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
         </section>
       )}
 
-      {!c.error && c.options.length > 0 && <OwnEquipmentCard p={p} c={c} compat={compat} set={set} canEdit={canEdit} cloud={cloud} reloadPrices={reloadPrices} />}
+      {!c.error && !p.sample && c.options.length > 0 && <OwnEquipmentCard p={p} c={c} compat={compat} set={set} canEdit={canEdit} cloud={cloud} reloadPrices={reloadPrices} />}
 
       {c.error && <div className="banner fail">Sizing failed: {c.error}</div>}
       {c.preliminary && (

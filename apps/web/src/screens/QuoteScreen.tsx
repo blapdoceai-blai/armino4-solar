@@ -89,6 +89,8 @@ export function QuoteScreen({ p, c, set, goto, cloud }: Props) {
   const shipLines = selView ? selView.bom.lines.filter((l) => l.note?.includes('add shipping')) : [];
   const blockedReason = missingPrice.length
     ? `No price yet for ${missingPrice.join(', ')}. Type it on the BOM screen (or add it to the catalog) so the quote doesn't show it at ₱0.`
+    : p.sample
+    ? 'This is the sample client. Add your own client to make a quote PDF and send it.'
     : !cloud
     ? 'Sign in and save the client to make the PDF.'
     : !cloud.canEdit
