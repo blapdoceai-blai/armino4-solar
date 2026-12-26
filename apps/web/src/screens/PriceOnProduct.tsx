@@ -7,6 +7,7 @@
 import { useEffect, useState } from 'react';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { adminSuppliers, manilaToday, priceProblem, teamAddSupplier, teamSaveSupplierPrice, type Stock } from '../cloud/suppliers';
+import { Select } from '../Select';
 
 const NEW = '__new__';
 
@@ -73,7 +74,7 @@ export function PriceOnProduct({ db, itemId, onSaved, onClose }: { db: SupabaseC
         <legend className="small">Supplier price for one piece</legend>
         <label className="small typed-model">
           Supplier *
-          <select value={supplier} disabled={busy || !suppliers} onChange={(e) => setSupplier(e.target.value)}>
+          <Select value={supplier} disabled={busy || !suppliers} onChange={(e) => setSupplier(e.target.value)}>
             <option value="">{suppliers ? '—' : 'Loading…'}</option>
             {suppliers?.map((s) => (
               <option key={s.id} value={s.id}>
@@ -81,7 +82,7 @@ export function PriceOnProduct({ db, itemId, onSaved, onClose }: { db: SupabaseC
               </option>
             ))}
             <option value={NEW}>+ New supplier…</option>
-          </select>
+          </Select>
         </label>
         {supplier === NEW && (
           <>
@@ -101,20 +102,20 @@ export function PriceOnProduct({ db, itemId, onSaved, onClose }: { db: SupabaseC
         </label>
         <label className="small">
           Includes 12% VAT? *
-          <select value={vat} disabled={busy} onChange={(e) => setVat(e.target.value as '' | 'yes' | 'no')}>
+          <Select value={vat} disabled={busy} onChange={(e) => setVat(e.target.value as '' | 'yes' | 'no')}>
             <option value="">—</option>
             <option value="yes">Yes – includes 12% VAT</option>
             <option value="no">No – 12% VAT will be added</option>
-          </select>
+          </Select>
         </label>
         <label className="small">
           Stock
-          <select value={stock} disabled={busy} onChange={(e) => setStock(e.target.value as Stock)}>
+          <Select value={stock} disabled={busy} onChange={(e) => setStock(e.target.value as Stock)}>
             <option value="in_stock">In stock</option>
             <option value="low">Low stock</option>
             <option value="on_order">On order</option>
             <option value="out_of_stock">Out of stock</option>
-          </select>
+          </Select>
         </label>
         <label className="small">
           Price date *

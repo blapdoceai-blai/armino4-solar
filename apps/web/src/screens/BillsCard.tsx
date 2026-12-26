@@ -29,6 +29,7 @@ import { num } from '../format';
 import { isMeralco, OTHER_UTILITY_ID, utilityAssumptions, utilityFromBill, utilityMatches, utilityShort } from '@armino4/solar-engine';
 import type { ProjectState } from '../state';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   db: SupabaseClient;
@@ -478,13 +479,13 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
         <div className="row-between bill-summary">
           <span>
             Average of the last{' '}
-            <select aria-label="Months to average" value={avgMonths} onChange={(e) => setAvgMonths(Number(e.target.value))}>
+            <Select aria-label="Months to average" value={avgMonths} onChange={(e) => setAvgMonths(Number(e.target.value))}>
               {[12, 6, 3].map((n) => (
                 <option key={n} value={n}>
                   {n} months
                 </option>
               ))}
-            </select>{' '}
+            </Select>{' '}
             ({avg.months} with data, {monthShort(avg.from)} to {monthShort(avg.to)}): <strong>{num(avg.kwh, 1)} kWh</strong>
             {avg.unconfirmed > 0 && <span className="muted"> ({avg.unconfirmed} not confirmed yet)</span>}
             {avg.excluded.length > 0 && (

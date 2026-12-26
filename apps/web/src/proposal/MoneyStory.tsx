@@ -2,6 +2,7 @@
 // Every number here was computed on the server when the link was made; the page only lays it out.
 import { useState } from 'react';
 import type { ClientPricing, EquipmentCard, PublicOption, PublicProposal, Season, ServiceTerms, Story, StoryHour } from './view';
+import { Select } from '../Select';
 
 const peso = (x: number) => (x < 0 ? '−₱' : '₱') + Math.abs(Math.round(x)).toLocaleString('en-PH');
 const pct = (x: number, d = 0) => `${(x * 100).toFixed(d)}%`;
@@ -632,11 +633,11 @@ export function RequestForm({
               </label>
               <label>
                 Time
-                <select value={f.time} onChange={set('time')}>
+                <Select value={f.time} onChange={set('time')}>
                   <option value="any">Any time</option>
                   <option value="morning">Morning</option>
                   <option value="afternoon">Afternoon</option>
-                </select>
+                </Select>
               </label>
             </div>
           )}

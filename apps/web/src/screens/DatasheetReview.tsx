@@ -37,6 +37,7 @@ import { SameFileNotice } from './DuplicateNotice';
 import { ListedCheck } from './ListedCheck';
 import { TypedDatasheet } from './TypedDatasheet';
 import { More } from '../More';
+import { Select } from '../Select';
 
 type Field = { key: string; label: string; unit?: string; kind?: 'num' | 'phase' | 'battery' | 'text' | 'list'; optional?: boolean; hint?: string };
 
@@ -407,7 +408,7 @@ function SpecReview({
       {suppliers ? (
         <label className="small spec-supplier">
           Supplier{' '}
-          <select
+          <Select
             value={item.sourceSupplier ?? ''}
             disabled={!!busy}
             onChange={(e) => void act('supplier', () => setProductSupplier(db, item.id, e.target.value || null), 'Supplier saved.')}
@@ -418,7 +419,7 @@ function SpecReview({
                 {x.name}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       ) : (
         item.supplierName && <p className="small">Supplier: {item.supplierName}</p>
@@ -521,18 +522,18 @@ function SpecReview({
                   {f.optional ? <span className="muted"> · if printed</span> : null}
                 </label>
                 {f.kind === 'phase' ? (
-                  <select id={id} value={(v as string) ?? ''} onChange={(e) => set(f.key, e.target.value || null)}>
+                  <Select id={id} value={(v as string) ?? ''} onChange={(e) => set(f.key, e.target.value || null)}>
                     <option value="">Not read</option>
                     <option value="single">Single-phase</option>
                     <option value="three">Three-phase</option>
-                  </select>
+                  </Select>
                 ) : f.kind === 'battery' ? (
-                  <select id={id} value={(v as string) ?? ''} onChange={(e) => set(f.key, e.target.value || null)}>
+                  <Select id={id} value={(v as string) ?? ''} onChange={(e) => set(f.key, e.target.value || null)}>
                     <option value="">Not read</option>
                     <option value="LV">48 V low-voltage (LV)</option>
                     <option value="HV">High-voltage (HV)</option>
                     <option value="none">No battery (grid-tie)</option>
-                  </select>
+                  </Select>
                 ) : f.kind === 'text' ? (
                   <input id={id} value={(v as string) ?? ''} maxLength={20} onChange={(e) => set(f.key, e.target.value.trim() || null)} />
                 ) : f.kind === 'list' ? (
@@ -725,14 +726,14 @@ function TeamAddProduct({
           <div className="supplier-fields">
             <label>
               Supplier (who sells it)
-              <select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
+              <Select value={supplier} onChange={(e) => setSupplier(e.target.value)}>
                 <option value="">Not set</option>
                 {suppliers.map((x) => (
                   <option key={x.id} value={x.id}>
                     {x.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Datasheet (PDF or photo, up to 10 MB)

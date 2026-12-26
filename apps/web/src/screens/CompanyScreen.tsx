@@ -35,6 +35,7 @@ import { RatesCard } from './QuoteScreen';
 import { NumberField } from '../NumberField';
 import { RemindersCard } from './RemindersCard';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   db: SupabaseClient;
@@ -401,7 +402,7 @@ export function TeamCard({ db, profile, isOwner, onChange }: { db: SupabaseClien
                   <td>{m.email ?? '—'}</td>
                   <td>
                     {isOwner && !lastOwner ? (
-                      <select
+                      <Select
                         aria-label={`Role of ${m.fullName ?? m.email ?? 'member'}`}
                         value={m.role}
                         disabled={busy}
@@ -416,7 +417,7 @@ export function TeamCard({ db, profile, isOwner, onChange }: { db: SupabaseClien
                             {r.name}
                           </option>
                         ))}
-                      </select>
+                      </Select>
                     ) : (
                       <span title={lastOwner && isOwner ? 'Make someone else owner first' : undefined}>{roleName(m.role)}</span>
                     )}
@@ -470,13 +471,13 @@ export function TeamCard({ db, profile, isOwner, onChange }: { db: SupabaseClien
             </label>
             <label>
               Role
-              <select value={role} onChange={(e) => setRole(e.target.value as TeamRole)}>
+              <Select value={role} onChange={(e) => setRole(e.target.value as TeamRole)}>
                 {TEAM_ROLES.map((r) => (
                   <option key={r.id} value={r.id}>
                     {r.name}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <button
               className="primary small"

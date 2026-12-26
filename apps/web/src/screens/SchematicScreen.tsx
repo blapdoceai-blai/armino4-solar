@@ -5,6 +5,7 @@ import type { ProjectState } from '../state';
 import { More } from '../More';
 import { printHtml } from '../print';
 import { drawingInput } from './DrawingsScreen';
+import { Select } from '../Select';
 
 interface Props {
   p: ProjectState;
@@ -56,10 +57,10 @@ export function SchematicScreen({ p, c, v, goto, companyName, logoUrl, canEdit, 
         <p className="muted">Prepared for review: must be signed and sealed by a licensed PEE before permit submission.</p>
         <label>
           Transfer switch for the essential loads
-          <select value={p.assumptions.transferSwitch ?? 'manual'} disabled={!canEdit} onChange={(e) => setSwitch(e.target.value === 'ats')}>
+          <Select value={p.assumptions.transferSwitch ?? 'manual'} disabled={!canEdit} onChange={(e) => setSwitch(e.target.value === 'ats')}>
             <option value="manual">Manual changeover (by hand)</option>
             <option value="ats">ATS (automatic)</option>
-          </select>
+          </Select>
         </label>
         <More label="Manual or ATS?">
           Both move the essential loads between the inverter and the grid. With the manual switch someone turns it by hand if the inverter stops. The ATS does it by

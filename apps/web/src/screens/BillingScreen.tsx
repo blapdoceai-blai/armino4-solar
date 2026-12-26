@@ -24,6 +24,7 @@ import {
 } from '../cloud/billing';
 import { MANUAL_PAYMENT, manualAccounts, paymentReference, PLAN_PAYMENTS } from '../plan-payments';
 import { More } from '../More';
+import { Select } from '../Select';
 
 export function BillingScreen({ db, companyId, isOwner, returned }: { db: SupabaseClient; companyId: string; isOwner: boolean; returned: 'paid' | 'cancelled' | null }) {
   const [status, setStatus] = useState<BillingStatus | null>(null);
@@ -291,10 +292,10 @@ function ManualPayment(props: { db: SupabaseClient; product: Product; reference:
         {hasBank && (
           <label>
             Paid with{' '}
-            <select value={method} onChange={(e) => setMethod(e.target.value as 'gcash' | 'bank')}>
+            <Select value={method} onChange={(e) => setMethod(e.target.value as 'gcash' | 'bank')}>
               <option value="gcash">GCash</option>
               <option value="bank">Bank transfer</option>
-            </select>
+            </Select>
           </label>
         )}
         <label>

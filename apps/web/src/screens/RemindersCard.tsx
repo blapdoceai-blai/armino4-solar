@@ -20,6 +20,7 @@ import {
   type ReminderSettings,
 } from '../cloud/reminders';
 import { More } from '../More';
+import { Select } from '../Select';
 
 const peso = (n: number | null) => (n == null ? '' : `₱${Math.round(n).toLocaleString('en-PH')}`);
 const when = (iso: string) => new Date(iso).toLocaleString('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
@@ -127,13 +128,13 @@ export function RemindersCard({ db, profile }: { db: SupabaseClient; profile: Pr
       <div className="grid4">
         <label>
           Send at (Philippine time)
-          <select value={s.sendHour} disabled={!isOwner || !s.enabled} onChange={(e) => set({ sendHour: Number(e.target.value) })}>
+          <Select value={s.sendHour} disabled={!isOwner || !s.enabled} onChange={(e) => set({ sendHour: Number(e.target.value) })}>
             {SEND_HOURS.map((h) => (
               <option key={h} value={h}>
                 {hourLabel(h)}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Maintenance “due soon”

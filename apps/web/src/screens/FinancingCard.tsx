@@ -1,6 +1,7 @@
 import { DEFAULT_FINANCING_PLANS, FINANCING_AS_OF, financingRows, type FinancingPlan } from '@armino4/solar-engine';
 import { peso } from '../format';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   plans: FinancingPlan[] | undefined;
@@ -122,10 +123,10 @@ export function FinancingCard({ plans, onChange, options, selected }: Props) {
                       </div>
                     </td>
                     <td>
-                      <select value={p.rateBasis} onChange={(e) => upd(i, { rateBasis: e.target.value as FinancingPlan['rateBasis'] })}>
+                      <Select value={p.rateBasis} onChange={(e) => upd(i, { rateBasis: e.target.value as FinancingPlan['rateBasis'] })}>
                         <option value="annual">per year (amortised)</option>
                         <option value="addOnMonthly">per month add-on</option>
-                      </select>
+                      </Select>
                     </td>
                     <td>
                       <input type="number" min={1} max={360} step={1} value={p.termMonths} onChange={(e) => upd(i, { termMonths: Math.max(1, Math.round(parseFloat(e.target.value) || 1)) })} />

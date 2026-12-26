@@ -12,6 +12,7 @@ import {
   type ServiceTermsRow,
 } from '../cloud/proposals';
 import { More } from '../More';
+import { Select } from '../Select';
 
 /** Doc 08 §2 / engine DEFAULT_PROPOSAL_SETTINGS. */
 export const DEFAULT_PAGE_SETTINGS: ProposalPageSettings = {
@@ -97,11 +98,11 @@ export function ProposalPageSettingsForm({
         {num('Net metering wait (if on the quote)', value.netMeteringWaitMonths, (x) => set('netMeteringWaitMonths', x), { unit: 'months', width: 60 })}
         <label>
           Daily use pattern
-          <select value={value.loadProfile} onChange={(e) => set('loadProfile', e.target.value as ProposalPageSettings['loadProfile'])}>
+          <Select value={value.loadProfile} onChange={(e) => set('loadProfile', e.target.value as ProposalPageSettings['loadProfile'])}>
             <option value="residential">Typical home</option>
             <option value="home-office">Someone works from home</option>
             <option value="commercial-daytime">Daytime business</option>
-          </select>
+          </Select>
         </label>
       </div>
       <div className="row">

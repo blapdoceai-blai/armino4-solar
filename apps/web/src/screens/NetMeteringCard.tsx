@@ -23,6 +23,7 @@ import { loadNetMeteringForm, saveNetMeteringForm } from '../cloud/net-metering'
 import { openPermitDoc, sha256, uploadPermitFile, type PermitDoc } from '../cloud/permits';
 import { printHtml } from '../print';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   p: ProjectState;
@@ -210,13 +211,13 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
             {text('serviceId', 'Service ID Number', 'On the bill', 40)}
             <label>
               Type of applicant
-              <select value={form.applicantType} disabled={!canEdit} onChange={(e) => set('applicantType', e.target.value as ApplicantType)}>
+              <Select value={form.applicantType} disabled={!canEdit} onChange={(e) => set('applicantType', e.target.value as ApplicantType)}>
                 {(Object.keys(APPLICANT_LABEL) as ApplicantType[]).map((t) => (
                   <option key={t} value={t}>
                     {APPLICANT_LABEL[t]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {text('customerName', 'Full customer name (as on the bill)')}
             {text('contact', 'Contact number')}
@@ -234,20 +235,20 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
             </label>
             <label>
               Type of installation
-              <select value={form.installationType} disabled={!canEdit} onChange={(e) => set('installationType', e.target.value as InstallationType)}>
+              <Select value={form.installationType} disabled={!canEdit} onChange={(e) => set('installationType', e.target.value as InstallationType)}>
                 {(Object.keys(INSTALLATION_LABEL) as InstallationType[]).map((t) => (
                   <option key={t} value={t}>
                     {INSTALLATION_LABEL[t]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               REC meter
-              <select value={form.recMeter ? 'yes' : 'no'} disabled={!canEdit} onChange={(e) => set('recMeter', e.target.value === 'yes')}>
+              <Select value={form.recMeter ? 'yes' : 'no'} disabled={!canEdit} onChange={(e) => set('recMeter', e.target.value === 'yes')}>
                 <option value="yes">Yes, install it</option>
                 <option value="no">No (affidavit and waiver)</option>
-              </select>
+              </Select>
             </label>
             <label>
               Transformer kVA (pole tag)
@@ -263,10 +264,10 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
             </label>
             <label>
               Who files with Meralco
-              <select value={form.useRepresentative ? 'rep' : 'self'} disabled={!canEdit} onChange={(e) => set('useRepresentative', e.target.value === 'rep')}>
+              <Select value={form.useRepresentative ? 'rep' : 'self'} disabled={!canEdit} onChange={(e) => set('useRepresentative', e.target.value === 'rep')}>
                 <option value="rep">Authorized representative</option>
                 <option value="self">The customer, in person</option>
-              </select>
+              </Select>
             </label>
           </div>
           {form.useRepresentative && (
@@ -279,17 +280,17 @@ export function NetMeteringCard({ p, v, companyName, logoUrl, docs, cloud, run, 
               {text('repIdNo', 'ID number', '', 60)}
               <label>
                 Authorization document
-                <select value={form.authKind} disabled={!canEdit} onChange={(e) => set('authKind', e.target.value as NetMeteringForm['authKind'])}>
+                <Select value={form.authKind} disabled={!canEdit} onChange={(e) => set('authKind', e.target.value as NetMeteringForm['authKind'])}>
                   <option value="letter">Authorization Letter</option>
                   <option value="spa">Special Power of Attorney (notarized)</option>
-                </select>
+                </Select>
               </label>
               <label>
                 Net Metering Agreement signed by
-                <select value={form.nmaSignatory} disabled={!canEdit} onChange={(e) => set('nmaSignatory', e.target.value as NetMeteringForm['nmaSignatory'])}>
+                <Select value={form.nmaSignatory} disabled={!canEdit} onChange={(e) => set('nmaSignatory', e.target.value as NetMeteringForm['nmaSignatory'])}>
                   <option value="customer">The customer</option>
                   <option value="representative">The representative</option>
-                </select>
+                </Select>
               </label>
             </div>
           )}

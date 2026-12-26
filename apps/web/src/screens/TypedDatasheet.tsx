@@ -9,6 +9,7 @@ import { addTypedDatasheetProduct, readTyped, loadProductSpecs, saveTypedOnProdu
 import type { FormLine } from '../cloud/supplierForm';
 import { SameDatasheetError, type DuplicateProduct } from '../cloud/suppliers';
 import { SameFileNotice, SameModelNotice, useSameModel } from './DuplicateNotice';
+import { Select } from '../Select';
 
 const KINDS: { id: TypedKind; name: string }[] = [
   { id: 'panel', name: 'Solar panel' },
@@ -112,7 +113,7 @@ export function TypedDatasheet({
       </p>
       <label className="small">
         What is it?
-        <select
+        <Select
           value={kind}
           disabled={busy}
           onChange={(e) => {
@@ -127,7 +128,7 @@ export function TypedDatasheet({
               {k.name}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <SpecBoxes kind={kind} values={values} setValues={setValues} busy={busy} shown={shown} />
       {same && (
@@ -214,12 +215,12 @@ function SpecBoxes({
               {f.unit ? ` (${f.unit})` : ''}
               {f.required ? ' *' : ''}
               {f.options ? (
-                <select value={values[f.key] ?? ''} disabled={busy || (locked && (f.key === 'brand' || f.key === 'model'))} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}>
+                <Select value={values[f.key] ?? ''} disabled={busy || (locked && (f.key === 'brand' || f.key === 'model'))} onChange={(e) => setValues((v) => ({ ...v, [f.key]: e.target.value }))}>
                   <option value="">—</option>
                   {f.options.map((o) => (
                     <option key={o}>{o}</option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <input
                   value={values[f.key] ?? ''}

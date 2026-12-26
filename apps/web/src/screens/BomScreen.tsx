@@ -6,6 +6,7 @@ import { peso, peso2 } from '../format';
 import type { ProjectState } from '../state';
 import { printMaterialsList, printPricedMaterialsList } from '../materials-list';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   v: OptionView;
@@ -222,13 +223,13 @@ function AddLine({ label, set }: { label: string; set: Props['set'] }) {
       <h3>Add a line</h3>
       <div className="add-line">
         <input placeholder="Description" value={description} onChange={(e) => setDescription(e.target.value)} aria-label="New line description" />
-        <select value={section} onChange={(e) => setSection(e.target.value as BomSection)} aria-label="Section">
+        <Select value={section} onChange={(e) => setSection(e.target.value as BomSection)} aria-label="Section">
           {SECTIONS.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
             </option>
           ))}
-        </select>
+        </Select>
         <input type="number" min={0} value={qty} onChange={(e) => setQty(e.target.value)} aria-label="Quantity" />
         <input type="number" min={0} placeholder="Unit ₱ (blank = buy elsewhere)" value={price} onChange={(e) => setPrice(e.target.value)} aria-label="Unit price" />
         <input placeholder="Supplier" value={supplier} onChange={(e) => setSupplier(e.target.value)} aria-label="Supplier" />

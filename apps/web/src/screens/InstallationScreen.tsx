@@ -40,6 +40,7 @@ import { STATUS_LABEL as PERMIT_STATUS_LABEL, type PermitStatus } from '../permi
 import { printHtml } from '../print';
 import { serialByKey } from '../cloud/serial';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   p: ProjectState;
@@ -422,23 +423,23 @@ function JobForm({ job, canWork, options, update }: { job: JobRecord; canWork: b
     <div className="grid3">
       <label>
         Status
-        <select value={job.status} disabled={!canWork} onChange={(e) => update({ status: e.target.value as JobStatus })}>
+        <Select value={job.status} disabled={!canWork} onChange={(e) => update({ status: e.target.value as JobStatus })}>
           {JOB_STATUSES.map((x) => (
             <option key={x} value={x}>
               {JOB_STATUS_LABEL[x]}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label>
         Option installed
-        <select value={job.optionLabel ?? ''} disabled={!canWork} onChange={(e) => update({ optionLabel: e.target.value })}>
+        <Select value={job.optionLabel ?? ''} disabled={!canWork} onChange={(e) => update({ optionLabel: e.target.value })}>
           {options.map((x) => (
             <option key={x} value={x}>
               {x}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label>
         Start
@@ -525,13 +526,13 @@ function StageCard({ n, s, defaultOpen, photos, urls, canWork, canEdit, userId, 
           <div className="grid3" style={{ marginTop: 12 }}>
             <label>
               Status
-              <select value={s.status} disabled={!canWork} onChange={(e) => update({ status: e.target.value as StageStatus })}>
+              <Select value={s.status} disabled={!canWork} onChange={(e) => update({ status: e.target.value as StageStatus })}>
                 {STAGE_STATUSES.map((x) => (
                   <option key={x} value={x}>
                     {STAGE_STATUS_LABEL[x]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             <label>
               Done on
@@ -804,7 +805,7 @@ function ReadingRow({
         ))}
         <label>
           Polarity
-          <select
+          <Select
             value={base.polarityOk == null ? '' : base.polarityOk ? 'ok' : 'rev'}
             disabled={!canWork}
             onChange={(ev) => commit({ polarityOk: ev.target.value === '' ? null : ev.target.value === 'ok' })}
@@ -812,7 +813,7 @@ function ReadingRow({
             <option value="">—</option>
             <option value="ok">Correct</option>
             <option value="rev">Reversed</option>
-          </select>
+          </Select>
         </label>
       </div>
       <ul className="install-checks">

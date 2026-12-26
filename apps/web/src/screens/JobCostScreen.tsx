@@ -25,6 +25,7 @@ import {
 } from '../cloud/job-costing';
 import { peso } from '../format';
 import { More } from '../More';
+import { Select } from '../Select';
 
 const pctText = (x: number | null) => (x == null ? '–' : `${Math.round(x * 1000) / 10}%`);
 const diff = (x: number | null) => (x == null ? '–' : x === 0 ? '₱0' : `${x > 0 ? '+' : '−'}${peso(Math.abs(x))}`);
@@ -186,7 +187,7 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
             </span>
           </div>
           <div className="row">
-            <select aria-label="Compare with quote" value="" disabled={busy} onChange={(e) => e.target.value && void start(e.target.value)}>
+            <Select aria-label="Compare with quote" value="" disabled={busy} onChange={(e) => e.target.value && void start(e.target.value)}>
               <option value="">Compare with another quote…</option>
               {quotes.map((q) => (
                 <option key={q.id} value={q.id}>
@@ -194,7 +195,7 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
                   {q.draft ? ' (DRAFT)' : ''} · {peso(q.totalPhp)}
                 </option>
               ))}
-            </select>
+            </Select>
             <button className="ghost small" disabled={busy} title="Pick the budget again: signed, Approved or latest sent quote" onClick={() => void start()}>
               Refresh budget
             </button>
@@ -329,7 +330,7 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
         <div className="job-cost-fields">
           <label>
             Category
-            <select
+            <Select
               value={form.category}
               onChange={(e) => setForm((f) => ({ ...f, category: e.target.value as EntryInput['category'], quoteLine: e.target.value === 'materials' ? f.quoteLine : null }))}
             >
@@ -338,7 +339,7 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
                   {c.name}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <label className="wide">
             Description
@@ -352,14 +353,14 @@ export function JobCostScreen({ db, clientId, clientName }: { db: SupabaseClient
           {form.category === 'materials' && baseline.lines.length > 0 && (
             <label>
               For quoted item
-              <select value={form.quoteLine ?? ''} onChange={(e) => setForm((f) => ({ ...f, quoteLine: e.target.value === '' ? null : Number(e.target.value) }))}>
+              <Select value={form.quoteLine ?? ''} onChange={(e) => setForm((f) => ({ ...f, quoteLine: e.target.value === '' ? null : Number(e.target.value) }))}>
                 <option value="">Not on the quoted list</option>
                 {baseline.lines.map((l, i) => (
                   <option key={i} value={i}>
                     {l.description}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
           )}
           {!isCharge && (

@@ -10,6 +10,7 @@ import { peso, peso2 } from '../format';
 import { NumberField } from '../NumberField';
 import { savePricingDefaults } from '../cloud/api';
 import { More } from '../More';
+import { Select } from '../Select';
 
 const today = () => new Date(Date.now() + 8 * 3600_000).toISOString().slice(0, 10); // Manila
 const pc = (x: number) => Math.round(x * 10000) / 100; // fraction → % with 2 decimals
@@ -72,13 +73,13 @@ export function PricingFields({ p, set, disabled, perQuote }: { p: PricingTerms;
         {perQuote && (
           <label>
             Mobilization tier
-            <select value={p.mobilizationTier} disabled={disabled} onChange={(e) => u({ mobilizationTier: e.target.value as MobilizationTier })}>
+            <Select value={p.mobilizationTier} disabled={disabled} onChange={(e) => u({ mobilizationTier: e.target.value as MobilizationTier })}>
               {MOBILIZATION_TIERS.map((m) => (
                 <option key={m.tier} value={m.tier}>
                   {m.tier} {m.label} ({peso(p.mobilizationPhp[m.tier])})
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
         )}
         {perQuote && <Php label="Structures (carport, raised frames)" value={p.structuresPhp} onChange={(v) => u({ structuresPhp: v })} disabled={disabled} />}
@@ -112,7 +113,7 @@ export function PricingFields({ p, set, disabled, perQuote }: { p: PricingTerms;
         {!perQuote && (
           <label>
             Tax registration (BIR)
-            <select
+            <Select
               value={p.taxMode ?? (p.vatPct > 0 ? 'vat' : 'non-vat')}
               disabled={disabled}
               onChange={(e) =>
@@ -125,7 +126,7 @@ export function PricingFields({ p, set, disabled, perQuote }: { p: PricingTerms;
             >
               <option value="vat">VAT-registered (adds VAT)</option>
               <option value="non-vat">Non-VAT (percentage tax)</option>
-            </select>
+            </Select>
           </label>
         )}
         {!perQuote && (p.taxMode ?? (p.vatPct > 0 ? 'vat' : 'non-vat')) === 'vat' && (

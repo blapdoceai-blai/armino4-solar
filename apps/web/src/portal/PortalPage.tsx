@@ -7,6 +7,7 @@ import { CATEGORIES, COVER_LABEL, DUE_LABEL, afterSalesRecordHtml, categoryLabel
 import { printHtml } from '../print';
 import { longDate } from '../proposal/view';
 import { CLIENT_STATUS, portalViews, type PortalData, type PortalTicket } from './view';
+import { Select } from '../Select';
 
 const pillOf = (st: string) =>
   st === 'active' || st === 'ok' || st === 'resolved' || st === 'closed' ? 'pass' : st === 'expired' || st === 'overdue' ? 'fail' : st === 'no_start' || st === 'no_years' ? '' : 'warn';
@@ -332,14 +333,14 @@ function ReportForm({ token, clientName, onDone }: { token: string; clientName: 
       <h3>Report a problem</h3>
       <label>
         What is the problem?
-        <select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, title: f.title || (CATEGORIES.find((c) => c.code === e.target.value)?.label ?? '') })}>
+        <Select value={f.category} onChange={(e) => setF({ ...f, category: e.target.value, title: f.title || (CATEGORIES.find((c) => c.code === e.target.value)?.label ?? '') })}>
           <option value="">Choose…</option>
           {CATEGORIES.map((c) => (
             <option key={c.code} value={c.code}>
               {c.label}
             </option>
           ))}
-        </select>
+        </Select>
       </label>
       <label>
         Short title

@@ -41,6 +41,7 @@ import { installerSuppliers, type InstallerSupplier } from '../cloud/suppliers';
 import { printHtml } from '../print';
 import { serialByKey } from '../cloud/serial';
 import { More } from '../More';
+import { Select } from '../Select';
 
 interface Props {
   db: SupabaseClient;
@@ -243,7 +244,7 @@ export function ClaimsCard(props: Props) {
 
 function SupplierPick({ value, suppliers, onChange, disabled }: { value: string | null; suppliers: InstallerSupplier[]; onChange: (id: string | null) => void; disabled?: boolean }) {
   return (
-    <select value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value || null)}>
+    <Select value={value ?? ''} disabled={disabled} onChange={(e) => onChange(e.target.value || null)}>
       <option value="">Pick the supplier…</option>
       {suppliers.map((s) => (
         <option key={s.id} value={s.id}>
@@ -251,7 +252,7 @@ function SupplierPick({ value, suppliers, onChange, disabled }: { value: string 
           {s.registered ? ' · answers on the app' : ''}
         </option>
       ))}
-    </select>
+    </Select>
   );
 }
 
@@ -284,7 +285,7 @@ function NewClaim({
       <div className="grid3" style={{ marginTop: 8 }}>
         <label>
           Warranty
-          <select
+          <Select
             value={d.warrantyCode ?? ''}
             onChange={(e) => {
               const t = tickets.find((x) => x.id === d.ticketId) ?? null;
@@ -298,17 +299,17 @@ function NewClaim({
                 {w.w.label} · {COVER_LABEL[w.status]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Part
-          <select value={d.partType} onChange={(e) => set({ partType: e.target.value as PartType })}>
+          <Select value={d.partType} onChange={(e) => set({ partType: e.target.value as PartType })}>
             {(Object.keys(PART_LABEL) as PartType[]).map((x) => (
               <option key={x} value={x}>
                 {PART_LABEL[x]}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label>
           Brand and model
@@ -337,14 +338,14 @@ function NewClaim({
         </label>
         <label>
           Ticket
-          <select value={d.ticketId ?? ''} onChange={(e) => set({ ticketId: e.target.value || null })}>
+          <Select value={d.ticketId ?? ''} onChange={(e) => set({ ticketId: e.target.value || null })}>
             <option value="">No ticket</option>
             {tickets.map((t) => (
               <option key={t.id} value={t.id}>
                 {t.reportedOn} · {t.title}
               </option>
             ))}
-          </select>
+          </Select>
         </label>
         <label style={{ gridColumn: '1 / -1' }}>
           Serial number{d.qty > 1 ? 's (one per line)' : ''}
@@ -366,10 +367,10 @@ function NewClaim({
         </label>
         <label>
           Claim with
-          <select value={d.claimTo} onChange={(e) => set({ claimTo: e.target.value as ClaimInput['claimTo'] })}>
+          <Select value={d.claimTo} onChange={(e) => set({ claimTo: e.target.value as ClaimInput['claimTo'] })}>
             <option value="supplier">The supplier we bought from</option>
             <option value="brand">The brand / maker’s service desk</option>
-          </select>
+          </Select>
         </label>
         {d.claimTo === 'supplier' ? (
           <label>
@@ -529,25 +530,25 @@ function ClaimCard({
           <div className="grid3" style={{ marginTop: 8 }}>
             <label>
               Status
-              <select value={c.status} disabled={!canWork || (c.status === 'draft' && !!problem)} onChange={(e) => update({ status: e.target.value as ClaimStatus })}>
+              <Select value={c.status} disabled={!canWork || (c.status === 'draft' && !!problem)} onChange={(e) => update({ status: e.target.value as ClaimStatus })}>
                 {CLAIM_STATUSES.map((s) => (
                   <option key={s} value={s} disabled={s !== 'draft' && s !== c.status && c.status === 'draft' && !!problem}>
                     {CLAIM_STATUS_LABEL[s]}
                   </option>
                 ))}
-              </select>
+              </Select>
             </label>
             {(c.status === 'received' || c.status === 'closed' || c.status === 'rejected' || c.outcome) && (
               <label>
                 Outcome
-                <select value={c.outcome ?? ''} disabled={!canWork} onChange={(e) => update({ outcome: (e.target.value || null) as ClaimOutcome | null })}>
+                <Select value={c.outcome ?? ''} disabled={!canWork} onChange={(e) => update({ outcome: (e.target.value || null) as ClaimOutcome | null })}>
                   <option value="">Not yet</option>
                   {(Object.keys(OUTCOME_LABEL) as ClaimOutcome[]).map((x) => (
                     <option key={x} value={x}>
                       {OUTCOME_LABEL[x]}
                     </option>
                   ))}
-                </select>
+                </Select>
                 {c.status === 'closed' && !c.outcome && <small className="warn-text">Say how it ended.</small>}
               </label>
             )}

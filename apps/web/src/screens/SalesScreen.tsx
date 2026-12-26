@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { listRealClients, loadSalesDashboard, setClientTest, type SalesDashboard, type SalesMonth, type Stage } from '../cloud/sales';
 import { num, peso } from '../format';
 import { JobMarginsCard } from './JobMarginsCard';
+import { Select } from '../Select';
 
 const STAGES: { id: Stage; name: string; help: string }[] = [
   { id: 'lead', name: 'Leads', help: 'No quote sent yet' },
@@ -84,12 +85,12 @@ export function SalesScreen({ db, open }: { db: SupabaseClient; open: (clientId:
             <span className="muted">{d ? `${periodText}, Philippine time` : 'Your company only'}</span>
           </div>
           <div className="row">
-            <select aria-label="Period" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
+            <Select aria-label="Period" value={months} onChange={(e) => setMonths(Number(e.target.value))}>
               <option value={3}>Last 3 months</option>
               <option value={6}>Last 6 months</option>
               <option value={12}>Last 12 months</option>
               <option value={24}>Last 24 months</option>
-            </select>
+            </Select>
             <label className="row">
               <input type="checkbox" checked={includeTest} onChange={(e) => setIncludeTest(e.target.checked)} />
               Include test clients
@@ -443,14 +444,14 @@ function TestClients({ db, list, changed }: { db: SupabaseClient; list: { id: st
       )}
       {others && others.length > 0 && (
         <div className="row">
-          <select aria-label="Client to mark as a test" value={pick} onChange={(e) => setPick(e.target.value)}>
+          <Select aria-label="Client to mark as a test" value={pick} onChange={(e) => setPick(e.target.value)}>
             <option value="">Mark another client as a test…</option>
             {others.map((c) => (
               <option key={c.id} value={c.id}>
                 {c.name}
               </option>
             ))}
-          </select>
+          </Select>
           <button className="small" disabled={!pick || busy} onClick={() => set(pick, true)}>
             Mark as test
           </button>

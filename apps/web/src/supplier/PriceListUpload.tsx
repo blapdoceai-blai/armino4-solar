@@ -23,6 +23,7 @@ import { PRICE_LIST_ACCEPT, priceListFolder, readPriceListFile, readQuickPriceLi
 import { parseQuickRows, QUICK_COLUMNS, QUICK_LISTS, quickType, type QuickRow } from '../cloud/quickPriceList';
 import { addProductFromForm, blockingProblems } from '../cloud/supplierForm';
 import { More } from '../More';
+import { Select } from '../Select';
 
 const peso = (n: number) => '₱' + n.toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const MAJOR: CatalogType[] = ['panel', 'inverter', 'battery'];
@@ -260,13 +261,13 @@ export function PriceListUpload({
             {needVat && (
               <label>
                 {team ? 'The' : 'Your'} list doesn't say about VAT. These prices:
-                <select defaultValue="" onChange={(e) => setRows((rs) => rs.map((r) => (r.vat === '' ? { ...r, vat: e.target.value as Row['vat'] } : r)))}>
+                <Select defaultValue="" onChange={(e) => setRows((rs) => rs.map((r) => (r.vat === '' ? { ...r, vat: e.target.value as Row['vat'] } : r)))}>
                   <option value="" disabled>
                     Choose…
                   </option>
                   <option value="yes">Include VAT</option>
                   <option value="no">Don't include VAT (12% is added)</option>
-                </select>
+                </Select>
               </label>
             )}
           </div>
@@ -310,7 +311,7 @@ export function PriceListUpload({
                         )}
                       </td>
                       <td className="small">
-                        <select value={r.itemId} onChange={(e) => set(i, { itemId: e.target.value, save: !!e.target.value })}>
+                        <Select value={r.itemId} onChange={(e) => set(i, { itemId: e.target.value, save: !!e.target.value })}>
                           <option value="">Not in the list yet</option>
                           {r.itemId && !options.some((c) => c.id === r.itemId) && <option value={r.itemId}>{name(r.itemId)}</option>}
                           {options.map((c) => (
@@ -319,7 +320,7 @@ export function PriceListUpload({
                               {c.status === 'pending' ? ' (waiting for review)' : ''}
                             </option>
                           ))}
-                        </select>
+                        </Select>
                         {!r.itemId &&
                           (major && r.line.form ? (
                             blockingProblems(r.line.form).length ? (
@@ -377,11 +378,11 @@ export function PriceListUpload({
                         )}
                       </td>
                       <td>
-                        <select value={r.vat} onChange={(e) => set(i, { vat: e.target.value as Row['vat'] })}>
+                        <Select value={r.vat} onChange={(e) => set(i, { vat: e.target.value as Row['vat'] })}>
                           <option value="">?</option>
                           <option value="yes">Incl.</option>
                           <option value="no">Excl.</option>
-                        </select>
+                        </Select>
                       </td>
                     </tr>
                   );
@@ -464,12 +465,12 @@ function TypedPrices({ disabled, onCheck, catalog }: { disabled: boolean; onChec
               {c.label}
               {c.required ? ' *' : ''}
               {c.list ? (
-                <select value={r[c.key]} onChange={(e) => set(i, c.key, e.target.value)}>
+                <Select value={r[c.key]} onChange={(e) => set(i, c.key, e.target.value)}>
                   <option value="">{c.key === 'priceType' ? 'Installer / dealer price' : c.key === 'stock' ? 'In stock' : '—'}</option>
                   {QUICK_LISTS[c.list]!.map((o) => (
                     <option key={o}>{o}</option>
                   ))}
-                </select>
+                </Select>
               ) : (
                 <input
                   value={r[c.key]}
