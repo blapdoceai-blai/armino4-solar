@@ -106,6 +106,9 @@
 
 .lp-final { background: linear-gradient(180deg, #fff 0%, #f2f7fd 100%); }
 .lp-final .lp-btn { margin-top: 4px; }
+.lp-section p.lp-call { margin: 16px 0 0; }
+.lp-call a { display: inline-block; padding: 8px 0; font-weight: 700; white-space: nowrap; }
+.lp-tel { white-space: nowrap; }
 
 .landing footer.lp-foot { margin: 0; }
 .lp-foot { border-top: 1px solid var(--lp-line); padding: 24px 0 32px; font-size: 14px; color: var(--lp-muted); background: #fff; }
