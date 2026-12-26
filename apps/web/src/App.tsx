@@ -48,6 +48,9 @@ import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type Loc
 import { NextStepBar } from './screens/NextStepBar';
 import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
 import { Select } from './Select';
+import { sampleBills, sampleProject } from './sample-data';
+import { autoOpenSample, markSampleSeen, sampleSeen } from './sample-tour';
+import { SampleBanner, SampleBills, SampleCard, SampleTour } from './screens/SampleClient';
 
 type Tab = 'start' | 'company' | 'clients' | 'survey' | 'setup' | 'sizing' | 'checks' | 'bom' | 'quote' | 'schematic' | 'drawings' | 'permits' | 'install' | 'aftersales' | 'billing' | 'payments' | 'installers' | 'equipment' | 'suppliers' | 'sales' | 'jobcost' | 'expenses';
 /** Tabs that show supplier costs or prices (equipment pickers, option prices, purchasing list, quote, suppliers): hidden from crew. */
@@ -86,6 +89,8 @@ const GROUPS: { title: string | null; ids: Tab[] }[] = [
   { title: 'After the job', ids: ['aftersales'] },
   { title: 'Business', ids: ['suppliers', 'billing', 'company', 'payments', 'installers', 'equipment'] },
 ];
+/** Pages that show the sample client's own figures (the others are the company's). */
+const SAMPLE_VIEWS = new Set<Tab>(['setup', 'sizing', 'checks', 'bom', 'quote', 'schematic', 'drawings']);
 const ROLE_NAME: Record<string, string> = { owner: 'Owner', engineer: 'Engineer', sales: 'Sales', crew: 'Crew', client: 'Client' };
 const initials = (name: string) =>
   name
@@ -173,8 +178,11 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   useEffect(() => {
     if (!facts || autoOpened.current) return;
     autoOpened.current = true;
-    if (!billingReturn && !p && autoOpen(isOwner, facts, choices)) setTab('start');
+    if (billingReturn || p) return;
+    if (cloud && autoOpenSample(isOwner, facts, sampleSeen(cloud.profile.companyId))) openSample();
+    else if (autoOpen(isOwner, facts, choices)) setTab('start');
   }, [facts]);
+
 
   useEffect(() => {
     if (p) saveProject(p);
@@ -232,8 +240,10 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   }, [cloud?.db, loadsPrices, listClientId]);
   // Locked: signed in as owner / engineer / sales, no Team / Enterprise plan, and this client's list is not open
   // (Solo counts each client once, like the trial: migration 80).
+  // The sample client has its own example prices, so nothing is locked and no quote is used.
   const priceLocked =
     !!cloud &&
+    !p?.sample &&
     loadsPrices &&
     !(listClientId ? priceList?.clientId === listClientId && priceList.status.open : !!billing && planActive(billing) && billing.plan !== 'solo');
   const lockStatus0: PriceListStatus | null = listClientId && priceList?.clientId === listClientId ? priceList.status : null;
@@ -288,6 +298,24 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
   const isCrew = !!cloud && cloud.profile.role === 'crew';
   const isEngineer = !cloud || ['owner', 'engineer'].includes(cloud.profile.role);
 
+  /** The ready-made sample client (Billy, 27 Dec 2026): in the browser only, never saved. */
+  function openSample() {
+    if (!cloud) return;
+    markSampleSeen(cloud.profile.companyId);
+    setP(sampleProject());
+    setNotice(null);
+    setSaveState({ kind: 'idle' });
+    setTab('sizing');
+  }
+  const addOwnClient = () => {
+    setTab('clients');
+    window.setTimeout(() => {
+      window.scrollTo({ top: 0 });
+      document.getElementById('new-client-name')?.focus();
+    }, 80);
+  };
+  const shownBills = p?.sample ? sampleBills() : null;
+
   const open = async (clientId: string) => {
     if (!cloud) return;
     setOpening(clientId);
@@ -311,6 +339,8 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
       setSaveState({ kind: 'idle' });
       setTab(isCrew ? 'install' : next.surfaces.length ? 'sizing' : 'setup');
     } catch (e) {
+      // The client that stays on screen may be the sample: work its design out again with its own prices.
+      setPricesTick((t) => t + 1);
       setSaveState({ kind: 'error', message: (e as Error).message });
     } finally {
       setOpening(null);
@@ -412,7 +442,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
     if (cloud && canEdit && next.cloud) await saveProjectState(next);
   };
 
-  const policy: OverridePolicy = cloud
+  const policy: OverridePolicy = cloud && !p?.sample
     ? {
         blockedReason: !isEngineer
           ? 'Only an engineer or the owner can override.'
@@ -708,7 +738,9 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
           </button>
         </div>
       )}
+      {p?.sample && SAMPLE_VIEWS.has(view) && <SampleBanner addOwn={addOwnClient} />}
       <main>
+        {view === 'start' && cloud && <SampleCard open={openSample} />}
         {view === 'start' && cloud && steps && (
           <SetupGuide
             db={cloud.db}
@@ -746,7 +778,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {view === 'clients' && cloud && (
           <>
             {opening && <p className="muted">Opening…</p>}
-            <ClientsScreen db={cloud.db} currentId={p?.cloud?.clientId} open={open} canEdit={canEdit} />
+            <ClientsScreen db={cloud.db} currentId={p?.cloud?.clientId} open={open} canEdit={canEdit} openSample={canEdit ? openSample : undefined} sampleOpen={!!p?.sample} />
           </>
         )}
         {view === 'payments' && cloud && armino4Team && <PaymentsScreen db={cloud.db} />}
@@ -760,6 +792,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             {cloud && p.cloud && (
               <BillsCard db={cloud.db} companyId={cloud.profile.companyId} clientId={p.cloud.clientId} canEdit={canEdit} p={p} set={set} billsState={billsState} pendingBill={pendingBill} />
             )}
+            {shownBills && <SampleBills bills={shownBills} />}
             <SetupScreen
               p={p}
               set={set}
@@ -767,7 +800,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
               compat={compat}
               hideEquipment={quotesSpent}
               c={c}
-              bills={cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
+              bills={shownBills ? billSizing(shownBills, p.assumptions.ratePhpPerKwh) : cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
             />
           </div>
         )}
@@ -798,11 +831,11 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             c={c}
             set={set}
             goto={setTab}
-            redesign={canEdit ? redesign : undefined}
+            redesign={canEdit && !p.sample ? redesign : undefined}
             busy={saveState.kind === 'saving'}
-            bills={cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
+            bills={shownBills ? billSizing(shownBills, p.assumptions.ratePhpPerKwh) : cloud && p.cloud && billsState.loaded ? billSizing(billsState.bills, p.assumptions.ratePhpPerKwh, billsState.months) : null}
             canEdit={canEdit}
-            cloud={cloud && !isCrew ? { db: cloud.db, companyId: cloud.profile.companyId } : undefined}
+            cloud={cloud && !isCrew && !p.sample ? { db: cloud.db, companyId: cloud.profile.companyId } : undefined}
             showPrices={!isCrew && !priceLocked}
             compat={compat}
             reloadPrices={
@@ -835,7 +868,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
         {p && c && view === 'quote' && priceLocked && lockCard('screen')}
         {p && c && view === 'quote' && !priceLocked && v && oldPricesCard('quote')}
         {p && c && view === 'quote' && !priceLocked &&
-          (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
+          (v ? <QuoteScreen p={p} c={c} set={set} goto={setTab} cloud={cloud && !p.sample ? { db: cloud.db, canEdit, dirty, companyId: cloud.profile.companyId, isOwner: cloud.profile.role === 'owner' } : undefined} /> : <Empty error={c.error} />)}
         {p && c && view === 'schematic' && quotesSpent && lockCard('screen')}
         {p && c && view === 'schematic' && !quotesSpent &&
           (v ? (
@@ -930,12 +963,13 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             <Empty error={c.error} />
           ))}
         {guideBar}
+        {p?.sample && <SampleTour view={view} goto={setTab} addOwn={addOwnClient} />}
       </main>
       <footer className="muted">
         {cloud
           ? 'Designs are sized again on the server when you save; the saved checks are the ones that count for the quote.'
           : 'Local preview: saved on this device only.'}{' '}
-        {isCrew ? '' : priceSourcesText()} Designs are for review and must be checked by a licensed PEE.{' '}
+        {isCrew ? '' : p?.sample ? 'Prices on the sample client are examples, not from a supplier.' : priceSourcesText()} Designs are for review and must be checked by a licensed PEE.{' '}
         <span className="legal-links">
           <a href="/terms">Terms</a> · <a href="/privacy">Privacy</a>
         </span>

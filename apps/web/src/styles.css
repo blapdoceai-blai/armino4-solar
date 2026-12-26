@@ -859,6 +859,18 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 @media (min-width: 801px) { .next-step { border-radius: 12px; bottom: 12px; } .next-step .ns-go { display: inline-block; width: auto; min-width: 280px; } }
 @media print { .next-step, .ns-show { display: none !important; } }
 
+/* Ready-made sample client (27 Dec 2026). */
+.sample-card { border: 2px solid var(--accent); margin-bottom: 16px; }
+.sample-card p { margin: 6px 0 12px; }
+.sample-card .primary { width: 100%; padding: 13px 16px; font-size: 17px; font-weight: 700; border-radius: 10px; }
+.sample-banner { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; margin-bottom: 12px; background: var(--card); border: 1px solid var(--accent); font-weight: 400; }
+.sample-banner span { flex: 1 1 260px; }
+.sample-tour { padding-top: 6px; }
+.sample-tour .ns-hint { margin-bottom: 8px; }
+.sample-tour .ns-go { padding: 11px 16px; font-size: 16px; }
+main .option, main .schematic, main .sheet-tabs, main #client-price { scroll-margin-top: 12px; }
+@media (min-width: 801px) { .sample-card .primary { width: auto; min-width: 280px; } }
+
 /* Folded help text (More.tsx, 2026-12-10): closed by default, arrow to show/hide. */
 .more { display: block; margin-top: 2px; }
 .more-toggle {

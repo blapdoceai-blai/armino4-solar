@@ -26,6 +26,7 @@ import {
   type SurfaceType,
   type OptionLabel,
 } from '@armino4/solar-engine';
+import { SAMPLE_BATTERIES, SAMPLE_INVERTERS, SAMPLE_PANELS, sampleOffers } from './sample-data';
 
 export interface SurfaceInput extends Surface {
   panelsPerRow: number;
@@ -92,6 +93,8 @@ export interface ProjectState {
   /** Permit drawing settings (title block and cable runs). Not part of the design. */
   drawing?: DrawingInfo;
   cloud?: CloudLink;
+  /** The ready-made sample client (sample-data.ts): own equipment and example prices, never saved. */
+  sample?: boolean;
 }
 
 /** Title-block fields and estimated one-way cable runs for the permit drawings (E-7 voltage drop). */
@@ -134,6 +137,7 @@ export let PRICES: PriceEntry[] = [];
 let ALL_OFFERS: PriceEntry[] = [];
 let OFFERS_REGION: string | undefined;
 export function setOffers(offers: PriceEntry[]): void {
+  useSampleCatalog(false);
   ALL_OFFERS = offers;
   OFFERS_REGION = undefined;
   OFFERS = offers;
@@ -158,6 +162,33 @@ export const PANELS = [catalog.TCL_615, ...datasheets.DATASHEET_PANELS, ...dah.D
 export const INVERTERS = [...goodwe6k.GOODWE_6K_INVERTERS, ...datasheets.DATASHEET_INVERTERS, catalog.GOODWE_ES_UNIQ_12K, ...sofar.SOFAR_INVERTERS, ...deye.DEYE_INVERTERS, ...deye12.DEYE_SG01LP1_INVERTERS, ...deye202612.DEYE_2026_12_INVERTERS, catalog.GOODWE_GW12K_ET];
 export const BATTERIES = [catalog.TIANNENG_16, catalog.TIANNENG_5, ...dyness.DYNESS_BATTERIES, ...dynessPowerbrick.DYNESS_POWERBRICKS, ...sofar.SOFAR_BATTERIES];
 
+/** The real equipment and prices, put aside while the sample client is on screen. */
+let real: { lists: unknown[][]; offers: PriceEntry[] } | null = null;
+const fill = (list: unknown[], items: unknown[]) => void list.splice(0, list.length, ...items);
+
+/**
+ * Swaps the equipment lists and prices to the sample client's own set and back. equipment() calls it for every
+ * design with that design's `sample` flag, so a real client never sees an example price and the sample never
+ * shows a supplier's. Loading real prices or specs switches back first; the next sample design switches again.
+ */
+export function useSampleCatalog(on: boolean): void {
+  if (on === !!real) return;
+  const lists: unknown[][] = [PANELS, INVERTERS, BATTERIES];
+  if (on) {
+    real = { lists: lists.map((l) => [...l]), offers: ALL_OFFERS };
+    [SAMPLE_PANELS, SAMPLE_INVERTERS, SAMPLE_BATTERIES].forEach((items, i) => fill(lists[i]!, items));
+    ALL_OFFERS = sampleOffers();
+  } else {
+    const back = real!;
+    back.lists.forEach((items, i) => fill(lists[i]!, items));
+    ALL_OFFERS = back.offers;
+    real = null;
+  }
+  OFFERS_REGION = undefined;
+  OFFERS = ALL_OFFERS;
+  PRICES = pickPrices(ALL_OFFERS);
+}
+
 /**
  * Specs from the catalog table after sign-in, the same rows save-design designs with (migration 50, 2026-12-04).
  * Products added after this build join the lists. A built-in product takes the table's values too, so a
@@ -171,6 +202,7 @@ const REQUIRED: Record<'panel' | 'inverter' | 'battery', string[]> = {
   battery: ['nominalV', 'ah', 'kwh'],
 };
 export function addCatalogSpecs(rows: { type: string; engine_key: string | null; specs: unknown }[]): number {
+  useSampleCatalog(false);
   let added = 0;
   for (const r of rows) {
     const t = r.type as 'panel' | 'inverter' | 'battery';
@@ -203,6 +235,7 @@ export function addCatalogSpecs(rows: { type: string; engine_key: string | null;
  * built-in lists after sign-in; a datasheet upload or a price brings them back. Returns how many were removed.
  */
 export function removeRetired(keys: string[]): number {
+  useSampleCatalog(false);
   const hidden = new Set(keys);
   let removed = 0;
   for (const list of [PANELS, INVERTERS, BATTERIES] as { id: string }[][]) {
@@ -264,6 +297,7 @@ export function loadProject(): ProjectState {
 }
 
 export function saveProject(p: ProjectState): void {
+  if (p.sample) return;
   try {
     if (p.cloud) localStorage.setItem(CLOUD_KEY, JSON.stringify(p));
     else localStorage.setItem(KEY, JSON.stringify(p));
