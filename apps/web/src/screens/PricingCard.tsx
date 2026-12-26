@@ -405,7 +405,7 @@ export function TurnkeyPanel({
         </div>
       </section>
 
-      <section className="card">
+      <section className="card" id="client-price">
         <h2>What the client sees · {label}</h2>
         <div className="grid2">
           <div className="table-wrap">
