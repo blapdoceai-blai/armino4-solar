@@ -6,6 +6,7 @@ import { companyAlerts, isoDate, type Alert } from '../aftersales';
 import { loadCompanyClaims } from '../cloud/claims';
 import { claimAlerts, type ClaimRecord } from '../claims';
 import { PriceAlertsCard } from './PriceAlertsCard';
+import { HowToCard } from '../HowToVideo';
 
 interface Props {
   db: SupabaseClient;
@@ -59,6 +60,7 @@ export function ClientsScreen({ db, currentId, open, canEdit, openSample, sample
           </div>
         </section>
       )}
+      {canEdit && rows?.length === 0 && <HowToCard />}
       <PriceAlertsCard db={db} open={open} canEdit={canEdit} />
       {due.length > 0 && (
         <section className="card">

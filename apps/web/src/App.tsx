@@ -48,6 +48,7 @@ import { autoOpen, readChoices, setupSteps, showGuideTab, writeChoices, type Loc
 import { NextStepBar } from './screens/NextStepBar';
 import { clientSteps, nextStep, readSeen, setupTabSteps, writeSeen, type ClientSeen, type ClientStep } from './client-steps';
 import { Select } from './Select';
+import { HowToButton } from './HowToVideo';
 import { readMoreOpen, splitMenu, writeMoreOpen } from './menu';
 import { sampleBills, sampleProject } from './sample-data';
 import { autoOpenSample, markSampleSeen, sampleSeen } from './sample-tour';
@@ -649,6 +650,7 @@ function Workspace({ cloud }: { cloud?: CloudProps }) {
             </>
           )}
         </nav>
+        {cloud && canEdit && <HowToButton />}
         <div className="sb-display">
           <ThemeSwitch />
         </div>
