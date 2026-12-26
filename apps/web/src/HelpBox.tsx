@@ -20,6 +20,7 @@ import {
   type OpenClientRef,
 } from './cloud/feedback';
 import { More } from './More';
+import { telLink } from './support';
 
 export interface QuickAnswer {
   q: string;
@@ -101,11 +102,14 @@ export function HelpBox({
   page,
   answers,
   client = null,
+  phone,
 }: {
   db: SupabaseClient;
   page: string;
   answers: QuickAnswer[];
   client?: OpenClientRef | null;
+  /** Support number shown at the top of the panel, on every tab of it. */
+  phone?: string;
 }) {
   const [open, setOpen] = useState(false);
   const [view, setView] = useState<View>('chat');
@@ -168,6 +172,12 @@ export function HelpBox({
                 Close
               </button>
             </div>
+            {phone && (
+              <a className="help-call" href={telLink(phone)}>
+                <span>ARMINO4 cellphone number</span>
+                <strong>{phone}</strong>
+              </a>
+            )}
             <div className="sheet-tabs" role="tablist">
               {tab('chat', 'Ask')}
               {tab('send', 'Suggest or report')}

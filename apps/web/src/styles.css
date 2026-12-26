@@ -621,6 +621,8 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .help-panel { width: min(460px, 100%); height: 100%; overflow-y: auto; background: var(--bg); border-left: 1px solid var(--line); padding: 16px; display: flex; flex-direction: column; gap: 12px; }
 .help-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .help-head h2 { margin: 0; }
+.help-call { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 2px 12px; min-height: 44px; padding: 8px 12px; background: var(--card); border: 1px solid var(--accent); border-radius: 10px; color: var(--text); text-decoration: none; }
+.help-call strong { color: var(--accent); white-space: nowrap; }
 .help-answers details { border-bottom: 1px solid var(--line); padding: 8px 0; }
 .help-answers summary { cursor: pointer; font-weight: 500; }
 .help-answers details p { margin: 6px 0 0; color: var(--muted); }

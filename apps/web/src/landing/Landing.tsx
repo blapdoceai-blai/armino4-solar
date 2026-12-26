@@ -1,5 +1,6 @@
 import { ALSO, FEATURES, FAQ, PLANS, STEPS } from './content';
 import { payLaterLine } from '../plan-payments';
+import { SUPPORT_PHONE, telLink } from '../support';
 import { inPageLink } from './route';
 import './landing.css';
 
@@ -204,6 +205,9 @@ export function Landing() {
             <p className="lp-fine">
               Already have an account? <a href="/signin" onClick={inPageLink}>Sign in</a>
             </p>
+            <p className="lp-call">
+              ARMINO4 cellphone number: <a href={telLink(SUPPORT_PHONE)}>{SUPPORT_PHONE}</a>
+            </p>
             <p className="lp-fine">
               By creating an account you agree to our <a href="/terms">Terms of Service</a> and <a href="/privacy">Privacy Policy</a>.
             </p>
@@ -219,6 +223,8 @@ export function Landing() {
               <b>ARMINO4 Solar Edition</b> · part of the ARMINO4 AI-Automation family
               <br />
               <a href="/terms">Terms of Service</a> · <a href="/privacy">Privacy Policy</a>
+              <br />
+              ARMINO4 cellphone number: <a className="lp-tel" href={telLink(SUPPORT_PHONE)}>{SUPPORT_PHONE}</a>
             </span>
           </span>
           <span className="lp-fine">Drawings and permit outputs are prepared for review and must be signed and sealed by a licensed PEE before permit submission.</span>
