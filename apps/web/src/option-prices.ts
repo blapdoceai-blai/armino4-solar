@@ -56,7 +56,35 @@ export function withVat<T extends { pricing?: PricingTerms }>(terms: T): T {
   return { ...terms, pricing: { ...terms.pricing, taxMode: 'vat', vatPct: terms.pricing.vatPct > 0 ? terms.pricing.vatPct : 0.12 } };
 }
 
-const MAIN_SECTIONS = new Set(['panels', 'inverter', 'battery']);
+export type MainKind = 'panels' | 'inverter' | 'battery';
+
+/**
+ * The panel, inverter or battery itself with no price. Brackets, lugs, bolts and cables sit in the same sections of
+ * the purchasing list, but like on the Quote tab they don't hold back the price (Billy, 27 Dec 2026).
+ */
+export function unpricedMainLines(v: Computed['options'][number]): { kind: MainKind; itemId: string; description: string }[] {
+  const kinds = new Map<string, MainKind>([
+    [v.option.panel.id, 'panels'],
+    [v.option.inverter.id, 'inverter'],
+    [v.option.battery.id, 'battery'],
+  ]);
+  const seen = new Set<string>();
+  return v.bom.lines.flatMap((l) => {
+    const kind = kinds.get(l.itemId);
+    if (!kind || seen.has(l.itemId) || l.qty <= 0 || l.unitPricePhp != null) return [];
+    seen.add(l.itemId);
+    return [{ kind, itemId: l.itemId, description: l.description }];
+  });
+}
+
+/** Everything else on the purchasing list with no price: counted in one short line, listed only on the Purchasing list. */
+export function unpricedSmallCount(v: Computed['options'][number]): number {
+  const main = new Set([v.option.panel.id, v.option.inverter.id, v.option.battery.id]);
+  return v.bom.lines.filter((l) => !main.has(l.itemId) && l.qty > 0 && l.unitPricePhp == null).length;
+}
+
+/** "panels and battery" */
+export const kindList = (xs: { kind: MainKind }[]): string => xs.map((x) => x.kind).join(' and ');
 
 export interface OptionQuoteRow {
   label: OptionLabel;
@@ -84,9 +112,7 @@ export function optionQuoteRows(p: ProjectState, c: Computed, terms: ReturnType<
     );
     const totals = optionTotals(q, terms);
     const vatTotals = optionTotals(q, withVat(terms));
-    const unpricedLines = v.bom.lines.filter((l) => MAIN_SECTIONS.has(l.section) && l.qty > 0 && l.unitPricePhp == null);
-    const unpricedMain = [...new Set(unpricedLines.map((l) => l.description))];
-    const unpricedMainIds = [...new Set(unpricedLines.map((l) => l.itemId))];
+    const main = unpricedMainLines(v);
     return {
       label: v.option.label,
       kWp: q.kWp,
@@ -97,8 +123,8 @@ export function optionQuoteRows(p: ProjectState, c: Computed, terms: ReturnType<
       turnkey: totals.turnkey,
       saving: v.savings.monthlySavingPhp,
       blocked: unresolvedReds(q).length > 0,
-      unpricedMain,
-      unpricedMainIds,
+      unpricedMain: main.map((l) => l.description),
+      unpricedMainIds: main.map((l) => l.itemId),
     };
   });
 }

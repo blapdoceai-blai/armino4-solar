@@ -6,7 +6,7 @@ import { type OptionPick, type ProjectState } from '../state';
 import { BrownoutCard } from './BrownoutCard';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { focusBomPrice } from '../bom-focus';
-import { clientQuoteTerms, optionQuoteRows, useCompanyQuoteRates, type OptionQuoteRow } from '../option-prices';
+import { clientQuoteTerms, kindList, optionQuoteRows, unpricedMainLines, unpricedSmallCount, useCompanyQuoteRates, type OptionQuoteRow } from '../option-prices';
 import { applyBillsToSizing, billDrift, monthsAgo, OLD_BILL_MONTHS, type BillSizing } from '../cloud/bills';
 import { Fold, More } from '../More';
 import { useHiddenPrices } from '../hide-prices';
@@ -186,15 +186,17 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                   {fails ? `${fails} red` : warns ? `${warns} to review` : 'All checks pass'}
                 </span>
               </div>
-              <AddPriceNote
-                row={quoteRows.find((r) => r.label === o.label)}
-                canEdit={canEdit}
-                open={(itemId) => {
-                  set((s) => ({ ...s, selectedOption: o.label }));
-                  focusBomPrice(itemId);
-                  goto('bom');
-                }}
-              />
+              {showPrices && (
+                <AddPriceNote
+                  v={v}
+                  canEdit={canEdit}
+                  open={(itemId) => {
+                    set((s) => ({ ...s, selectedOption: o.label }));
+                    focusBomPrice(itemId);
+                    goto('bom');
+                  }}
+                />
+              )}
               <p className="tier-line">
                 <strong>{tier.headline}</strong>
                 {ownPicks && (
@@ -231,13 +233,22 @@ export function SizingScreen({ p, c, set, goto, redesign, busy, bills, canEdit =
                   {/* An unpriced panel, inverter or battery makes the cost (and payback) far too low: don't show it (2026-11-30). */}
                   {!canSeePrices
                     ? 'Shown once the purchasing list is opened'
-                    : mainUnpriced(v.bom.lines).length
-                    ? `Needs prices for ${mainUnpriced(v.bom.lines).join(', ')}`
+                    : unpricedMainLines(v).length
+                    ? `Needs the ${kindList(unpricedMainLines(v))} price`
                     : Number.isFinite(v.savings.paybackYears)
                       ? `${num(v.savings.paybackYears)} years on equipment`
                       : 'n/a'}
                 </dd>
               </dl>
+              {showPrices && (
+                <SmallItemsNote
+                  v={v}
+                  open={() => {
+                    set((s) => ({ ...s, selectedOption: o.label }));
+                    goto('bom');
+                  }}
+                />
+              )}
               {o.limitedBySite && <p className="note warn">The surfaces are full before the bill target: this option uses the panels that fit.</p>}
               {o.unstrung.some((u) => u.panels > 0) && <p className="note warn">Some panels could not be strung on this inverter and were left out.</p>}
               {(o.skippedSurfaces ?? []).map((sk) => (
@@ -416,26 +427,34 @@ function QuotePrice({ row }: { row?: OptionQuoteRow }) {
   );
 }
 
-/** Under the name of an option with "price incomplete": which item has no price, and where to type one. */
-function AddPriceNote({ row, canEdit, open }: { row?: OptionQuoteRow; canEdit: boolean; open: (itemId: string) => void }) {
-  if (!row || !row.unpricedMain.length) return null;
+/** Under the name of an option with "price incomplete": what has no price, in one line, and where to type it. */
+function AddPriceNote({ v, canEdit, open }: { v: Computed['options'][number]; canEdit: boolean; open: (itemId: string) => void }) {
+  const main = unpricedMainLines(v);
+  if (!main.length) return null;
   return (
     <p className="note warn add-price">
-      No price yet for {row.unpricedMain.join(', ')}, so the quote total can't be worked out.{' '}
+      No {kindList(main)} price yet.{' '}
       {canEdit && (
-        <button className="link" onClick={() => open(row.unpricedMainIds[0]!)}>
-          Add your price on the Purchasing list
+        <button className="link" onClick={() => open(main[0]!.itemId)}>
+          Add your price
         </button>
-      )}{' '}
-      Your own supplier's price is fine: it's used for this client's quote.
+      )}
     </p>
   );
 }
 
-const MAIN_SECTIONS = new Set(['panels', 'inverter', 'battery']);
-/** Panels, inverter or battery without a price on this option's purchasing list. */
-function mainUnpriced(lines: { section: string; qty: number; unitPricePhp: number | null; description: string }[]): string[] {
-  return [...new Set(lines.filter((l) => MAIN_SECTIONS.has(l.section) && l.qty > 0 && l.unitPricePhp == null).map((l) => l.description))];
+/** One line for all the brackets, lugs and cables with no price. Their names are on the Purchasing list only. */
+function SmallItemsNote({ v, open }: { v: Computed['options'][number]; open: () => void }) {
+  const n = unpricedSmallCount(v);
+  if (!n || unpricedMainLines(v).length) return null;
+  return (
+    <p className="muted small small-items">
+      {n} small item{n === 1 ? '' : 's'} not priced yet, not in this price.{' '}
+      <button className="link" onClick={open}>
+        See list
+      </button>
+    </p>
+  );
 }
 
 /** Why each tier has the equipment it has (Billy 2026-12-02). */
