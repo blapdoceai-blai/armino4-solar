@@ -44,11 +44,11 @@ describe('installer follow-ups', () => {
     expect(followUps(row({ lastActive: inDays(-13.5) }), now)).toEqual([]);
     expect(followUps(row({ lastActive: null }), now)).toEqual(['Never used the app']);
   });
-  it('totals and sorts follow-ups first', () => {
+  it('totals, and sorts newest sign-up first', () => {
     const a = row({ companyId: 'a', createdAt: inDays(-1) });
     const b = row({ companyId: 'b', createdAt: inDays(-9), trialUntil: inDays(2) });
     const c = row({ companyId: 'c', plan: 'solo', planUntil: inDays(30), paidPhp: 1990, quotesThisMonth: 4 });
-    expect(sortInstallers([a, b, c], now).map((r) => r.companyId)).toEqual(['b', 'a', 'c']);
+    expect(sortInstallers([a, b, c]).map((r) => r.companyId)).toEqual(['a', 'c', 'b']);
     expect(installerTotals([a, b, c], now)).toEqual({ companies: 3, paying: 1, onTrial: 2, needFollowUp: 1, quotesThisMonth: 6, paidPhp: 1990 });
   });
 });
