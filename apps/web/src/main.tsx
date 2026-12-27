@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { proposalToken } from './proposal/view';
 import { portalToken } from './portal/view';
 import { legalPage } from './legal/content';
+import { openedFromIcon } from './install';
 import { Landing } from './landing/Landing';
 import { showLandingFirst } from './landing/first-paint';
 import './styles.css';
@@ -23,6 +24,20 @@ const legal = token || portal ? null : legalPage(window.location.pathname);
 // The web app manifest opens the installer workspace at /. A client who adds their proposal or portal
 // link to the home screen should get that link back, so those pages drop the manifest.
 if (token || portal) document.querySelector('link[rel="manifest"]')?.remove();
+
+// Opened from the app icon while signed out (an iPhone keeps the icon's sign-in apart from Safari's, so the
+// first time is always signed out): go to Sign in, not the public page that sells the app.
+if (
+  openedFromIcon() &&
+  showLandingFirst({
+    pathname: window.location.pathname,
+    search: window.location.search,
+    hash: window.location.hash,
+    supabaseUrl: import.meta.env.VITE_SUPABASE_URL as string | undefined,
+    storageKeys: storageKeys(),
+  })
+)
+  window.history.replaceState(null, '', '/signin');
 
 const loading = <div className="center muted">Loading…</div>;
 

@@ -7,6 +7,7 @@ import { Landing } from '../landing/Landing';
 import { authPage, inPageLink } from '../landing/route';
 import { mySupplier, pendingSupplierToken, rememberSupplierToken, supplierToken, type MySupplier } from './suppliers';
 import { SupplierApp, SupplierRegister } from '../supplier/SupplierApp';
+import { OpenInBrowserNote } from '../InstallApp';
 import { RegionSelect } from '../RegionSelect';
 import { emailTypoSuggestion, missingForSubmit, signUpAndSignIn } from './signup';
 
@@ -159,6 +160,7 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
       <p className="muted">
         {intro ?? (mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account. Your first 3 quotes are free, no card needed.')}
       </p>
+      <OpenInBrowserNote />
       {!intro && (
         <p className="banner pass small">
           {mode === 'up'

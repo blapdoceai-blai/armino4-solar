@@ -34,6 +34,10 @@ export const INSTALLER_ANSWERS: QuickAnswer[] = [
     a: "Open Clients and add the client. Add their electric bills (Meralco, another utility or a cooperative; or the appliance list for a new house), then their roof, wall or carport surfaces on Site survey or Project & assumptions. Sizing then shows the Good, Better and Best options, plus Near-zero bill (only the Meralco fixed charges left) when the roof fits it.",
   },
   {
+    q: 'How do I put the app icon on my phone?',
+    a: 'Open the ☰ menu and tap "Put the app on my phone", then follow the steps. It works in Chrome (Android) and Safari (iPhone), not inside Facebook or Messenger. You can always come back by typing armino4solar.com.',
+  },
+  {
     q: 'What do the red safety checks mean?',
     a: 'A red check means that option is not safe or not compatible as designed (for example string voltage too high for the inverter, or a battery the inverter does not support). Tap "What does this mean?" under the check, then change the equipment or the panels per string. Only an engineer or the owner can override a check, with a reason.',
   },
