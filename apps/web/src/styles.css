@@ -650,9 +650,6 @@ table.claim-facts td { padding: 3px 0; overflow-wrap: anywhere; }
 .chat-bubble.bot.error .danger { color: var(--fail); }
 .chat-input { position: sticky; bottom: -16px; z-index: 1; background: var(--bg); padding: 8px 0 12px; display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line); }
 .chat-input textarea { min-height: 52px; }
-.chat-shot { display: block; max-width: 100%; max-height: 220px; margin-bottom: 6px; border-radius: 6px; }
-.shot-preview { display: flex; align-items: center; gap: 10px; }
-.shot-preview img { width: 56px; height: 56px; object-fit: cover; object-position: top; border: 1px solid var(--line); border-radius: 6px; }
 
 /* Old supplier prices warning (Sizing, Purchasing list, Quote; 2026-12-04) */
 .banner.old-prices { margin-bottom: 12px; font-weight: 400; }
