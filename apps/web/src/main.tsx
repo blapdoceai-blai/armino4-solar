@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import { proposalToken } from './proposal/view';
 import { portalToken } from './portal/view';
 import { legalPage } from './legal/content';
+import { isUnsubscribePage } from './legal/unsubscribe';
 import { openedFromIcon } from './install';
 import { Landing } from './landing/Landing';
 import { showLandingFirst } from './landing/first-paint';
@@ -14,12 +15,14 @@ const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
 const ProposalPage = lazy(() => import('./proposal/ProposalPage').then((m) => ({ default: m.ProposalPage })));
 const PortalPage = lazy(() => import('./portal/PortalPage').then((m) => ({ default: m.PortalPage })));
 const LegalPage = lazy(() => import('./legal/LegalPage').then((m) => ({ default: m.LegalPage })));
+const UnsubscribePage = lazy(() => import('./legal/UnsubscribePage').then((m) => ({ default: m.UnsubscribePage })));
 
 // /p/<token> is the client's proposal link and /c/<token> the client portal: no sign-in, no workspace.
 const token = proposalToken(window.location.pathname, window.location.search);
 const portal = token ? null : portalToken(window.location.pathname, window.location.search);
 // /terms and /privacy are public pages, readable signed in or not.
 const legal = token || portal ? null : legalPage(window.location.pathname);
+const unsubscribe = isUnsubscribePage(window.location.pathname);
 
 // The web app manifest opens the installer workspace at /. A client who adds their proposal or portal
 // link to the home screen should get that link back, so those pages drop the manifest.
@@ -83,7 +86,7 @@ function storageKeys(): string[] {
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <Suspense fallback={loading}>
-      {token ? <ProposalPage token={token} /> : portal ? <PortalPage token={portal} /> : legal ? <LegalPage kind={legal} /> : <Root />}
+      {token ? <ProposalPage token={token} /> : portal ? <PortalPage token={portal} /> : legal ? <LegalPage kind={legal} /> : unsubscribe ? <UnsubscribePage /> : <Root />}
     </Suspense>
   </StrictMode>,
 );
