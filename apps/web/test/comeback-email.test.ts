@@ -12,7 +12,10 @@ describe('come-back email', () => {
       expect(isUnsubscribePage(url.pathname)).toBe(true);
       expect(unsubscribeToken(url.search)).toBe(id);
     }
-    expect(readFileSync(new URL('../public/_redirects', import.meta.url), 'utf8')).toMatch(/^\/unsubscribe\s+\/index\.html\s+200$/m);
+  });
+  it('no single-page rule in _redirects: the host answers those with a redirect to /, which loses the page', () => {
+    const rules = readFileSync(new URL('../public/_redirects', import.meta.url), 'utf8').split('\n').filter((l) => /\/index\.html/.test(l));
+    for (const r of rules) expect(r).toMatch(/^\/[a-z]+\/\*\s/);
   });
   it('a cut-off link is refused', () => {
     expect(unsubscribeToken('')).toBeNull();
