@@ -22,6 +22,8 @@ export interface CompanyInfo {
   tin: string;
   /** Region code where the company works (supplier regions, migration 62); clients default to it. */
   region: string;
+  /** The region was read and is empty: an owner must pick one before going on. False when the read failed. */
+  needsRegion: boolean;
   logoPath: string | null;
   /** Users the plan allows; null = no limit. */
   maxUsers: number | null;
@@ -42,6 +44,7 @@ export async function getCompany(db: SupabaseClient, companyId: string): Promise
   if (r.error && /tin|max_users/.test(r.error.message)) r = await db.from('companies').select('id, name, brand_name, address, contact, logo_path').eq('id', companyId).maybeSingle();
   if (r.error) throw new Error(r.error.message);
   const d = (r.data ?? {}) as Record<string, unknown>;
+  const region = await companyRegion(db, companyId);
   return {
     id: companyId,
     name: s(d.name),
@@ -49,21 +52,33 @@ export async function getCompany(db: SupabaseClient, companyId: string): Promise
     address: s(d.address),
     contact: s(d.contact),
     tin: s(d.tin),
-    region: await companyRegion(db, companyId),
+    region: region ?? '',
+    needsRegion: region === '',
     logoPath: (d.logo_path as string | null) ?? null,
     maxUsers: typeof d.max_users === 'number' ? d.max_users : null,
   };
 }
 
-/** Blank before migration 62. */
-async function companyRegion(db: SupabaseClient, companyId: string): Promise<string> {
+/** '' when the company has none yet; null when it could not be read (no signal, or before migration 62). */
+async function companyRegion(db: SupabaseClient, companyId: string): Promise<string | null> {
   const r = await db.from('companies').select('region').eq('id', companyId).maybeSingle();
-  return r.error ? '' : s((r.data as Record<string, unknown> | null)?.region);
+  return r.error || !r.data ? null : s((r.data as Record<string, unknown>).region);
+}
+
+export const REGION_REQUIRED = 'Choose the region where you install.';
+
+/** Every company needs a region (Billy, 2026-12-27). Owners only (RLS); throws when nothing was saved. */
+export async function saveRegion(db: SupabaseClient, companyId: string, region: string): Promise<void> {
+  if (!region) throw new Error(REGION_REQUIRED);
+  const { data, error } = await db.from('companies').update({ region }).eq('id', companyId).select('id');
+  if (error) throw new Error(/region/.test(error.message) ? 'Run the supplier regions migration (62) first.' : error.message);
+  if (!data?.length) throw new Error('Only the owner can change the company details.');
 }
 
 /** Owners only (RLS). Throws when nothing was saved. */
 export async function saveCompany(db: SupabaseClient, c: CompanyInfo): Promise<void> {
   if (c.name.trim().length < 2) throw new Error('Company name is required');
+  if (!c.region) throw new Error(REGION_REQUIRED);
   const { data, error } = await db
     .from('companies')
     .update({
@@ -77,8 +92,7 @@ export async function saveCompany(db: SupabaseClient, c: CompanyInfo): Promise<v
     .select('id');
   if (error) throw new Error(/tin/.test(error.message) ? 'Run the company setup migration (32) first.' : error.message);
   if (!data?.length) throw new Error('Only the owner can change the company details.');
-  const r = await db.from('companies').update({ region: c.region || null }).eq('id', c.id);
-  if (r.error) throw new Error(/region/.test(r.error.message) ? 'Run the supplier regions migration (62) first.' : r.error.message);
+  await saveRegion(db, c.id, c.region);
 }
 
 /** Checks a logo file before upload; returns the problem, or null. */

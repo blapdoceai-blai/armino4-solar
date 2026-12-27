@@ -149,7 +149,7 @@ export function DetailsCard({ db, profile, isOwner, refresh }: { db: SupabaseCli
         <Field label="Contact" value={c.contact} onChange={set('contact')} disabled={!isOwner} placeholder="0917 123 4567 · sales@yourcompany.ph" />
         <label>
           Region
-          <RegionSelect value={c.region} onChange={(v) => setC({ ...c, region: v })} disabled={!isOwner} blank="Not set" />
+          <RegionSelect value={c.region} onChange={(v) => setC({ ...c, region: v })} disabled={!isOwner} blank="Choose your region" />
           <More>Where you install. New clients use it unless you set the job site region; prices come from suppliers that deliver there.</More>
         </label>
         <Field label="TIN" value={c.tin} onChange={set('tin')} disabled={!isOwner} max={30} placeholder="000-000-000-000" hint="Printed on quotes. Blank leaves it off." />
