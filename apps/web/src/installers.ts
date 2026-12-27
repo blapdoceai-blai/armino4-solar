@@ -119,11 +119,7 @@ export function installerTotals(rows: InstallerRow[], now: Date): InstallerTotal
   };
 }
 
-/** Companies needing a follow-up first, then newest sign-up first. */
-export function sortInstallers(rows: InstallerRow[], now: Date): InstallerRow[] {
-  return [...rows].sort((a, b) => {
-    const fa = followUps(a, now).length > 0 ? 0 : 1;
-    const fb = followUps(b, now).length > 0 ? 0 : 1;
-    return fa - fb || b.createdAt.localeCompare(a.createdAt);
-  });
+/** Newest sign-up first, by date and time (Billy, Dec 28 2026: to see who is new). Follow-ups are flagged, not moved up. */
+export function sortInstallers(rows: InstallerRow[]): InstallerRow[] {
+  return [...rows].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
 }

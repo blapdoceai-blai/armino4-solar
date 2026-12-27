@@ -6,6 +6,8 @@ import { followUps, installerTotals, planState, planText, regionText, sortInstal
 import { More } from '../More';
 
 const day = (iso: string) => new Date(iso).toLocaleDateString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Asia/Manila' });
+const joined = (iso: string) =>
+  new Date(iso).toLocaleString('en-PH', { day: 'numeric', month: 'short', year: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' });
 const lastUse = (iso: string | null) =>
   iso ? new Date(iso).toLocaleString('en-PH', { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit', timeZone: 'Asia/Manila' }) : 'Never';
 
@@ -29,7 +31,7 @@ export function InstallersScreen({ db }: { db: SupabaseClient }) {
   }, [db, includeTest, tick]);
 
   const now = useMemo(() => new Date(), [rows]);
-  const sorted = useMemo(() => (rows ? sortInstallers(rows, now) : []), [rows, now]);
+  const sorted = useMemo(() => (rows ? sortInstallers(rows) : []), [rows, now]);
   const shown = onlyFollowUp ? sorted.filter((r) => followUps(r, now).length > 0) : sorted;
   const t = rows ? installerTotals(rows.filter((r) => !r.isTest), now) : null;
 
@@ -116,7 +118,7 @@ export function InstallersScreen({ db }: { db: SupabaseClient }) {
                           {r.isTest && <span className="pill"> Test</span>}
                           <br />
                           <small className="muted">
-                            {r.ownerEmail ?? 'no owner'} · joined {day(r.createdAt)}
+                            {r.ownerEmail ?? 'no owner'} · joined {joined(r.createdAt)}
                           </small>
                         </td>
                         <td className={r.region ? undefined : 'muted'}>{regionText(r.region)}</td>
