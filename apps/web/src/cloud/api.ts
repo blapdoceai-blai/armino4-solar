@@ -153,7 +153,8 @@ export async function openClient(db: SupabaseClient, clientId: string, opts: { c
   );
   const designs = await savedDesigns(db, clientId, site.id);
   const latest = new Map<string, (typeof designs)[number]>();
-  for (const d of designs) if (!latest.has(d.option_label)) latest.set(d.option_label, d);
+  // Saves from 6 to 27 Dec 2026 may still hold the removed Near-zero option: skip it.
+  for (const d of designs) if (OPTION_LABELS.includes(d.option_label as OptionLabel) && !latest.has(d.option_label)) latest.set(d.option_label, d);
   const designIds = Object.fromEntries([...latest].map(([label, d]) => [label, d.id as string]));
 
   const overrides: Record<string, Override> = {};

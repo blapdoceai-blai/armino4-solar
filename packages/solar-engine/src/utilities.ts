@@ -31,7 +31,7 @@ export interface ElectricUtility {
 
 /** Meralco Nov 2026: generation charge share of the all-in residential rate (₱10.63 of ₱16.82). */
 export const GENERATION_SHARE_ESTIMATE = 10.63 / 16.82;
-/** Meralco Nov 2026 fixed metering ₱6.00 + supply ₱17.00, + 12 % VAT (same figure as near-zero.ts). */
+/** Meralco Nov 2026 fixed metering ₱6.00 + supply ₱17.00, + 12 % VAT (same figure as assumptions.ts). */
 const MERALCO_FIXED = 25.76;
 
 export const OTHER_UTILITY_ID = 'other';

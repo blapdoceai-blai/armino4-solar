@@ -571,15 +571,6 @@ export function BillsCard({ db, companyId, clientId, canEdit, p, set, billsState
                 Use as net-metering credit
               </button>
             )}
-            {billRead.fixedChargesPhp != null && (
-              <button
-                className="ghost small"
-                disabled={!canEdit || (Math.abs((p.assumptions.fixedChargesPhpPerMonth ?? 0) - billRead.fixedChargesPhp) < 0.005 && p.assumptions.fixedChargesDate === billRead.month)}
-                onClick={() => set((s) => ({ ...s, assumptions: { ...s.assumptions, fixedChargesPhpPerMonth: billRead.fixedChargesPhp!, fixedChargesDate: billRead.month } }))}
-              >
-                Use as fixed charges
-              </button>
-            )}
           </div>
         </div>
       )}

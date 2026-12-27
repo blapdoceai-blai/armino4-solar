@@ -18,7 +18,7 @@ import { Select } from '../Select';
 export const DEFAULT_PAGE_SETTINGS: ProposalPageSettings = {
   escalation: 0.05,
   netMeteringWaitMonths: 6,
-  fixedChargesPhp: 25.76, // Meralco Nov 2026 (₱6 metering + ₱17 supply + VAT), same as Sizing and Near-zero
+  fixedChargesPhp: 25.76, // Meralco Nov 2026 (₱6 metering + ₱17 supply + VAT)
   degradation: 0.004,
   netMetering: true,
   loadProfile: 'residential',

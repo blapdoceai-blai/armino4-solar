@@ -4,8 +4,6 @@ import { brownoutBackup, type BrownoutBackup } from './backup.js';
 import { batteryCapBySurplus, batteryKwhForTarget, nightCoverage, type NightCoverage } from './battery.js';
 import { batteryVoltageFits, runSafetyChecks } from './checks.js';
 import type { Consumption } from './consumption.js';
-import { nearZeroBill, type NearZeroBill } from './near-zero.js';
-import { NET_METERING_CAP_KW } from './net-metering-pack.js';
 import { offset, production, surplus, type Production } from './production.js';
 import { proposeStrings, StringAllocator, stringVmpHot } from './strings.js';
 import type {
@@ -20,10 +18,10 @@ import type {
   SupplyPhase,
 } from './types.js';
 
-export type OptionLabel = 'Good' | 'Better' | 'Best' | 'Near-zero';
+export type OptionLabel = 'Good' | 'Better' | 'Best';
 
-/** Every option, in card order (Near-zero bill added 2026-12-06 as the 4th, premium option). */
-export const OPTION_LABELS: readonly OptionLabel[] = ['Good', 'Better', 'Best', 'Near-zero'];
+/** Every option, in card order (a 4th, Near-zero bill, was offered from 2026-12-06 to 2026-12-27). */
+export const OPTION_LABELS: readonly OptionLabel[] = ['Good', 'Better', 'Best'];
 
 /**
  * How an option picks its inverter (Billy 2026-12-02, equipment tiers):
@@ -107,8 +105,6 @@ export interface DesignOption {
    * other brands first (Billy 2026-12-01: show the 2nd and 3rd recommendation).
    */
   inverterRunnerUps: InverterSpec[];
-  /** Near-zero bill option only: the bill left each month, and whether only the fixed charges remain. */
-  nearZero?: NearZeroBill;
   assumptions: Assumptions;
 }
 
@@ -301,24 +297,6 @@ function buildOption(label: OptionLabel, targetOffset: number, shared: SizingInp
       prod = production(arrays, surfaces, panel, a);
       sur = surplus(prod.dailyKwh, c.dayKwh);
     }
-    // Near-zero bill: keep adding panels (within the roof) until only the fixed charges remain.
-    if (label === 'Near-zero') {
-      const batteryKwh = batteryCount * unit;
-      const bill = () =>
-        nearZeroBill({ productionKwhPerDay: prod.dailyKwh, dayLoadKwh: c.dayKwh, nightLoadKwh: c.nightKwh, batteryKwh, assumptions: a, kWp: prod.kWp });
-      const step = (panel.watts / 1000) * specificYield(a) * 0.5;
-      for (let k = 0; k < 400 && !bill().reached && !limitedBySite; k++) {
-        if (a.exportMode === 'net-metering' && prod.kWp > NET_METERING_CAP_KW) break;
-        const r = fillSurfaces(prod.dailyKwh + step, surfaces, panel, provisional, a);
-        const next = production(r.arrays, surfaces, panel, a);
-        limitedBySite = r.limitedBySite;
-        if (next.dailyKwh <= prod.dailyKwh + 1e-9) break;
-        arrays = r.arrays;
-        skipped = r.skipped;
-        prod = next;
-        sur = surplus(prod.dailyKwh, c.dayKwh);
-      }
-    }
   }
   const batteryKwh = batteryCount * unit;
   const top = pickInverterForArrays(prod.kWp, arrays, input);
@@ -351,13 +329,9 @@ function buildOption(label: OptionLabel, targetOffset: number, shared: SizingInp
     assumptions: a,
     avoidBrands: input.avoidBrands,
   });
-  const nearZero =
-    label === 'Near-zero'
-      ? nearZeroBill({ productionKwhPerDay: prod.dailyKwh, dayLoadKwh: c.dayKwh, nightLoadKwh: c.nightKwh, batteryKwh, assumptions: a, kWp: prod.kWp })
-      : undefined;
   return {
     label,
-    targetOffset: nearZero ? offset(prod.monthlyKwh, c.monthlyKwh) : targetOffset,
+    targetOffset,
     panel,
     battery,
     arrays,
@@ -377,15 +351,13 @@ function buildOption(label: OptionLabel, targetOffset: number, shared: SizingInp
     limitedBySite,
     skippedSurfaces: skipped,
     inverterRunnerUps,
-    ...(nearZero ? { nearZero } : {}),
     assumptions: a,
   };
 }
 
 /**
  * Doc 07 screen 4: Good (~80%, 1 battery), Better (~100%, battery to surplus), Best (100% + full night +
- * brownout reserve), and (2026-12-06) Near-zero bill: Best's battery with panels added until only the
- * Meralco fixed charges remain (near-zero.ts).
+ * brownout reserve).
  */
 export function sizeOptions(input: SizingInput): DesignOption[] {
   const a = input.assumptions;
@@ -393,7 +365,6 @@ export function sizeOptions(input: SizingInput): DesignOption[] {
     Good: a.targetOffsetGood,
     Better: a.targetOffsetBetter,
     Best: a.targetOffsetBest,
-    'Near-zero': a.targetOffsetBest,
   };
   return (input.labels ?? OPTION_LABELS).map((label) => buildOption(label, targets[label], input));
 }

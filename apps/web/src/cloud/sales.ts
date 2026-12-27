@@ -1,8 +1,8 @@
 /** Sales dashboard (migration 35): one server call that adds up the company's own quotes, proposals, permits and installs. */
+import { OPTION_LABELS, type OptionLabel } from '@armino4/solar-engine';
 import type { SupabaseClient } from '@supabase/supabase-js';
 
 export type Stage = 'lead' | 'quoted' | 'signed' | 'permits' | 'installing' | 'commissioned' | 'lost';
-export type OptionLabel = 'Good' | 'Better' | 'Best' | 'Near-zero';
 
 export interface SalesMonth {
   month: string; // YYYY-MM (Asia/Manila)
@@ -65,7 +65,8 @@ export async function loadSalesDashboard(db: SupabaseClient, months: number, inc
       deposits_php: n(m.deposits_php),
     })),
     win_rate: { clients_quoted: n(d.win_rate.clients_quoted), clients_won: n(d.win_rate.clients_won) },
-    mix: d.mix.map((m) => ({ ...m, quoted: n(m.quoted), won: n(m.won), revenue_php: n(m.revenue_php), kwp: n(m.kwp) })),
+    // The database still lists the removed Near-zero option (6 to 27 Dec 2026, never quoted).
+    mix: d.mix.filter((m) => OPTION_LABELS.includes(m.option)).map((m) => ({ ...m, quoted: n(m.quoted), won: n(m.won), revenue_php: n(m.revenue_php), kwp: n(m.kwp) })),
     pipeline: d.pipeline.map((p) => ({ ...p, clients: n(p.clients), value_php: n(p.value_php), kwp: n(p.kwp) })),
     clients: d.clients.map((c) => ({ ...c, value_php: nn(c.value_php), kwp: nn(c.kwp) })),
   };

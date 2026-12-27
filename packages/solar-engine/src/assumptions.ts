@@ -39,7 +39,7 @@ export const DEFAULT_ASSUMPTIONS: Assumptions = {
   exportCreditPhpPerKwh: 10.63,
   exportCreditDate: '2026-11',
   // 6 Dec 2026: Meralco Nov 2026 fixed metering ₱6.00 + fixed supply ₱17.00 per customer per month, + 12% VAT.
-  // What stays on a Near-zero bill. Re-check monthly against the client's bill.
+  // Stays on every bill. Re-check monthly.
   fixedChargesPhpPerMonth: 25.76,
   fixedChargesDate: '2026-11',
   // 2 Dec 2026: usage from bills by default; 'appliances' builds it from the load list (new houses).

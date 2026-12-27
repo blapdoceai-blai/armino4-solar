@@ -56,7 +56,7 @@ export interface ProjectInput {
    * uses `panel` and `battery` above, as before.
    */
   perOption?: Partial<Record<OptionLabel, OptionEquipment>>;
-  /** Only these options (default all four). */
+  /** Only these options (default all three). */
   labels?: OptionLabel[];
 }
 
@@ -506,8 +506,7 @@ export interface TierChoices {
   panelRecommendation?: PanelRecommendation;
 }
 
-// Near-zero bill uses the best equipment, like Best (2026-12-06).
-const TIER_OF: Record<OptionLabel, TierKind> = { Good: 'cheapest', Better: 'second', Best: 'top', 'Near-zero': 'top' };
+const TIER_OF: Record<OptionLabel, TierKind> = { Good: 'cheapest', Better: 'second', Best: 'top' };
 const HEADLINE: Record<TierKind, string> = { cheapest: 'Cheapest compatible', second: '2nd pick', top: 'Top pick' };
 
 /**

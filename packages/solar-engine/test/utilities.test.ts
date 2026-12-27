@@ -3,7 +3,6 @@ import {
   DEFAULT_ASSUMPTIONS,
   ELECTRIC_UTILITIES,
   exportCreditDefault,
-  nearZeroClientLine,
   OTHER_UTILITY_ID,
   scopeOfWork,
   utilitiesForRegion,
@@ -70,9 +69,6 @@ describe('electric utilities (2026-12-07)', () => {
   });
 
   it('client wording names the utility; Meralco wording unchanged', () => {
-    const nz = { reached: true, blockedBy: null, basis: 'rainy-season-day' as const, fixedChargesPhp: 25.76, fixedChargesDate: '2026-11', highestBillPhp: 26 };
-    expect(nearZeroClientLine(nz)).toBe('Only Meralco fixed charges remain: about ₱26/month (Meralco 2026-11). Not a ₱0 bill.');
-    expect(nearZeroClientLine(nz, 'Davao Light')).toMatch(/^Only Davao Light fixed charges remain/);
     const scope = scopeOfWork({ price: [{ label: 'Net metering', amountPhp: 1 }], system: [], utility: 'BENECO' });
     expect(scope.find((s) => s.title === 'Net metering service')!.detail).toMatch(/BENECO net-metering application/);
   });

@@ -13,7 +13,6 @@ function quoteDocTotals(terms: ReturnType<typeof clientQuoteTerms>['terms']) {
   );
   return Object.fromEntries(
     options
-      .filter((o) => o.label !== 'Near-zero' || o.nearZero?.reached)
       .map((o) => {
         const d = buildQuoteDocument({
           quoteNo: 'T',

@@ -674,32 +674,7 @@ export function SetupScreen({ p, set, eq, compat, c, bills, hideEquipment = fals
               </label>
             </>
           )}
-          <label>
-            Fixed charges
-            <div className="with-unit">
-              <NumberInput
-                label="Fixed charges"
-                value={a.fixedChargesPhpPerMonth ?? 25.76}
-                step={0.01}
-                onChange={(v) => set((s) => ({ ...s, assumptions: { ...s.assumptions, fixedChargesPhpPerMonth: v } }))}
-              />
-              <span>₱/month</span>
-            </div>
-          </label>
-          <label>
-            Fixed charges date
-            <input
-              value={a.fixedChargesDate ?? '2026-11'}
-              onChange={(e) => set((s) => ({ ...s, assumptions: { ...s.assumptions, fixedChargesDate: e.target.value } }))}
-            />
-          </label>
         </div>
-        <More>
-          {isMeralco(a)
-            ? 'Meralco fixed charges stay on every bill while the house is connected (Nov 2026: metering ₱6.00 + supply ₱17.00 per month, plus VAT).'
-            : `${du} fixed charges (metering, supply or customer charge) stay on every bill while the house is connected. Until you read them off the client's bill, Meralco's Nov 2026 figure is used as an estimate.`}{' '}
-          The Near-zero bill option is sized so only these remain; check the amount against the client's own bill.
-        </More>
         <More>
           {a.exportMode === 'net-metering'
             ? `Net metering: what the house and battery can't use goes to ${du} and is credited at ₱${a.exportCreditPhpPerKwh.toFixed(2)}/kWh (${du}'s generation charge, dated ${a.exportCreditDate}), not the full ₱${a.ratePhpPerKwh.toFixed(2)} rate. Credits only reduce the bill. The client needs ${du}'s net-metering approval and a bidirectional meter (systems up to 100 kW, ERC rules for every utility and cooperative).`

@@ -72,7 +72,7 @@ export interface Assumptions {
   exportCreditDate: string;
   /**
    * The utility's fixed charges per month that stay on the bill whatever the solar does (metering + supply
-   * per customer, with VAT). Used by the Near-zero bill option (2026-12-06). Default ₱25.76 (Nov 2026).
+   * per customer, with VAT). Kept for saved designs; nothing is sized from it. Default ₱25.76 (Nov 2026).
    */
   fixedChargesPhpPerMonth?: number;
   /** Month the fixed charges were looked up (ISO). */
