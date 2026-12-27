@@ -1081,3 +1081,14 @@ h3.bill-way-type { padding-top: 14px; border-top: 1px solid var(--line); }
 .howto-dialog h2 { margin: 0; color: var(--text); }
 .howto-dialog .row-between { margin-bottom: 10px; }
 .howto-dialog .howto-video { max-height: calc(100dvh / var(--text-zoom, 1) - 110px); margin: 0 auto; }
+
+/* Put the app on my phone (Billy, 27 Dec 2026). The menu button and dialog frame are the how-to video's. */
+.install-dialog { width: 400px; }
+.install-dialog .howto-dialog-in { padding: 20px 18px 14px; display: grid; gap: 10px; }
+.install-dialog img { border-radius: 16px; justify-self: center; }
+.install-dialog h2 { text-align: center; }
+.install-dialog p { margin: 0; }
+.install-dialog .howto-dialog-in > button { width: 100%; min-height: 46px; font-size: 16px; }
+.install-steps { margin: 0; padding-left: 24px; display: grid; gap: 12px; }
+a.btn-link { display: inline-block; padding: 10px 16px; border-radius: 8px; background: var(--accent); color: var(--accent-ink); font-weight: 600; text-decoration: none; }
+.install-note { display: grid; gap: 8px; justify-items: start; }
