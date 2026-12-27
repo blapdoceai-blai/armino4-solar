@@ -312,15 +312,18 @@ function diagram(i: DrawingSetInput, v: V, title: string, subtitle: string, bloc
   const boxTop = y;
   const lx = (k: number) => cx(k) + 6;
   const lw = cw - 13;
+  // One symbol stands for all the pieces of the column, so each label says how many to fit there.
+  const pcs = (n: number) => `${n} pc${n === 1 ? '' : 's'}`;
+  const mpptsOf = (c: (typeof cols)[number]) => new Set(c.strings.map((x) => x.mppt)).size;
   const rows = [
-    { h: 0, draw: fuseSym, head: v.fuse ? `Fuse ${v.fuse} A gPV` : 'Fuse: check panel', rest: ['1000 V DC, + and − of each string'] },
-    { h: 0, draw: breaker, head: 'Isolator ≥ 32 A', rest: ['1000 V DC, 1 per string'] },
+    { h: 0, draw: fuseSym, head: v.fuse ? `Fuse ${v.fuse} A gPV` : 'Fuse: check panel', rest: (c: (typeof cols)[number]) => [`${pcs(2 * c.strings.length)}: + and − of each string`, '1000 V DC'] },
+    { h: 0, draw: breaker, head: 'Isolator ≥ 32 A', rest: (c: (typeof cols)[number]) => [`${pcs(c.strings.length)}: 1 per string`, '1000 V DC'] },
   ];
   const lines = (head: string, rest: string[], w: number) => wrap(head, w, T * 1.08).length + rest.flatMap((r) => wrap(r, w, T)).length;
-  rows.forEach((r) => (r.h = Math.max(11, lines(r.head, r.rest, lw) * T * LEAD + 3)));
+  rows.forEach((r) => (r.h = Math.max(11, ...cols.map((c) => lines(r.head, r.rest(c), lw) * T * LEAD + 3))));
   const spdHead = `SPD Type 2, ${v.dcSpdV} V DC`;
-  const spdRest = ['40 kA, 1 per MPPT'];
-  const spdH = Math.max(13, lines(spdHead, spdRest, lw - 5) * T * LEAD + 3);
+  const spdRest = (c: (typeof cols)[number]) => [`${pcs(mpptsOf(c))}: 1 per MPPT`, '40 kA'];
+  const spdH = Math.max(13, ...cols.map((c) => lines(spdHead, spdRest(c), lw - 5) * T * LEAD + 3));
   const boxH = 9 + rows.reduce((h, r) => h + r.h, 0) + spdH;
   panelBox(s, heads, 1, boxTop, W - 2, boxH, 'PV DISCONNECT BOX (DC)');
   const invTop = boxTop + boxH + 10;
@@ -336,11 +339,11 @@ function diagram(i: DrawingSetInput, v: V, title: string, subtitle: string, bloc
     let ry = boxTop + 9;
     for (const r of rows) {
       r.draw(s, x, ry);
-      label(s, x + 4.5, ry + 2.8, lw, r.head, r.rest);
+      label(s, x + 4.5, ry + 2.8, lw, r.head, r.rest(c));
       ry += r.h;
     }
     spdSym(s, x, ry, DC);
-    label(s, x + 9.5, ry + 2.8, lw - 5, spdHead, spdRest);
+    label(s, x + 9.5, ry + 2.8, lw - 5, spdHead, spdRest(c));
   });
   y = invTop;
 
@@ -444,7 +447,7 @@ function diagram(i: DrawingSetInput, v: V, title: string, subtitle: string, bloc
       ly += 9;
     }
     fuseSym(s, dx, ly);
-    label(s, dx + 4, ly + 2.8, 28, `Class T ${bp.fuseA} A`, ['1 per battery', `${mm2(v.branchMm2)} cable`]);
+    label(s, dx + 4, ly + 2.8, 28, `Class T ${bp.fuseA} A`, [`${pcs(nb)}: 1 per battery`, `${mm2(v.branchMm2)} cable`]);
     by = top + h + 9;
     const bh = 14 + bLines.length * T * LEAD;
     s.rect(Bx, by, Bw, bh, { fill: '#eef3fb', stroke: NAVY, width: 0.45 }, 1.5);

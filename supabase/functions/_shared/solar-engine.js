@@ -5916,15 +5916,17 @@ function diagram(i, v, title, subtitle, blocking) {
   const boxTop = y;
   const lx = (k) => cx(k) + 6;
   const lw = cw - 13;
+  const pcs = (n2) => `${n2} pc${n2 === 1 ? "" : "s"}`;
+  const mpptsOf = (c) => new Set(c.strings.map((x) => x.mppt)).size;
   const rows = [
-    { h: 0, draw: fuseSym, head: v.fuse ? `Fuse ${v.fuse} A gPV` : "Fuse: check panel", rest: ["1000 V DC, + and \u2212 of each string"] },
-    { h: 0, draw: breaker, head: "Isolator \u2265 32 A", rest: ["1000 V DC, 1 per string"] }
+    { h: 0, draw: fuseSym, head: v.fuse ? `Fuse ${v.fuse} A gPV` : "Fuse: check panel", rest: (c) => [`${pcs(2 * c.strings.length)}: + and \u2212 of each string`, "1000 V DC"] },
+    { h: 0, draw: breaker, head: "Isolator \u2265 32 A", rest: (c) => [`${pcs(c.strings.length)}: 1 per string`, "1000 V DC"] }
   ];
   const lines = (head, rest, w) => wrap(head, w, T * 1.08).length + rest.flatMap((r) => wrap(r, w, T)).length;
-  rows.forEach((r) => r.h = Math.max(11, lines(r.head, r.rest, lw) * T * LEAD + 3));
+  rows.forEach((r) => r.h = Math.max(11, ...cols.map((c) => lines(r.head, r.rest(c), lw) * T * LEAD + 3)));
   const spdHead = `SPD Type 2, ${v.dcSpdV} V DC`;
-  const spdRest = ["40 kA, 1 per MPPT"];
-  const spdH = Math.max(13, lines(spdHead, spdRest, lw - 5) * T * LEAD + 3);
+  const spdRest = (c) => [`${pcs(mpptsOf(c))}: 1 per MPPT`, "40 kA"];
+  const spdH = Math.max(13, ...cols.map((c) => lines(spdHead, spdRest(c), lw - 5) * T * LEAD + 3));
   const boxH = 9 + rows.reduce((h, r) => h + r.h, 0) + spdH;
   panelBox(s, heads, 1, boxTop, W - 2, boxH, "PV DISCONNECT BOX (DC)");
   const invTop = boxTop + boxH + 10;
@@ -5939,11 +5941,11 @@ function diagram(i, v, title, subtitle, blocking) {
     let ry = boxTop + 9;
     for (const r of rows) {
       r.draw(s, x, ry);
-      label(s, x + 4.5, ry + 2.8, lw, r.head, r.rest);
+      label(s, x + 4.5, ry + 2.8, lw, r.head, r.rest(c));
       ry += r.h;
     }
     spdSym(s, x, ry, DC);
-    label(s, x + 9.5, ry + 2.8, lw - 5, spdHead, spdRest);
+    label(s, x + 9.5, ry + 2.8, lw - 5, spdHead, spdRest(c));
   });
   y = invTop;
   const invName = wrap(`${inv.model}`, W - 12, 4);
@@ -6034,7 +6036,7 @@ function diagram(i, v, title, subtitle, blocking) {
       ly2 += 9;
     }
     fuseSym(s, dx, ly2);
-    label(s, dx + 4, ly2 + 2.8, 28, `Class T ${bp.fuseA} A`, ["1 per battery", `${mm2(v.branchMm2)} cable`]);
+    label(s, dx + 4, ly2 + 2.8, 28, `Class T ${bp.fuseA} A`, [`${pcs(nb)}: 1 per battery`, `${mm2(v.branchMm2)} cable`]);
     by = top + h + 9;
     const bh = 14 + bLines.length * T * LEAD;
     s.rect(Bx, by, Bw, bh, { fill: "#eef3fb", stroke: NAVY, width: 0.45 }, 1.5);
