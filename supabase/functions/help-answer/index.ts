@@ -4,6 +4,8 @@
 //   client_id:  the client open on their screen (2026-12-04): its last SAVED designs and safety checks are read with the
 //               caller's own JWT (row level security keeps it to their company) and summarised for the model.
 //               Installer staff only; crew get the summary without pesos. Suppliers and portal clients get none.
+//   A screenshot sent with the question (or the latest one earlier in the conversation) is read from the private
+//   feedback-files bucket with the caller's own JWT and shown to the model (2026-12-27).
 // Follow-up questions get the earlier questions and answers of the same conversation (help_ai_target.history).
 // Answers it at once from the app guide with the Claude API (Billy, 2026-12-04: "AI answers first, team checks").
 // The answer shows to the sender as an instant answer; the message stays 'new' so the ARMINO4 team checks it.
@@ -13,8 +15,9 @@
 // SUPABASE_SERVICE_ROLE_KEY are provided. Keep "Verify JWT" ON.
 
 import Anthropic from '@anthropic-ai/sdk';
-import { createClient } from '@supabase/supabase-js';
-import { answerHelpQuestion, HELP_MODEL } from '../../../packages/datasheet-reader/src/help.ts';
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
+import { encodeBase64 } from '@std/encoding/base64';
+import { answerHelpQuestion, HELP_MODEL, MAX_SCREENSHOT_BYTES, screenshotType, type HelpScreenshot, type ScreenshotState } from '../../../packages/datasheet-reader/src/help.ts';
 import { designContextText, loadDesignContext, roleGetsDesign, roleSeesMoney } from '../../../packages/datasheet-reader/src/design-context.ts';
 
 const cors = {
@@ -30,6 +33,33 @@ const apiKey = Deno.env.get('ANTHROPIC_API_KEY');
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
 const anthropic = apiKey ? new Anthropic({ apiKey }) : null;
 const serviceDb = serviceKey ? createClient(Deno.env.get('SUPABASE_URL')!, serviceKey, { auth: { persistSession: false } }) : null;
+
+/**
+ * The screenshot for this question, read as the caller: its own, or else the latest one in the same conversation, so
+ * "and the second line?" still sees it. Only the caller's own rows and files are readable; a failure never blocks the answer.
+ */
+async function loadScreenshot(db: SupabaseClient, id: string): Promise<{ image: HelpScreenshot | null; state?: ScreenshotState }> {
+  const { data: own } = await db.from('feedback_messages').select('user_id, screenshot_path, thread_id, created_at').eq('id', id).maybeSingle();
+  if (!own) return { image: null };
+  let path = own.screenshot_path as string | null;
+  let state: ScreenshotState = 'new';
+  if (!path && own.thread_id) {
+    const { data: before } = await db.from('feedback_messages').select('screenshot_path')
+      .eq('user_id', own.user_id).or(`id.eq.${own.thread_id},thread_id.eq.${own.thread_id}`)
+      .not('screenshot_path', 'is', null).lte('created_at', own.created_at)
+      .order('created_at', { ascending: false }).limit(1).maybeSingle();
+    path = (before?.screenshot_path as string | undefined) ?? null;
+    state = 'earlier';
+  }
+  if (!path) return { image: null };
+  const { data: blob, error } = await db.storage.from('feedback-files').download(path);
+  const mediaType = blob ? screenshotType(path, blob.type) : null;
+  if (error || !blob || !mediaType || blob.size > MAX_SCREENSHOT_BYTES) {
+    console.error('screenshot', error?.message ?? `${blob?.type} ${blob?.size} bytes`);
+    return { image: null, state: 'unreadable' };
+  }
+  return { image: { base64: encodeBase64(new Uint8Array(await blob.arrayBuffer())), mediaType }, state };
+}
 
 Deno.serve(async (req) => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: cors });
@@ -65,9 +95,17 @@ Deno.serve(async (req) => {
     }
   }
 
+  let shot: Awaited<ReturnType<typeof loadScreenshot>> = { image: null };
+  try {
+    shot = await loadScreenshot(db, id);
+  } catch (e) {
+    console.error('screenshot', (e as Error).message);
+  }
+
   try {
     const r = await answerHelpQuestion(anthropic, {
       question: t.message, page: t.page, role: t.role, history: Array.isArray(t.history) ? t.history : [], design,
+      screenshot: shot.image, screenshotState: shot.state,
     });
     const { error } = await serviceDb.rpc('save_help_ai_answer', {
       p_id: id, p_answer: r.answer.answer, p_covered: r.answer.covered_by_guide, p_model: r.model,
