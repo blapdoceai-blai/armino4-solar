@@ -119,7 +119,7 @@ export const PRIVACY: LegalDoc = {
       id: 'automated',
       title: '4. Automatic reading of bills, datasheets and questions',
       body: [
-        'Some features send a file or text to an artificial intelligence (AI) service provider to read it: bill photos (to fill in kWh, amount and rate), supplier datasheets and price lists (to read equipment specifications and prices), and questions typed into Help. The provider returns the values it reads; it is contractually not allowed to use this data to train its models.',
+        'Some features send a file or text to an artificial intelligence (AI) service provider to read it: bill photos (to fill in kWh, amount and rate), supplier datasheets and price lists (to read equipment specifications and prices), and questions typed into Help, with the screenshot if you attach one. The provider returns the values it reads; it is contractually not allowed to use this data to train its models.',
         'What the AI reads is shown to the installer to check and change before it is used. System sizes, savings and checks are estimates calculated by the app from the inputs and assumptions shown on screen. No decision with legal or similar effect on a person is made by automated means alone: the installer, and a licensed Professional Electrical Engineer (PEE) for drawings and permits, makes the final decisions.',
       ],
     },
