@@ -108,24 +108,14 @@ Deno.test('saved rows become a quote: Better priced, all three options compared,
   assert(Math.abs(doc.totals.totalPhp - ((equipment * 1.2 + 75000) * 1.05)) < 0.02);
 });
 
-Deno.test('Near-zero bill (6 Dec 2026): left out when the roof is too small, shown with the fixed charges when it fits; PDF prints it', async () => {
-  const small = revBRows();
-  const a = quoteInput(small.ids.Better!, small.rows, terms(), 'Q-261206-SMALL');
-  assert(typeof a !== 'string');
-  assertEquals(engine.buildQuoteDocument(a).summary.map((s) => s.label), ['Good', 'Better', 'Best']);
-
-  const big = revBRows(3);
-  const b = quoteInput(big.ids['Near-zero']!, big.rows, terms(), 'Q-261206-NZ');
-  assert(typeof b !== 'string');
-  const doc = engine.buildQuoteDocument(b);
-  assertEquals(doc.summary.map((s) => s.label), ['Good', 'Better', 'Best', 'Near-zero']);
-  // deno-lint-ignore no-explicit-any
-  const nz = doc.summary.find((s) => s.label === 'Near-zero') as any;
-  assertMatch(nz.billAfter, /^Only Meralco fixed charges remain: about ₱26\/month \(Meralco 2026-11\)\. Not a ₱0 bill\.$/);
-  const bytes = await renderQuotePdf(doc);
-  assertMatch(new TextDecoder().decode(bytes.slice(0, 5)), /%PDF-/);
-  const out = Deno.env.get('NEAR_ZERO_PDF_OUT');
-  if (out) await Deno.writeFile(out, bytes);
+Deno.test('a Near-zero row left from a 6 to 27 Dec 2026 save is never quoted (option removed 27 Dec 2026)', () => {
+  const { rows, ids } = revBRows();
+  const best = rows.designs.find((d) => d.id === ids.Best)!;
+  rows.designs.push({ ...best, id: 'nz', option_label: 'Near-zero' });
+  const input = quoteInput(ids.Better!, rows, terms(), 'Q-261227-OLD');
+  assert(typeof input !== 'string');
+  assertEquals(engine.buildQuoteDocument(input).summary.map((s) => s.label), ['Good', 'Better', 'Best']);
+  assertMatch(quoteInput('nz', rows, terms(), 'Q-261227-NZ') as string, /was removed/);
 });
 
 Deno.test('an engineer override clears the draft and is printed with the name', () => {

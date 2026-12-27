@@ -22,7 +22,6 @@ const KINDS: { kind: OwnKind; label: string; placeholder: string }[] = [
   { kind: 'battery', label: 'Battery', placeholder: 'e.g. Dyness PowerBrick Plus' },
 ];
 const listOf = (k: OwnKind): Named[] => (k === 'panel' ? PANELS : k === 'inverter' ? INVERTERS : BATTERIES);
-const OPTION_NAME = (l: OptionLabel) => (l === 'Near-zero' ? 'Near-zero bill' : l);
 
 interface Props {
   p: ProjectState;
@@ -81,7 +80,7 @@ export function OwnEquipmentCard({ p, c, compat, set, canEdit, cloud, reloadPric
         },
       },
     }));
-    setUsed(`${OPTION_NAME(target)} now uses this equipment. Its safety checks, purchasing list and quote follow it.`);
+    setUsed(`${target} now uses this equipment. Its safety checks, purchasing list and quote follow it.`);
   };
 
   if (!open)
@@ -193,7 +192,7 @@ export function OwnEquipmentCard({ p, c, compat, set, canEdit, cloud, reloadPric
           <Select value={target} onChange={(e) => setLabel(e.target.value as OptionLabel)}>
             {labels.map((l) => (
               <option key={l} value={l}>
-                {OPTION_NAME(l)}
+                {l}
               </option>
             ))}
           </Select>
@@ -207,7 +206,7 @@ export function OwnEquipmentCard({ p, c, compat, set, canEdit, cloud, reloadPric
             <span className={`pill ${pill.cls}`}>{pill.text}</span> <strong>{r.headline}</strong>
           </div>
           <p className="small muted">
-            {OPTION_NAME(target)} with this equipment: {r.option.production.panels} × {r.option.panel.watts} W = {num(r.option.production.kWp, 2)} kWp on the{' '}
+            {target} with this equipment: {r.option.production.panels} × {r.option.panel.watts} W = {num(r.option.production.kWp, 2)} kWp on the{' '}
             {equipmentName(r.option.inverter)}, {r.option.batteryCount} × {equipmentName(r.option.battery)} ({num(r.option.batteryKwh, 1)} kWh), about{' '}
             {pct(r.option.offset)} of the bill.
           </p>
@@ -230,7 +229,7 @@ export function OwnEquipmentCard({ p, c, compat, set, canEdit, cloud, reloadPric
           {canEdit && r.verdict !== 'no' && (
             <div className="row" style={{ marginTop: 8 }}>
               <button className="primary small" onClick={useInDesign}>
-                Use this equipment for {OPTION_NAME(target)}
+                Use this equipment for {target}
               </button>
             </div>
           )}

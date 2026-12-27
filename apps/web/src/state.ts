@@ -25,6 +25,7 @@ import {
   type Surface,
   type SurfaceType,
   type OptionLabel,
+  OPTION_LABELS,
 } from '@armino4/solar-engine';
 import { SAMPLE_BATTERIES, SAMPLE_INVERTERS, SAMPLE_PANELS, sampleOffers } from './sample-data';
 
@@ -317,7 +318,9 @@ export function withLoadList(p: ProjectState): ProjectState {
 
 /** Projects stored before a new assumption existed get its default (e.g. cloudyFactor, 30 Nov 2026). */
 function withDefaults(p: ProjectState): ProjectState {
-  return { ...p, assumptions: { ...DEFAULT_ASSUMPTIONS, ...p.assumptions } };
+  // A draft kept on this device may have the removed Near-zero option selected: use Best, the closest one.
+  const selectedOption = OPTION_LABELS.includes(p.selectedOption) ? p.selectedOption : 'Best';
+  return { ...p, selectedOption, assumptions: { ...DEFAULT_ASSUMPTIONS, ...p.assumptions } };
 }
 
 /** Unsaved edits to a cloud client survive a page reload on this device. */

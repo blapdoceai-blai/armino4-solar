@@ -15,7 +15,7 @@ export interface QuoteDoc {
   draft: boolean;
   draftReasons: string[];
   sameAs?: { label: string; sameAs: string }[];
-  summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null; blocked: boolean; billAfter?: string; monthlyByPlan?: { planId: string; name: string; monthlyPaymentPhp: number }[] }[];
+  summary: { label: string; system: string; battery: string; offset: number; monthlySavingPhp: number; totalPhp: number; paybackYears: number | null; blocked: boolean; monthlyByPlan?: { planId: string; name: string; monthlyPaymentPhp: number }[] }[];
   system: { label: string; value: string }[];
   equipment: { section: string; items: { description: string; qty: number }[] }[];
   price: { label: string; amountPhp: number }[];
@@ -224,9 +224,7 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array, opts: Ren
   for (const s of doc.summary) {
     const sys = w.wrap(s.system, 8.5, cols[1]!.w);
     const bat = w.wrap(s.battery, 8.5, cols[2]!.w);
-    // Near-zero bill: one muted line under the row saying what stays on the Meralco bill.
-    const after = s.billAfter ? w.wrap(s.billAfter, 7.5, R - cols[1]!.x) : [];
-    const h = Math.max(sys.length, bat.length) * 11 + after.length * 10 + 8;
+    const h = Math.max(sys.length, bat.length) * 11 + 8;
     w.need(h);
     const sel = s.label === doc.selected;
     if (sel) w.page.drawRectangle({ x: M - 4, y: w.y - h + 3, width: R - M + 8, height: h, color: PALE });
@@ -240,8 +238,6 @@ export async function renderQuotePdf(doc: QuoteDoc, logo?: Uint8Array, opts: Ren
     w.right(peso0(s.monthlySavingPhp), cols[4]!.x + cols[4]!.w, y0, 8.5);
     w.right(peso0(s.totalPhp), cols[5]!.x + cols[5]!.w, y0, 8.5, fb);
     w.right(s.paybackYears != null ? `${s.paybackYears} y` : 'n/a', cols[6]!.x + cols[6]!.w, y0, 8.5);
-    const yAfter = y0 - 8.5 - Math.max(sys.length, bat.length) * 11;
-    after.forEach((l, i) => w.page.drawText(l, { x: cols[1]!.x, y: yAfter - i * 10, size: 7.5, font: f, color: MUTED }));
     w.y -= h;
   }
   w.y -= 2;

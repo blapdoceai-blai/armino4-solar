@@ -6,7 +6,7 @@ import type { QuoteDoc } from './render.ts';
 type Json = Record<string, unknown>;
 const isObj = (x: unknown): x is Json => typeof x === 'object' && x !== null && !Array.isArray(x);
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LABELS = ['Good', 'Better', 'Best', 'Near-zero'];
+const LABELS = ['Good', 'Better', 'Best'];
 
 export interface Terms {
   markupPct: number;
@@ -45,7 +45,6 @@ interface EngineApi {
   panelLabel(p: { brand: string; model: string; watts: number }): string;
   parseFinancingPlans(x: unknown): unknown[] | string;
   quoteBrownoutFrom(x: unknown): unknown;
-  quoteNearZeroFrom(x: unknown): unknown;
   /** Doc 08 (proposal function). */
   parseProposalSettings(x: unknown, base?: unknown): Json | string;
   proposalStory(input: unknown): Json;
@@ -190,6 +189,8 @@ function years(specs: Json | null | undefined, ...keys: string[]): Record<string
 export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, quoteNo: string): Json | string {
   const sel = rows.designs.find((d) => d.id === selectedId);
   if (!sel) return 'Design not found';
+  // The Near-zero bill option (offered 6 to 27 Dec 2026) is still in some saved designs: never quoted.
+  if (!LABELS.includes(sel.option_label)) return `The ${sel.option_label} option was removed. Pick Good, Better or Best, save the design, and make the quote again.`;
   if (!sel.results) return 'This design has no saved results. Save the design again.';
   const item = (id: string | null) => rows.items.find((i) => i.id === id);
   const person = (id: string) => {
@@ -199,7 +200,7 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
 
   // One saved design per option label: the selected one, plus the latest of each other label (rows come newest first).
   const chosen = new Map<string, QuoteRows['designs'][number]>([[sel.option_label, sel]]);
-  for (const d of rows.designs) if (!chosen.has(d.option_label) && d.results) chosen.set(d.option_label, d);
+  for (const d of rows.designs) if (LABELS.includes(d.option_label) && !chosen.has(d.option_label) && d.results) chosen.set(d.option_label, d);
   const designs = [...chosen.values()].sort((a, b) => LABELS.indexOf(a.option_label) - LABELS.indexOf(b.option_label));
 
   const options = designs.map((d) => {
@@ -231,7 +232,6 @@ export function quoteInput(selectedId: string, rows: QuoteRows, terms: Terms, qu
       exportedKwhPerDay: n(at(r, 'savings', 'exportedKwhPerDay')),
       exportCreditMonthlyPhp: n(at(r, 'savings', 'exportCreditMonthlyPhp')),
       brownout: engine.quoteBrownoutFrom(at(r, 'brownout')),
-      nearZero: engine.quoteNearZeroFrom(at(r, 'nearZero')),
       // Doc 08 hourly model: each surface's kWp and facing (west walls produce later in the day).
       ...(arrays.length && arrays.every((x) => x.surfaces)
         ? {

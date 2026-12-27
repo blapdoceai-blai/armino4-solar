@@ -13,7 +13,6 @@ export * from './bom.js';
 export * from './regions.js';
 export * from './utilities.js';
 export * from './savings.js';
-export * from './near-zero.js';
 export * from './financing.js';
 export * from './quote.js';
 export * from './pricing.js';

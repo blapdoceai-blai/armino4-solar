@@ -36,8 +36,7 @@ export const DEFAULT_MONEY_ASSUMPTIONS: Omit<MoneyAssumptions, 'ratePhpPerKwh' |
   escalation: 0.05,
   netMeteringWaitMonths: 6,
   // Meralco's per-customer charges that do not depend on kWh: Nov 2026 metering ₱6.00 + supply ₱17.00 a month,
-  // plus VAT = ₱25.76, the same figure as the design assumptions and the Near-zero option (near-zero.ts,
-  // MERALCO_FIXED_CHARGES_PHP; was ₱24 here until 6 Dec 2026). Check the client's bill and edit.
+  // plus VAT = ₱25.76, the same figure as the design assumptions (was ₱24 here until 6 Dec 2026). Check the client's bill and edit.
   fixedChargesPhp: 25.76,
   degradation: 0.004,
   years: 25,
