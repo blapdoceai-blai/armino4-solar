@@ -91,6 +91,20 @@ describe('schematic diagram per design option', () => {
     expect(d.atsSvg).toBeUndefined();
   });
 
+  it('prints counts beside the DC symbols that add up to the device list, for 1 to 4 MPPTs', () => {
+    const str = (mppt: number, inp: number) => ({ ...best.strings[0]!, mppt, input: inp });
+    for (const strings of [best.strings, [str(1, 1)], [str(1, 1), str(1, 2), str(2, 1)], [str(1, 1), str(2, 1), str(3, 1), str(3, 2)], [1, 2, 3, 4].map((m) => str(m, 1))]) {
+      const s = schematic(input({ option: { ...best, strings } }));
+      const svg = text(s.svg).replace(/\s+/g, ' ');
+      const sum = (re: RegExp) => [...svg.matchAll(re)].reduce((t, m) => t + Number(m[1]), 0);
+      const listed = (item: string) => Number(device(s, 'pv', item).qty.split(' ')[0]);
+      expect(sum(/(\d+) pcs?: \+ and −/g)).toBe(listed('fuse'));
+      expect(sum(/(\d+) pcs?: 1 per string/g)).toBe(listed('isolator'));
+      expect(sum(/(\d+) pcs?: 1 per MPPT/g)).toBe(listed('surge'));
+      expect(svg).toContain('2 pcs: 1 per battery');
+    }
+  });
+
   it('stamps the diagram while a red check has no override', () => {
     const fail = { ...best, checks: [{ code: 'STRING_VOC', status: 'fail' as const, message: 'x' }] };
     expect(schematic(input({ option: fail })).svg).toContain('DO NOT INSTALL');
