@@ -20,7 +20,6 @@ import {
   type OpenClientRef,
 } from './cloud/feedback';
 import { More } from './More';
-import { DEFAULT_SHOT_QUESTION, pastedImage, pictureProblem } from './screenshot';
 import { telLink } from './support';
 
 export interface QuickAnswer {
@@ -91,8 +90,6 @@ interface Turn {
   a: string | null;
   state: 'waiting' | 'answered' | 'quick' | 'none' | 'error';
   error?: string;
-  /** Preview (object URL) of the screenshot sent with the question. */
-  shot?: string;
   /** The answer read this client's saved design. */
   design?: string;
 }
@@ -216,36 +213,6 @@ export function HelpBox({
   );
 }
 
-/** Calls back with a picture pasted anywhere on the page (Ctrl+V) while the form is open. */
-function usePastedImage(onImage: (f: File) => void) {
-  const cb = useRef(onImage);
-  cb.current = onImage;
-  useEffect(() => {
-    const onPaste = (e: ClipboardEvent) => {
-      const f = pastedImage(e.clipboardData);
-      if (!f) return;
-      e.preventDefault();
-      cb.current(f);
-    };
-    window.addEventListener('paste', onPaste);
-    return () => window.removeEventListener('paste', onPaste);
-  }, []);
-}
-
-/** A screenshot stored with a message, loaded only when asked for. */
-function StoredShot({ db, path }: { db: SupabaseClient; path: string }) {
-  const [shot, setShot] = useState<string | null>(null);
-  return shot ? (
-    <a href={shot} target="_blank" rel="noreferrer">
-      <img className="help-shot" src={shot} alt="Screenshot sent with the message" />
-    </a>
-  ) : (
-    <button className="link" onClick={() => void screenshotUrl(db, path).then(setShot)}>
-      Show screenshot
-    </button>
-  );
-}
-
 function Chat({
   db,
   page,
@@ -273,8 +240,6 @@ function Chat({
 }) {
   const withDesign = client && useDesign ? client : null;
   const [text, setText] = useState('');
-  const [shot, setShot] = useState<{ file: File; url: string } | null>(null);
-  const [shotErr, setShotErr] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -283,46 +248,21 @@ function Chat({
 
   const update = (key: string, patch: Partial<Turn>) => setTurns((ts) => ts.map((t) => (t.key === key ? { ...t, ...patch } : t)));
 
-  const attach = (file: File) => {
-    const problem = pictureProblem(file);
-    setShotErr(problem);
-    if (problem) return;
-    if (shot) URL.revokeObjectURL(shot.url);
-    setShot({ file, url: URL.createObjectURL(file) });
-  };
-  usePastedImage(attach);
-  const removeShot = () => {
-    if (shot) URL.revokeObjectURL(shot.url);
-    setShot(null);
-    setShotErr(null);
-  };
-
-  // A screenshot alone is enough to ask.
-  const canAsk = !busy && (text.trim().length >= 3 || (!!shot && !text.trim()));
   const ask = async () => {
-    if (!canAsk) return;
-    const q = text.trim() || DEFAULT_SHOT_QUESTION;
-    const sentShot = shot;
+    const q = text.trim();
+    if (q.length < 3 || busy) return;
     const key = `${Date.now()}`;
-    setTurns((ts) => [...ts, { key, q, a: null, state: 'waiting', shot: sentShot?.url }]);
+    setTurns((ts) => [...ts, { key, q, a: null, state: 'waiting' }]);
     setText('');
-    setShot(null);
-    setShotErr(null);
     setBusy(true);
-    let id: string | null = null;
     try {
-      id = await sendFeedback(db, { kind: 'question', message: q, page, screenshot: sentShot?.file ?? null, thread });
+      const id = await sendFeedback(db, { kind: 'question', message: q, page, screenshot: null, thread });
       if (!thread) setThread(id);
       sent();
       const a = await askInstantAnswer(db, id, withDesign);
       update(key, a ? { a: a.answer, state: 'answered', design: a.usedDesign && withDesign ? withDesign.name : undefined } : { state: 'none' });
     } catch (e) {
       update(key, { state: 'error', error: (e as Error).message });
-      // Not sent (weak signal, for example): put the question and picture back so they can press Ask again.
-      if (!id) {
-        setText((now) => now || (q === DEFAULT_SHOT_QUESTION ? '' : q));
-        if (sentShot) setShot((now) => now ?? { file: sentShot.file, url: URL.createObjectURL(sentShot.file) });
-      }
     } finally {
       setBusy(false);
     }
@@ -354,10 +294,7 @@ function Chat({
       )}
       {turns.map((t) => (
         <div key={t.key} className="chat-turn">
-          <div className="chat-bubble me">
-            {t.shot && <img className="chat-shot" src={t.shot} alt="Your screenshot" />}
-            {t.q}
-          </div>
+          <div className="chat-bubble me">{t.q}</div>
           <div className={`chat-bubble bot ${t.state}`}>
             {t.state === 'waiting' && <span className="muted">Thinking…</span>}
             {(t.state === 'answered' || t.state === 'quick') && <p className="help-text">{t.a}</p>}
@@ -390,39 +327,15 @@ function Chat({
             }
           }}
         />
-        {shot && (
-          <div className="shot-preview">
-            <img src={shot.url} alt="Screenshot to send" />
-            <span className="muted">Screenshot attached</span>
-            <button className="small" disabled={busy} onClick={removeShot}>
-              Remove
-            </button>
-          </div>
-        )}
-        {shotErr && <small className="danger">{shotErr}</small>}
         <div className="row">
-          <button className="primary" disabled={!canAsk} onClick={() => void ask()}>
+          <button className="primary" disabled={busy || text.trim().length < 3} onClick={() => void ask()}>
             {busy ? 'Asking…' : 'Ask'}
           </button>
-          <label className="button-like">
-            {shot ? 'Change screenshot' : 'Add a screenshot'}
-            <input
-              type="file"
-              accept="image/*"
-              hidden
-              onChange={(e) => {
-                const f = e.target.files?.[0];
-                e.target.value = ''; // so the same picture can be picked again after Remove
-                if (f) attach(f);
-              }}
-            />
-          </label>
           {turns.length > 0 && (
             <button
               className="ghost small"
               disabled={busy}
               onClick={() => {
-                for (const t of turns) if (t.shot) URL.revokeObjectURL(t.shot);
                 setTurns(() => []);
                 setThread(null);
               }}
@@ -431,7 +344,7 @@ function Chat({
             </button>
           )}
         </div>
-        <More>Add a screenshot to ask about something on your screen; on a computer you can paste it with Ctrl+V. Answers come from the ARMINO4 app guide (and the open client's saved design) and can be wrong; the team checks them. 10 instant answers a day per person.</More>
+        <More>Answers come from the ARMINO4 app guide (and the open client's saved design) and can be wrong; the team checks them. 10 instant answers a day per person.</More>
       </div>
       <div ref={endRef} />
     </div>
@@ -444,8 +357,6 @@ function SendForm({ db, page, sent }: { db: SupabaseClient; page: string; sent: 
   const [shot, setShot] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
-
-  usePastedImage(setShot);
 
   const send = async () => {
     setBusy(true);
@@ -538,7 +449,6 @@ function MyMessages({ db, seen }: { db: SupabaseClient; seen: () => void }) {
             <span className="muted">{when(m.createdAt)}</span>
           </div>
           <p className="help-text">{m.message}</p>
-          {m.screenshotPath && <StoredShot db={db} path={m.screenshotPath} />}
           {m.aiAnswer && (
             <div className="help-reply help-ai">
               <strong>Instant answer</strong>
@@ -593,6 +503,7 @@ function TeamItem({ db, m, done }: { db: SupabaseClient; m: FeedbackMessage; don
   const [reply, setReply] = useState(m.reply ?? '');
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+  const [shot, setShot] = useState<string | null>(null);
   const save = async (text: string | null, status: FeedbackStatus | null) => {
     setBusy(true);
     setErr(null);
@@ -632,7 +543,16 @@ function TeamItem({ db, m, done }: { db: SupabaseClient; m: FeedbackMessage; don
         </div>
       )}
       {!m.aiAnswer && m.aiError && <small>No instant answer: {m.aiError}</small>}
-      {m.screenshotPath && <StoredShot db={db} path={m.screenshotPath} />}
+      {m.screenshotPath &&
+        (shot ? (
+          <a href={shot} target="_blank" rel="noreferrer">
+            <img className="help-shot" src={shot} alt="Screenshot sent with the message" />
+          </a>
+        ) : (
+          <button className="link" onClick={() => void screenshotUrl(db, m.screenshotPath!).then(setShot)}>
+            Show screenshot
+          </button>
+        ))}
       <label>
         {m.reply ? `Reply (sent ${m.repliedAt ? when(m.repliedAt) : ''}${m.repliedByName ? ` by ${m.repliedByName}` : ''}; sending again replaces it)` : 'Reply'}
         <textarea rows={3} maxLength={4000} value={reply} onChange={(e) => setReply(e.target.value)} placeholder="The sender sees this under My messages" />
