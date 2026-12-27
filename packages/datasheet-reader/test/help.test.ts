@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import type Anthropic from '@anthropic-ai/sdk';
 import { answerHelpQuestion, historyMessages, helpPrompt, HelpAnswerError, HELP_GUIDE, HELP_MODEL } from '../src/index.ts';
+import { BATTERY_CABLE_A, THHN_A } from '../../solar-engine/src/bom-builder.ts';
+import { egcMm2, PV_CABLE_MM2, stringFuseA } from '../../solar-engine/src/protection-sizes.ts';
 
 function fakeClient(response: Record<string, unknown>) {
   const parse = vi.fn().mockResolvedValue({ stop_reason: 'end_turn', model: HELP_MODEL, usage: { input_tokens: 100, cache_read_input_tokens: 3000, output_tokens: 80 }, ...response });
@@ -45,5 +47,12 @@ describe('help answers', () => {
     for (const s of ['Upload your price list', 'Upload price list', 'Add products from a datasheet', 'Datasheets on hold', 'checked automatically', 'Add your price to it', 'add shipping', 'Ask ARMINO4']) {
       expect(HELP_GUIDE).toContain(s);
     }
+  });
+  it('the guide gives the string fuse and wire rules the engine uses', () => {
+    expect(HELP_GUIDE).toContain(`Isc 15.6 A × 1.56 = 24.3 A, so ${stringFuseA({ iscA: 15.6 })} A`);
+    expect(HELP_GUIDE).toContain(`PV wire: ${PV_CABLE_MM2} mm²`);
+    for (const [mm2, a] of THHN_A.filter(([m]) => m >= 14 && m <= 38)) expect(HELP_GUIDE).toContain(`${mm2} mm² up to ${a} A`);
+    for (const [mm2, a] of BATTERY_CABLE_A.filter(([m]) => m >= 70 && m <= 150)) expect(HELP_GUIDE).toContain(`${mm2} mm² ${a} A`);
+    for (const a of [100, 200, 300, 400]) expect(HELP_GUIDE).toContain(`${a} A ${egcMm2(a) < 10 ? egcMm2(a).toFixed(1) : egcMm2(a)} mm²`);
   });
 });

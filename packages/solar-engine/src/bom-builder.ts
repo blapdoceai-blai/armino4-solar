@@ -1,9 +1,12 @@
+import { egcMm2, stringFuseA } from './protection-sizes.js';
 import { minQtyNote, priceLine, totalBom, type Bom, type BomLine, type PriceEntry } from './bom.js';
 import { mountingQuantities, type MountingOptions, type PanelRow, DEFAULT_MOUNTING } from './mounting.js';
 import { stringVocCold } from './strings.js';
 import { panelLabel } from './production.js';
 import { INVERTER_CURRENTS } from './catalog/inverter-currents-2026-11-30.js';
 import type { Assumptions, BatterySpec, InverterSpec, PanelSpec, StringDef } from './types.js';
+
+export { egcMm2, stringFuseA };
 
 /** Catalog item ids the builder prices. Map them to your supplier's ids if they differ. */
 export const BOM_ITEMS = {
@@ -53,17 +56,6 @@ export const INSTALL_TOOLS: { item: string; spec: string; note?: string }[] = [
   { item: 'Torque screwdriver / wrench', spec: 'Per terminal specs', note: 'Loose battery lugs are a fire risk' },
 ];
 
-const STANDARD_FUSES_A = [10, 12, 15, 16, 20, 25, 30, 32];
-
-/** Doc 02 §5: string fuse ≥ 1.56 × Isc and ≤ panel max series fuse. Null when no standard size fits. */
-export function stringFuseA(panel: PanelSpec): number | null {
-  const min = 1.56 * panel.iscA;
-  const f = STANDARD_FUSES_A.find((x) => x >= min);
-  if (f == null) return null;
-  if (panel.maxSeriesFuseA != null && f > panel.maxSeriesFuseA) return null;
-  return f;
-}
-
 /**
  * Protection sizing from the datasheets (Billy 2026-11-30, replacing doc 02 §5's fixed 63 A / 14 mm²
  * and 200 A / 250 A / 70 mm², which were below 125% for a 12 kW Deye). PEC 2017 Art. 6.90 / 7.6:
@@ -111,25 +103,6 @@ export function inverterCurrents(inv: InverterSpec) {
     acPassThroughA: inv.acPassThroughA ?? t?.acPassThroughA,
     maxBatteryCurrentA: inv.maxBatteryCurrentA ?? t?.maxBatteryCurrentA,
   };
-}
-
-/** PEC 2017 Table 2.50.6.13 (copper equipment grounding conductor by OCPD rating), in PH sizes. */
-const EGC_TABLE: [number, number][] = [
-  [15, 2.0],
-  [20, 3.5],
-  [60, 5.5],
-  [100, 8.0],
-  [200, 14],
-  [300, 22],
-  [400, 30],
-  [500, 38],
-  [600, 50],
-  [800, 60],
-];
-
-/** Equipment grounding conductor for an overcurrent device of `ocpdA`, mm² copper. */
-export function egcMm2(ocpdA: number): number {
-  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1]!)[1];
 }
 
 /** Battery circuit: the lower of the inverter's and the batteries' max current; cable, fuse and MCCB at 125%. */

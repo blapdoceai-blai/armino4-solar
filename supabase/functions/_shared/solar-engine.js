@@ -916,6 +916,33 @@ function proposeStrings(arrays, surfaces, panel, inv, a) {
   return { strings: alloc.strings, unstrung };
 }
 
+// src/protection-sizes.ts
+var STANDARD_FUSES_A = [10, 12, 15, 16, 20, 25, 30, 32];
+var STRING_FUSE_FACTOR = 1.56;
+function stringFuseA(panel) {
+  const min = STRING_FUSE_FACTOR * panel.iscA;
+  const f2 = STANDARD_FUSES_A.find((x) => x >= min);
+  if (f2 == null) return null;
+  if (panel.maxSeriesFuseA != null && f2 > panel.maxSeriesFuseA) return null;
+  return f2;
+}
+var PV_CABLE_MM2 = 6;
+var EGC_TABLE = [
+  [15, 2],
+  [20, 3.5],
+  [60, 5.5],
+  [100, 8],
+  [200, 14],
+  [300, 22],
+  [400, 30],
+  [500, 38],
+  [600, 50],
+  [800, 60]
+];
+function egcMm2(ocpdA) {
+  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1])[1];
+}
+
 // src/bom.ts
 function priceLine(itemId, qty, section, prices, source = "engine") {
   const p2 = prices.find((x) => x.itemId === itemId);
@@ -1100,14 +1127,6 @@ var INSTALL_TOOLS = [
   { item: "Earth resistance tester", spec: "3-pole", note: "Confirm < 5 \u03A9" },
   { item: "Torque screwdriver / wrench", spec: "Per terminal specs", note: "Loose battery lugs are a fire risk" }
 ];
-var STANDARD_FUSES_A = [10, 12, 15, 16, 20, 25, 30, 32];
-function stringFuseA(panel) {
-  const min = 1.56 * panel.iscA;
-  const f2 = STANDARD_FUSES_A.find((x) => x >= min);
-  if (f2 == null) return null;
-  if (panel.maxSeriesFuseA != null && f2 > panel.maxSeriesFuseA) return null;
-  return f2;
-}
 var nextUp = (sizes, min) => sizes.find((x) => x >= min - 1e-9) ?? sizes[sizes.length - 1];
 var BATTERY_CABLE_A = [
   [16, 91],
@@ -1144,21 +1163,6 @@ function inverterCurrents(inv) {
     acPassThroughA: inv.acPassThroughA ?? t?.acPassThroughA,
     maxBatteryCurrentA: inv.maxBatteryCurrentA ?? t?.maxBatteryCurrentA
   };
-}
-var EGC_TABLE = [
-  [15, 2],
-  [20, 3.5],
-  [60, 5.5],
-  [100, 8],
-  [200, 14],
-  [300, 22],
-  [400, 30],
-  [500, 38],
-  [600, 50],
-  [800, 60]
-];
-function egcMm2(ocpdA) {
-  return (EGC_TABLE.find(([a]) => a >= ocpdA - 1e-9) ?? EGC_TABLE[EGC_TABLE.length - 1])[1];
 }
 function batteryProtection(inv, battery, batteryCount) {
   const invA = inverterCurrents(inv).maxBatteryCurrentA ?? inv.acKw * 1e3 / 48;
@@ -2178,7 +2182,6 @@ function dcSpdClassV(vocColdV) {
   const need2 = 1.2 * vocColdV;
   return [600, 800, 1e3, 1500].find((v) => v >= need2) ?? 1500;
 }
-var PV_CABLE_MM2 = 6;
 var PV_CABLE_A = 70;
 function namedStrings(input) {
   const { option, panel, surfaces } = input;

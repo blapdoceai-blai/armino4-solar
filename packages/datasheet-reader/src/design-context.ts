@@ -1,4 +1,5 @@
 import { checkHelp } from './check-help.ts';
+import { DC_ISOLATOR_MIN_A, egcMm2, PV_CABLE_MM2, STRING_FUSE_FACTOR, stringFuseA } from '../../solar-engine/src/protection-sizes.ts';
 
 /**
  * Ask ARMINO4 reads the open design (Billy, 2026-12-04: "4,1,2,3 go ahead").
@@ -92,6 +93,7 @@ function panelSpecs(s: Json): string {
     n(s.vmpV) !== null && `Vmp ${n(s.vmpV)} V`,
     n(s.iscA) !== null && `Isc ${n(s.iscA)} A`,
     n(s.impA) !== null && `Imp ${n(s.impA)} A`,
+    n(s.maxSeriesFuseA) !== null && `max series fuse ${n(s.maxSeriesFuseA)} A`,
     n(s.tempCoeffVocPct) !== null && `Voc temp coeff ${n(s.tempCoeffVocPct)} %/°C`,
     s.specsUnverified === true && 'specs unverified',
   ]);
@@ -128,6 +130,46 @@ function batterySpecs(s: Json): string {
     n(s.maxDischargeA) !== null && `max discharge ${n(s.maxDischargeA)} A`,
     s.specsUnverified === true && 'specs unverified',
   ]);
+}
+
+/**
+ * Fuse, breaker and wire sizes of this option, the same as its purchasing list and drawings. The string fuse, PV wire
+ * and earth wire come from the engine's rules; the AC and battery sizes from the saved checks (AC-01/02, BT-01/02).
+ */
+function protectionLines(o: ContextOption, panel: ContextItem | null): string[] {
+  const lines: string[] = [];
+  const isc = n(panel?.specs.iscA);
+  if (isc !== null && o.strings.length) {
+    const max = n(panel!.specs.maxSeriesFuseA);
+    const fuse = stringFuseA({ iscA: isc, ...(max !== null ? { maxSeriesFuseA: max } : {}) });
+    const need = `${STRING_FUSE_FACTOR} × Isc ${isc} A = ${r(STRING_FUSE_FACTOR * isc)} A`;
+    const limit = max !== null ? `panel max series fuse ${max} A` : 'panel max series fuse not on file, confirm on the datasheet';
+    lines.push(
+      `PV string protection: ${
+        fuse !== null ? `${fuse} A gPV fuse, 1000 V DC, on + and on − of every string (${need}; ${limit})` : `no standard gPV fuse size fits (${need}; ${limit}), check the panel datasheet`
+      }; DC isolator 1000 V DC, at least ${DC_ISOLATOR_MIN_A} A, one per string`,
+      `PV wire: ${PV_CABLE_MM2} mm² PV1-F / H1Z2Z2-K, + and − of every string`,
+    );
+  }
+  const check = (code: string) => o.checks.find((c) => c.code === code)?.value ?? null;
+  const breaker = n(check('AC01_AC_BREAKER'));
+  if (breaker !== null) {
+    lines.push(
+      `AC: ${join([
+        `${breaker} A breakers (solar feed, bypass feed, load-out)`,
+        check('AC02_AC_CONDUCTOR') && `THHN wire ${check('AC02_AC_CONDUCTOR')}`,
+        `earth wire ${Math.max(8, egcMm2(breaker))} mm² green`,
+      ])}`,
+    );
+  }
+  const ocpd = check('BT02_BATTERY_OCPD');
+  if (o.battery && o.batteryCount > 0 && ocpd) {
+    const mccb = n(/^(\d+) A DC MCCB/.exec(ocpd)?.[1]);
+    lines.push(
+      `Battery circuit: ${join([ocpd, check('BT01_BATTERY_CABLE') && `cable ${check('BT01_BATTERY_CABLE')}`, mccb !== null && `earth wire ${egcMm2(mccb)} mm² green`])}`,
+    );
+  }
+  return lines;
 }
 
 /** What makes two options the same on screen (Best = Better when the roof is full). */
@@ -172,6 +214,7 @@ function optionText(o: ContextOption, showMoney: boolean): string[] {
         .join('; ')}`,
     );
   }
+  lines.push(...protectionLines(o, panel));
   const unstrung = n(res.unstrung);
   if (unstrung) lines.push(`Panels that could not be strung: ${unstrung}`);
   if (res.limitedBySite === true) lines.push('Size limited by the roof space (not the target).');
