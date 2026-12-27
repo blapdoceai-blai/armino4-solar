@@ -131,6 +131,48 @@ function fakeDb(tables: Record<string, Record<string, unknown>[]>, opts: { rpc?:
   return { db, calls };
 }
 
+describe('fuse, breaker and wire sizes', () => {
+  const jinko = { id: 'p2', type: 'panel', brand: 'Jinko Solar', model: 'JKM650N-66QL6-BDV', specs: { watts: 650, vocV: 50.26, iscA: 15.98, maxSeriesFuseA: 35 } };
+  const check = (code: string, status: string, value: string) => ({ code, status, value, limit: null, message: '', overrideReason: null });
+  const sized = (over: Partial<ContextOption> = {}) =>
+    option('Good', {
+      arrays: [{ surface: 'Roof', panel: jinko, count: 17 }],
+      checks: [
+        check('PV06_STRING_FUSE_MPPT1', 'pass', '24.9'),
+        check('AC01_AC_BREAKER', 'pass', '100'),
+        check('AC02_AC_CONDUCTOR', 'pass', '30 mm² (100 A)'),
+        check('BT01_BATTERY_CABLE', 'pass', '95 mm² (298 A)'),
+        check('BT02_BATTERY_OCPD', 'warn', '250 A DC MCCB / 250 A class T per battery'),
+      ],
+      ...over,
+    });
+  const text = (over: Partial<ContextOption> = {}) => designContextText(input({ options: [sized(over)] }));
+
+  it('gives the fuse and PV wire of the design', () => {
+    expect(text()).toContain('25 A gPV fuse, 1000 V DC, on + and on − of every string (1.56 × Isc 15.98 A = 24.9 A; panel max series fuse 35 A)');
+    expect(text()).toContain('PV wire: 6 mm² PV1-F');
+  });
+  it('gives the AC and battery sizes from the saved checks, with their earth wires', () => {
+    expect(text()).toContain('AC: 100 A breakers (solar feed, bypass feed, load-out), THHN wire 30 mm² (100 A), earth wire 8 mm² green');
+    expect(text()).toContain('Battery circuit: 250 A DC MCCB / 250 A class T per battery, cable 95 mm² (298 A), earth wire 22 mm² green');
+  });
+  it('never offers a fuse above the panel maximum, and says when the maximum is not on file', () => {
+    const withMax = (maxSeriesFuseA?: number) => text({ arrays: [{ surface: 'Roof', panel: { ...jinko, specs: { iscA: 15.98, ...(maxSeriesFuseA ? { maxSeriesFuseA } : {}) } }, count: 17 }] });
+    expect(withMax(20)).toContain('no standard gPV fuse size fits');
+    expect(withMax(20)).not.toContain('25 A gPV');
+    expect(withMax()).toContain('not on file, confirm on the datasheet');
+  });
+  it('leaves out what an older save does not have', () => {
+    const t = text({ checks: [], battery: null, batteryCount: 0 });
+    expect(t).not.toContain('AC: ');
+    expect(t).not.toContain('Battery circuit');
+  });
+  it('three different options with every size still fit under the cap', () => {
+    const t = designContextText(input({ options: ['Good', 'Better', 'Best'].map((label, i) => ({ ...sized(), label, batteryCount: i + 1 })) }));
+    expect(t).not.toContain('summary cut');
+  });
+});
+
 describe('loading the open client design', () => {
   const tables = {
     clients: [{ id: 'c1', name: 'Arlyn', supply_phase: 'single' }],

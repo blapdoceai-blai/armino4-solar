@@ -108,6 +108,31 @@ const HELP: Record<string, CheckHelp> = {
     why: 'If the batteries cannot deliver enough current, backup trips during a brownout.',
     fix: 'Untick some brownout loads or add a battery.',
   },
+  PV06_STRING_FUSE: {
+    what: 'The string fuse size (1.56 × the panel short-circuit current) against the largest fuse the panel maker allows.',
+    why: 'The fuse protects the PV wire and panels when current from other strings flows back into a faulty one. It is a must with 3 or more strings in parallel on one MPPT; with 1 or 2 the app still includes it as good practice.',
+    fix: 'Get the maximum series fuse from the panel datasheet, or pick a panel that allows a larger fuse.',
+  },
+  AC01_AC_BREAKER: {
+    what: 'The AC breaker size against 1.25 × the largest AC current of the inverter.',
+    why: 'A breaker that is too small trips on normal full load.',
+    fix: 'Add the inverter AC input and output current from its datasheet, so the breaker is not an estimate.',
+  },
+  AC02_AC_CONDUCTOR: {
+    what: 'The current the AC wire can carry against its breaker.',
+    why: 'A wire smaller than its breaker can overheat before the breaker trips.',
+    fix: 'Use a larger wire.',
+  },
+  BT01_BATTERY_CABLE: {
+    what: 'The current the battery cable can carry against 1.25 × the battery circuit current.',
+    why: 'Battery cables carry very high current. A thin cable overheats.',
+    fix: 'Add the inverter battery current from its datasheet, or use a larger cable.',
+  },
+  BT02_BATTERY_OCPD: {
+    what: 'The battery breaker and fuse sizes, and whether the battery short-circuit current is on file.',
+    why: 'The breaker must be able to stop the full short-circuit current of the battery, not only its normal current.',
+    fix: 'Ask the battery supplier for the short-circuit current, then buy a DC breaker with a higher interrupting rating (Icu).',
+  },
   BRAND_PANEL: {
     what: 'Whether the panel brand is a known or Tier 1 brand.',
     why: 'Unknown brands carry more risk of failure and unsupported warranties.',

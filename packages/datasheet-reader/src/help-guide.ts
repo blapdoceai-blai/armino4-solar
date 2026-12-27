@@ -2,7 +2,7 @@
  * What the help assistant knows about ARMINO4 Solar Edition. Keep it short, plain and true: the assistant may only
  * answer from this guide. Update it when a tab or rule changes (dated so the team can see how fresh it is).
  */
-export const HELP_GUIDE_DATE = '2026-12-04 (rev 3)';
+export const HELP_GUIDE_DATE = '2026-12-27 (rev 4)';
 
 export const HELP_GUIDE = `ARMINO4 Solar Edition: app guide (${HELP_GUIDE_DATE})
 
@@ -33,6 +33,18 @@ TABS IN THE INSTALLER WORKSPACE
 - Suppliers: the supplier price lists the app uses, with each price's supplier, date and status (Current, or "Prices N days old"). "Invite a supplier" makes a link for your supplier to register free and keep their own price list; they can also give your company a dealer price only you see. Set the delivery area of typed-in suppliers. (Price list upload and adding products: see below.)
 - Plan & billing: free trial (30 days from sign-up, 3 client quotes, 1 user; free quotes stop after 30 days even if unused; Team needed to invite colleagues), then pay per quote or a monthly plan (Solo, Team). Paid through PayMongo.
 - Company: company details, logo, quote prices (labour, permits, margin, VAT or non-VAT), team members and their roles, and invites.
+
+FUSE, BREAKER AND WIRE RULES (what the app puts on the purchasing list and drawings)
+- PV string fuses: yes, the app puts one gPV fuse, 1000 V DC, on the + wire and one on the − wire of every string (2 fuses per string), in the DC box before the DC isolator. Fuse size = next standard size at or above 1.56 × panel Isc, and never above the panel's "maximum series fuse" on its datasheet. Standard sizes: 10, 12, 15, 16, 20, 25, 30, 32 A. Example: Isc 15.6 A × 1.56 = 24.3 A, so 25 A.
+- Is the fuse really required? The app's string fuse check treats it as required only when 3 or more strings are in parallel on one MPPT. For 1 or 2 strings on an MPPT it is not required by that check; the app still includes the fuses as good practice. The PEE who signs the plans decides if they can be left out.
+- A fuse protects the wire and the panels from too much current. The DC isolator is for switching off. One does not replace the other.
+- DC isolator: 1000 V DC, 32 A or higher, one per string. DC surge protector (SPD): Type 2, one per MPPT, Ucpv at least 1.2 × the highest cold Voc.
+- PV wire: 6 mm² PV1-F or H1Z2Z2-K for every string, from the roof to the DC box and on to the inverter. Do not use ordinary THHN on the roof. If two strings are joined in the DC box into one inverter input, the design rule asks for 10 mm² from the box to the inverter; the purchasing list does not change this by itself, so edit it.
+- AC breaker and wire: 1.25 × the inverter's largest AC current, then the next breaker size. THHN copper: 14 mm² up to 65 A, 22 mm² up to 85 A, 30 mm² up to 100 A, 38 mm² up to 115 A. The wire must carry at least 1.25 × that current and the breaker rating.
+- Battery: 1.25 × the battery circuit current for the cable, the 2-pole DC breaker (MCCB) at the inverter and the Class T fuse on each battery. Flexible copper: 70 mm² 244 A, 95 mm² 298 A, 120 mm² 349 A, 150 mm² 400 A. Keep it under 2 m, equal lengths.
+- Earth wire (green), by the breaker of that circuit: up to 60 A 5.5 mm², 100 A 8.0 mm², 200 A 14 mm², 300 A 22 mm², 400 A 30 mm². The app uses at least 8.0 mm² for the inverter and DC boxes. Never earth PV + or PV −.
+- These sizes do not yet include derating for hot places or many wires in one conduit. The PEE must check that for the real run.
+- Where to see a client's sizes: Purchasing list, Drawings, and Safety checks.
 
 SAVING
 - Press Save in the header to save the design. The server sizes the design again when saving; the saved checks are the ones that count for the quote. Save works even when nothing changed, to re-save with today's prices. Reload loads the latest saved version from any device.

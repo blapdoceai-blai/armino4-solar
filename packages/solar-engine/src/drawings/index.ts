@@ -11,8 +11,9 @@
 import { utilityShort } from '../utilities.js';
 import { backupLoadKwOf } from '../backup.js';
 import { acProtection, batteryProtection, egcMm2, rccbRatingA, stringFuseA, transferSwitch } from '../bom-builder.js';
+import { PV_CABLE_MM2 } from '../protection-sizes.js';
 
-export { egcMm2 };
+export { egcMm2, PV_CABLE_MM2 };
 import { rowsFromArrays } from '../mounting.js';
 import { panelLabel } from '../production.js';
 import { PEE_DISCLAIMER } from '../quote.js';
@@ -122,7 +123,6 @@ export function dcSpdClassV(vocColdV: number): number {
 }
 
 /** PV1-F / H1Z2Z2-K 6 mm² single core in free air at 60 °C (typical cable datasheet), A. */
-export const PV_CABLE_MM2 = 6;
 const PV_CABLE_A = 70;
 
 /** Labelled strings: MPPT letter + order on that MPPT (A1, A2 on MPPT 1; B1 on MPPT 2). */
