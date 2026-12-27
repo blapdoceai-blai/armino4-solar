@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { ThemeSwitch } from '../ThemeSwitch';
 import type { Session, SupabaseClient } from '@supabase/supabase-js';
 import { getProfile, startCompany, type Profile } from './api';
-import { acceptInvite, myInvites, roleName, type MyInvite } from './company';
+import { acceptInvite, myInvites, REGION_REQUIRED, roleName, saveRegion, type MyInvite } from './company';
 import { Landing } from '../landing/Landing';
 import { authPage, inPageLink } from '../landing/route';
 import { mySupplier, pendingSupplierToken, rememberSupplierToken, supplierToken, type MySupplier } from './suppliers';
@@ -107,6 +107,8 @@ export function AuthGate({ db, children }: { db: SupabaseClient; children: (prof
   }
   if (!profile && supplier) return <SupplierApp db={db} supplier={supplier} signOut={signOut} refresh={refreshSupplier} />;
   if (!profile) return <StartCompany db={db} onDone={refresh} signOut={signOut} />;
+  // Companies made before sign-up asked for it. Only an owner can save it, so the team is not held up.
+  if (profile.role === 'owner' && profile.company.needsRegion) return <ChooseRegion db={db} profile={profile} onDone={refresh} signOut={signOut} />;
   return <>{children(profile, signOut, refresh)}</>;
 }
 
@@ -231,6 +233,41 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
   );
 }
 
+/** One question, once: a company with no region cannot go on until its owner picks one (Billy, 2026-12-27). */
+function ChooseRegion({ db, profile, onDone, signOut }: { db: SupabaseClient; profile: Profile; onDone: () => Promise<void>; signOut: () => void }) {
+  const [region, setRegion] = useState('');
+  const [err, setErr] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const save = async () => {
+    setBusy(true);
+    setErr(null);
+    try {
+      await saveRegion(db, profile.companyId, region);
+      await onDone();
+    } catch (e) {
+      setErr((e as Error).message);
+      setBusy(false);
+    }
+  };
+  return (
+    <div className="auth card">
+      <h2>Where do you install?</h2>
+      <p className="muted">{profile.companyName} needs a region so your jobs use prices from suppliers that deliver there.</p>
+      <label>
+        Region
+        <RegionSelect value={region} onChange={setRegion} blank="Choose your region" />
+      </label>
+      {err && <div className="banner fail">{err}</div>}
+      <button className="primary" disabled={busy} onClick={save}>
+        {busy ? 'Saving…' : 'Continue'}
+      </button>
+      <button className="link" onClick={signOut}>
+        Sign out
+      </button>
+    </div>
+  );
+}
+
 function StartCompany({ db, onDone, signOut }: { db: SupabaseClient; onDone: () => void; signOut: () => void }) {
   const [name, setName] = useState('');
   const [fullName, setFullName] = useState('');
@@ -251,6 +288,20 @@ function StartCompany({ db, onDone, signOut }: { db: SupabaseClient; onDone: () 
     } catch (e) {
       setErr((e as Error).message);
     } finally {
+      setBusy(false);
+    }
+  };
+  const create = async () => {
+    // Say what is missing instead of a greyed-out button (same as Create account).
+    if (name.trim().length < 2) return setErr('Type your company name.');
+    if (!region) return setErr(REGION_REQUIRED);
+    setBusy(true);
+    setErr(null);
+    try {
+      await startCompany(db, name, fullName, region);
+      onDone();
+    } catch (e) {
+      setErr((e as Error).message);
       setBusy(false);
     }
   };
@@ -304,12 +355,8 @@ function StartCompany({ db, onDone, signOut }: { db: SupabaseClient; onDone: () 
       {err && <div className="banner fail">{err}</div>}
       <button
         className="primary"
-        disabled={name.trim().length < 2 || !region}
-        onClick={() =>
-          startCompany(db, name, fullName, region)
-            .then(onDone)
-            .catch((e: Error) => setErr(e.message))
-        }
+        disabled={busy}
+        onClick={create}
       >
         Create company
       </button>

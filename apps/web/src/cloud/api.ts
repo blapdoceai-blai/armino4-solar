@@ -67,7 +67,7 @@ export async function getProfile(db: SupabaseClient): Promise<Profile | null> {
 /** Creates the company with this user as owner, then saves its region (owners may update their company). */
 export async function startCompany(db: SupabaseClient, name: string, fullName: string, region = ''): Promise<void> {
   const id = maybe(await db.rpc('start_company', { p_name: name, p_full_name: fullName })) as string | null;
-  // The company exists now; a failed region save only means the owner sets it later on the Company tab.
+  // The company exists now; if the region save fails, AuthGate asks the owner for it again.
   if (id && region) await db.from('companies').update({ region }).eq('id', id);
 }
 
