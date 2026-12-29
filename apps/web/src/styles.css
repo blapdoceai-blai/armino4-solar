@@ -117,6 +117,13 @@ table.bom input { width: 100%; }
 .center { max-width: 420px; margin: 80px auto; text-align: center; }
 .auth { max-width: 420px; margin: 64px auto; display: flex; flex-direction: column; gap: 12px; }
 .auth h1 { margin-bottom: 0; }
+.auth-brand { display: flex; align-items: center; gap: 12px; }
+.auth-brand h1 { margin: 0; }
+.auth .auth-hint { margin: -6px 0 0; }
+/* 16 px text and taller boxes: easier to tap, and an iPhone doesn't zoom in on them. */
+.auth-first input[type=email], .auth-first input[type=password], .auth-first input[type=text] { min-height: 44px; font-size: max(16px, 1em); }
+.auth-first button.primary { min-height: 48px; font-weight: 600; }
+@media (max-width: 480px) { .auth-first { margin-top: 12px; } }
 .client-list { list-style: none; margin: 8px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .client { width: 100%; text-align: left; display: flex; flex-direction: column; gap: 2px; }
 .client.current { border-color: var(--accent); }

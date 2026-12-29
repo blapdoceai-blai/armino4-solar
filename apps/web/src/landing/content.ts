@@ -9,6 +9,15 @@ export const STEPS = [
   { title: 'Commission and hand over', text: 'Test each string against the design, file the report, and hand the client their warranties and portal.' },
 ];
 
+/** One real result from the app (the Good option in public/landing/sizing.jpg), shown as text on phones. */
+export const SAMPLE_RESULT = [
+  { label: 'Bill', value: '1,566 kWh a month' },
+  { label: 'Panels', value: '19 × JA Solar 630 W (11.97 kWp)' },
+  { label: 'Inverter', value: 'GoodWe ES Uniq 10 kW' },
+  { label: 'Battery', value: 'Dyness PowerBrick Plus 16 kWh' },
+  { label: 'Makes', value: '1,293 kWh a month, 83% of use' },
+];
+
 /** What the app does, in the owner's order (Dec 10 2026), one card per tool. Each must match something real in the app. */
 export const FEATURES = [
   { icon: '🧾', title: 'Scan the electric bill', text: 'Snap the Meralco, utility or co-op bill. The app reads the kWh, rate and history, and you can correct any number.' },

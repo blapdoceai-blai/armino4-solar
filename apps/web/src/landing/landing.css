@@ -145,3 +145,29 @@
 }
 /* The landing page stays light in dark mode, so the app logo keeps its light-page shadow there. */
 .landing .app-logo { box-shadow: 0 0 0 1px rgba(15, 35, 60, 0.12), 0 1px 3px rgba(15, 35, 60, 0.18) !important; }
+
+/* First screen on phones: short words, one button, one readable result. The screenshot is for wide screens. */
+.landing .lp-hero-call { margin: 6px 0 0; font-size: 14px; color: var(--lp-muted); }
+.lp-result { margin-top: 16px; border: 1px solid var(--lp-line); border-radius: 12px; padding: 14px 16px; background: #fff; }
+.lp-result-h { margin: 0 0 8px; font-weight: 700; font-size: 14px; }
+.landing .lp-result dl { margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.lp-hero-grid > * { min-width: 0; }
+.lp-result dl > div { display: grid; grid-template-columns: 72px 1fr; gap: 8px; font-size: 14px; }
+.lp-result dt { color: var(--lp-muted); }
+.lp-result dd { margin: 0; font-weight: 600; }
+.lp-mid-cta { margin-top: 24px; }
+@media (max-width: 899px) { .lp-hero-shot { display: none; } }
+@media (min-width: 900px) { .lp-result { display: none; } }
+@media (max-width: 639px) {
+  .lp-hero { padding-top: 20px; }
+  .lp-section { padding: 36px 0; }
+  .lp-mid-cta { width: 100%; }
+  /* 13 feature cards as a compact list: icon beside the words. */
+  .lp-features-num { gap: 0; background: #fff; border: 1px solid var(--lp-line); border-radius: 12px; }
+  .lp-features-num .lp-feature { display: grid; grid-template-columns: 30px 1fr; column-gap: 10px; border: 0; border-radius: 0; padding: 12px 14px; background: none; }
+  .lp-features-num .lp-feature + .lp-feature { border-top: 1px solid var(--lp-line); }
+  .lp-features-num .lp-feature-head { grid-row: 1 / span 2; align-items: flex-start; }
+  .lp-features-num .lp-feature-n { display: none; }
+  .lp-features-num .lp-feature h3 { margin: 0 0 2px; }
+  .lp-features-num .lp-feature p { font-size: 14px; }
+}

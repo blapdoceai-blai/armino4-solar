@@ -1,5 +1,4 @@
-import { ALSO, FEATURES, FAQ, PLANS, STEPS } from './content';
-import { payLaterLine } from '../plan-payments';
+import { ALSO, FEATURES, FAQ, PLANS, SAMPLE_RESULT, STEPS } from './content';
 import { SUPPORT_PHONE, telLink } from '../support';
 import { inPageLink } from './route';
 import './landing.css';
@@ -41,26 +40,32 @@ export function Landing() {
           <div className="lp-wrap lp-hero-grid">
             <div>
               <p className="lp-eyebrow">For Philippine solar installers</p>
-              <h1>Every solar job, from the electric bill to commissioning, in one app.</h1>
-              <p className="lp-lead">
-                Scan the bill, get the recommended panels, inverter and battery, and send the final quote. Then run permits, net metering, material costs, job
-                costing, installation, commissioning and after-sales in the same place.
-              </p>
+              <h1>From electric bill to solar quote, on your phone.</h1>
+              <p className="lp-lead">Scan the bill. The app picks the panels, inverter and battery, runs the safety checks and makes the quote.</p>
               <div className="lp-cta-row">
                 <a className="lp-btn lp-btn-primary lp-btn-lg" href="/signup" onClick={inPageLink}>
-                  Start free: 30 days, 3 quotes on us
-                </a>
-                <a className="lp-btn lp-btn-call lp-btn-lg" href={telLink(SUPPORT_PHONE)}>
-                  ARMINO4 cellphone: <span className="lp-tel">{SUPPORT_PHONE}</span>
-                </a>
-                <a className="lp-btn lp-btn-ghost lp-btn-lg" href="#features">
-                  See what it does
+                  Try it free: 30 days, 3 quotes
                 </a>
               </div>
-              <p className="lp-fine">{payLaterLine()}</p>
+              <p className="lp-fine">No card needed. Any email works.</p>
+              <p className="lp-call lp-hero-call">
+                Questions? Call or text ARMINO4: <a href={telLink(SUPPORT_PHONE)}>{SUPPORT_PHONE}</a>
+              </p>
+              {/* Phones: the desktop screenshot is unreadable at 330 px, so show one real result as text. */}
+              <div className="lp-result">
+                <p className="lp-result-h">Sample home, Quezon City</p>
+                <dl>
+                  {SAMPLE_RESULT.map((r) => (
+                    <div key={r.label}>
+                      <dt>{r.label}</dt>
+                      <dd>{r.value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
             </div>
             <figure className="lp-shot lp-hero-shot">
-              <img src="/landing/sizing.jpg" width="1280" height="900" alt="Sizing screen with three system options built from an electric bill" />
+              <img src="/landing/sizing.jpg" width="1280" height="900" loading="lazy" alt="Sizing screen with three system options built from an electric bill" />
             </figure>
           </div>
           <div className="lp-wrap">
@@ -105,6 +110,9 @@ export function Landing() {
                 <li key={x}>{x}</li>
               ))}
             </ul>
+            <a className="lp-btn lp-btn-primary lp-btn-lg lp-mid-cta" href="/signup" onClick={inPageLink}>
+              Try it free
+            </a>
           </div>
         </section>
 
