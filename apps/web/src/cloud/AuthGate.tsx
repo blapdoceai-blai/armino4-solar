@@ -153,27 +153,31 @@ function SignIn({ db, initialMode = 'in', intro }: { db: SupabaseClient; initial
   };
   const typo = mode === 'up' ? emailTypoSuggestion(email) : null;
   return (
-    <div className="auth card">
-      <div className="pp-theme">
-        <ThemeSwitch />
+    <div className="auth card auth-first">
+      {/* Create account starts with the two boxes to fill in: everything else is below the button. */}
+      {mode === 'in' && (
+        <div className="pp-theme">
+          <ThemeSwitch />
+        </div>
+      )}
+      <div className="auth-brand">
+        <img className="app-logo" src="/icons/app-logo-96.png" width={48} height={48} alt="" />
+        <h1>{mode === 'up' ? 'Create your free account' : 'ARMINO4 Solar Edition'}</h1>
       </div>
-      <img className="app-logo auth-logo" src="/icons/app-logo-320.png" width={112} height={112} alt="" />
-      <h1>ARMINO4 Solar Edition</h1>
       <p className="muted">
-        {intro ?? (mode === 'in' ? 'Sign in to your company workspace.' : 'Create an account. Your first 3 quotes are free, no card needed.')}
+        {intro ?? (mode === 'in' ? 'Sign in to your company workspace.' : '30 days free with 3 client quotes. No card needed.')}
       </p>
-      <OpenInBrowserNote />
-      {!intro && (
-        <p className="banner pass small">
-          {mode === 'up'
-            ? 'Any email works, like anyname@gmail.com, even a made-up one. Use a real one if you want reminders and receipts.'
-            : 'New here? Tap "Create an account" below. Any email works, like anyname@gmail.com, even a made-up one.'}
-        </p>
+      {mode === 'in' && <OpenInBrowserNote />}
+      {!intro && mode === 'in' && (
+        <p className="banner pass small">New here? Tap "Create an account" below. Any email works, like anyname@gmail.com, even a made-up one.</p>
       )}
       <label>
         Email
         <input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} />
       </label>
+      {!intro && mode === 'up' && (
+        <p className="small muted auth-hint">Any email works, like anyname@gmail.com, even a made-up one. Use a real one if you want reminders and receipts.</p>
+      )}
       {typo && (
         <p className="small">
           Did you mean{' '}
